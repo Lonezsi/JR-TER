@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.36.0",
+  "date": "2026-11-29",
+  "name": "JR!TER",
+  "title": "What a rhyme means, and its colours",
+  "notes": [
+   "In the rhyme popup, hold a word (or right-click it) to see what it means. A tick puts it in; a plain tap still does that too.",
+   "Meanings come from Wiktionary, looked up by the server. Only the word is sent, never who asked.",
+   "Each rhyme wears its vowel colours as a gradient, the same colours as the dots under your lyrics, and glows brighter the closer it matches."
+  ]
+ },
+ {
   "version": "4.35.1",
   "date": "2026-11-28",
   "name": "JR!TER",
