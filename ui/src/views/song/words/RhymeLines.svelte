@@ -237,11 +237,8 @@
 </div>
 
 <style>
-  /* The vowel families, one colour each, the same everywhere they are drawn. */
+  /* The vowel families' colours (--fam-*) live in styles/base.css: they are drawn here and in the rhyme popup. */
   .rl {
-    --fam-a: hsl(14 90% 64%); --fam-e: hsl(44 92% 60%); --fam-i: hsl(96 62% 56%);
-    --fam-o: hsl(198 85% 62%); --fam-oe: hsl(262 80% 72%); --fam-u: hsl(166 70% 52%);
-    --fam-ue: hsl(318 80% 70%);
     font-size: var(--t-lg); line-height: 1.85;
   }
   .row { display: flex; align-items: baseline; gap: var(--s4); }

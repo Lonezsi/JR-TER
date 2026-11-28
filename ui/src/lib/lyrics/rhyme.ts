@@ -9,6 +9,7 @@
  *   kindOf(score)               "perfect" | "near" | "vowels" | null
  *   analyse(text, opts)         -> Analysis  (lines, words, stanzas, schemes, findings)
  *   depth(target, cand)         how many syllables from the end agree
+ *   rhymeColours(word, lang, depth?)  the vowel colours of a word's rhyme, for a gradient
  *   findRhymes(tail, opts)      -> Candidate[]  (opts.syls + opts.before: mark and lead with echoes)
  *   tailText(tail)              a readable spelling of a tail, for labels
  *   warm(lang)                  build a language's search index ahead of time
@@ -361,6 +362,24 @@ export function depth(target: Syl[], cand: Syl[]): number {
 }
 /** From this many agreeing syllables, a match counts as an echo. */
 export const DEEP = 3;
+
+/* The colour of each vowel family (the tokens are in styles/base.css), a diphthong as the
+ * two it glides between. */
+const FAM_TOKEN: Record<string, string> = {
+  a: "var(--fam-a)", e: "var(--fam-e)", i: "var(--fam-i)", o: "var(--fam-o)",
+  ö: "var(--fam-oe)", u: "var(--fam-u)", ü: "var(--fam-ue)",
+};
+export function famColours(family: string): string[] {
+  return [...family].map((f) => FAM_TOKEN[f]).filter(Boolean);
+}
+/** The vowel colours of a word's rhyme, one per syllable (two for a diphthong), for a
+ *  gradient: its last `depth` syllables, or its rhyming tail. Always at least two stops. */
+export function rhymeColours(word: string, lang: Lang, depth = 0): string[] {
+  const syls = sounds(word, lang);
+  const part = depth > 0 ? syls.slice(-depth) : tailOf(syls, lang);
+  const out = part.flatMap((s) => famColours(VOWELS[s.v]?.family ?? ""));
+  return out.length === 1 ? [out[0], out[0]] : out;
+}
 
 export interface Candidate {
   word: string; lang: Lang; score: number; kind: Kind; syllables: number;

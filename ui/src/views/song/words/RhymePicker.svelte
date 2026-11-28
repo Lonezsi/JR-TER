@@ -1,17 +1,22 @@
 <!-- Words that rhyme with the one that was clicked, from both word lists, best first:
      echoes on their own shelf (3+ syllables agree from the end: the whole word first, then the
      ones that reach into the words before it on its line; the matched part is in colour, a dot
-     per syllable), then
-     perfect rhymes, near ones (the same vowel family, a similar ending), and ones whose
-     vowels agree (asszonánc). The language filter starts at the clicked word's own; the
-     same number of syllables comes first within each kind. Picking one puts it in the
-     words in place of the clicked one. -->
+     per syllable), then perfect rhymes, near ones (the same vowel family, a similar ending), and
+     ones whose vowels agree (asszonánc). The language filter starts at the clicked word's own; the
+     same number of syllables comes first within each kind. Picking one puts it in the words in
+     place of the clicked one.
+
+     Each chip wears its rhyme: a gradient (in oklab) of the vowel colours the lyrics use for the
+     same sounds, brighter the closer the match. A long press (or a right click, or Shift+F10 on a
+     focused chip) shows what the word means, from Wiktionary through the server, in a sheet that
+     comes up from the bottom of the popup, with a Use button. A long press never picks. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import { fly } from "svelte/transition";
   import { closesOnBack } from "$lib/back.svelte";
-  import { findRhymes, tailText, type Candidate, type Word } from "$lib/lyrics/rhyme";
-  import { tailOf, type Lang } from "$lib/lyrics/phon";
+  import { get } from "$lib/api";
+  import { findRhymes, rhymeColours, tailText, type Candidate, type Word } from "$lib/lyrics/rhyme";
+  import { VOWELS, sounds, tailOf, type Lang } from "$lib/lyrics/phon";
 
   let { word, before = [], top, left, onpick, onclose, onoutside, into = "" }: {
     word: Word; top: number; left: number;
@@ -48,6 +53,7 @@
      its ending (házban: fában, ágban), which Hungarian always has plenty of. */
   type Group = { k: string; name: string; icon?: string; quote?: { before: string; word: string } | null; items: Candidate[] };
   const NAMES = { perfect: "Rhymes", near: "Close enough", vowels: "Same vowels (asszonánc)" };
+  const KINDS = { perfect: "Perfect rhyme", near: "Close enough", vowels: "Same vowels" };
   const split = $derived.by(() => {
     if (!list) return { echo: [] as Group[], rest: [] as Group[] };
     const echoes = list.filter((c) => c.echo && !c.suffix);
@@ -73,9 +79,121 @@
     const words: string[] = [];
     for (let k = before.length - 1; k >= 0 && n > 0; k--) { words.unshift(before[k].text); n -= before[k].syls.length; }
     return words.length ? { before: words.join(" "), word: word.text } : null;
-  }</script>
+  }
 
-<svelte:window onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); onclose(); } }} />
+  // ── colour ────────────────────────────────────────────────────────────────
+
+  /* A chip's colours: the vowel colours of its rhyme as an oklab gradient. How well it matches
+     (t: 0 for a vowels-only match, 1 for an echo) sets how much of each colour shows: the fill
+     is a faint tint at 8% and a clear one at 32%, the rim is 35% to full. */
+  type Paint = { cols: string[]; fill: string; rim: string; line: string; t: number };
+  const paints = new Map<string, Paint | null>();
+  function paint(c: Candidate): Paint | null {
+    const key = c.lang + ":" + c.word + ":" + (c.echo ? c.depth : 0);
+    if (paints.has(key)) return paints.get(key)!;
+    const cols = rhymeColours(c.word, c.lang, c.echo ? c.depth ?? 0 : 0);
+    const t = c.echo ? 1 : Math.min(1, Math.max(0, (c.score - 4) / 6));
+    const p = cols.length < 2 ? null : {
+      cols, t,
+      fill: cols.map((x) => `color-mix(in oklab, ${x} ${Math.round(8 + 24 * t)}%, rgb(20 21 25))`).join(", "),
+      rim: cols.map((x) => `color-mix(in oklab, ${x} ${Math.round(35 + 65 * t)}%, transparent)`).join(", "),
+      line: cols.join(", "),
+    };
+    paints.set(key, p);
+    return p;
+  }
+  /** The vowel run of a rhyme, "e–e–a", for a chip's tooltip. */
+  function runOf(c: Candidate): string {
+    const syls = sounds(c.word, c.lang);
+    const part = c.echo ? syls.slice(-(c.depth ?? 0)) : tailOf(syls, c.lang);
+    return part.map((s) => VOWELS[s.v]?.family ?? s.v).join("–");
+  }
+  const tip = (c: Candidate) =>
+    `${runOf(c)} · ${c.echo ? `matches the last ${c.depth} syllables` : KINDS[c.kind]} · ${c.syllables} syllable${c.syllables === 1 ? "" : "s"}`
+    + `${langs === "both" ? ", " + (c.lang === "hu" ? "Hungarian" : "English") : ""} · hold for its meaning`;
+
+  // ── meaning, on long press ────────────────────────────────────────────────
+
+  type Sense = { pos: string; defs: string[] };
+  type Meaning = { senses: Sense[]; url: string };
+  let defining = $state<{ c: Candidate; paint: Paint | null } | null>(null);
+  let meaning = $state<Meaning | "loading" | "error">("loading");
+  const meanings = new Map<string, Meaning>();
+  let suppress = false;                    // the press that opened the sheet must not also pick
+  let asked = 0;                           // which lookup is the latest, so a slow old one can't overwrite it
+  let openedAt = 0;                      // a phone's own long-press "contextmenu" follows ours: ignore it
+
+  async function define(c: Candidate) {
+    suppress = true;
+    openedAt = Date.now();
+    navigator.vibrate?.(10);
+    const mine = ++asked;                  // a counter, not the object: $state hands back a proxy of it
+    defining = { c, paint: paint(c) };
+    const key = c.lang + ":" + c.word;
+    const hit = meanings.get(key);
+    if (hit) { meaning = hit; return; }
+    meaning = "loading";
+    try {
+      const m = await get<Meaning>(`/api/define?word=${encodeURIComponent(c.word)}&lang=${c.lang}`);
+      meanings.set(key, m);
+      if (mine === asked && defining) meaning = m;
+    } catch {
+      if (mine === asked && defining) meaning = "error";
+    }
+  }
+
+  const HOLD = 450, SLOP = 8;
+  let hold: { id: ReturnType<typeof setTimeout>; x: number; y: number } | null = null;
+  function down(e: PointerEvent, c: Candidate) {
+    if (e.button > 0) return;
+    cancel();
+    suppress = false;
+    hold = { x: e.clientX, y: e.clientY, id: setTimeout(() => { hold = null; define(c); }, HOLD) };
+  }
+  function move(e: PointerEvent) {
+    if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > SLOP) cancel();
+  }
+  function cancel() { if (hold) { clearTimeout(hold.id); hold = null; } }
+  /* The chip's press handling, as native listeners: this popup sits inside the sheet card, which
+     has its own long-press and right-click menu (lib/menu), and that one hears a press as it
+     bubbles up. Svelte's delegated handlers run after it, too late, so a press on a chip is
+     claimed here, at the chip, first. */
+  function holdable(node: HTMLElement, c: Candidate) {
+    let cand = c;
+    const onDown = (e: PointerEvent) => { e.stopPropagation(); down(e, cand); };
+    const onContext = (e: MouseEvent) => {
+      e.preventDefault(); e.stopPropagation();
+      if (Date.now() - openedAt > 1000) define(cand);
+    };
+    node.addEventListener("pointerdown", onDown);
+    node.addEventListener("contextmenu", onContext);
+    node.addEventListener("pointermove", move);
+    for (const t of ["pointerup", "pointercancel", "pointerleave"]) node.addEventListener(t, cancel);
+    return {
+      update(next: Candidate) { cand = next; },
+      destroy() {
+        node.removeEventListener("pointerdown", onDown);
+        node.removeEventListener("contextmenu", onContext);
+        node.removeEventListener("pointermove", move);
+        for (const t of ["pointerup", "pointercancel", "pointerleave"]) node.removeEventListener(t, cancel);
+      },
+    };
+  }
+  function chipKey(e: KeyboardEvent, c: Candidate) {
+    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); define(c); }
+  }
+  function chipClick(c: Candidate) {
+    if (suppress) { suppress = false; return; }
+    if (defining) { defining = null; return; }        // a tap on the list puts the sheet away
+    onpick(c.word);
+  }
+</script>
+
+<svelte:window onkeydown={(e) => {
+  if (e.key !== "Escape") return;
+  e.preventDefault();
+  if (defining) defining = null; else onclose();
+}} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="scrim" onclick={(e) => { if (!onoutside?.(e)) onclose(); }}></div>
@@ -108,6 +226,40 @@
       {#each split.rest as g (g.k)}{@render block(g, false)}{/each}
     {/if}
   </div>
+
+  {#if defining}
+    {@const d = defining}
+    <div class="define" role="region" aria-label="Meaning of {d.c.word}" transition:fly={{ y: 16, duration: 180 }}
+         style:--gl={d.paint?.line}>
+      <div class="dhead">
+        <div class="dword">
+          <b>{d.c.word}</b>
+          {#if d.paint}<span class="bar"></span>{/if}
+        </div>
+        <button type="button" class="icon-btn sm" title="Put it in" aria-label="Use {d.c.word}" onclick={() => onpick(d.c.word)}><Icon name="check" size={16} /></button>
+        <button type="button" class="icon-btn sm" aria-label="Close the meaning" onclick={() => (defining = null)}><Icon name="close" size={14} /></button>
+      </div>
+      <div class="dbody">
+        {#if meaning === "loading"}
+          <span class="sk"></span><span class="sk"></span><span class="sk short"></span>
+        {:else if meaning === "error"}
+          <p class="faint">Couldn't reach the dictionary.</p>
+        {:else if !meaning.senses.length}
+          <p class="faint">Wiktionary has nothing for this word.</p>
+        {:else}
+          {#each meaning.senses as s, k (k)}
+            <div class="sense">
+              <span class="pos">{s.pos}</span>
+              <ol>{#each s.defs as def, j (j)}<li>{def}</li>{/each}</ol>
+            </div>
+          {/each}
+        {/if}
+      </div>
+      {#if meaning !== "loading" && meaning !== "error"}
+        <a class="src faint" href={meaning.url} target="_blank" rel="noopener">Wiktionary <Icon name="external" size={11} /></a>
+      {/if}
+    </div>
+  {/if}
 </div>
 
 {#snippet block(g: Group, echo: boolean)}
@@ -119,15 +271,22 @@
     </div>
     <div class="chips">
       {#each g.items as c (c.lang + c.word)}
-        <button type="button" class="pick" class:same={c.syllables === word.syls.length} class:echo={!!c.echo} onclick={() => onpick(c.word)}
+        {@const p = paint(c)}
+        <button type="button" class="pick" class:same={c.syllables === word.syls.length} class:echo={!!c.echo}
+                class:painted={!!p} class:strong={!!p && p.t >= 0.6}
+                style:--gf={p?.fill} style:--gb={p?.rim}
+                onclick={() => chipClick(c)}
+                use:holdable={c}
+                onkeydown={(e) => chipKey(e, c)}
                 aria-label={c.echo ? `${c.word}, matches the last ${c.depth} syllables` : undefined}
-                title="{c.echo ? `Matches the last ${c.depth} syllables. ` : ''}{c.syllables} syllable{c.syllables === 1 ? '' : 's'}{langs === 'both' ? ', ' + (c.lang === 'hu' ? 'Hungarian' : 'English') : ''}">
-          {#if c.echo && c.from != null}<span class="miss">{c.word.slice(0, c.from)}</span><span class="hit">{c.word.slice(c.from)}</span>{:else}{c.word}{/if}{#if langs === "both"}<i>{c.lang}</i>{/if}{#if c.echo}<span class="pips" aria-hidden="true">{#each Array(Math.min(c.depth ?? 0, 6)) as _, k (k)}<b></b>{/each}</span>{/if}
+                title={tip(c)}>
+          {#if c.echo && c.from != null}<span class="miss">{c.word.slice(0, c.from)}</span><span class="hit">{c.word.slice(c.from)}</span>{:else}{c.word}{/if}{#if langs === "both"}<i>{c.lang}</i>{/if}{#if c.echo && p}<span class="pips" aria-hidden="true">{#each Array(Math.min(c.depth ?? 0, 6)) as _, k (k)}<b style:background={p.cols[Math.min(k, p.cols.length - 1)]}></b>{/each}</span>{/if}
         </button>
       {/each}
     </div>
   </div>
 {/snippet}
+
 <style>
   .scrim { position: fixed; inset: 0; z-index: 640; }
   .picker {
@@ -148,13 +307,23 @@
   .wait { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) 0; font-size: var(--t-sm); }
   .gname { font: 600 var(--t-xs)/1 var(--font); color: var(--text-3); margin-bottom: var(--s2); }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+  /* A chip: the vowel colours of its rhyme as a gradient fill and rim (--gf, --gb: set per chip). */
   .pick {
-    padding: 4px 10px; border-radius: 999px; font-size: var(--t-sm); font-weight: 600; color: var(--text-2);
-    background: var(--hover); border: 1px solid transparent;
-    transition: background var(--fast), color var(--fast), transform var(--fast);
+    padding: 3px 9px; border-radius: 999px; font-size: var(--t-sm); font-weight: 600; color: var(--text-2);
+    background: var(--hover); border: 1.5px solid transparent;
+    transition: background var(--fast), color var(--fast), transform var(--fast), filter var(--fast);
+    /* A long press is how the meaning is asked for: no text selection or phone menu in the way. */
+    -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation;
   }
-  .pick.same { color: var(--text); }
-  .pick:hover { background: var(--accent-soft); color: var(--text); }
+  @supports (background: linear-gradient(in oklab 90deg, red, blue)) {
+    .pick.painted {
+      background: linear-gradient(in oklab 90deg, var(--gf)) padding-box, linear-gradient(in oklab 90deg, var(--gb)) border-box;
+    }
+  }
+  .pick.same, .pick.strong { color: var(--text); }
+  .pick:not(.painted):hover { background: var(--accent-soft); }
+  .pick:hover { color: var(--text); filter: brightness(1.15); }
   .pick:active { transform: scale(0.96); }
   .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .pick i { font-style: normal; font-size: var(--t-xs); color: var(--text-3); margin-left: var(--s1); text-transform: uppercase; }
@@ -169,11 +338,32 @@
   .quote { font-weight: 500; font-size: var(--t-xs); margin-left: var(--s1); }
   .quote .dim { color: var(--text-3); }
   .quote b { color: var(--accent-text); font-weight: 600; }
-  .pick.echo { border-color: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text-3); }
-  .pick.echo:hover { border-color: var(--accent); }
-  .hit { color: var(--accent-text); font-weight: 700; }
+  .miss { color: var(--text-3); }
+  .hit { color: var(--text); font-weight: 700; }
   .pips { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; vertical-align: middle; }
-  .pips b { width: 3px; height: 3px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 70%, transparent); }
+  .pips b { width: 4px; height: 4px; border-radius: 50%; }
+
+  /* The meaning: a sheet from the bottom of the popup. */
+  .define {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 62%; z-index: 2;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: rgb(20 21 25); border-top: 1px solid var(--line);
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+  }
+  .dhead { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s3) var(--s2) var(--s4); }
+  .dword { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .dword b { font-size: var(--t-md); overflow-wrap: anywhere; }
+  .bar { height: 2px; width: 56px; border-radius: 2px; background: linear-gradient(in oklab 90deg, var(--gl)); }
+  .dbody { overflow-y: auto; padding: 0 var(--s4) var(--s2); display: flex; flex-direction: column; gap: var(--s3); font-size: var(--t-sm); line-height: 1.45; }
+  .dbody p { margin: 0; }
+  .pos { font: 600 var(--t-xs)/1 var(--font); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
+  .sense ol { margin: var(--s1) 0 0; padding-left: 1.3em; color: var(--text-2); }
+  .sense li + li { margin-top: 2px; }
+  .sk { display: block; height: 10px; border-radius: 5px; background: var(--hover); }
+  .sk.short { width: 55%; }
+  .src { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: var(--s1) var(--s4) var(--s3); font-size: var(--t-xs); text-decoration: none; }
+  .src:hover { color: var(--text-2); }
+
   @media (prefers-reduced-motion: reduce) { .pick { transition: none; } .pick:active { transform: none; } }
   /* The back button: phones only, where a pop-out covers the page. */
   .backbtn { display: none; }

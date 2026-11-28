@@ -21,6 +21,12 @@
 
   /* Motion. --spring is the curve a sheet arrives on: fast out, long soft landing, no
      overshoot. --pop is for small things that appear in place: quick and settled, no bounce. */
+  /* The vowel families, one colour each, the same everywhere they are drawn (the marks under
+     the lyrics, the rhyme popup's chips). */
+  --fam-a: hsl(14 90% 64%); --fam-e: hsl(44 92% 60%); --fam-i: hsl(96 62% 56%);
+  --fam-o: hsl(198 85% 62%); --fam-oe: hsl(262 80% 72%); --fam-u: hsl(166 70% 52%);
+  --fam-ue: hsl(318 80% 70%);
+
   --spring: cubic-bezier(0.32, 0.72, 0, 1);
   --pop: cubic-bezier(0.2, 0.8, 0.2, 1);
   --sheet: 460ms var(--spring);
