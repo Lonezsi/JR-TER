@@ -1,4 +1,6 @@
 <!-- Words that rhyme with the one that was clicked, from both word lists, best first:
+     echoes (3+ syllables agree from the end: the whole word, or the word and the ones
+     before it on its line; the matched part is underlined, a dot per syllable), then
      perfect rhymes, near ones (the same vowel family, a similar ending), and ones whose
      vowels agree (asszonánc). The language filter starts at the clicked word's own; the
      same number of syllables comes first within each kind. Picking one puts it in the
@@ -10,8 +12,10 @@
   import { findRhymes, tailText, type Candidate, type Word } from "$lib/lyrics/rhyme";
   import { tailOf, type Lang } from "$lib/lyrics/phon";
 
-  let { word, top, left, onpick, onclose, onoutside, into = "" }: {
+  let { word, before = [], top, left, onpick, onclose, onoutside, into = "" }: {
     word: Word; top: number; left: number;
+    /** The words before it on its line: a rhyme can echo them too. */
+    before?: Word[];
     onpick: (to: string) => void; onclose: () => void;
     /** A click outside: return true to keep the picker open (it took the click). */
     onoutside?: (e: MouseEvent) => boolean;
@@ -32,7 +36,8 @@
     // The first search in a language builds its index (a second or so for Hungarian), so
     // it waits a frame to let the panel show it is looking.
     const id = setTimeout(() => {
-      list = findRhymes(t, { langs: which, exclude: word.text, syllables: word.syls.length, limit: 200, word: word.text });
+      list = findRhymes(t, { langs: which, exclude: word.text, syllables: word.syls.length, limit: 200, word: word.text,
+        syls: word.syls, before: before.flatMap((w) => w.syls) });
     }, 16);
     return () => clearTimeout(id);
   });
@@ -41,14 +46,29 @@
      ending (házban: fában, ágban), which Hungarian always has plenty of, so they go last. */
   const groups = $derived.by(() => {
     if (!list) return [];
-    const own = list.filter((c) => !c.suffix);
+    const echoes = list.filter((c) => c.echo && !c.suffix);
+    const own = list.filter((c) => !c.suffix && !c.echo);
     const made = list.filter((c) => c.suffix).slice(0, 60);
-    const out: { k: string; name: string; items: Candidate[] }[] = (["perfect", "near", "vowels"] as const)
-      .map((k) => ({ k: k as string, name: NAMES[k], items: own.filter((c) => c.kind === k) }));
+    const byDepth = (a: Candidate, b: Candidate) => (b.depth ?? 0) - (a.depth ?? 0);
+    const line = echoes.filter((c) => c.echo === "line").sort(byDepth);
+    const out: { k: string; name: string; note?: string; items: Candidate[] }[] = [
+      { k: "line", name: "Echoes the line", note: echoed(line), items: line },
+      { k: "word", name: "Echoes the whole word", items: echoes.filter((c) => c.echo === "word").sort(byDepth) },
+      ...(["perfect", "near", "vowels"] as const).map((k) => ({ k: k as string, name: NAMES[k], items: own.filter((c) => c.kind === k) })),
+    ];
     if (made.length) out.push({ k: "suffix", name: `Same ending (-${made[0].suffix})`, items: made });
     return out.filter((g) => g.items.length);
   });
   const NAMES = { perfect: "Rhymes", near: "Close enough", vowels: "Same vowels (asszonánc)" };
+  /* What the deepest line echo reaches back to: "…forget her". */
+  function echoed(items: Candidate[]): string {
+    const d = items[0]?.depth ?? 0;
+    if (!d) return "";
+    let n = d - word.syls.length;
+    const words: string[] = [];
+    for (let k = before.length - 1; k >= 0 && n > 0; k--) { words.unshift(before[k].text); n -= before[k].syls.length; }
+    return words.length ? `…${words.join(" ")} ${word.text}` : "";
+  }
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); onclose(); } }} />
@@ -78,12 +98,13 @@
     {:else}
       {#each groups as g (g.k)}
         <div class="group">
-          <div class="gname">{g.name} <span class="faint num">{g.items.length}</span></div>
+          <div class="gname">{g.name} <span class="faint num">{g.items.length}</span>{#if g.note}<span class="faint note">{g.note}</span>{/if}</div>
           <div class="chips">
             {#each g.items as c (c.lang + c.word)}
-              <button type="button" class="pick" class:same={c.syllables === word.syls.length} onclick={() => onpick(c.word)}
-                      title="{c.syllables} syllable{c.syllables === 1 ? '' : 's'}{langs === 'both' ? ', ' + (c.lang === 'hu' ? 'Hungarian' : 'English') : ''}">
-                {c.word}{#if langs === "both"}<i>{c.lang}</i>{/if}
+              <button type="button" class="pick" class:same={c.syllables === word.syls.length} class:echo={!!c.echo} onclick={() => onpick(c.word)}
+                      aria-label={c.echo ? `${c.word}, matches the last ${c.depth} syllables` : undefined}
+                      title="{c.echo ? `Matches the last ${c.depth} syllables. ` : ''}{c.syllables} syllable{c.syllables === 1 ? '' : 's'}{langs === 'both' ? ', ' + (c.lang === 'hu' ? 'Hungarian' : 'English') : ''}">
+                {#if c.echo && c.from}<span class="miss">{c.word.slice(0, c.from)}</span><span class="hit">{c.word.slice(c.from)}</span>{:else}{c.word}{/if}{#if langs === "both"}<i>{c.lang}</i>{/if}{#if c.echo}<span class="pips" aria-hidden="true">{#each Array(c.depth) as _, k (k)}<b></b>{/each}</span>{/if}
               </button>
             {/each}
           </div>
@@ -119,6 +140,12 @@
   }
   .pick.same { color: var(--text); }
   .pick:hover { background: var(--accent-soft); color: var(--text); }
+  .gname .note { margin-left: var(--s2); font-weight: 500; }
+  .pick.echo { background: var(--accent-soft); color: var(--text-3); }
+  .pick.echo:hover { background: var(--hover); }
+  .hit { color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .pips { display: inline-flex; gap: 2px; margin-left: var(--s2); vertical-align: middle; }
+  .pips b { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
   .pick i { font-style: normal; font-size: var(--t-xs); color: var(--text-3); margin-left: var(--s1); text-transform: uppercase; }
 
   /* The back button: phones only, where a pop-out covers the page. */

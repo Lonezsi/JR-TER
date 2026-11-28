@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.35.0",
+  "date": "2026-11-28",
+  "name": "JR!TER",
+  "title": "Rhymes that reach further come first",
+  "notes": [
+   "In the rhyme popup, words that match three or more syllables from the end now lead the list, deepest first.",
+   "\"Echoes the whole word\" matches every syllable of the word you clicked. \"Echoes the line\" also matches the words before it.",
+   "The matching part of each echo is underlined, with one dot per matching syllable."
+  ]
+ },
+ {
   "version": "4.34.20",
   "date": "2026-11-28",
   "name": "JR!TER",

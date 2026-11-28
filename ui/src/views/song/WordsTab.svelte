@@ -464,7 +464,7 @@
     <article class="card sheet" class:reading={!!viewing} use:contextMenu={() => menuFor(sheet!)} bind:this={wrap}>
       {#if picking}
         {@const w = picking.line.words[picking.word]}
-        <RhymePicker word={w} top={picking.top} left={picking.left} onoutside={retarget}
+        <RhymePicker word={w} before={picking.line.words.slice(0, picking.word)} top={picking.top} left={picking.left} onoutside={retarget}
                      into={picking.into ? (picking.into.text ? `replaces “${picking.into.text}”` : "goes in at the cursor") : ""}
                      onpick={(to) => (picking!.into ? putInto(picking!.into, to) : replaceWord(picking!.line.index, w.at, w.text, to))}
                      onclose={() => (picking = null)} />

@@ -8,7 +8,8 @@
  *   score(a, b)                 how well two tails rhyme: 0 (not) .. 10 (identical)
  *   kindOf(score)               "perfect" | "near" | "vowels" | null
  *   analyse(text, opts)         -> Analysis  (lines, words, stanzas, schemes, findings)
- *   findRhymes(tail, opts)      -> Candidate[]
+ *   depth(target, cand)         how many syllables from the end agree
+ *   findRhymes(tail, opts)      -> Candidate[]  (opts.syls + opts.before: mark and lead with echoes)
  *   tailText(tail)              a readable spelling of a tail, for labels
  *   warm(lang)                  build a language's search index ahead of time
  */
@@ -343,8 +344,26 @@ function fitMisses(scheme: string, tpl: string): number[] {
 
 // ── finding rhymes ──────────────────────────────────────────────────────────
 
+/** How many syllables, counted from the end, agree: the last must really rhyme, each
+ *  earlier one needs the same vowel family. Stops at the first that doesn't. */
+export function depth(target: Syl[], cand: Syl[]): number {
+  const n = Math.min(target.length, cand.length);
+  let d = 0;
+  for (let k = 1; k <= n; k++) {
+    const a = canonical(target[target.length - k]), b = canonical(cand[cand.length - k]);
+    if (k === 1 ? !vowelScore(a.v, b.v, 4) || codaScore(a.coda, b.coda) < 2 : !vowelScore(a.v, b.v, 2)) break;
+    d = k;
+  }
+  return d;
+}
+/** From this many agreeing syllables, a match counts as an echo. */
+export const DEEP = 3;
+
 export interface Candidate {
   word: string; lang: Lang; score: number; kind: Kind; syllables: number;
+  /** Syllables that agree from the end, what they reach ("word": the whole clicked word,
+   *  "line": into the words before it), and where in the spelling the matched part starts. */
+  depth?: number; echo?: "word" | "line"; from?: number;
   /** Made from a stem plus the same ending as the word asked about (-ban, -ság…): a
    *  Hungarian rhyme on the suffix, listed apart from rhymes on the word itself. */
   suffix?: string;
@@ -433,9 +452,22 @@ function indexOf(lang: Lang) {
 /** Build a language's index ahead of the first search, when the page is idle. */
 export function warm(lang: Lang) { if (lexicon) indexOf(lang); }
 
-export function findRhymes(tail: Syl[], opts: { langs: Lang[]; exclude?: string; syllables?: number; limit?: number; word?: string }): Candidate[] {
+export function findRhymes(tail: Syl[], opts: { langs: Lang[]; exclude?: string; syllables?: number; limit?: number; word?: string; syls?: Syl[]; before?: Syl[] }): Candidate[] {
   const last = tail[tail.length - 1];
   if (!last || !lexicon) return [];
+  /* Echoes: how far back a candidate keeps agreeing, over the clicked word and the words
+   * before it on its line. Needs the clicked word's syllables. */
+  const echoed = <T extends Candidate>(c: T, lang: Lang): T => {
+    if (!opts.syls) return c;
+    const cs = sounds(c.word, lang);
+    const d = depth([...(opts.before ?? []), ...opts.syls], cs);
+    c.depth = d;
+    if (d >= DEEP && d >= opts.syls.length && d > tail.length) {
+      c.echo = d > opts.syls.length ? "line" : "word";
+      c.from = cs[cs.length - d].at[0];
+    }
+    return c;
+  };
   const family = VOWELS[last.v]?.family ?? last.v;
   const out: Candidate[] = [];
   const skip = (opts.exclude || "").toLowerCase();
@@ -445,7 +477,7 @@ export function findRhymes(tail: Syl[], opts: { langs: Lang[]; exclude?: string;
       const s = score(tail, c.tail);
       const kind = kindOf(s);
       if (!kind) continue;
-      out.push({ word: c.word, lang, score: s, kind, syllables: c.n });
+      out.push(echoed({ word: c.word, lang, score: s, kind, syllables: c.n }, lang));
     }
   }
   // A Hungarian word with an ending rhymes with every stem that takes the same ending.
@@ -459,18 +491,19 @@ export function findRhymes(tail: Syl[], opts: { langs: Lang[]; exclude?: string;
       const s = score(tail, c.tail);
       const kind = kindOf(s);
       if (kind !== "perfect" && kind !== "near") continue;
-      made.push({ word: c.word, lang: "hu", score: s, kind, syllables: c.n, suffix: ending.end });
+      made.push(echoed({ word: c.word, lang: "hu", score: s, kind, syllables: c.n, suffix: ending.end }, "hu"));
     }
     // Best match first, then the shortest: short stems are the common words.
-    made.sort((a, b) => b.score - a.score || a.word.length - b.word.length);
+    made.sort((a, b) => echoDepth(b) - echoDepth(a) || b.score - a.score || a.word.length - b.word.length);
     const own = sortCandidates(out, opts.syllables ?? 0).slice(0, opts.limit ?? 120);
     return [...own, ...made.slice(0, 80)];
   }
   return sortCandidates(out, opts.syllables ?? 0).slice(0, opts.limit ?? 120);
 }
 
+const echoDepth = (c: Candidate) => (c.echo ? c.depth ?? 0 : 0);
 function sortCandidates(list: Candidate[], want: number): Candidate[] {
-  return list.sort((a, b) => b.score - a.score
+  return list.sort((a, b) => echoDepth(b) - echoDepth(a) || b.score - a.score
     || (want ? Math.abs(a.syllables - want) - Math.abs(b.syllables - want) : 0)
     || a.word.length - b.word.length);
 }
