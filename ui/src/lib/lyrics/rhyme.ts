@@ -27,7 +27,7 @@ export function loadLexicon(): Promise<Lexicon> {
     const read = async (name: string) => {
       const r = await fetch(`/lexicon/${name}.txt`);
       if (!r.ok) throw new Error(`The ${name.startsWith("hu") ? "Hungarian" : "English"} word list didn't load.`);
-      return (await r.text()).split("\n").filter(Boolean);
+      return (await r.text()).split(/\r?\n/).filter(Boolean);
     };
     const [hu, en, huNouns] = await Promise.all([read("hu"), read("en"), read("hu-nouns").catch(() => [] as string[])]);
     lexicon = { hu: new Set(hu), en: new Set(en), words: { hu, en }, huNouns };
@@ -351,7 +351,10 @@ export function depth(target: Syl[], cand: Syl[]): number {
   let d = 0;
   for (let k = 1; k <= n; k++) {
     const a = canonical(target[target.length - k]), b = canonical(cand[cand.length - k]);
-    if (k === 1 ? !vowelScore(a.v, b.v, 4) || codaScore(a.coda, b.coda) < 2 : !vowelScore(a.v, b.v, 2)) break;
+    // An earlier syllable has to sound alike too: the same vowel length and family, and a
+    // consonant before it of the same kind (r and l do, r and sz don't).
+    if (k === 1 ? !vowelScore(a.v, b.v, 4) || codaScore(a.coda, b.coda) < 2
+      : vowelScore(a.v, b.v, 2) < 1.5 || a.onset.map(cls).join() !== b.onset.map(cls).join()) break;
     d = k;
   }
   return d;
@@ -495,17 +498,21 @@ export function findRhymes(tail: Syl[], opts: { langs: Lang[]; exclude?: string;
     }
     // Best match first, then the shortest: short stems are the common words.
     made.sort((a, b) => echoDepth(b) - echoDepth(a) || b.score - a.score || a.word.length - b.word.length);
-    const own = sortCandidates(out, opts.syllables ?? 0).slice(0, opts.limit ?? 120);
+    const own = sortCandidates(out, opts.syllables ?? 0, opts.limit ?? 120);
     return [...own, ...made.slice(0, 80)];
   }
-  return sortCandidates(out, opts.syllables ?? 0).slice(0, opts.limit ?? 120);
+  return sortCandidates(out, opts.syllables ?? 0, opts.limit ?? 120);
 }
 
 const echoDepth = (c: Candidate) => (c.echo ? c.depth ?? 0 : 0);
-function sortCandidates(list: Candidate[], want: number): Candidate[] {
-  return list.sort((a, b) => echoDepth(b) - echoDepth(a) || b.score - a.score
+/** Echoes first, deepest first; at most 40 of them, so they never crowd the ordinary
+ *  rhymes out of the list's limit. */
+function sortCandidates(list: Candidate[], want: number, limit: number): Candidate[] {
+  list.sort((a, b) => echoDepth(b) - echoDepth(a) || b.score - a.score
     || (want ? Math.abs(a.syllables - want) - Math.abs(b.syllables - want) : 0)
     || a.word.length - b.word.length);
+  const echoes = list.filter((c) => c.echo).slice(0, 40);
+  return [...echoes, ...list.filter((c) => !c.echo)].slice(0, limit);
 }
 
 export { FAMILIES };

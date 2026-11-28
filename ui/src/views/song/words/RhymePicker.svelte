@@ -1,6 +1,7 @@
 <!-- Words that rhyme with the one that was clicked, from both word lists, best first:
-     echoes (3+ syllables agree from the end: the whole word, or the word and the ones
-     before it on its line; the matched part is underlined, a dot per syllable), then
+     echoes on their own shelf (3+ syllables agree from the end: the whole word first, then the
+     ones that reach into the words before it on its line; the matched part is in colour, a dot
+     per syllable), then
      perfect rhymes, near ones (the same vowel family, a similar ending), and ones whose
      vowels agree (asszonánc). The language filter starts at the clicked word's own; the
      same number of syllables comes first within each kind. Picking one puts it in the
@@ -42,34 +43,37 @@
     return () => clearTimeout(id);
   });
 
-  /* Rhymes on the word itself first, by how close they are; then the ones made on its
-     ending (házban: fában, ágban), which Hungarian always has plenty of, so they go last. */
-  const groups = $derived.by(() => {
-    if (!list) return [];
+  /* Echoes first, on their own shelf: the whole word, then the ones that reach into the words
+     before it. Then rhymes on the word itself by how close they are, and last the ones made on
+     its ending (házban: fában, ágban), which Hungarian always has plenty of. */
+  type Group = { k: string; name: string; icon?: string; quote?: { before: string; word: string } | null; items: Candidate[] };
+  const NAMES = { perfect: "Rhymes", near: "Close enough", vowels: "Same vowels (asszonánc)" };
+  const split = $derived.by(() => {
+    if (!list) return { echo: [] as Group[], rest: [] as Group[] };
     const echoes = list.filter((c) => c.echo && !c.suffix);
     const own = list.filter((c) => !c.suffix && !c.echo);
     const made = list.filter((c) => c.suffix).slice(0, 60);
     const byDepth = (a: Candidate, b: Candidate) => (b.depth ?? 0) - (a.depth ?? 0);
     const line = echoes.filter((c) => c.echo === "line").sort(byDepth);
-    const out: { k: string; name: string; note?: string; items: Candidate[] }[] = [
-      { k: "line", name: "Echoes the line", note: echoed(line), items: line },
-      { k: "word", name: "Echoes the whole word", items: echoes.filter((c) => c.echo === "word").sort(byDepth) },
-      ...(["perfect", "near", "vowels"] as const).map((k) => ({ k: k as string, name: NAMES[k], items: own.filter((c) => c.kind === k) })),
+    const echo: Group[] = [
+      { k: "word", name: "Whole word", icon: "rhyme", items: echoes.filter((c) => c.echo === "word").sort(byDepth) },
+      { k: "line", name: "Reaches into the line", icon: "link", quote: quoteOf(line), items: line },
     ];
-    if (made.length) out.push({ k: "suffix", name: `Same ending (-${made[0].suffix})`, items: made });
-    return out.filter((g) => g.items.length);
+    const rest: Group[] = (["perfect", "near", "vowels"] as const)
+      .map((k) => ({ k: k as string, name: NAMES[k], items: own.filter((c) => c.kind === k) }));
+    if (made.length) rest.push({ k: "suffix", name: `Same ending (-${made[0].suffix})`, items: made });
+    return { echo: echo.filter((g) => g.items.length), rest: rest.filter((g) => g.items.length) };
   });
-  const NAMES = { perfect: "Rhymes", near: "Close enough", vowels: "Same vowels (asszonánc)" };
+  const empty = $derived(!split.echo.length && !split.rest.length);
   /* What the deepest line echo reaches back to: "…forget her". */
-  function echoed(items: Candidate[]): string {
+  function quoteOf(items: Candidate[]): { before: string; word: string } | null {
     const d = items[0]?.depth ?? 0;
-    if (!d) return "";
+    if (!d) return null;
     let n = d - word.syls.length;
     const words: string[] = [];
     for (let k = before.length - 1; k >= 0 && n > 0; k--) { words.unshift(before[k].text); n -= before[k].syls.length; }
-    return words.length ? `…${words.join(" ")} ${word.text}` : "";
-  }
-</script>
+    return words.length ? { before: words.join(" "), word: word.text } : null;
+  }</script>
 
 <svelte:window onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); onclose(); } }} />
 
@@ -93,27 +97,37 @@
   <div class="body">
     {#if !list}
       <p class="faint wait"><span class="spinner"></span> Finding rhymes…</p>
-    {:else if !groups.length}
+    {:else if empty}
       <p class="faint wait">Nothing in the list rhymes with this. Try the other language, or both.</p>
     {:else}
-      {#each groups as g (g.k)}
-        <div class="group">
-          <div class="gname">{g.name} <span class="faint num">{g.items.length}</span>{#if g.note}<span class="faint note">{g.note}</span>{/if}</div>
-          <div class="chips">
-            {#each g.items as c (c.lang + c.word)}
-              <button type="button" class="pick" class:same={c.syllables === word.syls.length} class:echo={!!c.echo} onclick={() => onpick(c.word)}
-                      aria-label={c.echo ? `${c.word}, matches the last ${c.depth} syllables` : undefined}
-                      title="{c.echo ? `Matches the last ${c.depth} syllables. ` : ''}{c.syllables} syllable{c.syllables === 1 ? '' : 's'}{langs === 'both' ? ', ' + (c.lang === 'hu' ? 'Hungarian' : 'English') : ''}">
-                {#if c.echo && c.from}<span class="miss">{c.word.slice(0, c.from)}</span><span class="hit">{c.word.slice(c.from)}</span>{:else}{c.word}{/if}{#if langs === "both"}<i>{c.lang}</i>{/if}{#if c.echo}<span class="pips" aria-hidden="true">{#each Array(c.depth) as _, k (k)}<b></b>{/each}</span>{/if}
-              </button>
-            {/each}
-          </div>
-        </div>
-      {/each}
+      {#if split.echo.length}
+        <section class="echoes" aria-label="Echoes">
+          {#each split.echo as g (g.k)}{@render block(g, true)}{/each}
+        </section>
+      {/if}
+      {#each split.rest as g (g.k)}{@render block(g, false)}{/each}
     {/if}
   </div>
 </div>
 
+{#snippet block(g: Group, echo: boolean)}
+  <div class="group">
+    <div class="gname" class:egname={echo}>
+      {#if g.icon}<Icon name={g.icon} size={12} />{/if}
+      {g.name} <span class="faint num">{g.items.length}</span>
+      {#if g.quote}<span class="quote">…<span class="dim">{g.quote.before}</span> <b>{g.quote.word}</b></span>{/if}
+    </div>
+    <div class="chips">
+      {#each g.items as c (c.lang + c.word)}
+        <button type="button" class="pick" class:same={c.syllables === word.syls.length} class:echo={!!c.echo} onclick={() => onpick(c.word)}
+                aria-label={c.echo ? `${c.word}, matches the last ${c.depth} syllables` : undefined}
+                title="{c.echo ? `Matches the last ${c.depth} syllables. ` : ''}{c.syllables} syllable{c.syllables === 1 ? '' : 's'}{langs === 'both' ? ', ' + (c.lang === 'hu' ? 'Hungarian' : 'English') : ''}">
+          {#if c.echo && c.from != null}<span class="miss">{c.word.slice(0, c.from)}</span><span class="hit">{c.word.slice(c.from)}</span>{:else}{c.word}{/if}{#if langs === "both"}<i>{c.lang}</i>{/if}{#if c.echo}<span class="pips" aria-hidden="true">{#each Array(Math.min(c.depth ?? 0, 6)) as _, k (k)}<b></b>{/each}</span>{/if}
+        </button>
+      {/each}
+    </div>
+  </div>
+{/snippet}
 <style>
   .scrim { position: fixed; inset: 0; z-index: 640; }
   .picker {
@@ -135,19 +149,32 @@
   .gname { font: 600 var(--t-xs)/1 var(--font); color: var(--text-3); margin-bottom: var(--s2); }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .pick {
-    padding: 5px 10px; border-radius: 999px; font-size: var(--t-sm); font-weight: 600; color: var(--text-2);
-    background: var(--hover); transition: background var(--fast), color var(--fast);
+    padding: 4px 10px; border-radius: 999px; font-size: var(--t-sm); font-weight: 600; color: var(--text-2);
+    background: var(--hover); border: 1px solid transparent;
+    transition: background var(--fast), color var(--fast), transform var(--fast);
   }
   .pick.same { color: var(--text); }
   .pick:hover { background: var(--accent-soft); color: var(--text); }
-  .gname .note { margin-left: var(--s2); font-weight: 500; }
-  .pick.echo { background: var(--accent-soft); color: var(--text-3); }
-  .pick.echo:hover { background: var(--hover); }
-  .hit { color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
-  .pips { display: inline-flex; gap: 2px; margin-left: var(--s2); vertical-align: middle; }
-  .pips b { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+  .pick:active { transform: scale(0.96); }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .pick i { font-style: normal; font-size: var(--t-xs); color: var(--text-3); margin-left: var(--s1); text-transform: uppercase; }
 
+  /* Echoes: their own tinted shelf above the ordinary rhymes. */
+  .echoes {
+    display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border-radius: 10px;
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  .gname.egname { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1); color: var(--text-2); }
+  .quote { font-weight: 500; font-size: var(--t-xs); margin-left: var(--s1); }
+  .quote .dim { color: var(--text-3); }
+  .quote b { color: var(--accent-text); font-weight: 600; }
+  .pick.echo { border-color: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text-3); }
+  .pick.echo:hover { border-color: var(--accent); }
+  .hit { color: var(--accent-text); font-weight: 700; }
+  .pips { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; vertical-align: middle; }
+  .pips b { width: 3px; height: 3px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 70%, transparent); }
+  @media (prefers-reduced-motion: reduce) { .pick { transition: none; } .pick:active { transform: none; } }
   /* The back button: phones only, where a pop-out covers the page. */
   .backbtn { display: none; }
   :global(html[data-narrow]) .backbtn { display: inline-grid; }
