@@ -1,5 +1,17 @@
 [
  {
+  "version": "4.35.1",
+  "date": "2026-11-28",
+  "name": "JR!TER",
+  "title": "Echoes on their own shelf",
+  "notes": [
+   "In the rhyme popup, matches on the whole word you clicked now come first, and the ones that also reach into the words before it come under them.",
+   "Both sit on their own tinted shelf, with the matching part of each word in colour and a dot per matching syllable.",
+   "Echoes have to sound alike all the way back now, and there are at most 40, so the ordinary rhymes still show under them.",
+   "Fixed the clicked word showing up in its own rhyme list."
+  ]
+ },
+ {
   "version": "4.35.0",
   "date": "2026-11-28",
   "name": "JR!TER",
