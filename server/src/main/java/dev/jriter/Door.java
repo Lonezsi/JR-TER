@@ -30,6 +30,9 @@ public class Door extends OncePerRequestFilter {
     static final Set<String> OPEN_API = Set.of("/api/auth/state", "/api/auth/login", "/api/auth/setup",
             "/api/health", "/api/auth/signup", "/api/appearance/font");
     static final String[] OPEN_API_UNDER = {"/api/shares/invitation/"};
+    /** The app itself, open to GET so a share link or guest mode can load it signed out. Same as SHELL in jriter/http.py. */
+    static final Set<String> SHELL = Set.of("/", "/index.html", "/sw.js");
+    static final String[] SHELL_UNDER = {"/assets/", "/lexicon/", "/img/", "/css/"};
     static final Map<String, String> PRETTY = Map.of("/orarend", "/#/orarend");
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -71,7 +74,7 @@ public class Door extends OncePerRequestFilter {
         String cookies = req.getHeader("Cookie");
         Long who = auth.accountFor(cookies);
         req.setAttribute(WHO, who);
-        if (!isOpen(path) && who == null) {
+        if (!isOpen(method, path) && who == null) {
             String raw = req.getHeader("X-Jriter-Token");
             if (raw == null || raw.isBlank()) raw = req.getHeader("X-Jong-Token");
             Long owner = auth.tokenAccount(raw, method, path);
@@ -89,8 +92,12 @@ public class Door extends OncePerRequestFilter {
         chain.doFilter(req, res);
     }
 
-    static boolean isOpen(String path) {
+    static boolean isOpen(String method, String path) {
         if (OPEN_PAGES.contains(path) || OPEN_API.contains(path)) return true;
+        if (method.equals("GET") && !path.startsWith("/api/")) {
+            if (SHELL.contains(path)) return true;
+            for (String under : SHELL_UNDER) if (path.startsWith(under) && path.length() > under.length()) return true;
+        }
         for (String under : OPEN_API_UNDER) if (path.startsWith(under) && path.length() > under.length()) return true;
         return false;
     }
