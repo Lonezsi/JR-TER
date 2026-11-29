@@ -375,7 +375,9 @@
   .source { display: flex; flex-direction: column; gap: var(--s2); }
   .source + .source { padding-top: var(--s2); border-top: 1px solid var(--line); }
   .from { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; font-size: var(--t-xs); text-decoration: none; }
-  .from:hover { color: var(--text-2); }
+  @media (hover: hover) {
+    .from:hover { color: var(--text-2); }
+  }
   .sense ol { margin: var(--s1) 0 0; padding-left: 1.3em; color: var(--text-2); }
   .sense li + li { margin-top: 2px; }
   .sk { display: block; height: 10px; border-radius: 5px; background: var(--hover); }
