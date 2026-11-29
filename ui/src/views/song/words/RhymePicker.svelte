@@ -115,7 +115,8 @@
   // ── meaning, on long press ────────────────────────────────────────────────
 
   type Sense = { pos: string; defs: string[] };
-  type Meaning = { senses: Sense[]; url: string };
+  type Source = { name: string; url: string; senses: Sense[] };
+  type Meaning = { senses: Sense[]; url: string; sources?: Source[] };
   let defining = $state<{ c: Candidate; paint: Paint | null } | null>(null);
   let meaning = $state<Meaning | "loading" | "error">("loading");
   const meanings = new Map<string, Meaning>();
@@ -245,7 +246,19 @@
         {:else if meaning === "error"}
           <p class="faint">Couldn't reach the dictionary.</p>
         {:else if !meaning.senses.length}
-          <p class="faint">Wiktionary has nothing for this word.</p>
+          <p class="faint">No dictionary has this word.</p>
+        {:else if meaning.sources?.length}
+          {#each meaning.sources as src (src.name)}
+            <section class="source">
+              <a class="from faint" href={src.url} target="_blank" rel="noopener">{src.name} <Icon name="external" size={11} /></a>
+              {#each src.senses as s, k (k)}
+                <div class="sense">
+                  {#if s.pos}<span class="pos">{s.pos}</span>{/if}
+                  <ol>{#each s.defs as def, j (j)}<li>{def}</li>{/each}</ol>
+                </div>
+              {/each}
+            </section>
+          {/each}
         {:else}
           {#each meaning.senses as s, k (k)}
             <div class="sense">
@@ -255,7 +268,7 @@
           {/each}
         {/if}
       </div>
-      {#if meaning !== "loading" && meaning !== "error"}
+      {#if meaning !== "loading" && meaning !== "error" && !meaning.sources?.length}
         <a class="src faint" href={meaning.url} target="_blank" rel="noopener">Wiktionary <Icon name="external" size={11} /></a>
       {/if}
     </div>
@@ -357,6 +370,10 @@
   .dbody { overflow-y: auto; padding: 0 var(--s4) var(--s2); display: flex; flex-direction: column; gap: var(--s3); font-size: var(--t-sm); line-height: 1.45; }
   .dbody p { margin: 0; }
   .pos { font: 600 var(--t-xs)/1 var(--font); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
+  .source { display: flex; flex-direction: column; gap: var(--s2); }
+  .source + .source { padding-top: var(--s2); border-top: 1px solid var(--line); }
+  .from { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; font-size: var(--t-xs); text-decoration: none; }
+  .from:hover { color: var(--text-2); }
   .sense ol { margin: var(--s1) 0 0; padding-left: 1.3em; color: var(--text-2); }
   .sense li + li { margin-top: 2px; }
   .sk { display: block; height: 10px; border-radius: 5px; background: var(--hover); }

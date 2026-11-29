@@ -190,8 +190,20 @@ const isV = (ch: string | undefined) => !!ch && "aeiouy".includes(ch);
 /* Endings that are never stressed, so a rhyme starts before them: nation, station. */
 const WEAK_ENDINGS = /(tion|sion|ing|ed|er|ly|ness|less|ful|est|en|le|y|ous|al|ment|able|ible|es|ish|ism|ist)$/;
 
+/** The rules run on the word without its apostrophes (don't -> dont); this puts the vowel
+ *  positions back where the letters really are, so a mark under y'know sits under the o. */
 function english(word: string): Syl[] {
-  const w = word.toLowerCase().replace(/'/g, "");
+  const lower = word.toLowerCase();
+  const syls = englishBare(lower.replace(/'/g, ""));
+  if (!lower.includes("'")) return syls;
+  const pos: number[] = [];
+  for (let i = 0; i < lower.length; i++) if (lower[i] !== "'") pos.push(i);
+  const last = pos.length - 1;
+  for (const s of syls) s.at = [pos[Math.min(s.at[0], last)] ?? 0, (pos[Math.min(Math.max(s.at[1] - 1, 0), last)] ?? 0) + 1];
+  return syls;
+}
+
+function englishBare(w: string): Syl[] {
   // Own entries only: a plain object also answers to constructor, toString and the like.
   const known = Object.prototype.hasOwnProperty.call(EN_WORDS, w) ? EN_WORDS[w] : undefined;
   if (known && known.length) return fromPhonemes(known, w);
@@ -325,18 +337,23 @@ const HU_COMMON = new Set(("a az egy hogy nem van volt lesz meg mert de ha ez az
   + "szeretlek vagy vagyok leszek lehet kell akar tud nagy kis uj regi hol mikor miert "
   + "ugy igy dal dalom halal elet").split(" "));
 
-/** Which language a word is in, from its letters and the two word lists when they are
- *  loaded. null when nothing tells them apart (a line's other words then decide). */
+/** Which language a word is in: an accented Hungarian letter, then the two word lists when
+ *  they are loaded (a word in only one is that language's), then its letters. null when
+ *  nothing tells them apart (a line's other words then decide). The lists come before the
+ *  letter pairs because English words end in -gy, -ty, -ny (energy, party, many), where a
+ *  Hungarian spelling test would swallow the y and lose the word's last vowel. */
 export function guessLang(word: string, lexicon?: { hu: Set<string>; en: Set<string> } | null): Lang | null {
   const w = word.toLowerCase();
   if (/[áéíóöőúüű]/.test(w)) return "hu";
-  if (/(sz|zs|gy|ty|cs|dzs)/.test(w) || /ny[aeiouáéíóöőúüű]/.test(w) || /ly$/.test(w) && w.length < 4) return "hu";
-  if (/(th|wh|ck|w|ph|ght|oo|ee|ea|ou)/.test(w) || /q/.test(w)) return "en";
   if (lexicon) {
     const hu = lexicon.hu.has(w), en = lexicon.en.has(w);
     if (hu && !en) return "hu";
     if (en && !hu) return "en";
   }
+  // gy, ty, ny, ly are Hungarian letters only before a vowel (hegyen, anya, lyuk); at the end
+  // of a word they are as likely English (energy, party), so the lists or HU_COMMON decide.
+  if (/(sz|zs|cs|dzs)/.test(w) || /(gy|ty|ny|ly)[aeiouáéíóöőúüű]/.test(w)) return "hu";
+  if (/(th|wh|ck|w|ph|ght|oo|ee|ea|ou)/.test(w) || /q/.test(w)) return "en";
   if (HU_COMMON.has(w)) return "hu";
   return null;
 }
