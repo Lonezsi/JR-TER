@@ -289,10 +289,21 @@ public class Auth {
     }
 
     /** The library a Foyer account opens, tying Foyer's owner to this one's on the way. */
-    public Long foyerLibrary(Map<String, Object> f) {
+    public synchronized Long foyerLibrary(Map<String, Object> f) {
         if (f == null) return null;
+        boolean tester = Boolean.TRUE.equals(f.get("tester"));
         Long here = accounts.foyerAccount((String) f.get("id"));
-        if (here != null && accounts.byId(here) != null) return here;
+        if (here != null && accounts.byId(here) != null) return tester && here == Accounts.OWNER ? null : here;
+        if (tester) {
+            // A tester gets a library of its own, empty, and never the owner's.
+            if (accounts.count() == 0) return null;
+            Map<String, Object> made = accounts.create(accounts.freeHandle((String) f.get("handle")),
+                    Base64.getUrlEncoder().withoutPadding().encodeToString(Accounts.randomBytes(24)),
+                    f.get("name") == null ? "" : String.valueOf(f.get("name")).strip(), null);
+            long id = Accounts.num(made.get("id"));
+            accounts.linkFoyer((String) f.get("id"), (String) f.get("handle"), id);
+            return id;
+        }
         if (Boolean.TRUE.equals(f.get("owner")) && accounts.byId(Accounts.OWNER) != null
                 && accounts.foyerOf(Accounts.OWNER) == null) {
             accounts.linkFoyer((String) f.get("id"), (String) f.get("handle"), Accounts.OWNER);

@@ -313,6 +313,8 @@ public class AuthController {
         long here = here(req);
         Map<String, Object> f = auth.foyer(req.getHeader("Cookie"));
         if (f == null) throw new ApiError("Sign in on Foyer first, then press this again.", 409);
+        if (Boolean.TRUE.equals(f.get("tester")) && here == Accounts.OWNER)
+            throw new ApiError("A test account on Foyer can't open the owner's library.", 403);
         accounts.linkFoyer((String) f.get("id"), (String) f.get("handle"), here);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);

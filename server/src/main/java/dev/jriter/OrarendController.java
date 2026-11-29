@@ -69,7 +69,8 @@ public class OrarendController {
         String tied = accounts.foyerOf(me);
         if (tied == null) return false;
         Map<String, Object> f = auth.foyer(cookieHeader);
-        return f != null && tied.equals(f.get("id")) && Boolean.TRUE.equals(f.get("ownerFriend"));
+        return f != null && tied.equals(f.get("id")) && Boolean.TRUE.equals(f.get("ownerFriend"))
+                && !Boolean.TRUE.equals(f.get("tester"));
     }
 
     /** The week as it is on disk: null when absent, {"broken": why} when it will not parse. */

@@ -456,7 +456,7 @@ _foyer_seen = {}
 
 
 def foyer(headers):
-    """Who Foyer says this request is: {id, handle, name, owner, ownerFriend}, or None.
+    """Who Foyer says this request is: {id, handle, name, owner, ownerFriend, tester}, or None.
 
     Only Foyer's own cookie is sent on, never this library's. Foyer being down is nobody
     signed in, never an error."""
@@ -502,10 +502,29 @@ def foyer_owner_handle():
         return ""
 
 
+_tester_lock = threading.Lock()
+
+
+def _tester_library(f):
+    """A Foyer tester gets a library of its own, empty, made on first sight; never the owner's."""
+    with _tester_lock:
+        here = accounts.foyer_account(f["id"])
+        if here and accounts.by_id(here):
+            return None if here == accounts.OWNER else here
+        if not accounts.count():
+            return None
+        made = accounts.create(accounts.free_handle(f.get("handle")), secrets.token_urlsafe(24),
+                               name=(f.get("name") or "").strip())
+        accounts.link_foyer(f["id"], made["id"], f.get("handle"))
+        return made["id"]
+
+
 def foyer_library(f):
     """The library a Foyer account opens, tying Foyer's owner to this one's on the way."""
     if not f:
         return None
+    if f.get("tester"):
+        return _tester_library(f)
     named = foyer_owner_handle()
     if named and (f.get("handle") or "").lstrip("@").lower() == named and accounts.by_id(accounts.OWNER):
         if accounts.foyer_of(accounts.OWNER) != f["id"]:
@@ -541,6 +560,8 @@ def foyer_connect(req):
     f = foyer(req.headers)
     if not f:
         raise Error("Sign in on Foyer first, then press this again.", 409)
+    if f.get("tester") and here == accounts.OWNER:
+        raise Error("A test account on Foyer can't open the owner's library.", 403)
     accounts.link_foyer(f["id"], here, f.get("handle"))
     return {"ok": True, "foyer": f.get("handle")}
 

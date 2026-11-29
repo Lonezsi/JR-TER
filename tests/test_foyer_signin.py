@@ -17,6 +17,9 @@ PEOPLE = {
     "own.er.cookie": {"id": "f-owner", "handle": "jozsef", "name": "József", "owner": True, "ownerFriend": True},
     "fri.end.cookie": {"id": "f-anna", "handle": "Anna", "name": "Anna", "owner": False, "ownerFriend": True},
     "stra.nger.cookie": {"id": "f-who", "handle": "who", "name": "", "owner": False, "ownerFriend": False},
+    "tes.ter.cookie": {"id": "f-tester", "handle": "tester", "name": "Tester", "owner": False, "ownerFriend": False, "tester": True},
+    "tes.fri.cookie": {"id": "f-tf", "handle": "tf", "name": "", "owner": False, "ownerFriend": True, "tester": True},
+    "tes.own.cookie": {"id": "f-to", "handle": "to", "name": "", "owner": True, "ownerFriend": True, "tester": True},
 }
 
 
@@ -172,3 +175,58 @@ def test_a_tie_from_before_handles_were_kept_reports_empty(foyer):
     anna = accounts.create("anna", "her password")
     accounts.link_foyer("f-who", anna["id"])
     assert accounts.foyer_handle_of(anna["id"]) == ""
+
+
+def test_a_tester_gets_one_empty_library_of_its_own(foyer):
+    accounts.create("owner", "pw", account_id=accounts.OWNER)
+    first = auth.account_for(headers("tes.ter.cookie"))
+    assert first and first != accounts.OWNER
+    assert accounts.by_id(first)["handle"] == "tester"
+    assert accounts.count() == 2
+    assert auth.account_for(headers("tes.ter.cookie")) == first
+    assert accounts.count() == 2
+
+
+def test_a_tester_is_never_the_owner_even_when_foyer_says_owner(foyer):
+    accounts.create("owner", "pw", account_id=accounts.OWNER)
+    got = auth.account_for(headers("tes.own.cookie"))
+    assert got and got != accounts.OWNER
+    assert accounts.foyer_of(accounts.OWNER) is None
+
+
+def test_a_tester_tied_to_the_owner_opens_nothing(foyer):
+    accounts.create("owner", "pw", account_id=accounts.OWNER)
+    accounts.link_foyer("f-tester", accounts.OWNER, "tester")
+    assert auth.account_for(headers("tes.ter.cookie")) is None
+
+
+def test_no_owner_yet_means_no_test_library(foyer):
+    assert auth.account_for(headers("tes.ter.cookie")) is None
+    assert accounts.count() == 0
+
+
+def test_settings_will_not_tie_a_tester_to_the_owner(foyer):
+    accounts.create("owner", "pw", account_id=accounts.OWNER)
+    req = Req()
+    req.headers["Cookie"] = "jriter_session=" + auth.issue(accounts.OWNER) + "; foyer=tes.ter.cookie"
+    with pytest.raises(Error) as e:
+        auth.foyer_connect(req)
+    assert e.value.status == 403
+    assert accounts.foyer_of(accounts.OWNER) is None
+
+
+def test_a_tester_never_reads_the_timetable_even_as_a_friend(foyer):
+    from jriter import who
+    from jriter.modules import orarend
+    accounts.create("owner", "pw", account_id=accounts.OWNER)
+    mine = auth.account_for(headers("tes.fri.cookie"))
+    assert mine and mine != accounts.OWNER
+
+    req = Req("tes.fri.cookie")
+    f = auth.foyer(req.headers)
+    assert f["ownerFriend"] and f["tester"]
+    with who.acting_as(mine):
+        assert orarend._may_read(req) is False
+    with who.acting_as(accounts.OWNER):
+        assert orarend._may_read(req) is True
+    assert accounts.foyer_of(mine) == "f-tf"
