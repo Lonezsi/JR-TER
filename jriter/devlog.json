@@ -1,5 +1,17 @@
 [
  {
+  "version": "4.37.0",
+  "date": "2026-11-29",
+  "name": "JR!TER",
+  "title": "Meanings from more dictionaries, and rhymes that know gy from y",
+  "notes": [
+   "Rhymes no longer mistake the g and n of English words for Hungarian letters: party, city, energy, pretty, twenty and over a thousand more were read as Hungarian and lost their last vowel, so they rhymed wrongly.",
+   "Vowel marks under words with an apostrophe (y'know, c'mon, rock'n'roll) now sit on the right letters instead of one letter early.",
+   "Hold a word in the rhyme popup and the meaning now comes from several dictionaries: Wiktionary, the Hungarian Wikiszótár, WordNet for English, and Urban Dictionary for slang nobody else knows. Each is named, with a link.",
+   "An inflected Hungarian word (házban) also shows what its root (ház) means. Still only the word is sent, never who asked."
+  ]
+ },
+ {
   "version": "4.36.0",
   "date": "2026-11-29",
   "name": "JR!TER",
