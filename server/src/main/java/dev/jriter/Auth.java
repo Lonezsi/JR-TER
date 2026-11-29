@@ -288,6 +288,35 @@ public class Auth {
         return account;
     }
 
+    /** Foyer checks a handle and password (auth.foyer_login): its Set-Cookie value, or an ApiError
+     *  carrying Foyer's own message. Foyer counts wrong guesses by the visitor's address, sent on. */
+    public String foyerSignIn(String handle, String password, String where) {
+        try {
+            byte[] body = JSON.writeValueAsBytes(Map.of("handle", handle, "password", password));
+            HttpRequest req = HttpRequest.newBuilder(URI.create(config.foyer.replaceAll("/+$", "") + "/api/account/login"))
+                    .timeout(Duration.ofSeconds(6)).header("Content-Type", "application/json")
+                    .header("X-Forwarded-For", where)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
+            HttpResponse<byte[]> res = http.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            if (res.statusCode() / 100 != 2) {
+                String said = null;
+                try {
+                    Object o = JSON.readValue(res.body(), Object.class);
+                    if (o instanceof Map<?, ?> m && m.get("message") instanceof String s && !s.isBlank()) said = s;
+                } catch (Exception ignored) { }
+                int code = res.statusCode();
+                throw new ApiError(said != null ? said : "Foyer said no to that.",
+                        code == 401 || code == 409 || code == 429 ? code : 400);
+            }
+            return res.headers().firstValue("Set-Cookie").orElse("");
+        } catch (IOException e) {
+            throw new ApiError("Foyer isn't answering right now. Try again in a moment.", 503);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ApiError("Foyer isn't answering right now. Try again in a moment.", 503);
+        }
+    }
+
     /** The library a Foyer account opens, tying Foyer's owner to this one's on the way. */
     public synchronized Long foyerLibrary(Map<String, Object> f) {
         if (f == null) return null;

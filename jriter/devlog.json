@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.37.4",
+  "date": "2026-11-29",
+  "name": "JR!TER",
+  "title": "Foyer sign-in works on the sign-in page again",
+  "notes": [
+   "Typing a Foyer handle and password on JR!TER's sign-in page failed since the server moved to the new one. It works there now.",
+   "Friends of the owner still get a library made the first time they sign in this way, and Foyer still counts wrong guesses."
+  ]
+ },
+ {
   "version": "4.37.3",
   "date": "2026-11-29",
   "name": "JR!TER",
