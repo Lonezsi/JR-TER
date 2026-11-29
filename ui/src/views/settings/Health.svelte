@@ -110,7 +110,9 @@
   .pills { display: flex; flex-wrap: wrap; gap: var(--s2); }
   .err + .err { border-top: 1px solid var(--line); }
   .head { display: flex; align-items: center; gap: var(--s3); width: 100%; padding: var(--s3) var(--s4); text-align: left; font-size: var(--t-sm); }
-  .head:hover { background: var(--hover); }
+  @media (hover: hover) {
+    .head:hover { background: var(--hover); }
+  }
   .detail { padding: 0 var(--s4) var(--s3); display: flex; flex-direction: column; gap: var(--s2); align-items: flex-start; }
   pre { margin: 0; max-width: 100%; max-height: 260px; overflow: auto; font-size: var(--t-xs); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
 </style>

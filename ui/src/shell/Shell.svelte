@@ -434,7 +434,9 @@
   /* Everything on the bar is the same glass as everything else (.glass in base.css); only
      the size and the pill shape are said here. The search takes all the room that is left. */
   .round { width: 40px; height: 40px; color: var(--text); }
-  .round:hover { background: var(--glass-hover); }
+  @media (hover: hover) {
+    .round:hover { background: var(--glass-hover); }
+  }
   .search {
     /* The right padding is more than the keys need: the end of a pill curves in, and keys
        set as close to it as the left icon is to its end look jammed against the curve. */
@@ -443,7 +445,9 @@
     border-radius: var(--r-pill); color: var(--text-2); font-weight: 500; text-align: left;
     transition: background var(--fast), color var(--fast);
   }
-  .search:hover { color: var(--text); background: var(--glass-hover); }
+  @media (hover: hover) {
+    .search:hover { color: var(--text); background: var(--glass-hover); }
+  }
   .combo { display: flex; gap: var(--s1); flex: none; }
 
   /* The page scrolls BETWEEN the floating bars, never under them. Every pane of glass then

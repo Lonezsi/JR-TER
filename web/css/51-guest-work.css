@@ -30,7 +30,9 @@
   cursor: pointer;
 }
 .who-chip.made { border-color: var(--accent-line); color: var(--text); }
-.who-chip:hover { background: var(--elevated); }
+@media (hover: hover) {
+  .who-chip:hover { background: var(--elevated); }
+}
 
 .guest-person { padding: var(--s4); margin-bottom: var(--s3); }
 .guest-who { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }

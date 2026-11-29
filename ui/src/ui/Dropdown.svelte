@@ -40,6 +40,8 @@
   }
   .dropdown-field.block { width: 100%; }
   .dropdown-field :global(svg) { flex: none; color: var(--text-3); }
-  .dropdown-field:hover :global(svg) { color: var(--text-2); }
+  @media (hover: hover) {
+    .dropdown-field:hover :global(svg) { color: var(--text-2); }
+  }
   .empty { color: var(--text-3); }
 </style>

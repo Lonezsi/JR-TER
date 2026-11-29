@@ -80,8 +80,10 @@
   pointer-events: none;
 }
 
-.edge-bubble.on:hover,
 .edge-bubble.on:focus-visible { background: var(--glass-2); }
+@media (hover: hover) {
+  .edge-bubble.on:hover { background: var(--glass-2); }
+}
 .edge-bubble.on:active { transform: translate(2px, -50%); }
 .edge-bubble svg { color: var(--accent); flex: none; }
 

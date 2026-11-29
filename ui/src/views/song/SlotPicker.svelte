@@ -63,6 +63,8 @@
   .p { color: var(--text-2); font-weight: 500; font-size: var(--t-sm); max-width: 12ch; }
   .p::before { content: "·"; margin-right: var(--s2); color: var(--text-3); }
   .caret { display: grid; place-items: center; width: 32px; border-radius: 0 var(--r-pill) var(--r-pill) 0; color: var(--text-2); }
-  .caret:hover { color: var(--text); background: var(--hover); }
+  @media (hover: hover) {
+    .caret:hover { color: var(--text); background: var(--hover); }
+  }
   @media (pointer: coarse) { .main { height: 42px; } .caret { width: 40px; } }
 </style>

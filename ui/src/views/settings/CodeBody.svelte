@@ -22,6 +22,8 @@
     font-size: var(--t-md); color: var(--text); user-select: all;
   }
   .text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-  .code:hover { border-color: var(--accent-line); }
+  @media (hover: hover) {
+    .code:hover { border-color: var(--accent-line); }
+  }
   .hint { margin-top: var(--s3); }
 </style>

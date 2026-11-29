@@ -18,7 +18,9 @@
   white-space: nowrap;
   transition: background var(--fast), transform var(--fast), opacity var(--fast);
 }
-.btn:hover { background: var(--grad-raised-hi); }
+@media (hover: hover) {
+  .btn:hover { background: var(--grad-raised-hi); }
+}
 .btn:active { transform: scale(0.97); }
 .btn[disabled] { opacity: 0.45; cursor: default; transform: none; }
 
@@ -27,11 +29,17 @@
   color: var(--text-on-accent);
   box-shadow: var(--edge-top), 0 2px 10px rgba(var(--accent-rgb), 0.25);
 }
-.btn.primary:hover { background: var(--grad-accent-hi); }
+@media (hover: hover) {
+  .btn.primary:hover { background: var(--grad-accent-hi); }
+}
 .btn.ghost { background: transparent; color: var(--text-2); box-shadow: none; }
-.btn.ghost:hover { background: var(--hover); color: var(--text); }
+@media (hover: hover) {
+  .btn.ghost:hover { background: var(--hover); color: var(--text); }
+}
 .btn.danger { background: transparent; color: var(--bad); }
-.btn.danger:hover { background: rgba(212, 104, 94, 0.12); }
+@media (hover: hover) {
+  .btn.danger:hover { background: rgba(212, 104, 94, 0.12); }
+}
 .btn.sm { height: 30px; padding: 0 var(--s4); font-size: 12.5px; }
 .btn.lg { height: 46px; padding: 0 var(--s6); font-size: 15px; }
 
@@ -45,7 +53,9 @@
   cursor: pointer;
   transition: background var(--fast), color var(--fast), transform var(--fast);
 }
-.icon-btn:hover { background: var(--hover); color: var(--text); }
+@media (hover: hover) {
+  .icon-btn:hover { background: var(--hover); color: var(--text); }
+}
 .icon-btn:active { transform: scale(0.94); }
 .icon-btn.on { color: var(--accent-hi); }
 .icon-btn[disabled] { opacity: 0.35; cursor: default; }
@@ -60,7 +70,9 @@
   box-shadow: var(--shadow-2);
   transition: transform var(--fast), background var(--fast);
 }
-.play-btn:hover { background: var(--accent-hi); transform: scale(1.05); }
+@media (hover: hover) {
+  .play-btn:hover { background: var(--accent-hi); transform: scale(1.05); }
+}
 .play-btn:active { transform: scale(0.97); }
 .play-btn.sm { width: 38px; height: 38px; box-shadow: none; }
 
@@ -77,7 +89,9 @@
   cursor: pointer;
   transition: background var(--fast), color var(--fast), border-color var(--fast);
 }
-.pill:hover { background: var(--hover); color: var(--text); }
+@media (hover: hover) {
+  .pill:hover { background: var(--hover); color: var(--text); }
+}
 .pill.on {
   background: var(--accent); border-color: var(--accent); color: var(--text-on-accent);
 }
@@ -107,7 +121,9 @@
   outline: none;
   transition: border-color var(--fast), background var(--fast);
 }
-.field:hover { border-color: var(--line-2); }
+@media (hover: hover) {
+  .field:hover { border-color: var(--line-2); }
+}
 .field:focus { border-color: var(--accent-line); background: var(--bg-deep); }
 textarea.field { min-height: 120px; resize: vertical; line-height: 1.7; }
 
@@ -152,7 +168,9 @@ textarea.field { min-height: 120px; resize: vertical; line-height: 1.7; }
 .range::-moz-range-thumb {
   width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text);
 }
-.range:hover::-webkit-slider-thumb { transform: scale(1.18); }
+@media (hover: hover) {
+  .range:hover::-webkit-slider-thumb { transform: scale(1.18); }
+}
 
 /* A plain row in a settings or folder list. Generic, so it lives with the controls
    rather than inside one screen's stylesheet, which is where it used to be until that
@@ -223,7 +241,9 @@ textarea.field { min-height: 120px; resize: vertical; line-height: 1.7; }
    putting the look back is not the thing you came here to do. */
 .settings-foot { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 
-.swatch:hover { border-color: var(--line-2); }
+@media (hover: hover) {
+  .swatch:hover { border-color: var(--line-2); }
+}
 .swatch:focus-within { border-color: var(--accent-line); }
 
 .swatch input {
@@ -255,7 +275,9 @@ textarea.field { min-height: 120px; resize: vertical; line-height: 1.7; }
  * reversed: a running order somebody chose has a right way round and no other. */
 .sort-pick { gap: 6px; }
 .sort-pick .sort-mark { flex: none; color: var(--text-3); transition: transform var(--fast); }
-.sort-pick:hover .sort-mark { color: var(--accent-hi); }
+@media (hover: hover) {
+  .sort-pick:hover .sort-mark { color: var(--accent-hi); }
+}
 .sort-pick .sort-mark.down { transform: scaleY(-1); }
 .sort-pick span { white-space: nowrap; }
 

@@ -28,7 +28,9 @@
   color: inherit; text-decoration: none;
   transition: background var(--fast);
 }
-.hit:hover { background: var(--hover); }
+@media (hover: hover) {
+  .hit:hover { background: var(--hover); }
+}
 .hit:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
 .hit .cover { width: 38px; height: 38px; border-radius: var(--r-sm); flex: none; }
 .hit .t { font-weight: 600; font-size: 13.5px; display: block; }

@@ -85,6 +85,9 @@
   .v {
     position: absolute; font: 600 var(--t-xs)/1 var(--font); color: var(--text-2); pointer-events: none;
   }
-  .knob:hover .v, .knob.turning .v { color: var(--text); }
+  .knob.turning .v { color: var(--text); }
+  @media (hover: hover) {
+    .knob:hover .v { color: var(--text); }
+  }
   @media (pointer: coarse) { .knob { width: 46px; height: 46px; } }
 </style>

@@ -87,15 +87,27 @@
   .track { right: 0; background: var(--line-2); }
   .buffered { background: color-mix(in srgb, var(--text) 22%, transparent); }
   .fill { background: var(--text); }
-  .bar:hover .fill, .held .fill { background: var(--accent); }
-  .bar:hover .track, .bar:hover .buffered, .bar:hover .fill,
-  .held .track, .held .buffered, .held .fill { height: 6px; margin-top: -3px; }
+  .held .fill { background: var(--accent); }
+  @media (hover: hover) {
+    .bar:hover .fill { background: var(--accent); }
+  }
+  .held .track,
+  .held .buffered,
+  .held .fill { height: 6px; margin-top: -3px; }
+  @media (hover: hover) {
+    .bar:hover .track,
+    .bar:hover .buffered,
+    .bar:hover .fill { height: 6px; margin-top: -3px; }
+  }
   .knob {
     position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
     border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.55);
     transform: scale(0); transition: transform var(--fast);
   }
-  .bar:hover .knob, .bar:focus-visible .knob, .held .knob { transform: scale(1); }
+  .bar:focus-visible .knob, .held .knob { transform: scale(1); }
+  @media (hover: hover) {
+    .bar:hover .knob { transform: scale(1); }
+  }
   .held .knob { transform: scale(1.2); }
   .tip {
     position: absolute; bottom: 22px; transform: translateX(-50%);

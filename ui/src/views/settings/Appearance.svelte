@@ -286,7 +286,9 @@
     border: 1px solid var(--line); background: var(--hover); cursor: pointer;
     transition: border-color var(--fast);
   }
-  .swatch:hover { border-color: var(--line-2); }
+  @media (hover: hover) {
+    .swatch:hover { border-color: var(--line-2); }
+  }
   .swatch:focus-within { border-color: var(--accent-line); outline: 2px solid var(--accent); outline-offset: 2px; }
   .swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; cursor: pointer; }
   .dot { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--picked); box-shadow: var(--edge-top), 0 2px 8px rgba(0, 0, 0, 0.5); }

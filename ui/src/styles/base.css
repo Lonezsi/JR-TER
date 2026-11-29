@@ -170,7 +170,9 @@ kbd {
   background: var(--line-2); border-radius: 999px;
   border: 3px solid transparent; background-clip: content-box;
 }
-::-webkit-scrollbar-thumb:hover { background: var(--text-3); background-clip: content-box; border: 3px solid transparent; }
+@media (hover: hover) {
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-3); background-clip: content-box; border: 3px solid transparent; }
+}
 ::-webkit-scrollbar-track { background: transparent; }
 
 /* ── the material ───────────────────────────────────────────────────────────
@@ -401,18 +403,26 @@ html[data-narrow] kbd, html[data-narrow] .combo { display: none !important; }
 :root[data-theme="light"] .glass .card, :root[data-theme="light"] .card .card { box-shadow: var(--neu-in-sm); }
 
 :root[data-theme="light"] .btn { background: var(--bg); border-color: transparent; box-shadow: var(--neu-out-sm); }
-:root[data-theme="light"] .btn:hover { background: #F3F0F5; }
+@media (hover: hover) {
+  :root[data-theme="light"] .btn:hover { background: #F3F0F5; }
+}
 :root[data-theme="light"] .btn:active { box-shadow: var(--neu-in-sm); transform: none; }
 :root[data-theme="light"] .btn.primary { background: var(--accent); box-shadow: var(--neu-out-sm); }
 :root[data-theme="light"] .btn.ghost { background: transparent; box-shadow: none; }
-:root[data-theme="light"] .btn.ghost:hover { background: var(--bg); box-shadow: var(--neu-out-sm); }
+@media (hover: hover) {
+  :root[data-theme="light"] .btn.ghost:hover { background: var(--bg); box-shadow: var(--neu-out-sm); }
+}
 :root[data-theme="light"] .btn.danger { box-shadow: var(--neu-out-sm); }
-:root[data-theme="light"] .icon-btn:hover { background: var(--bg); box-shadow: var(--neu-out-sm); }
+@media (hover: hover) {
+  :root[data-theme="light"] .icon-btn:hover { background: var(--bg); box-shadow: var(--neu-out-sm); }
+}
 :root[data-theme="light"] .icon-btn:active { box-shadow: var(--neu-in-sm); transform: none; }
 :root[data-theme="light"] .icon-btn.glass { box-shadow: var(--neu-out-sm); }
 
 :root[data-theme="light"] .field { background: var(--bg); border-color: transparent; box-shadow: var(--neu-in); }
-:root[data-theme="light"] .field:hover { border-color: transparent; }
+@media (hover: hover) {
+  :root[data-theme="light"] .field:hover { border-color: transparent; }
+}
 :root[data-theme="light"] .field:focus, :root[data-theme="light"] .field:focus-visible { box-shadow: var(--neu-in), 0 0 0 2px var(--accent-line); }
 :root[data-theme="light"] input[type="checkbox"], :root[data-theme="light"] input[type="radio"] { background: var(--bg); border-color: transparent; box-shadow: var(--neu-in-sm); }
 :root[data-theme="light"] input[type="checkbox"]:checked, :root[data-theme="light"] input[type="radio"]:checked { background: var(--accent); box-shadow: var(--neu-out-sm); }

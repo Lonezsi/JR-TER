@@ -339,7 +339,9 @@
     border-radius: var(--r-md); color: var(--text-2); font-weight: 600;
     transition: background var(--fast), color var(--fast);
   }
-  .place:hover { background: var(--hover); color: var(--text); }
+  @media (hover: hover) {
+    .place:hover { background: var(--hover); color: var(--text); }
+  }
   .place.on {
     background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -366,17 +368,26 @@
     font: 600 var(--t-xs)/1 var(--font);
     color: var(--text-3); text-align: left;
   }
-  .fold:hover { color: var(--text-2); }
+  @media (hover: hover) {
+    .fold:hover { color: var(--text-2); }
+  }
   .all { font: 600 var(--t-xs)/1 var(--font); color: var(--text-3); padding: var(--s2); border-radius: var(--r-sm); opacity: 0; transition: opacity var(--fast); }
-  .heading:hover .all, .all:focus-visible { opacity: 1; }
+  .all:focus-visible { opacity: 1; }
+  @media (hover: hover) {
+    .heading:hover .all { opacity: 1; }
+  }
   /* A touch screen has no hover, so the link that only appears on hover would never appear. */
   @media (hover: none) { .all { opacity: 1; } }
-  .all:hover { color: var(--text); }
+  @media (hover: hover) {
+    .all:hover { color: var(--text); }
+  }
   .short {
     display: flex; align-items: center; gap: var(--s3); padding: var(--s1) var(--s2); border-radius: var(--r-sm);
     transition: background var(--fast);
   }
-  .short:hover { background: var(--hover); }
+  @media (hover: hover) {
+    .short:hover { background: var(--hover); }
+  }
   .fixed-head { display: inline-flex; align-items: center; gap: var(--s2); }
   button.short { width: 100%; text-align: left; }
   /* A render has no cover: a waveform tile in its place, the size a cover would be. */
@@ -396,7 +407,10 @@
     display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s2); border-radius: var(--r-md);
     color: var(--text-2); transition: background var(--fast), color var(--fast);
   }
-  .account:hover, .account.on { background: var(--hover); color: var(--text); }
+  .account.on { background: var(--hover); color: var(--text); }
+  @media (hover: hover) {
+    .account:hover { background: var(--hover); color: var(--text); }
+  }
   .account .t { color: var(--text); }
   .avatar {
     width: 30px; height: 30px; border-radius: 50%; flex: none;
@@ -408,7 +422,9 @@
   .join { display: flex; gap: var(--s2); padding: 0 var(--s2); }
   .join .btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; }
   .meta { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s2) 2px; font-size: var(--t-xs); color: var(--text-3); }
-  .meta a:hover, .meta button:hover { color: var(--text); }
+  @media (hover: hover) {
+    .meta a:hover, .meta button:hover { color: var(--text); }
+  }
   .meta button { font-size: inherit; color: inherit; }
   .version { font-variant-numeric: tabular-nums; }
   /* The phone drawer: the tab bar already has Library, Inbox and Settings, and "+" up top

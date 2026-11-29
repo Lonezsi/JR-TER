@@ -84,7 +84,9 @@
   .words { display: flex; flex-direction: column; min-width: 0; }
   .t { font-weight: 600; }
   .s { font-size: var(--t-sm); color: var(--text-3); }
-  .danger-ghost:hover { color: var(--bad); }
+  @media (hover: hover) {
+    .danger-ghost:hover { color: var(--bad); }
+  }
   .empty { display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s7) var(--s4); color: var(--text-2); text-align: center; }
   .empty h3 { margin: 0; color: var(--text); }
   .empty p { margin: 0; max-width: 40ch; }

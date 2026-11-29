@@ -36,11 +36,13 @@
 /* The row is the button. Forty four copies of the same green pill down a list is a wall
    of shouting, and the thing you are choosing between is the render, not the pill. */
 .render-row[role="button"] { cursor: pointer; }
-.render-row:hover {
-  border-color: var(--line-2);
-  /* Thinner under the pointer, so the colour behind comes up as you go along the list.
-     That is the row acknowledging you without anything moving. */
-  background: rgba(17, 17, 20, 0.5);
+@media (hover: hover) {
+  .render-row:hover {
+    border-color: var(--line-2);
+    /* Thinner under the pointer, so the colour behind comes up as you go along the list.
+       That is the row acknowledging you without anything moving. */
+    background: rgba(17, 17, 20, 0.5);
+  }
 }
 .render-row:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
 
@@ -76,10 +78,14 @@
 /* Enough contrast to aim at. Every row was heavy at the left, bright in the middle and
    empty at the right, because these two were drawn in a grey a shade off the row they sat
    on and 16px of thin stroke in that grey is very close to nothing. */
-.row-tools .icon-btn:hover { color: var(--text); background: var(--hover); }
+@media (hover: hover) {
+  .row-tools .icon-btn:hover { color: var(--text); background: var(--hover); }
+}
 /* Throwing a render away is the one thing in this row that cannot be taken back, so it
    is last and it is the only icon that changes colour under the pointer. */
-.row-tools [data-act="dismiss"]:hover { color: var(--bad-hi); }
+@media (hover: hover) {
+  .row-tools [data-act="dismiss"]:hover { color: var(--bad-hi); }
+}
 /* The columns.
  *
  * The name is the only thing that flexes, and that is what turns the rest of the row into
@@ -109,7 +115,9 @@
   max-width: 100%;
   border-bottom: 1px solid transparent;
 }
-.r-name:hover { border-bottom-color: var(--line-2); }
+@media (hover: hover) {
+  .r-name:hover { border-bottom-color: var(--line-2); }
+}
 
 /* Under the name, and small. Tabular and zero padded, so a column of them sorts by eye:
    that is the whole reason this one date is written year first while every other date in
@@ -171,7 +179,9 @@
 }
 /* One that has found its song stays readable but stops asking for attention. */
 .render-row.used { opacity: 0.62; }
-.render-row.used:hover { opacity: 1; }
+@media (hover: hover) {
+  .render-row.used:hover { opacity: 1; }
+}
 
 /* .render-name and .render-row .s went with the old row: the name is .r-name and the
    meta run it carried has become four columns. */
@@ -208,7 +218,9 @@
    ten of the brightest objects on the screen arguing with the words, and only one of the
    two is the reason you opened the row. Both keep the cut out glyph. */
 .render-row .cut.add { width: 26px; height: 26px; }
-.cut:hover { transform: scale(1.06); }
+@media (hover: hover) {
+  .cut:hover { transform: scale(1.06); }
+}
 .cut:active { transform: scale(0.97); }
 /* Drawn outside the mask, or the mask eats the ring. */
 .cut:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 3px; }
@@ -251,7 +263,9 @@
   cursor: pointer;
   transition: background var(--fast), border-color var(--fast);
 }
-.pick-row:hover { background: var(--hover); border-color: var(--line); }
+@media (hover: hover) {
+  .pick-row:hover { background: var(--hover); border-color: var(--line); }
+}
 .pick-row .grow { min-width: 0; flex: 1; display: block; }
 .pick-row .t { display: block; font-weight: 650; }
 .pick-row .s { display: block; font-size: 12px; color: var(--text-3); }
@@ -260,7 +274,9 @@
   background: var(--accent-soft);
   border-color: var(--accent-line);
 }
-.pick-row.new:hover { background: rgba(var(--accent-rgb), 0.2); }
+@media (hover: hover) {
+  .pick-row.new:hover { background: rgba(var(--accent-rgb), 0.2); }
+}
 .pick-plus {
   display: grid; place-items: center;
   width: 38px; height: 38px; flex: none;
@@ -279,7 +295,9 @@
   border-radius: var(--r-pill);
   background: var(--elevated);
 }
-.pick-row:hover .pick-go { background: var(--accent); color: var(--text-on-accent); }
+@media (hover: hover) {
+  .pick-row:hover .pick-go { background: var(--accent); color: var(--text-on-accent); }
+}
 
 .cover.sm { width: 38px; height: 38px; }
 
@@ -385,7 +403,9 @@
     linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
   transition: opacity var(--fast);
 }
-.render-slot:hover .render-wave { opacity: 0.85; }
+@media (hover: hover) {
+  .render-slot:hover .render-wave { opacity: 0.85; }
+}
 /* One that has found its song has stopped being a decision, so its colour steps back. */
 .render-slot:has(.render-row.used) .render-wave { opacity: 0.26; }
 
@@ -419,7 +439,9 @@
   color: var(--accent);
   opacity: 0.4;
 }
-.pick-row:hover .pick-wave { opacity: 0.65; }
+@media (hover: hover) {
+  .pick-row:hover .pick-wave { opacity: 0.65; }
+}
 
 
 /* ── narrow screens ──────────────────────────────────────────────────────────

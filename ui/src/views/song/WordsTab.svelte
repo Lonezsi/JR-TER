@@ -570,7 +570,9 @@
   /* The tool column rides along as you scroll the words. */
   .toolcol { flex: none; position: sticky; top: var(--below-tabs, var(--s3)); align-self: flex-start; }
   .pager { display: inline-flex; align-items: center; gap: 2px; }
-  .danger-ghost:hover { color: var(--bad); }
+  @media (hover: hover) {
+    .danger-ghost:hover { color: var(--bad); }
+  }
   /* The rhyme tools: a column of icons at the top right of the sheet. Coloured when on,
      plain when off. The words keep clear of it. */
   .rtools {
@@ -578,10 +580,14 @@
     background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line);
   }
   .rt { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-sm); color: var(--text-3); transition: color var(--fast), background var(--fast); }
-  .rt:hover { color: var(--text); background: var(--hover); }
+  @media (hover: hover) {
+    .rt:hover { color: var(--text); background: var(--hover); }
+  }
   .rt.on { color: var(--accent-text); background: var(--accent-soft); }
   .rt.go { color: var(--text-2); }
-  .rt.go:hover { color: var(--accent-text); }
+  @media (hover: hover) {
+    .rt.go:hover { color: var(--accent-text); }
+  }
   .rsep { height: 1px; margin: var(--s1) var(--s2); background: var(--line-2); }
 
   /* The layer that draws the words, under the field that takes the typing. The field's

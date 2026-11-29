@@ -22,7 +22,9 @@
   white-space: nowrap;
   transition: color var(--fast), background var(--fast);
 }
-.sheet-tab:hover { color: var(--text); background: var(--hover); }
+@media (hover: hover) {
+  .sheet-tab:hover { color: var(--text); background: var(--hover); }
+}
 .sheet-tab.on { color: var(--accent-hi); background: var(--accent-soft); }
 
 .preset-row { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
@@ -88,7 +90,9 @@
   scroll-snap-align: start;
   transition: border-color var(--fast), background var(--fast);
 }
-.band-card:hover { background: var(--elevated); }
+@media (hover: hover) {
+  .band-card:hover { background: var(--elevated); }
+}
 .band-card.on { border-color: var(--accent); }
 .band-card.off { opacity: 0.45; }
 .band-card .head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
@@ -126,7 +130,10 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.q-knob.turning .q-value, .q-knob:hover .q-value { color: var(--text); }
+.q-knob.turning .q-value { color: var(--text); }
+@media (hover: hover) {
+  .q-knob:hover .q-value { color: var(--text); }
+}
 .q-knob:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 50%; }
 
 .switch.tiny { width: 30px; height: 17px; }
@@ -208,12 +215,16 @@
 }
 .fold-head.bare { width: auto; padding-right: var(--s2); }
 .fold-head h3 { margin: 0; font-size: 13.5px; font-weight: 700; letter-spacing: 0.01em; }
-.fold-head:hover h3 { color: var(--accent-hi); }
+@media (hover: hover) {
+  .fold-head:hover h3 { color: var(--accent-hi); }
+}
 .fold-head:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; border-radius: var(--r-sm); }
 
 .fold-mark { flex: none; color: var(--text-3); transition: transform var(--fast), color var(--fast); }
 .fold-mark.open { transform: rotate(90deg); color: var(--accent); }
-.fold-head:hover .fold-mark { color: var(--accent-hi); }
+@media (hover: hover) {
+  .fold-head:hover .fold-mark { color: var(--accent-hi); }
+}
 
 /* What is inside, without opening it. */
 .fold-sub { margin-left: auto; font-size: 12px; color: var(--text-3); }
@@ -256,7 +267,9 @@
   font-family: var(--display); font-weight: 800; font-size: 11px;
 }
 .deck-chip .held { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deck-chip:hover { background: rgba(255, 255, 255, 0.12); color: var(--text); }
+@media (hover: hover) {
+  .deck-chip:hover { background: rgba(255, 255, 255, 0.12); color: var(--text); }
+}
 /* The one being shaped. The same treatment the hero's chip gets when it is live, so the
    two controls are visibly the same state and not two similar looking things. */
 .deck-chip.on {

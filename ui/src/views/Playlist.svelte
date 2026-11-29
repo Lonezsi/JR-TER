@@ -274,10 +274,14 @@
     background: transparent; border: 0; border-bottom: 1px solid transparent; padding: 2px 0; border-radius: 0;
     text-overflow: ellipsis; transition: border-color var(--fast);
   }
-  .title-in:not([readonly]):hover { border-bottom-color: var(--line-2); }
+  @media (hover: hover) {
+    .title-in:not([readonly]):hover { border-bottom-color: var(--line-2); }
+  }
   .title-in:focus { outline: none; border-bottom-color: var(--accent); }
   .link { color: var(--accent-text); }
-  .link:hover { text-decoration: underline; }
+  @media (hover: hover) {
+    .link:hover { text-decoration: underline; }
+  }
   .acts { margin-top: var(--s2); }
   .slot { position: relative; border-radius: var(--r-md); }
   .slot :global(.item) { width: 100%; }

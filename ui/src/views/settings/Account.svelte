@@ -419,7 +419,9 @@
     padding: var(--s2) var(--s3); border-radius: var(--r-md); text-align: left; min-height: 48px;
     transition: background var(--fast);
   }
-  .pick:hover { background: var(--hover); }
+  @media (hover: hover) {
+    .pick:hover { background: var(--hover); }
+  }
   .pick.on { background: var(--accent-soft); }
   .pick .what { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
   .pick .t { font-weight: 600; }

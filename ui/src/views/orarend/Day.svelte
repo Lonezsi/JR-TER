@@ -80,7 +80,10 @@
     user-select: none; -webkit-user-select: none;
     transition: background var(--fast), border-color var(--fast), transform var(--fast), opacity var(--fast);
   }
-  .card:hover, .card:focus-visible { background: #1a1a1d; border-color: var(--text-3); transform: translateY(-1px); z-index: 3; }
+  .card:focus-visible { background: #1a1a1d; border-color: var(--text-3); transform: translateY(-1px); z-index: 3; }
+  @media (hover: hover) {
+    .card:hover { background: #1a1a1d; border-color: var(--text-3); transform: translateY(-1px); z-index: 3; }
+  }
   .card:active { transform: scale(0.985); }
   /* A lecture is the quieter of the two, because it is the one you sit through; a
      practical has a lit edge. The kind is also written on the card ("Ea", "Gy"), because
@@ -107,7 +110,10 @@
   /* The one that is not attended: collapsed rather than hidden, because an empty hour and
      an hour you are choosing not to spend are different facts. */
   .skip { right: auto; width: var(--skip-w); padding: 0; background: transparent; border: 1px dashed var(--line-2); opacity: 0.7; }
-  .skip:hover, .skip:focus-visible { opacity: 1; transform: none; background: var(--hover); }
+  .skip:focus-visible { opacity: 1; transform: none; background: var(--hover); }
+  @media (hover: hover) {
+    .skip:hover { opacity: 1; transform: none; background: var(--hover); }
+  }
 
   /* Somebody else's class: a stripe down the side, one lane per clashing class. */
   .stripe {
@@ -118,7 +124,10 @@
   }
   /* A pointer can hit five pixels with difficulty; the target is wider than the paint. */
   .stripe::after { content: ""; position: absolute; inset: 0 -4px; }
-  .stripe:hover, .stripe:focus-visible { transform: scaleX(1.6); filter: brightness(1.15); z-index: 4; }
+  .stripe:focus-visible { transform: scaleX(1.6); filter: brightness(1.15); z-index: 4; }
+  @media (hover: hover) {
+    .stripe:hover { transform: scaleX(1.6); filter: brightness(1.15); z-index: 4; }
+  }
 
   /* Work, and anything else that takes a piece of the day without being a class. Behind
      everything and the width of the day: it is not competing with the cards for the
@@ -129,7 +138,10 @@
     background-image: repeating-linear-gradient(-45deg, transparent 0 4px, var(--line) 4px 5px);
     box-shadow: inset 2px 0 0 var(--line-2);
   }
-  .band:hover, .band:focus-visible { color: var(--text-2); }
+  .band:focus-visible { color: var(--text-2); }
+  @media (hover: hover) {
+    .band:hover { color: var(--text-2); }
+  }
   /* Written along the edge, out of the way of the cards that sit on top. */
   .said {
     position: absolute; top: 6px; left: 1px; transform-origin: left top;

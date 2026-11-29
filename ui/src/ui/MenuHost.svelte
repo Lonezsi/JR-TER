@@ -124,10 +124,16 @@
   /* The row under the pointer is a quiet step up, not a block of accent: the menu is chrome,
      and full-accent rows were the loudest thing on screen (and hard to read). The keyboard's
      row adds a thin accent edge, so it is never lost. */
-  .entry:hover, .entry:focus-visible { background: var(--pressed); color: var(--text); outline: none; }
+  .entry:focus-visible { background: var(--pressed); color: var(--text); outline: none; }
+@media (hover: hover) {
+  .entry:hover { background: var(--pressed); color: var(--text); outline: none; }
+}
   .entry:focus-visible { box-shadow: inset 0 0 0 1px var(--accent-line); }
   .entry.danger { color: var(--bad); }
-  .entry.danger:hover, .entry.danger:focus-visible { background: var(--bad-soft); color: var(--bad); }
+  .entry.danger:focus-visible { background: var(--bad-soft); color: var(--bad); }
+  @media (hover: hover) {
+    .entry.danger:hover { background: var(--bad-soft); color: var(--bad); }
+  }
   .entry:disabled { opacity: 0.4; pointer-events: none; }
   .mark { width: 16px; flex: none; display: grid; place-items: center; }
   .label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -135,7 +141,10 @@
   /* Shortcut hints mean nothing on a phone. */
   :global(html[data-narrow]) .hint { display: none; }
   .label .sub { display: block; font-size: var(--t-xs); font-weight: 500; color: var(--text-3); margin-top: 1px; }
-  .entry:hover .label .sub, .entry:focus-visible .label .sub { color: var(--text-2); }
+  .entry:focus-visible .label .sub { color: var(--text-2); }
+  @media (hover: hover) {
+    .entry:hover .label .sub { color: var(--text-2); }
+  }
   .divider { height: 1px; margin: var(--s1) var(--s2); background: var(--line-2); }
   .group { padding: var(--s2) var(--s3) var(--s1); font: 600 var(--t-xs)/1.2 var(--font);
  color: var(--text-3);

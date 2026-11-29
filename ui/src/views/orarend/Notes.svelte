@@ -171,7 +171,9 @@
     background: var(--surface-2); color: var(--accent-ink);
     transition: background var(--fast), border-color var(--fast), transform var(--fast);
   }
-  .box:hover { border-color: var(--accent-line); }
+  @media (hover: hover) {
+    .box:hover { border-color: var(--accent-line); }
+  }
   .box:active { transform: scale(0.94); }
   .box.on { background: var(--accent); border-color: transparent; }
   .said { margin-left: var(--s2); font-size: var(--t-sm); color: var(--text-3); }

@@ -89,15 +89,21 @@
     height: 28px; padding: 0 var(--s2); border-radius: var(--r-sm); text-align: left;
     font-size: var(--t-sm); color: var(--text-2); cursor: grab; transition: background var(--fast), color var(--fast);
   }
-  .row:hover, .row:focus-visible { background: var(--hover); color: var(--text); outline: none; }
+  .row:focus-visible { background: var(--hover); color: var(--text); outline: none; }
+  @media (hover: hover) {
+    .row:hover { background: var(--hover); color: var(--text); outline: none; }
+  }
   .row:focus-visible { box-shadow: inset 0 0 0 1.5px var(--accent); }
   .row.take { cursor: pointer; }
   .row.on { color: var(--accent-text); }
   .swatch { flex: none; width: 10px; height: 14px; border-radius: 3px; background: linear-gradient(180deg, hsl(var(--hue) 50% 42%), hsl(var(--hue) 44% 26%)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18); }
   .len { margin-left: auto; font-size: 11px; flex: none; }
   .add { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r-sm); color: var(--text-3); opacity: 0; transition: opacity var(--fast), background var(--fast); }
-  .row:hover .add, .row:focus-visible .add { opacity: 1; }
-  .add:hover { background: var(--hover); color: var(--text); }
+  .row:focus-visible .add { opacity: 1; }
+  @media (hover: hover) {
+    .row:hover .add { opacity: 1; }
+    .add:hover { background: var(--hover); color: var(--text); }
+  }
   @media (pointer: coarse) { .add { opacity: 1; width: 30px; height: 30px; } .row { height: 36px; } }
   .none { font-size: var(--t-sm); padding: var(--s1) var(--s2); }
 </style>

@@ -335,8 +335,10 @@
     }
   }
   .pick.same, .pick.strong { color: var(--text); }
-  .pick:not(.painted):hover { background: var(--accent-soft); }
-  .pick:hover { color: var(--text); filter: brightness(1.15); }
+  @media (hover: hover) {
+    .pick:not(.painted):hover { background: var(--accent-soft); }
+    .pick:hover { color: var(--text); filter: brightness(1.15); }
+  }
   .pick:active { transform: scale(0.96); }
   .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .pick i { font-style: normal; font-size: var(--t-xs); color: var(--text-3); margin-left: var(--s1); text-transform: uppercase; }
@@ -379,7 +381,9 @@
   .sk { display: block; height: 10px; border-radius: 5px; background: var(--hover); }
   .sk.short { width: 55%; }
   .src { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: var(--s1) var(--s4) var(--s3); font-size: var(--t-xs); text-decoration: none; }
-  .src:hover { color: var(--text-2); }
+  @media (hover: hover) {
+    .src:hover { color: var(--text-2); }
+  }
 
   @media (prefers-reduced-motion: reduce) { .pick { transition: none; } .pick:active { transform: none; } }
   /* The back button: phones only, where a pop-out covers the page. */

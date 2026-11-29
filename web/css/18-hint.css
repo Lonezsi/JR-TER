@@ -32,9 +32,11 @@
   box-shadow: inset 0 0 0 1px var(--line-2);
   transition: box-shadow var(--fast);
 }
-.hint:hover,
 .hint:focus-visible { color: var(--text); background: var(--hover); }
-.hint:hover::before { box-shadow: inset 0 0 0 1px var(--accent-line); }
+@media (hover: hover) {
+  .hint:hover { color: var(--text); background: var(--hover); }
+  .hint:hover::before { box-shadow: inset 0 0 0 1px var(--accent-line); }
+}
 .hint[aria-expanded="true"] { color: var(--accent); }
 .hint[aria-expanded="true"]::before { box-shadow: inset 0 0 0 1px var(--accent-line); }
 
