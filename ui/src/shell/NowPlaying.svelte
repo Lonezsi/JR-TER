@@ -149,20 +149,27 @@
   .now { display: flex; align-items: center; gap: var(--s3); }
   .words { display: flex; flex-direction: column; gap: 2px; }
   .title { font: 600 var(--t-lg)/1.2 var(--font); }
-  a.title:hover { text-decoration: underline; text-underline-offset: 3px; }
+  @media (hover: hover) {
+    a.title:hover { text-decoration: underline; text-underline-offset: 3px; }
+  }
 
 
   .qhead { display: flex; align-items: center; margin-top: var(--s1); font-size: var(--t-xs); }
   .queue { flex: 1 1 auto; min-height: 60px; overflow-y: auto; margin: 0 -8px; padding: 0 var(--s2); display: flex; flex-direction: column; gap: 1px; }
   .q { display: flex; align-items: center; border-radius: var(--r-sm); }
-  .q:hover { background: var(--hover); }
+  @media (hover: hover) {
+    .q:hover { background: var(--hover); }
+  }
   .q.past { opacity: 0.5; }
   .hit { display: flex; align-items: center; gap: var(--s3); flex: 1 1 auto; min-width: 0; padding: var(--s1) var(--s2); text-align: left; }
   .q .t { display: block; font-size: var(--t-sm); font-weight: 600; }
   .q .s { display: block; font-size: var(--t-xs); color: var(--text-3); }
   .q.on .t { color: var(--accent-text); }
   .rm { opacity: 0; }
-  .q:hover .rm, .rm:focus-visible { opacity: 1; }
+  .rm:focus-visible { opacity: 1; }
+  @media (hover: hover) {
+    .q:hover .rm { opacity: 1; }
+  }
   @media (pointer: coarse) { .rm { opacity: 1; } }
 
   .bars { display: flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }

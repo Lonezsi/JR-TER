@@ -142,7 +142,9 @@
     font: 700 var(--t-xs)/1 var(--mono); color: var(--text-3); background: rgba(0, 0, 0, 0.35);
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5); transition: background var(--fast), color var(--fast);
   }
-  .flag:hover { color: var(--text); }
+  @media (hover: hover) {
+    .flag:hover { color: var(--text); }
+  }
   .flag.mute.on { background: var(--bad); color: #fff; box-shadow: 0 0 8px color-mix(in srgb, var(--bad) 50%, transparent); }
   .flag.solo.on { background: var(--accent); color: var(--text-on-color); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 50%, transparent); }
   .flag.blank { background: none; box-shadow: none; }

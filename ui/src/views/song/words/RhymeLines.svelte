@@ -264,17 +264,23 @@
   .tail { background: hsl(var(--h) 70% 55% / 0.2); box-shadow: 0 0.12em 0 hsl(var(--h) 70% 60% / 0.0); border-radius: 4px; }
   span[data-w] { cursor: pointer; }
   .marks span[data-w] { cursor: auto; }
-  .text :global(span[data-w]:hover) { text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 0.35em; }
+  @media (hover: hover) {
+    .text :global(span[data-w]:hover) { text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 0.35em; }
+  }
 
   /* The gutter stays quiet until you look at a line. */
   .gutter { flex: none; display: flex; align-items: center; gap: var(--s3); font-size: var(--t-xs); opacity: 0.45; transition: opacity var(--fast); }
-  .row:hover .gutter { opacity: 1; }
+  @media (hover: hover) {
+    .row:hover .gutter { opacity: 1; }
+  }
   .syl { width: 2.2ch; text-align: right; color: var(--text-3); }
   .lang {
     font: 600 var(--t-xs)/1 var(--font); letter-spacing: 0.06em; color: var(--text-3); padding: var(--s1); border-radius: var(--r-sm);
     border: 1px solid transparent; min-width: 26px;
   }
-  .lang:hover { border-color: var(--line-2); color: var(--text); }
+  @media (hover: hover) {
+    .lang:hover { border-color: var(--line-2); color: var(--text); }
+  }
   .lang.forced { color: var(--accent-text); border-color: var(--accent-line); }
   .letter {
     width: 18px; height: 18px; display: grid; place-items: center; border-radius: var(--r-sm);
@@ -283,7 +289,9 @@
   .letter.alone { background: transparent; color: var(--text-3); box-shadow: inset 0 0 0 1px var(--line-2); }
 
   .stanza-head { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; margin: 1.6em 0 0.35em; font-size: var(--t-xs); opacity: 0.55; transition: opacity var(--fast); }
-  .stanza-head:hover { opacity: 1; }
+  @media (hover: hover) {
+    .stanza-head:hover { opacity: 1; }
+  }
   .stanza-head:first-child { margin-top: 0; }
   .title { font-weight: 600; color: var(--text-2); }
   .scheme { display: inline-flex; gap: 1px; }
@@ -298,7 +306,9 @@
   .finding:not(.meter) .says { color: hsl(38 70% 66% / 0.85); }
   .try { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s1); color: var(--text-3); }
   .alt { color: var(--text-2); font-weight: 600; padding: 0 2px; border-radius: 4px; }
-  .alt:hover { color: var(--accent-text); background: var(--hover); }
+  @media (hover: hover) {
+    .alt:hover { color: var(--accent-text); background: var(--hover); }
+  }
   .sep { color: var(--text-3); opacity: 0.6; }
 
   /* Under the editor: the same lines and the same wrapping, the letters invisible, so only
@@ -311,10 +321,16 @@
   .edit .row { position: relative; gap: 0; flex-direction: row-reverse; justify-content: flex-end; }
   .edit .text { width: calc(100% - var(--gw, calc(var(--s8) + var(--s7)))); flex: none; }
   .gutter.fixed { width: var(--gw, calc(var(--s8) + var(--s7))); justify-content: flex-end; padding-right: var(--s3); gap: var(--s2); pointer-events: auto; opacity: 0.55; }
-  .edit .row:hover .gutter.fixed, .gutter.fixed:focus-within { opacity: 1; }
+  .gutter.fixed:focus-within { opacity: 1; }
+  @media (hover: hover) {
+    .edit .row:hover .gutter.fixed { opacity: 1; }
+  }
   /* The warning is the app's own warning icon, in amber; a meter note is the same icon, quieter. */
   .flag { width: 22px; height: 22px; display: grid; place-items: center; border-radius: var(--r-sm); color: hsl(38 90% 62%); }
-  .flag:hover, .flag[aria-expanded="true"] { background: var(--hover); }
+  .flag[aria-expanded="true"] { background: var(--hover); }
+  @media (hover: hover) {
+    .flag:hover { background: var(--hover); }
+  }
   .flag.meter { color: var(--text-3); }
   .pop {
     position: absolute; left: var(--gw, calc(var(--s8) + var(--s7))); top: 100%; z-index: 5; width: min(420px, 92%); pointer-events: auto;

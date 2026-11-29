@@ -163,10 +163,14 @@
   }
   .what { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
   .art { flex: none; border-radius: 50%; transition: transform var(--fast); }
-  .art:hover { transform: scale(1.05); }
+  @media (hover: hover) {
+    .art:hover { transform: scale(1.05); }
+  }
   .words { display: flex; flex-direction: column; }
   .t { font-weight: 600; }
-  .t:hover { text-decoration: underline; text-underline-offset: 3px; }
+  @media (hover: hover) {
+    .t:hover { text-decoration: underline; text-underline-offset: 3px; }
+  }
   .s { font-size: var(--t-sm); color: var(--text-2); }
 
   .transport { display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 0; }

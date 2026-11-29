@@ -79,7 +79,9 @@ kbd {
   cursor: pointer;
   transition: background var(--fast), color var(--fast);
 }
-.rail-keys:hover { background: var(--hover); color: var(--text); }
+@media (hover: hover) {
+  .rail-keys:hover { background: var(--hover); color: var(--text); }
+}
 
 /* ── what changed ─────────────────────────────────────────────────────────── */
 

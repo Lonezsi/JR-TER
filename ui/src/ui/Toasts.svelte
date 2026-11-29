@@ -32,5 +32,7 @@
   .msg { min-width: 0; overflow-wrap: anywhere; }
   .times { color: var(--text-3); }
   .act { color: var(--accent-text); font-weight: 600; flex: none; padding: 2px var(--s1); border-radius: var(--r-sm); }
-  .act:hover { text-decoration: underline; }
+  @media (hover: hover) {
+    .act:hover { text-decoration: underline; }
+  }
 </style>

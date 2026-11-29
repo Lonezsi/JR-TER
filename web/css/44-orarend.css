@@ -203,12 +203,19 @@
     background var(--fast),
     border-color var(--fast);
 }
-.tt-card:hover,
 .tt-card:focus-visible {
   background: var(--elevated);
   border-color: var(--text-3);
   transform: translateY(-1px);
   z-index: 3;
+}
+@media (hover: hover) {
+  .tt-card:hover {
+    background: var(--elevated);
+    border-color: var(--text-3);
+    transform: translateY(-1px);
+    z-index: 3;
+  }
 }
 
 /* A lecture is the quieter of the two, because it is the one you sit through. */
@@ -278,11 +285,17 @@
   border: 1px dashed var(--line-2);
   opacity: 0.7;
 }
-.tt-skip:hover,
 .tt-skip:focus-visible {
   opacity: 1;
   transform: none;
   background: var(--hover);
+}
+@media (hover: hover) {
+  .tt-skip:hover {
+    opacity: 1;
+    transform: none;
+    background: var(--hover);
+  }
 }
 .tt-skip > * {
   display: none;
@@ -304,11 +317,17 @@
     transform var(--fast),
     filter var(--fast);
 }
-.tt-stripe:hover,
 .tt-stripe:focus-visible {
   transform: scaleX(1.6);
   filter: brightness(1.15);
   z-index: 4;
+}
+@media (hover: hover) {
+  .tt-stripe:hover {
+    transform: scaleX(1.6);
+    filter: brightness(1.15);
+    z-index: 4;
+  }
 }
 
 /* ── the legend, and the facts in the sheet ───────────────────────────────── */
@@ -447,8 +466,10 @@
     border-color var(--fast),
     transform var(--fast);
 }
-.tt-miss-box:hover {
-  border-color: var(--accent-line);
+@media (hover: hover) {
+  .tt-miss-box:hover {
+    border-color: var(--accent-line);
+  }
 }
 .tt-miss-box:active {
   transform: scale(0.94);
@@ -552,10 +573,15 @@
   /* And an edge down the left, which is what the eye finds first in a column of cards. */
   box-shadow: inset 2px 0 0 var(--line-2);
 }
-.tt-band:hover,
 .tt-band:focus-visible {
   color: var(--text-2);
   background-color: var(--surface-2);
+}
+@media (hover: hover) {
+  .tt-band:hover {
+    color: var(--text-2);
+    background-color: var(--surface-2);
+  }
 }
 
 /* Down the left edge, out of the way of the cards that sit on top of it.
@@ -630,7 +656,9 @@
   cursor: pointer;
   transition: background var(--fast), border-color var(--fast), color var(--fast);
 }
-.tt-who:hover { border-color: var(--line-2); color: var(--text); }
+@media (hover: hover) {
+  .tt-who:hover { border-color: var(--line-2); color: var(--text); }
+}
 .tt-who.on {
   background: var(--elevated);
   border-color: var(--text-3);

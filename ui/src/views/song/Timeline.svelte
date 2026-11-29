@@ -387,7 +387,9 @@
     color: var(--text-on-color); font-size: 11.5px; font-weight: 600; line-height: 1.15;
     transition: filter var(--fast), box-shadow var(--fast);
   }
-  .seg:hover { filter: brightness(1.15); }
+  @media (hover: hover) {
+    .seg:hover { filter: brightness(1.15); }
+  }
   .seg:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .seg.on { box-shadow: 0 0 0 2px var(--accent); }
   .seg.live { box-shadow: inset 0 2px 0 var(--accent-hi), 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent); }

@@ -138,7 +138,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
   border: 3px solid transparent;
   background-clip: content-box;
 }
-*::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); background-clip: content-box; }
+@media (hover: hover) {
+  *::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); background-clip: content-box; }
+}
 *::-webkit-scrollbar-track { background: transparent; }
 /* No stepper arrows, and no corner block.
  *

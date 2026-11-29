@@ -167,9 +167,14 @@
   .tile.over { transform: scale(0.95); border-color: var(--accent); }
   .badge-cover { position: absolute; left: 8px; top: 8px; padding: 2px var(--s2); border-radius: 99px; font: 600 var(--t-xs)/1.4 var(--font); background: var(--accent); color: var(--accent-ink); }
   .x { position: absolute; right: 6px; top: 6px; background: rgba(0, 0, 0, 0.55); color: #fff; opacity: 0; transition: opacity var(--fast); }
-  .tile:hover .x, .tile:focus-within .x { opacity: 1; }
+  .tile:focus-within .x { opacity: 1; }
+  @media (hover: hover) {
+    .tile:hover .x { opacity: 1; }
+  }
   @media (pointer: coarse) { .x { opacity: 1; } }
   .add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s2); color: var(--text-2); border-style: dashed; cursor: pointer; font-size: var(--t-sm); }
-  .add:hover { color: var(--text); border-color: var(--accent-line); }
+  @media (hover: hover) {
+    .add:hover { color: var(--text); border-color: var(--accent-line); }
+  }
   .danger-zone { border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
 </style>

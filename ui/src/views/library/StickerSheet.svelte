@@ -301,7 +301,9 @@
           width: 84px; padding: var(--s2) var(--s1); border-radius: var(--r-md); border: 1px solid var(--line);
           background: transparent; color: inherit; cursor: pointer;
           transition: border-color 140ms ease, transform 140ms ease; }
-  .tile:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); }
+  @media (hover: hover) {
+    .tile:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); }
+  }
   .tile:active:not(:disabled) { transform: scale(0.96); }
   .tile:disabled { opacity: 0.4; cursor: default; }
   .mini { position: relative; display: block; width: 72px; height: 44px; container-type: inline-size; }

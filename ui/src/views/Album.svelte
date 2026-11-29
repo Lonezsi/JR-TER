@@ -313,21 +313,28 @@
     border-radius: var(--r-pill); background: rgba(0, 0, 0, 0.6); color: #fff; font-weight: 600; font-size: var(--t-xs); z-index: 3;
     opacity: 0; transition: opacity var(--fast);
   }
-  .art:hover .hint, .art:focus-visible .hint { opacity: 1; }
+  .art:focus-visible .hint { opacity: 1; }
+  @media (hover: hover) {
+    .art:hover .hint { opacity: 1; }
+  }
   .meta { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; flex: 1 1 auto; }
   .title-in {
     width: 100%; font: 800 var(--t-3xl)/1.12 var(--display); letter-spacing: 0.01em; color: var(--text);
     background: transparent; border: 0; border-bottom: 1px solid transparent; padding: 2px 0; border-radius: 0;
     text-overflow: ellipsis; transition: border-color var(--fast);
   }
-  .title-in:hover { border-bottom-color: var(--line-2); }
+  @media (hover: hover) {
+    .title-in:hover { border-bottom-color: var(--line-2); }
+  }
   .title-in:focus { outline: none; border-bottom-color: var(--accent); }
   /* The year edits in place like the title: no box, an underline when you're on it. */
   .year {
     width: 4ch; font: 600 var(--t-sm)/1.4 var(--font); font-variant-numeric: tabular-nums; color: var(--text-2); background: transparent;
     border: 0; border-bottom: 1px solid transparent; padding: 0; border-radius: 0; transition: border-color var(--fast);
   }
-  .year:hover { border-bottom-color: var(--line-2); }
+  @media (hover: hover) {
+    .year:hover { border-bottom-color: var(--line-2); }
+  }
   .year:focus { outline: none; border-bottom-color: var(--accent); color: var(--text); }
   .year::placeholder { color: var(--text-3); }
   .stats { gap: 0 var(--s2); align-items: baseline; }
@@ -335,13 +342,17 @@
   .released { gap: 0 var(--s2); align-items: baseline; font-size: var(--t-sm); }
   .released > * + *::before { content: "·"; margin-right: var(--s2); color: var(--text-3); }
   .store { display: inline-flex; align-items: center; gap: var(--s1); color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
-  .store:hover { text-decoration-color: currentColor; }
+  @media (hover: hover) {
+    .store:hover { text-decoration-color: currentColor; }
+  }
   .store:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
   .notes {
     width: 100%; resize: none; field-sizing: content; min-height: 24px; max-height: 120px;
     background: transparent; border: 0; border-radius: var(--r-sm); padding: var(--s1) 0; color: var(--text-2); font: inherit; font-size: var(--t-sm);
   }
-  .notes:hover { background: var(--hover); padding-inline: var(--s2); margin-inline: -8px; width: calc(100% + 16px); }
+  @media (hover: hover) {
+    .notes:hover { background: var(--hover); padding-inline: var(--s2); margin-inline: -8px; width: calc(100% + 16px); }
+  }
   .notes:focus { outline: none; background: var(--hover); padding-inline: var(--s2); margin-inline: -8px; width: calc(100% + 16px); color: var(--text); }
   .notes::placeholder { color: var(--text-3); }
   .acts { margin-top: var(--s2); }

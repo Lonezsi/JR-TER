@@ -117,7 +117,9 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.35);
     transition: border-color var(--fast), transform var(--fast);
   }
-  .dial:hover { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+  @media (hover: hover) {
+    .dial:hover { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+  }
   .dial:active { transform: scale(0.97); cursor: grabbing; }
   .dial:focus-visible { border-radius: 50%; }
   svg { width: 100%; height: 100%; }

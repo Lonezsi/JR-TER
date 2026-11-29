@@ -188,7 +188,10 @@
     position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 32px; height: 32px;
     border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff; opacity: 0; transition: opacity var(--fast);
   }
-  .cover-btn:hover .pen, .cover-btn:focus-visible .pen { opacity: 1; }
+  .cover-btn:focus-visible .pen { opacity: 1; }
+  @media (hover: hover) {
+    .cover-btn:hover .pen { opacity: 1; }
+  }
   @media (pointer: coarse) { .pen { opacity: 1; } }
   .meta { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
   h1 { margin: 0; }
@@ -196,7 +199,9 @@
     font: inherit; letter-spacing: inherit; text-align: left; color: inherit; max-width: 100%;
     overflow-wrap: anywhere; border-radius: var(--r-md); padding: 0 2px; margin: 0 -2px;
   }
-  button.title:hover { background: var(--hover); }
+  @media (hover: hover) {
+    button.title:hover { background: var(--hover); }
+  }
   .title-input {
     width: 100%; font: 800 var(--t-3xl)/1.12 var(--display); color: var(--text); background: rgba(0, 0, 0, 0.28);
     border: 1px solid var(--accent); border-radius: var(--r-md); padding: 0 var(--s3); box-shadow: 0 0 0 3px var(--accent-soft);
@@ -210,7 +215,9 @@
   .facts > * + *::before { content: ""; width: 3px; height: 3px; border-radius: 50%; background: var(--text-3); flex: none; }
   .dates { margin: calc(var(--s2) * -1) 0 0; font-size: var(--t-sm); }
   .album { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
-  .album:hover { color: var(--text); text-decoration-color: currentColor; }
+  @media (hover: hover) {
+    .album:hover { color: var(--text); text-decoration-color: currentColor; }
+  }
   .meta { container: meta / inline-size; }
   /* One cluster from the left, like the album's: play, then what you do to the song. */
   .actions { display: flex; align-items: center; justify-content: flex-start; gap: var(--s3); flex-wrap: wrap; margin-top: var(--s2); }
@@ -220,7 +227,10 @@
     width: 100%; max-width: 640px; resize: none; overflow: hidden; background: transparent; border: 0; outline: 0;
     padding: 2px 0; font: 500 var(--t-md)/1.5 var(--font); color: var(--text-2); border-radius: var(--r-sm);
   }
-  .desc:hover:not([readonly]), .desc:focus { color: var(--text); }
+  .desc:focus { color: var(--text); }
+  @media (hover: hover) {
+    .desc:hover:not([readonly]) { color: var(--text); }
+  }
   .desc::placeholder { color: var(--text-3); }
   /* Too narrow for both halves on one line: the second starts its own, from the left. */
   /* A phone: play and the rest still fit one row, so keep them on it rather than stacking. */

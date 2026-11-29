@@ -48,8 +48,17 @@
   .b2 { z-index: 0; transform: translate(22%, -22%) scale(0.76); filter: brightness(0.68); }
   .sheet { border-radius: var(--r-lg); background: hsl(var(--pl-hue) 40% 34%); }
   .sheet.b1 { background: hsl(var(--pl-hue) 32% 24%); }
-  :global(a:hover) .b0, .plart:hover .b0 { transform: translate(16%, -8%) scale(0.92); }
-  :global(a:hover) .b1, .plart:hover .b1 { transform: translate(30%, -15%) scale(0.84); }
-  :global(a:hover) .b2, .plart:hover .b2 { transform: translate(44%, -22%) scale(0.76); }
+  @media (hover: hover) {
+    :global(a:hover) .b0 { transform: translate(16%, -8%) scale(0.92); }
+    .plart:hover .b0 { transform: translate(16%, -8%) scale(0.92); }
+  }
+  @media (hover: hover) {
+    :global(a:hover) .b1 { transform: translate(30%, -15%) scale(0.84); }
+    .plart:hover .b1 { transform: translate(30%, -15%) scale(0.84); }
+  }
+  @media (hover: hover) {
+    :global(a:hover) .b2 { transform: translate(44%, -22%) scale(0.76); }
+    .plart:hover .b2 { transform: translate(44%, -22%) scale(0.76); }
+  }
   @media (prefers-reduced-motion: reduce) { .behind { transition: none; } }
 </style>

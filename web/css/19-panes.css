@@ -118,12 +118,19 @@
 /* An album is a picture with two lines under it, and hovering it used to swap the
    background for a flat raised grey. Glass instead, so the thing that lifts under the
    pointer is the same material as everything else that lifts. */
-.album-card:hover,
 .album-card:focus-within {
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-filter-thin);
   backdrop-filter: var(--glass-filter-thin);
   box-shadow: var(--edge-top), var(--shadow-1);
+}
+@media (hover: hover) {
+  .album-card:hover {
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-filter-thin);
+    backdrop-filter: var(--glass-filter-thin);
+    box-shadow: var(--edge-top), var(--shadow-1);
+  }
 }
 
 /* A row in a list of folders, tokens, invites or stock. Faint until it is pointed at, so a
@@ -132,28 +139,44 @@
   border-radius: var(--r-md);
   transition: background var(--fast);
 }
-.list-row:hover {
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--glass-filter-thin);
-  backdrop-filter: var(--glass-filter-thin);
+@media (hover: hover) {
+  .list-row:hover {
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-filter-thin);
+    backdrop-filter: var(--glass-filter-thin);
+  }
 }
 
 /* The home page's cards, which were the same transparent-until-hover shape. */
-.home-card:hover,
 .home-card:focus-visible {
   -webkit-backdrop-filter: var(--glass-filter-thin);
   backdrop-filter: var(--glass-filter-thin);
   box-shadow: var(--edge-top), var(--shadow-1);
 }
+@media (hover: hover) {
+  .home-card:hover {
+    -webkit-backdrop-filter: var(--glass-filter-thin);
+    backdrop-filter: var(--glass-filter-thin);
+    box-shadow: var(--edge-top), var(--shadow-1);
+  }
+}
 
 @media (prefers-reduced-transparency: reduce) {
   .empty:not(.quiet),
-  .album-card:hover, .album-card:focus-within,
-  .list-row:hover,
-  .home-card:hover, .home-card:focus-visible {
+  .album-card:focus-within,
+  .home-card:focus-visible {
     background: var(--surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+  @media (hover: hover) {
+    .album-card:hover,
+    .list-row:hover,
+    .home-card:hover {
+      background: var(--surface);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
 

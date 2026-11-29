@@ -808,7 +808,9 @@
   .snap { display: inline-flex; padding: var(--s1); border-radius: var(--r-pill); background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5); }
   .snap button { height: 28px; padding: 0 var(--s3); border-radius: var(--r-pill); font-size: var(--t-sm); font-weight: 600; color: var(--text-3); transition: background var(--fast), color var(--fast); }
   @media (pointer: coarse) { .snap button { height: 40px; } }
-  .snap button:hover { color: var(--text); }
+  @media (hover: hover) {
+    .snap button:hover { color: var(--text); }
+  }
   .snap button.on { background: var(--glass-2); color: var(--text); box-shadow: var(--edge-top); }
   .tail :global(.icon-btn.on) { color: var(--accent-text); background: var(--hover); }
 
@@ -866,7 +868,9 @@
   /* Siblings ease aside only while a drag is in progress. Off at the drop, so the order
      changing and the transforms clearing in one frame do not animate back. */
   .clips.moving .clip:not(.holding) { transition: transform var(--med), filter var(--fast), box-shadow var(--fast); }
-  .clip:hover { filter: brightness(1.14); }
+  @media (hover: hover) {
+    .clip:hover { filter: brightness(1.14); }
+  }
   .clip.on { box-shadow: 0 0 0 2px var(--accent), inset 0 1px 0 rgba(255, 255, 255, 0.07); }
   .clip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
   .clip.holding {
@@ -889,7 +893,10 @@
     content: ""; position: absolute; top: 30%; bottom: 30%; left: 50%; width: 2px; border-radius: 2px;
     transform: translateX(-50%); background: rgba(255, 255, 255, 0.55); opacity: 0; transition: opacity var(--fast);
   }
-  .clip:hover .grip::after, .clip.on .grip::after { opacity: 1; }
+  .clip.on .grip::after { opacity: 1; }
+  @media (hover: hover) {
+    .clip:hover .grip::after { opacity: 1; }
+  }
 
   .playhead {
     position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; opacity: 0; z-index: 4;
@@ -903,8 +910,10 @@
   }
   .tool { display: grid; place-items: center; width: 30px; height: 26px; color: var(--text-2); transition: background var(--fast), color var(--fast); }
   .tool + .tool { box-shadow: inset 1px 0 0 var(--glass-line); }
-  .tool:hover { background: var(--hover); color: var(--text); }
-  .tool.danger:hover { background: var(--bad-soft); color: var(--bad); }
+  @media (hover: hover) {
+    .tool:hover { background: var(--hover); color: var(--text); }
+    .tool.danger:hover { background: var(--bad-soft); color: var(--bad); }
+  }
   @media (pointer: coarse) { .tool { width: 38px; height: 34px; } }
 
   /* The whole 26 pixels is the target; the groove drawn inside it is narrower, because a
@@ -915,7 +924,9 @@
     border-radius: var(--r-pill); background: rgba(0, 0, 0, 0.26); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
   }
   .thumb { position: absolute; top: 50%; height: 14px; margin-top: -7px; border-radius: var(--r-pill); background: var(--line-2); transition: background var(--fast); }
-  .bar:hover .thumb { background: var(--text-3); }
+  @media (hover: hover) {
+    .bar:hover .thumb { background: var(--text-3); }
+  }
   .bar.holding .thumb { background: var(--accent); }
   @media (max-width: 900px) { .bar { height: 34px; } .thumb { height: 18px; margin-top: -9px; } }
 

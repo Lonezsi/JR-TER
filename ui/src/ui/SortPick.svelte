@@ -34,7 +34,9 @@
     padding: 0 var(--s3); border-radius: var(--r-md); color: var(--text-2); text-align: left;
     transition: background var(--fast), color var(--fast);
   }
-  .sortpick:hover { background: var(--hover); color: var(--text); }
+  @media (hover: hover) {
+    .sortpick:hover { background: var(--hover); color: var(--text); }
+  }
   .compact { width: 38px; padding: 0; justify-content: center; }
   .compact .words { display: none; }
   .sortpick :global(svg) { flex: none; }

@@ -105,7 +105,9 @@
   cursor: pointer;
   user-select: all;
 }
-.code-out:hover { border-color: var(--accent-line); }
+@media (hover: hover) {
+  .code-out:hover { border-color: var(--accent-line); }
+}
 
 /* The screen a share link opens.
  *

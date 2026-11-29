@@ -584,7 +584,9 @@
   }
   .rrow::before { content: ""; position: absolute; left: 10px; right: 10px; top: 0; border-top: 1px solid var(--line); }
   .rrow:first-child::before { display: none; }
-  .rrow:hover { background: var(--hover); }
+  @media (hover: hover) {
+    .rrow:hover { background: var(--hover); }
+  }
   .rrow.on { background: var(--accent-soft); }
   .rlist:focus-visible .rrow.cur { box-shadow: inset 0 0 0 2px var(--accent); }
   .rrow.cur:not(.on) { background: var(--hover); }
@@ -595,7 +597,10 @@
     position: relative; flex: none; width: var(--s6); height: var(--s6); border-radius: 50%; display: grid; place-items: center;
     border: 2px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1.5px var(--line-2); color: var(--accent-ink); opacity: 0; transition: opacity var(--fast), background var(--fast);
   }
-  .rrow:hover .chk, .rlist:focus-within .chk, .chk.on { opacity: 1; }
+  .rlist:focus-within .chk, .chk.on { opacity: 1; }
+  @media (hover: hover) {
+    .rrow:hover .chk { opacity: 1; }
+  }
   /* A 24px circle in a 28px button (40 on touch): the clear border is the hit area. */
   @media (pointer: coarse) { .chk { width: var(--s7); height: var(--s7); border-width: 8px; } }
   .chk.on { background: var(--accent); box-shadow: none; }
@@ -607,7 +612,9 @@
   .sub { font-size: var(--t-sm); color: var(--text-2); display: flex; gap: var(--s2); align-items: center; }
   .went { display: inline-flex; gap: var(--s1); align-items: center; color: var(--accent-text); min-width: 0; }
   .went a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .went a:hover { text-decoration: underline; }
+  @media (hover: hover) {
+    .went a:hover { text-decoration: underline; }
+  }
   .narrow-meta { display: none; }
   .wave { flex: 1 1 120px; max-width: 240px; min-width: 70px; height: 30px; opacity: 0.9; }
   .c { flex: none; font-size: var(--t-sm); color: var(--text-2); text-align: right; }

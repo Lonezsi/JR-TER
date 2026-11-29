@@ -87,7 +87,9 @@
     transition: color var(--fast);
   }
   .sm button { height: 28px; padding: 0 var(--s3); font-size: var(--t-xs); }
-  button:hover { color: var(--text); }
+  @media (hover: hover) {
+    button:hover { color: var(--text); }
+  }
   button.on { color: var(--text); }
   .stack button { flex-direction: column; gap: var(--s1); height: 46px; padding: 0 2px; min-width: 0; font-size: var(--t-xs); }
   .stack { border-radius: var(--r-lg); }

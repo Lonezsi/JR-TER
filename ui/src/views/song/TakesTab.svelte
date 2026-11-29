@@ -119,7 +119,9 @@
     border-radius: var(--r-lg); background: var(--glass); box-shadow: var(--edge-top);
     transition: background var(--fast), box-shadow var(--fast);
   }
-  .take:hover { background: var(--glass-hover); }
+  @media (hover: hover) {
+    .take:hover { background: var(--glass-hover); }
+  }
   .take.current { box-shadow: var(--edge-top), inset 0 0 0 1px var(--line-2); }
   /* The take's own colour: its waveform behind the whole row, muted (it is read through
      the row's words) and faded at both ends so the shape stops instead of being cut off. */
@@ -132,7 +134,9 @@
   }
   .ground :global(svg) { width: 100%; height: 100%; }
   .ground :global(polygon) { fill: currentColor; }
-  .take:hover .ground { opacity: 0.75; }
+  @media (hover: hover) {
+    .take:hover .ground { opacity: 0.75; }
+  }
   .take.bad .ground { color: var(--bad); opacity: 0.5; }
 
   .play {
@@ -140,12 +144,16 @@
     background: rgb(255 255 255 / 0.92); color: #111; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     transition: transform var(--fast);
   }
-  .play:hover { transform: scale(1.06); }
+  @media (hover: hover) {
+    .play:hover { transform: scale(1.06); }
+  }
   .n { font: 800 var(--t-md)/1 var(--display); width: 3.4ch; color: var(--text); flex: none; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
   .info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--s1); }
   .top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
   .name { font-weight: 600; text-align: left; border-radius: var(--r-sm); padding: 0 var(--s1); margin: 0; min-width: 0; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
-  button.name:hover { background: var(--hover); }
+  @media (hover: hover) {
+    button.name:hover { background: var(--hover); }
+  }
   button.name { min-height: var(--s6); }
   @media (pointer: coarse) { button.name { min-height: var(--s7); } }
   .tag { flex: none; display: inline-flex; align-items: center; gap: var(--s1); }

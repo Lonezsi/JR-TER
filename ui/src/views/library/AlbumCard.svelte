@@ -37,7 +37,10 @@
   .art :global(.albumart) { width: 100% !important; height: 100% !important; margin-right: 0 !important; }
 
   .go { position: absolute; z-index: 4; right: 10px; bottom: 10px; opacity: 0; transform: translateY(6px); transition: opacity var(--fast), transform var(--med); }
-  .frame:hover .go, .frame:focus-within .go { opacity: 1; transform: none; }
+  .frame:focus-within .go { opacity: 1; transform: none; }
+  @media (hover: hover) {
+    .frame:hover .go { opacity: 1; transform: none; }
+  }
   @media (pointer: coarse) { .go { opacity: 1; transform: none; } }
   .meta { display: flex; flex-direction: column; min-width: 0; padding: 0 2px; }
   .t { font-weight: 600; }

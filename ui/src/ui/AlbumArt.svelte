@@ -94,12 +94,32 @@
   }
 
   /* Open: the lid swings back on its hinge, the disc slides out further. */
-  :global(a:hover) > .albumart .lid, :global(a:hover) .albumart:not(.small) .lid, .albumart:hover .lid,
   :global(.case-open) .albumart .lid { transform: rotateY(-32deg); }
-  :global(a:hover) .albumart .disc, .albumart:hover .disc, :global(.case-open) .albumart .disc { transform: translateX(calc(var(--peek) * 1.6)); --cd-a: 38deg; }
-  .small:hover .lid, :global(a:hover) .small .lid { transform: rotateY(-22deg); }
+  @media (hover: hover) {
+    :global(a:hover) > .albumart .lid,
+    :global(a:hover) .albumart:not(.small) .lid { transform: rotateY(-32deg); }
+  }
+@media (hover: hover) {
+  .albumart:hover .lid { transform: rotateY(-32deg); }
+}
+  :global(.case-open) .albumart .disc { transform: translateX(calc(var(--peek) * 1.6)); --cd-a: 38deg; }
+  @media (hover: hover) {
+    :global(a:hover) .albumart .disc { transform: translateX(calc(var(--peek) * 1.6)); --cd-a: 38deg; }
+  }
+  @media (hover: hover) {
+    .albumart:hover .disc { transform: translateX(calc(var(--peek) * 1.6)); --cd-a: 38deg; }
+  }
+  @media (hover: hover) {
+    :global(a:hover) .small .lid { transform: rotateY(-22deg); }
+  }
+  @media (hover: hover) {
+    .small:hover .lid { transform: rotateY(-22deg); }
+  }
   @media (prefers-reduced-motion: reduce) {
     .lid, .disc { transition: none; }
-    :global(a:hover) .albumart .lid, .albumart:hover .lid { transform: none; }
+    @media (hover: hover) {
+      :global(a:hover) .albumart .lid { transform: none; }
+      .albumart:hover .lid { transform: none; }
+    }
   }
 </style>

@@ -117,7 +117,9 @@
   transition: background var(--fast), color var(--fast);
 }
 .nav a svg { flex: none; opacity: 0.9; }
-.nav a:hover { background: var(--hover); color: var(--text); }
+@media (hover: hover) {
+  .nav a:hover { background: var(--hover); color: var(--text); }
+}
 .nav a.on {
   background: linear-gradient(90deg, var(--accent-soft) 0%, rgba(var(--accent-rgb), 0.04) 100%);
   color: var(--accent-hi);
@@ -164,7 +166,9 @@
   border-radius: var(--r-md);
   transition: background var(--fast);
 }
-.rail-album:hover { background: var(--hover); }
+@media (hover: hover) {
+  .rail-album:hover { background: var(--hover); }
+}
 .rail-album .cover { width: 38px; height: 38px; border-radius: var(--r-sm); flex: none; }
 .rail-album .t { font-weight: 600; font-size: 13px; }
 .rail-album .s { font-size: 11.5px; color: var(--text-3); }
@@ -185,8 +189,10 @@
   color: var(--text-3);
   transition: color var(--fast);
 }
-.rail-about:hover,
 .rail-about:focus-visible { color: var(--text); }
+@media (hover: hover) {
+  .rail-about:hover { color: var(--text); }
+}
 
 .rail-foot {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
@@ -210,8 +216,10 @@
   color: var(--text-2);
   transition: color var(--fast);
 }
-.rail-account:hover,
 .rail-account:focus-visible { color: var(--text); }
+@media (hover: hover) {
+  .rail-account:hover { color: var(--text); }
+}
 /* The picture, or the first letter of the name when the account has none. background-image
    is written by boot.js and is simply absent when there is nothing to show, which is why
    the letter underneath it is drawn either way rather than conditionally. */
@@ -265,8 +273,10 @@
   color: var(--text-3);
   transition: color var(--fast);
 }
-.rail-legal:hover,
 .rail-legal:focus-visible { color: var(--text); }
+@media (hover: hover) {
+  .rail-legal:hover { color: var(--text); }
+}
 
 /* The end of the page.
  *
@@ -302,8 +312,10 @@
 /* Focus as well as hover. The pattern in this file is that a thing which brightens
    under a pointer brightens under the keyboard too, and a link nobody can point at is
    exactly the one that needs it. */
-.page-foot a:hover,
 .page-foot a:focus-visible { color: var(--text); }
+@media (hover: hover) {
+  .page-foot a:hover { color: var(--text); }
+}
 
 .rail-scrim { display: none; }
 
@@ -416,7 +428,9 @@
   white-space: nowrap;
   transition: background var(--fast);
 }
-.update-ready:hover { background: var(--accent-line); }
+@media (hover: hover) {
+  .update-ready:hover { background: var(--accent-line); }
+}
 /* The name still fits at 380px, so it is the label that goes rather than the control. */
 @media (max-width: 520px) {
   .update-ready span { display: none; }

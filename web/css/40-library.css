@@ -50,7 +50,9 @@
   cursor: pointer;
   position: relative;
 }
-.album-card:hover { background: var(--grad-raised); border-color: var(--line-2); }
+@media (hover: hover) {
+  .album-card:hover { background: var(--grad-raised); border-color: var(--line-2); }
+}
 .album-card .cover { width: 100%; aspect-ratio: 1; border-radius: var(--r-md); margin-bottom: var(--s3); }
 .album-card .t { font-weight: 700; font-size: 14px; }
 .album-card .s { font-size: 12.5px; color: var(--text-3); }
@@ -59,7 +61,10 @@
   opacity: 0; transform: translateY(6px);
   transition: opacity var(--fast), transform var(--fast);
 }
-.album-card:hover .play-btn, .album-card:focus-within .play-btn { opacity: 1; transform: none; }
+.album-card:focus-within .play-btn { opacity: 1; transform: none; }
+@media (hover: hover) {
+  .album-card:hover .play-btn { opacity: 1; transform: none; }
+}
 
 /* ── song rows ────────────────────────────────────────────────────────────── */
 .tracks { display: flex; flex-direction: column; }
@@ -74,9 +79,11 @@
   transition: background var(--fast);
 }
 /* The row lights from the left, where the eye starts, rather than filling flat. */
-.track:hover {
-  background: linear-gradient(90deg,
-    rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.022) 46%, transparent 100%);
+@media (hover: hover) {
+  .track:hover {
+    background: linear-gradient(90deg,
+      rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.022) 46%, transparent 100%);
+  }
 }
 .track:active { background: var(--pressed); }
 .track:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
@@ -92,7 +99,9 @@
      title the rest of the time. */
   text-underline-offset: 3px;
 }
-.track .title:hover { text-decoration: underline; color: var(--text); }
+@media (hover: hover) {
+  .track .title:hover { text-decoration: underline; color: var(--text); }
+}
 .track .sub { font-size: 12.5px; color: var(--text-3); }
 .track .dur, .track .ver { color: var(--text-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .track .ver { text-align: left; }

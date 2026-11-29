@@ -25,8 +25,10 @@
   padding: var(--s1); margin: calc(var(--s1) * -1);
   transition: background var(--fast);
 }
-.now-playing:hover { background: var(--hover); }
-.now-playing:hover .t { text-decoration: underline; text-underline-offset: 2px; }
+@media (hover: hover) {
+  .now-playing:hover { background: var(--hover); }
+  .now-playing:hover .t { text-decoration: underline; text-underline-offset: 2px; }
+}
 .now-playing:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 .now-playing .cover { width: 52px; height: 52px; border-radius: var(--r-md); }
 .now-playing .t { font-weight: 700; font-size: 13.5px; }
@@ -48,7 +50,9 @@
   width: 30px; height: 30px;
   color: var(--text-3);
 }
-.icon-btn.mode:hover { color: var(--text-2); }
+@media (hover: hover) {
+  .icon-btn.mode:hover { color: var(--text-2); }
+}
 .icon-btn.mode.on { color: var(--accent); }
 /* A quiet wash behind the on state, so it reads at a glance in a row of six controls
    rather than only once you are looking for it. */
@@ -82,10 +86,18 @@
   opacity: 0; transform: scale(0.6);
   transition: opacity var(--fast), transform var(--fast);
 }
-.bar:hover .fill, .bar.scrubbing .fill {
+.bar.scrubbing .fill {
   background: linear-gradient(90deg, var(--accent), var(--accent-hi));
 }
-.bar:hover .knob, .bar.scrubbing .knob { opacity: 1; transform: none; }
+@media (hover: hover) {
+  .bar:hover .fill {
+    background: linear-gradient(90deg, var(--accent), var(--accent-hi));
+  }
+}
+.bar.scrubbing .knob { opacity: 1; transform: none; }
+@media (hover: hover) {
+  .bar:hover .knob { opacity: 1; transform: none; }
+}
 .bar .buffered {
   position: absolute; left: 0; top: 7px; height: 4px; border-radius: var(--r-pill);
   background: rgba(255, 255, 255, 0.07);
@@ -107,7 +119,9 @@
   cursor: pointer;
   transition: background var(--fast), color var(--fast), border-color var(--fast);
 }
-.ab-chip:hover { border-color: var(--accent-line); color: var(--text); }
+@media (hover: hover) {
+  .ab-chip:hover { border-color: var(--accent-line); color: var(--text); }
+}
 .ab-chip.on {
   background: var(--grad-accent);
   border-color: transparent;

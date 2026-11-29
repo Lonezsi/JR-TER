@@ -102,5 +102,7 @@
   .form { padding: var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
   .small { font-size: var(--t-sm); }
   .link { color: var(--accent-text); }
-  .link:hover { text-decoration: underline; }
+  @media (hover: hover) {
+    .link:hover { text-decoration: underline; }
+  }
 </style>

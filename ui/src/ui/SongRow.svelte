@@ -117,7 +117,9 @@
   .row-song { cursor: default; user-select: none; touch-action: pan-y; }
   .body { display: flex; flex-direction: column; min-width: 0; }
   .t { font-weight: 600; align-self: flex-start; max-width: 100%; }
-  a.t:hover { text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 3px; }
+  @media (hover: hover) {
+    a.t:hover { text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 3px; }
+  }
   .s { font-size: var(--t-sm); color: var(--text-2); }
   .lead { position: relative; flex: none; display: block; }
   .num-lead { width: 44px; height: 44px; display: grid; place-items: center; }
@@ -125,14 +127,19 @@
   .ver, .dur { font-size: var(--t-sm); flex: none; }
   .dur { min-width: 40px; text-align: right; }
   .more { opacity: 0; transition: opacity var(--fast), background var(--fast); }
-  .row-song:hover .more, .row-song:focus-within .more, .more:focus-visible { opacity: 1; }
+  .row-song:focus-within .more, .more:focus-visible { opacity: 1; }
+  @media (hover: hover) {
+    .row-song:hover .more { opacity: 1; }
+  }
   @media (pointer: coarse) { .more { opacity: 1; } }
   @media (max-width: 520px) { .ver { display: none; } }
   .grip {
     display: grid; place-items: center; width: var(--s6); height: 36px; flex: none; margin-left: calc(var(--s1) * -1);
     color: var(--text-3); cursor: grab; touch-action: none; border-radius: var(--r-sm);
   }
-  .grip:hover { color: var(--text); background: var(--hover); }
+  @media (hover: hover) {
+    .grip:hover { color: var(--text); background: var(--hover); }
+  }
   .grip:active { cursor: grabbing; }
   @media (pointer: coarse) { .grip { height: var(--s7); width: var(--s6); } }
   .over {
