@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.37.5",
+  "date": "2026-11-29",
+  "name": "JR!TER",
+  "title": "No more sticky hover on phones",
+  "notes": [
+   "On a phone, a button you tapped stayed lit until you tapped somewhere else, because the screen counts the last touch as the pointer still resting there. Every hover style in the app, the DAW, the release page and the sign-in page now only applies on devices with a real pointer.",
+   "New: tests/test_hover_guard.py fails if a hover style is added outside that guard (fix it with foyer's tools/hover_guard.py)."
+  ]
+ },
+ {
   "version": "4.37.4",
   "date": "2026-11-29",
   "name": "JR!TER",
