@@ -21,7 +21,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 /** CONDOM 3: a password sign-in never ties a Foyer account; only Settings does, and a password change or
  *  "sign out everywhere" untie it. A stand-in Foyer answers /api/account for one stranger cookie. */
 class FoyerTieTest {
-    static final String STRANGER = "stra.nger.cookie";
+    static final String STRANGER = "stra.nger.cookie", TESTER = "tes.ter.cookie", OWNER_TESTER = "tes.own.cookie";
     HttpServer foyer;
     Path tmp;
     Accounts accounts;
@@ -36,6 +36,10 @@ class FoyerTieTest {
             String cookie = ex.getRequestHeaders().getFirst("Cookie");
             String body = ("foyer=" + STRANGER).equals(cookie)
                     ? "{\"account\":{\"id\":\"f-who\",\"handle\":\"who\",\"name\":\"\",\"owner\":false,\"ownerFriend\":false}}"
+                    : ("foyer=" + TESTER).equals(cookie)
+                    ? "{\"account\":{\"id\":\"f-tester\",\"handle\":\"tester\",\"name\":\"Tester\",\"owner\":false,\"ownerFriend\":false,\"tester\":true}}"
+                    : ("foyer=" + OWNER_TESTER).equals(cookie)
+                    ? "{\"account\":{\"id\":\"f-to\",\"handle\":\"to\",\"name\":\"\",\"owner\":true,\"ownerFriend\":true,\"tester\":true}}"
                     : "{\"account\":null}";
             byte[] b = body.getBytes(StandardCharsets.UTF_8);
             ex.sendResponseHeaders(200, b.length);
@@ -111,6 +115,39 @@ class FoyerTieTest {
         assertNull(accounts.foyerOf(anna));
         assertNull(auth.accountFor(cookie));
         assertNull(auth.accountFor("foyer=" + STRANGER));
+    }
+
+    @Test
+    void aTesterGetsOneEmptyLibraryOfItsOwn() {
+        Long first = auth.accountFor("foyer=" + TESTER);
+        assertNotNull(first);
+        assertNotEquals(Accounts.OWNER, first);
+        assertEquals("tester", accounts.byId(first).get("handle"));
+        assertEquals(first, auth.accountFor("foyer=" + TESTER));
+        assertEquals(3, accounts.count());
+    }
+
+    @Test
+    void aTesterIsNeverTheOwnerEvenWhenFoyerSaysOwner() {
+        Long got = auth.accountFor("foyer=" + OWNER_TESTER);
+        assertNotNull(got);
+        assertNotEquals(Accounts.OWNER, got);
+        assertNull(accounts.foyerOf(Accounts.OWNER));
+    }
+
+    @Test
+    void aTesterTiedToTheOwnerOpensNothing() {
+        accounts.linkFoyer("f-tester", "tester", Accounts.OWNER);
+        assertNull(auth.accountFor("foyer=" + TESTER));
+    }
+
+    @Test
+    void settingsWillNotTieATesterToTheOwner() {
+        String owner = Auth.COOKIE + "=" + auth.issue(Accounts.OWNER);
+        ApiError e = assertThrows(ApiError.class,
+                () -> ctl.foyerConnect(post(owner + "; foyer=" + TESTER, "{}")));
+        assertEquals(403, e.status);
+        assertNull(accounts.foyerOf(Accounts.OWNER));
     }
 
     @Test

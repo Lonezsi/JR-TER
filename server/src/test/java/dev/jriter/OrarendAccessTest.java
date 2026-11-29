@@ -17,7 +17,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 /** CONDOM legal 3: the owner's week is read by the owner and by the owner's Foyer friends only. A
  *  stand-in Foyer knows one friend of the owner and one stranger. */
 class OrarendAccessTest {
-    static final String FRIEND = "fri.end.cookie", STRANGER = "stra.nger.cookie";
+    static final String FRIEND = "fri.end.cookie", TESTER = "tes.fri.cookie", STRANGER = "stra.nger.cookie";
     HttpServer foyer;
     Accounts accounts;
     OrarendController ctl;
@@ -30,6 +30,8 @@ class OrarendAccessTest {
             String cookie = ex.getRequestHeaders().getFirst("Cookie");
             String body = ("foyer=" + FRIEND).equals(cookie)
                     ? "{\"account\":{\"id\":\"f-anna\",\"handle\":\"Anna\",\"name\":\"\",\"owner\":false,\"ownerFriend\":true}}"
+                    : ("foyer=" + TESTER).equals(cookie)
+                    ? "{\"account\":{\"id\":\"f-tf\",\"handle\":\"tf\",\"name\":\"\",\"owner\":false,\"ownerFriend\":true,\"tester\":true}}"
                     : ("foyer=" + STRANGER).equals(cookie)
                     ? "{\"account\":{\"id\":\"f-who\",\"handle\":\"who\",\"name\":\"\",\"owner\":false,\"ownerFriend\":false}}"
                     : "{\"account\":null}";
@@ -93,6 +95,12 @@ class OrarendAccessTest {
         accounts.linkFoyer("f-anna", "Anna", anna);
         refused(anna, null);
         refused(anna, "foyer=" + STRANGER);
+    }
+
+    @Test
+    void aTesterIsRefusedEvenAsAFriend() {
+        accounts.linkFoyer("f-tf", "tf", anna);
+        refused(anna, "foyer=" + TESTER);
     }
 
     @Test

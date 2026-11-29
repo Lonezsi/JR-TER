@@ -313,6 +313,8 @@ public class AuthController {
         long here = here(req);
         Map<String, Object> f = auth.foyer(req.getHeader("Cookie"));
         if (f == null) throw new ApiError("Sign in on Foyer first, then press this again.", 409);
+        if (Boolean.TRUE.equals(f.get("tester")) && here == Accounts.OWNER)
+            throw new ApiError("A test account on Foyer can't open the owner's library.", 403);
         accounts.linkFoyer((String) f.get("id"), (String) f.get("handle"), here);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
@@ -324,5 +326,36 @@ public class AuthController {
     public Object foyerDisconnect(HttpServletRequest req) {
         accounts.unlinkFoyer(here(req));
         return Map.of("ok", true);
+    }
+
+    /** The sign-in page's Foyer sign-in (auth.foyer_login): Foyer checks the handle and password over the
+     *  loopback and its own cookie goes back to the browser, so signing in here is signing in on Foyer too.
+     *  Friends of the owner with no library yet get one made, as foyerNew does. */
+    @PostMapping("/api/auth/foyer-login")
+    public ResponseEntity<Object> foyerLogin(HttpServletRequest req) {
+        if (config.foyer.isEmpty()) throw new ApiError("There's no Foyer on this machine.", 404);
+        Map<String, Object> data = Body.json(req);
+        String handle = Body.str(data, "handle").strip().replaceFirst("^@+", "");
+        String password = Body.str(data, "password");
+        if (handle.isEmpty() || password.isEmpty()) throw new ApiError("Your Foyer handle and password, both.");
+        String cookie = auth.foyerSignIn(handle, password, ip(req));
+        String first = cookie.split(";", 2)[0];
+        int eq = first.indexOf('=');
+        String token = eq < 0 ? "" : first.substring(eq + 1);
+        Map<String, Object> f = token.isEmpty() ? null : auth.foyer(Auth.FOYER_COOKIE + "=" + token);
+        if (f == null) throw new ApiError("Foyer signed you in but didn't say who you are. Try again.", 502);
+        Long here = auth.foyerLibrary(f);
+        if (here == null && Boolean.TRUE.equals(f.get("ownerFriend")) && accounts.count() > 0) {
+            Map<String, Object> made = accounts.create(accounts.freeHandle((String) f.get("handle")),
+                    java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(Accounts.randomBytes(24)),
+                    f.get("name") == null ? "" : String.valueOf(f.get("name")).strip(), null);
+            accounts.linkFoyer((String) f.get("id"), (String) f.get("handle"), Accounts.num(made.get("id")));
+            here = Accounts.num(made.get("id"));
+        }
+        if (here == null) throw new ApiError("That Foyer account doesn't open a library here. Ask whoever runs "
+                + "this one to add you as a friend on Foyer.", 403);
+        boolean https = "https".equalsIgnoreCase(req.getHeader("X-Forwarded-Proto"));
+        if (https && !cookie.toLowerCase().contains("secure")) cookie = cookie + "; Secure";
+        return json(Map.of("ok", true), cookie);
     }
 }

@@ -123,7 +123,7 @@ def _may_read(req):
         return False
     from . import auth
     f = auth.foyer(req.headers)
-    return bool(f and f.get("id") == tied and f.get("ownerFriend"))
+    return bool(f and f.get("id") == tied and f.get("ownerFriend") and not f.get("tester"))
 
 
 def read(account=None):

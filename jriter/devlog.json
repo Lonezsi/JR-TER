@@ -1,5 +1,25 @@
 [
  {
+  "version": "4.37.4",
+  "date": "2026-11-29",
+  "name": "JR!TER",
+  "title": "Foyer sign-in works on the sign-in page again",
+  "notes": [
+   "Typing a Foyer handle and password on JR!TER's sign-in page failed since the server moved to the new one. It works there now.",
+   "Friends of the owner still get a library made the first time they sign in this way, and Foyer still counts wrong guesses."
+  ]
+ },
+ {
+  "version": "4.37.3",
+  "date": "2026-11-29",
+  "name": "JR!TER",
+  "title": "Foyer testers get a library of their own",
+  "notes": [
+   "A Foyer account marked as a tester now gets its own empty library the first time it visits, so screenshots and checks have somewhere to land.",
+   "A tester never opens the owner's library, never reads the timetable, and Settings refuses to tie one to the owner's library."
+  ]
+ },
+ {
   "version": "4.37.2",
   "date": "2026-11-29",
   "name": "JR!TER",

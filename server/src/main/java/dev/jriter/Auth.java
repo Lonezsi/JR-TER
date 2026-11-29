@@ -288,11 +288,51 @@ public class Auth {
         return account;
     }
 
+    /** Foyer checks a handle and password (auth.foyer_login): its Set-Cookie value, or an ApiError
+     *  carrying Foyer's own message. Foyer counts wrong guesses by the visitor's address, sent on. */
+    public String foyerSignIn(String handle, String password, String where) {
+        try {
+            byte[] body = JSON.writeValueAsBytes(Map.of("handle", handle, "password", password));
+            HttpRequest req = HttpRequest.newBuilder(URI.create(config.foyer.replaceAll("/+$", "") + "/api/account/login"))
+                    .timeout(Duration.ofSeconds(6)).header("Content-Type", "application/json")
+                    .header("X-Forwarded-For", where)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
+            HttpResponse<byte[]> res = http.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            if (res.statusCode() / 100 != 2) {
+                String said = null;
+                try {
+                    Object o = JSON.readValue(res.body(), Object.class);
+                    if (o instanceof Map<?, ?> m && m.get("message") instanceof String s && !s.isBlank()) said = s;
+                } catch (Exception ignored) { }
+                int code = res.statusCode();
+                throw new ApiError(said != null ? said : "Foyer said no to that.",
+                        code == 401 || code == 409 || code == 429 ? code : 400);
+            }
+            return res.headers().firstValue("Set-Cookie").orElse("");
+        } catch (IOException e) {
+            throw new ApiError("Foyer isn't answering right now. Try again in a moment.", 503);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ApiError("Foyer isn't answering right now. Try again in a moment.", 503);
+        }
+    }
+
     /** The library a Foyer account opens, tying Foyer's owner to this one's on the way. */
-    public Long foyerLibrary(Map<String, Object> f) {
+    public synchronized Long foyerLibrary(Map<String, Object> f) {
         if (f == null) return null;
+        boolean tester = Boolean.TRUE.equals(f.get("tester"));
         Long here = accounts.foyerAccount((String) f.get("id"));
-        if (here != null && accounts.byId(here) != null) return here;
+        if (here != null && accounts.byId(here) != null) return tester && here == Accounts.OWNER ? null : here;
+        if (tester) {
+            // A tester gets a library of its own, empty, and never the owner's.
+            if (accounts.count() == 0) return null;
+            Map<String, Object> made = accounts.create(accounts.freeHandle((String) f.get("handle")),
+                    Base64.getUrlEncoder().withoutPadding().encodeToString(Accounts.randomBytes(24)),
+                    f.get("name") == null ? "" : String.valueOf(f.get("name")).strip(), null);
+            long id = Accounts.num(made.get("id"));
+            accounts.linkFoyer((String) f.get("id"), (String) f.get("handle"), id);
+            return id;
+        }
         if (Boolean.TRUE.equals(f.get("owner")) && accounts.byId(Accounts.OWNER) != null
                 && accounts.foyerOf(Accounts.OWNER) == null) {
             accounts.linkFoyer((String) f.get("id"), (String) f.get("handle"), Accounts.OWNER);
