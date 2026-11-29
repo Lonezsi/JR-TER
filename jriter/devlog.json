@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.37.2",
+  "date": "2026-11-29",
+  "name": "JR!TER",
+  "title": "Invite, Share and Restart open again",
+  "notes": [
+   "Every pop-up in the app (Invite somebody, Share, Restart, and the confirm boxes) was failing to open: a bug in how the pop-up host prepared its form made it stop with an error. That is why the buttons did nothing and why Restart only worked after a refresh.",
+   "On a phone, Share's second pop-up (the link) could be closed again straight away by the browser's back step from the first one. It now stays.",
+   "A small tooltip bug that threw an error when a focused button went away is fixed too.",
+   "New: tests/ui/dialogs.e2e.mjs opens these pop-ups in a real browser, on desktop and phone sizes, so this is checked for real from now on."
+  ]
+ }, {
   "version": "4.37.1",
   "date": "2026-11-29",
   "name": "JR!TER",
