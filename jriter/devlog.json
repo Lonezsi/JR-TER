@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.37.1",
+  "date": "2026-11-29",
+  "name": "JR!TER",
+  "title": "Invites are one link, and share links open again",
+  "notes": [
+   "Invite somebody now gives you a single link with the code inside it. Whoever opens it only picks a handle and a password.",
+   "Song share links work again on the Spring server: the app itself now loads for people who are not signed in yet, which is how the Python server always did it. The library behind it stays shut.",
+   "Keep going without an account on the sign-in page works on the Spring server again for the same reason."
+  ]
+ }, {
   "version": "4.37.0",
   "date": "2026-11-29",
   "name": "JR!TER",

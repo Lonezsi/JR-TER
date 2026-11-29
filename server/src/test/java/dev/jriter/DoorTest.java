@@ -55,7 +55,28 @@ class DoorTest {
         java.util.Set<String> python = new java.util.TreeSet<>();
         for (String s : m.group(1).split(",")) python.add(s.trim().replace("\"", ""));
         assertEquals(python, new java.util.TreeSet<>(Door.OPEN_PAGES));
-        assertTrue(Door.isOpen("/glass.css"));
+        assertTrue(Door.isOpen("GET", "/glass.css"));
+    }
+
+    @Test
+    void theShellIsOpenLikePythons() throws Exception {
+        // Share links and guest mode load the app signed out; the API behind it stays shut.
+        String py = Files.readString(Path.of("..", "jriter", "http.py"));
+        java.util.regex.Matcher a = java.util.regex.Pattern.compile("SHELL = \\{([^}]*)\\}").matcher(py);
+        java.util.regex.Matcher b = java.util.regex.Pattern.compile("SHELL_UNDER = \\(([^)]*)\\)").matcher(py);
+        assertTrue(a.find() && b.find(), "jriter/http.py has no SHELL");
+        java.util.Set<String> shell = new java.util.TreeSet<>();
+        for (String s : a.group(1).split(",")) shell.add(s.trim().replace("\"", ""));
+        assertEquals(shell, new java.util.TreeSet<>(Door.SHELL));
+        java.util.Set<String> under = new java.util.TreeSet<>();
+        for (String s : b.group(1).split(",")) if (!s.isBlank()) under.add(s.trim().replace("\"", ""));
+        assertEquals(under, new java.util.TreeSet<>(java.util.Arrays.asList(Door.SHELL_UNDER)));
+        assertTrue(Door.isOpen("GET", "/"));
+        assertTrue(Door.isOpen("GET", "/assets/x.js"));
+        assertFalse(Door.isOpen("POST", "/"));
+        assertFalse(Door.isOpen("GET", "/assets/"));
+        assertFalse(Door.isOpen("GET", "/api/songs"));
+        assertTrue(Door.isOpen("GET", "/api/shares/invitation/abc"));
     }
 
     @Test

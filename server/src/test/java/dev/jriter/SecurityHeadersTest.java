@@ -80,7 +80,7 @@ class SecurityHeadersTest {
 
     @Test
     void redirectsAndRefusalsCarryThemToo() throws Exception {
-        MockHttpServletResponse redirect = call("/");
+        MockHttpServletResponse redirect = call("/daw.html"); // "/" is the open app shell now
         assertEquals(303, redirect.getStatus());
         carries(redirect);
         MockHttpServletResponse refused = call("/api/songs");
