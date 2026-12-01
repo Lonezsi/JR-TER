@@ -10,6 +10,7 @@ import java.util.*;
  * format: header "FLhd", then "FLdt" and a run of events. Event id 0-63 carries 1 byte,
  * 64-127 two, 128-191 four, 192+ a varint length and that many bytes. Id 201 is a plugin's
  * internal name; "Fruity Wrapper" means a VST, whose details sit in the next 213 event.
+ * An empty internal name (sampler or audio clip channels, empty slots) is not a plugin and is skipped.
  * A cut-off or odd file returns what was found before the problem.
  */
 public final class FlProject {
@@ -73,6 +74,7 @@ public final class FlProject {
     }
 
     private static void add(Map<String, Plugin> found, String internal, byte[] data) {
+        if (internal.isEmpty()) return;
         Plugin pl;
         if (internal.equals(WRAPPER)) pl = vst(data);
         else pl = new Plugin("fl", internal, "", "", 1);

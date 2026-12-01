@@ -121,6 +121,32 @@ class FlProjectTest {
         assertEquals("unknown VST", FlProject.plugins(flp(e.toByteArray())).get(0).name());
     }
 
+    @Test void namelessEntriesAreLeftOut() throws Exception {
+        var e = events();
+        filler(e);
+        for (int i = 0; i < 10; i++) {
+            textEvent(e, 201, i == 3 ? utf16("") : ascii(""));
+            textEvent(e, 213, new byte[8]);
+        }
+        textEvent(e, 201, ascii("Fruity Wrapper"));
+        textEvent(e, 213, vstBlob(10, "Serum", "Xfer", "Serum.vst3"));
+        textEvent(e, 201, ascii("Fruity Limiter"));
+        textEvent(e, 213, new byte[8]);
+        byte[] flp = flp(e.toByteArray());
+        List<FlProject.Plugin> p = FlProject.plugins(flp);
+        assertEquals(2, p.size());
+        assertEquals("Serum", p.get(0).name());
+        assertEquals("Xfer", p.get(0).vendor());
+        assertEquals("Fruity Limiter", p.get(1).name());
+        for (FlProject.Plugin x : p) assertFalse(x.name().isEmpty());
+        Path f = tmp.resolve("Blank.flp");
+        Files.write(f, flp);
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        Main.plugins(new Config(tmp.resolve("c.json")), new java.util.ArrayList<>(List.of(f.toString())), new PrintStream(buf, true));
+        for (String line : buf.toString().split("\\R"))
+            assertFalse(line.trim().matches("FL\\s+x\\d+"), buf.toString());
+    }
+
     @Test void commandPrintsPlugins() throws Exception {
         var e = events();
         textEvent(e, 201, ascii("Fruity Wrapper"));
