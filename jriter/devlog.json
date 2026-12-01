@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.37.6",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "Plugin lists without blank FL rows",
+  "notes": [
+   "jriter-cli plugins no longer lists sampler and audio clip channels (and empty slots) as a nameless 'FL' plugin with a count."
+  ]
+ },
+ {
   "version": "4.37.5",
   "date": "2026-11-29",
   "name": "JR!TER",
