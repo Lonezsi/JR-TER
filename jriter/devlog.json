@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.40.1",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "The old Python PC client is gone",
+  "notes": [
+   "client/ (jriter_client.py and friends) is removed: the desktop app in desktop/ (JRITER.exe and jriter-cli) does all of it.",
+   "The Windows installer no longer makes the Python app shortcut, right-click menu or autostart; it points to desktop/build.ps1 instead.",
+   "The upload-token check now reads the desktop app's own calls, so the token still covers every route it uses."
+  ]
+ },
+ {
   "version": "4.40.0",
   "date": "2026-12-01",
   "name": "JR!TER",
