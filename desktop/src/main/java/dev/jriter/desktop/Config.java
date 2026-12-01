@@ -68,6 +68,20 @@ public final class Config {
     public String renderFormat() { return node.path("render_format").asText("wav"); }
     public String renderOut() { return node.path("render_out").asText(""); }
     public boolean autoNewSongs() { return node.path("auto_new_songs").asBoolean(false); }
+
+    /** First-run welcome: where the FL Studio projects and the one-shots live, and what to do with them. */
+    public String flProjects() { return node.path("fl_projects").asText(""); }
+    public String flMode() {
+        String m = node.path("fl_mode").asText("watch");
+        return Setup.FL_MODES.contains(m) ? m : "watch";
+    }
+    public String samplesDir() { return node.path("samples_dir").asText(""); }
+    public String samplesMode() {
+        String m = node.path("samples_mode").asText("copy");
+        return Setup.SAMPLES_MODES.contains(m) ? m : "copy";
+    }
+    public boolean welcomed() { return node.path("welcomed").asBoolean(false); }
+    public Config setBool(String key, boolean value) { node.put(key, value); return this; }
     public int intervalMinutes() { return Math.max(1, node.path("interval_minutes").asInt(5)); }
 
     public List<String> folders() {

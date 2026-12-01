@@ -22,6 +22,8 @@ export interface DesktopState {
   fl: boolean;
   plugalyzer: boolean;
   jobs: { id: string; title: string; done: boolean }[];
+  welcomed: boolean;
+  setup: { fl_projects: string; fl_mode: string; samples_dir: string; samples_mode: string; guess_fl: string; guess_packs: string };
 }
 
 export const desktop = $state<{ on: boolean; port: number; key: string; state: DesktopState | null; reachable: boolean }>({
@@ -56,6 +58,13 @@ async function send(path: string, init: RequestInit): Promise<any> {
 /** Ask the tray app. Throws if it is not there or does not accept this window's key. */
 export const peek = (path: string) => send(path, { method: "GET" });
 export const call = (path: string, body: unknown = {}) => send(path, { method: "POST", body: JSON.stringify(body) });
+
+/** A file from this PC as bytes (a one-shot the welcome asked to copy). Throws if the tray refuses. */
+export async function fetchBytes(path: string): Promise<Blob> {
+  const res = await fetch(`http://127.0.0.1:${desktop.port}${path}`, { cache: "no-store", headers: { "X-Jriter-Desktop": desktop.key } });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.blob();
+}
 
 export async function refresh() {
   if (!desktop.on) return;

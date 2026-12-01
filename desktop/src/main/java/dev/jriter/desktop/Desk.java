@@ -48,9 +48,22 @@ public final class Desk implements Bridge.Actions {
     @Override public int run(List<String> args, PrintStream out) { return Main.run(args.toArray(new String[0]), out); }
     @Override public List<Path> vsts() { return VstHost.installed(VstFolders.defaults(cfg.get())); }
 
+    private static boolean lookSet;
+
+    /** Where a picker opens: what is saved, else what we guessed. */
+    private Path startFor(String kind) {
+        Config c = cfg.get();
+        Path home = Path.of(System.getProperty("user.home"));
+        String saved = kind.equals("samples-folder") ? c.samplesDir() : c.flProjects();
+        if (!saved.isEmpty() && java.nio.file.Files.isDirectory(Path.of(saved))) return Path.of(saved);
+        var guess = kind.equals("samples-folder") ? Setup.guessPacks(home, FlRender.find(c.flPath())) : Setup.guessFlProjects(home);
+        return guess.orElse(null);
+    }
+
     @Override public String pick(String kind) {
         if (GraphicsEnvironment.isHeadless()) return null;
         String[] chosen = new String[1];
+        Path start = kind.equals("fl-folder") || kind.equals("samples-folder") || kind.equals("flp") ? startFor(kind.equals("flp") ? "fl-folder" : kind) : null;
         try {
             SwingUtilities.invokeAndWait(() -> {
                 // An invisible always-on-top owner brings the dialog in front of the browser window.
@@ -59,8 +72,14 @@ public final class Desk implements Bridge.Actions {
                 owner.setAlwaysOnTop(true);
                 owner.setLocationRelativeTo(null);
                 owner.setVisible(true);
-                JFileChooser c = new JFileChooser();
+                if (!lookSet) {
+                    lookSet = true;
+                    try { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()); } catch (Exception ignored) { }
+                }
+                JFileChooser c = new JFileChooser(start == null ? null : start.toFile());
                 switch (kind) {
+                    case "fl-folder" -> { c.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY); c.setDialogTitle("Where do your FL Studio projects live?"); }
+                    case "samples-folder" -> { c.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY); c.setDialogTitle("Where do your one-shots and samples live?"); }
                     case "folder" -> { c.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY); c.setDialogTitle("Watch a folder"); }
                     case "flp" -> { c.setFileFilter(new FileNameExtensionFilter("FL Studio projects (*.flp)", "flp")); c.setDialogTitle("Choose an FL Studio project"); }
                     default -> { c.setFileFilter(new FileNameExtensionFilter("MIDI or audio (*.mid, *.wav)", "mid", "midi", "wav")); c.setDialogTitle("Choose a MIDI or wav file"); }

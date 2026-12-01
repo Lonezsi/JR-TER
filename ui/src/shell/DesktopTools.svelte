@@ -4,7 +4,7 @@
   import Icon from "$ui/Icon.svelte";
   import Switch from "$ui/Switch.svelte";
   import { desktop } from "$lib/desktop.svelte";
-  import { openFolders, checkNow, renderFlp, pluginsOfProject, vstRender, openLog, setLogon } from "$lib/desktopActions";
+  import { openFolders, openSetup, checkNow, renderFlp, pluginsOfProject, vstRender, openLog, setLogon } from "$lib/desktopActions";
 
   const st = $derived(desktop.state);
   const tools = $derived([
@@ -14,6 +14,7 @@
     { icon: "plug", tip: "Plugins of a project", run: pluginsOfProject, on: true },
     { icon: "piano", tip: st && !st.plugalyzer ? "VST render (the VST host was not found on this PC)" : "VST render", run: vstRender, on: !st || st.plugalyzer },
     { icon: "log", tip: "Open the log", run: openLog, on: true },
+    { icon: "settings", tip: "This PC settings", run: () => openSetup(), on: true },
   ]);
 </script>
 

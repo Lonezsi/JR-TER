@@ -55,6 +55,10 @@ The key travels in the window address, `#/?desktop=PORT-KEY`. It is shaped like 
 
 `jriter-cli bridge` starts the watcher and the endpoint without a tray and prints the window address, for testing.
 
+## First run
+
+The first time the window opens (`welcomed` is not in client.json yet) it shows a two-step welcome (`ui/src/views/desktop/Setup.svelte`, the same sheet as "This PC settings" later). Keys it writes to client.json: `fl_projects`, `fl_mode` (`watch` adds the folder to `folders`, `demand`, `leave`), `samples_dir`, `samples_mode` (`copy`, `leave`) and `welcomed`. Logic and checks are in `Setup.java`; the bridge adds `POST /setup/pick`, `POST /setup`, `GET /samples` and `GET /samples/file?path=` (only sounds under `samples_dir`, never outside it). The page, not the tray, uploads the sounds to `/api/samples`, because the tray's token is upload-scoped.
+
 ## Notes
 
 - Why Java and not Tauri (as `docs/REWORK.md` first said): no Rust or MSVC on the build machine.

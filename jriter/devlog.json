@@ -1,5 +1,17 @@
 [
  {
+  "version": "4.39.0",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "The desktop app says hello",
+  "notes": [
+   "The first time the JRITER.exe window opens, it asks two things: where your FL Studio projects live (Watch them and send new renders, only render on demand, or leave them alone), and where your one-shots and samples live (copy them into My one-shots, or leave them alone).",
+   "Both folders are chosen in a picker on the PC and start filled in: the FL Studio Projects folder in your Documents, and FL's Packs folder, when they exist. Skipping the welcome is fine: it is not asked again.",
+   "Everything can be changed later from This PC settings (the cog in the sidebar's This PC group, or Ctrl+K), and is saved in client.json.",
+   "With Copy on, new sounds from your samples folder are copied into My one-shots each time the window opens, in folders named after theirs. Your files stay where they are. Linking them instead of copying comes later."
+  ]
+ },
+ {
   "version": "4.38.0",
   "date": "2026-12-01",
   "name": "JR!TER",

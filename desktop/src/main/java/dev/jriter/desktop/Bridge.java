@@ -156,6 +156,7 @@ public final class Bridge {
                 byte[] body = ex.getRequestBody().readNBytes(65536);
                 if (body.length > 0) try { in = Config.JSON.readTree(body); } catch (IOException e) { send(ex, 400, origin, err("bad json")); return; }
             }
+            if (ex.getRequestMethod().equals("GET") && ex.getRequestURI().getPath().equals("/samples/file")) { sampleFile(ex, origin); return; }
             ObjectNode out = route(ex.getRequestMethod(), ex.getRequestURI().getPath(), in);
             send(ex, out.has("error") ? out.path("status").asInt(400) : 200, origin, out.toString());
         } catch (RuntimeException | IOException e) {
@@ -175,6 +176,24 @@ public final class Bridge {
         h.set("Vary", "Origin");
         if (code != 403 && !origin.isEmpty()) h.set("Access-Control-Allow-Origin", origin);
         ex.sendResponseHeaders(code, b.length);
+        try (OutputStream o = ex.getResponseBody()) { o.write(b); }
+    }
+
+    /** One sound from the chosen one-shots folder, as raw bytes. Anything else is a 404. */
+    private void sampleFile(HttpExchange ex, String origin) throws IOException {
+        Config c = cfg.get();
+        String rel = null;
+        String q = ex.getRequestURI().getRawQuery();
+        if (q != null) for (String kv : q.split("&")) if (kv.startsWith("path=")) rel = java.net.URLDecoder.decode(kv.substring(5), StandardCharsets.UTF_8);
+        Optional<Path> file = c.samplesMode().equals("copy") && !c.samplesDir().isEmpty() ? Setup.resolve(Path.of(c.samplesDir()), rel) : Optional.empty();
+        if (file.isEmpty()) { send(ex, 404, origin, err("no such sound")); return; }
+        byte[] b = Files.readAllBytes(file.get());
+        var h = ex.getResponseHeaders();
+        h.set("Content-Type", "application/octet-stream");
+        h.set("Cache-Control", "no-store");
+        h.set("Vary", "Origin");
+        if (!origin.isEmpty()) h.set("Access-Control-Allow-Origin", origin);
+        ex.sendResponseHeaders(200, b.length);
         try (OutputStream o = ex.getResponseBody()) { o.write(b); }
     }
 
@@ -240,6 +259,31 @@ public final class Bridge {
                 if (f == null) return ok().putNull("job");
                 return ok().put("job", startJob("VST render " + plugin, List.of("vst", "render", plugin, f)));
             }
+            case "POST /setup/pick": {
+                String which = in.path("for").asText("");
+                if (!which.equals("fl") && !which.equals("samples")) return bad("pick fl or samples");
+                String p = act.pick(which.equals("fl") ? "fl-folder" : "samples-folder");
+                ObjectNode o = ok();
+                if (p == null) return o.putNull("path");
+                return o.put("path", Path.of(p).toAbsolutePath().normalize().toString());
+            }
+            case "POST /setup": {
+                Config c = cfg.get();
+                String err = Setup.apply(c, in.path("fl_projects").asText(""), in.path("fl_mode").asText(c.flMode()),
+                        in.path("samples_dir").asText(""), in.path("samples_mode").asText(c.samplesMode()));
+                if (err != null) return bad(err);
+                c.save();
+                if (c.flMode().equals("watch")) act.check();
+                return state();
+            }
+            case "GET /samples": {
+                Config c = cfg.get();
+                ArrayNode a = Config.JSON.createArrayNode();
+                if (c.samplesMode().equals("copy") && !c.samplesDir().isEmpty())
+                    for (Setup.Sound s : Setup.sounds(Path.of(c.samplesDir())))
+                        a.addObject().put("path", s.rel()).put("folder", s.folder()).put("name", s.name()).put("size", s.size());
+                return ok().set("sounds", a);
+            }
             case "POST /log": act.openLog(); return ok().put("ok", true);
             case "POST /logon": {
                 act.logon(in.path("on").asBoolean(false));
@@ -273,6 +317,13 @@ public final class Bridge {
         o.put("logon", logon());
         o.put("fl", FlRender.find(c.flPath()).isPresent());
         o.put("plugalyzer", VstHost.findPlugalyzer(c).isPresent());
+        o.put("welcomed", c.welcomed());
+        Path home = Path.of(System.getProperty("user.home"));
+        ObjectNode su = o.putObject("setup");
+        su.put("fl_projects", c.flProjects()).put("fl_mode", c.flMode());
+        su.put("samples_dir", c.samplesDir()).put("samples_mode", c.samplesMode());
+        su.put("guess_fl", Setup.guessFlProjects(home).map(Path::toString).orElse(""));
+        su.put("guess_packs", Setup.guessPacks(home, FlRender.find(c.flPath())).map(Path::toString).orElse(""));
         ArrayNode js = o.putArray("jobs");
         synchronized (jobs) { for (Job j : jobs.values()) js.addObject().put("id", j.id).put("title", j.title).put("done", j.done); }
         return o;

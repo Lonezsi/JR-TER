@@ -19,7 +19,7 @@
   import KeysSheet from "./KeysSheet.svelte";
   import DesktopFrame from "./DesktopFrame.svelte";
   import { desktop } from "$lib/desktop.svelte";
-  import { openFolders, checkNow, renderFlp, pluginsOfProject, vstRender, openLog, setLogon } from "$lib/desktopActions";
+  import { openFolders, checkNow, renderFlp, pluginsOfProject, vstRender, openLog, setLogon, openSetup, copySamples } from "$lib/desktopActions";
   import SheetHost from "$ui/SheetHost.svelte";
   import MenuHost from "$ui/MenuHost.svelte";
   import Toasts from "$ui/Toasts.svelte";
@@ -141,6 +141,16 @@
 
   $effect(() => watchNarrow());
 
+  // The desktop window: greet on the very first open, and pick up new one-shots on later ones.
+  let greeted = false;
+  $effect(() => {
+    const st = desktop.on ? desktop.state : null;
+    if (!st || greeted) return;
+    greeted = true;
+    if (!st.welcomed) openSetup(true);
+    else if (st.setup.samples_mode === "copy" && st.setup.samples_dir) copySamples(true);
+  });
+
   // A quiet check on startup. Nothing interrupts: it puts a small "Update ready" in the
   // top bar and says nothing otherwise. Only for the owner, the one person the server
   // lets press it.
@@ -221,6 +231,8 @@
         { id: "pc.render", group: "This PC", title: "Render an .flp", icon: "flp", keywords: "fl studio project bounce", run: renderFlp },
         { id: "pc.plugins", group: "This PC", title: "Plugins of a project", icon: "plug", keywords: "vst fl studio missing", run: pluginsOfProject },
         { id: "pc.vst", group: "This PC", title: "VST render", icon: "piano", keywords: "plugin midi play", run: vstRender },
+        { id: "pc.setup", group: "This PC", title: "This PC settings", icon: "settings", keywords: "welcome fl studio projects one-shots samples folders", run: () => openSetup() },
+        { id: "pc.samples", group: "This PC", title: "Copy new one-shots from this PC", icon: "plus", keywords: "samples sounds packs", run: () => copySamples() },
         { id: "pc.log", group: "This PC", title: "Open the log", icon: "log", keywords: "watch.log", run: openLog },
         { id: "pc.logon", group: "This PC", title: desktop.state?.logon ? "Stop starting at logon" : "Start at logon", icon: "power", keywords: "autostart boot", run: () => setLogon(!desktop.state?.logon) },
       ] : []),

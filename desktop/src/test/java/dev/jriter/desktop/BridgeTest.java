@@ -151,6 +151,56 @@ class BridgeTest {
         assertTrue(ran.isEmpty());
     }
 
+    @Test void theWelcomeIsOfferedOnceAndThenSavedInClientJson() throws Exception {
+        JsonNode st = ok("GET", "/state", null).json();
+        assertFalse(st.path("welcomed").asBoolean());
+        assertEquals("watch", st.path("setup").path("fl_mode").asText());
+        assertEquals("copy", st.path("setup").path("samples_mode").asText());
+        Path fl = Files.createDirectories(tmp.resolve("projects"));
+        Path smp = Files.createDirectories(tmp.resolve("packs"));
+        String body = Config.JSON.createObjectNode().put("fl_projects", fl.toString()).put("fl_mode", "watch")
+                .put("samples_dir", smp.toString()).put("samples_mode", "copy").toString();
+        Reply r = ok("POST", "/setup", body);
+        assertEquals(200, r.status());
+        assertTrue(r.json().path("welcomed").asBoolean());
+        Config c = Config.load(tmp.resolve("client.json"));
+        assertTrue(c.welcomed());
+        assertEquals(fl.toString(), c.flProjects());
+        assertTrue(c.folders().contains(fl.toString()));
+        assertEquals(1, checks.get());
+        assertEquals(400, ok("POST", "/setup", "{\"fl_mode\":\"later\"}").status());
+    }
+
+    @Test void pickingAFolderOnlySaysWhichAndSavesNothing() throws Exception {
+        picked = tmp.resolve("x").toString();
+        assertEquals(picked, ok("POST", "/setup/pick", "{\"for\":\"fl\"}").json().path("path").asText());
+        assertFalse(Config.load(tmp.resolve("client.json")).welcomed());
+        picked = null;
+        assertTrue(ok("POST", "/setup/pick", "{\"for\":\"samples\"}").json().path("path").isNull());
+        assertEquals(400, ok("POST", "/setup/pick", "{\"for\":\"c-drive\"}").status());
+    }
+
+    @Test void theOneShotsAreListedAndServedFromTheChosenFolderOnly() throws Exception {
+        Path smp = Files.createDirectories(tmp.resolve("packs/Drums"));
+        Files.writeString(smp.resolve("Kick.wav"), "RIFFkick");
+        Files.writeString(tmp.resolve("secret.wav"), "RIFFsecret");
+        Config c = Config.load(tmp.resolve("client.json"));
+        c.set("samples_dir", tmp.resolve("packs").toString()).set("samples_mode", "copy").save();
+        JsonNode list = ok("GET", "/samples", null).json().path("sounds");
+        assertEquals(1, list.size());
+        assertEquals("Drums/Kick.wav", list.get(0).path("path").asText());
+        assertEquals("packs / Drums", list.get(0).path("folder").asText());
+        Reply got = ok("GET", "/samples/file?path=Drums%2FKick.wav", null);
+        assertEquals(200, got.status());
+        assertEquals("RIFFkick", got.body());
+        assertEquals(404, ok("GET", "/samples/file?path=..%2Fsecret.wav", null).status());
+        assertEquals(404, ok("GET", "/samples/file", null).status());
+        assertEquals(403, send("GET", "/samples/file?path=Drums%2FKick.wav", null, SERVER, null, null).status());
+        c.set("samples_mode", "leave").save();
+        assertEquals(0, ok("GET", "/samples", null).json().path("sounds").size());
+        assertEquals(404, ok("GET", "/samples/file?path=Drums%2FKick.wav", null).status());
+    }
+
     @Test void windowAddressSurvivesTheSignInRedirect() {
         String url = Bridge.windowUrl("https://lib.example.ts.net/", 5123, Bridge.newKey());
         String hash = url.substring(url.indexOf('#'));
