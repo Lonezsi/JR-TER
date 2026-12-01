@@ -27,15 +27,17 @@ Nothing there needs an administrator, and running the same line again updates in
 without touching your `data` directory. To take the wiring back off:
 
 ```powershell
-python client\jriter_client.py uninstall
+jriter-cli shell remove
+jriter-cli autostart off
 ```
 
-You end up with two shortcuts, because a machine can be two different things:
+You end up with a shortcut for the server, because a machine can be two different things:
 
 | | what it is |
 |---|---|
-| **JR!TER** | the desktop app. Watches your render folders, sends what lands in them, and is the icon on your taskbar. Starts at logon. |
 | **JR!TER Server** | the library itself. One machine somewhere runs this; the app's **Open library** goes to wherever that is. |
+
+The desktop app (JRITER.exe in the tray, which watches your render folders and sends what lands in them, plus `jriter-cli.exe`) is built by `desktop\build.ps1`; see desktop/README.md.
 
 If you would rather do it yourself, or you are not on Windows, there is nothing to install:
 
@@ -98,7 +100,7 @@ Your friends can run the desktop agent against their own library too. It signs i
 handle:
 
 ```bash
-python client\jriter_client.py login --handle jozsef
+jriter-cli login --handle jozsef
 ```
 
 Leave `--handle` off if the library is yours: an empty handle means the owner, which is what
@@ -221,19 +223,15 @@ and the player grows out of the mini bar.
 
 ## The desktop agent
 
-> **New:** the PC side is being replaced by a desktop app with no Python in it, in desktop/
-> (Java 21, built by desktop\build.ps1 into JRITER.exe for the tray and jriter-cli.exe for the
-> commands, which have the same names as below: jriter-cli server/login/add/scan/push/watch/render/shell).
-> It reads the same client.json. See desktop/README.md. The Python client below stays as the way
-> back until the app has had real use.
-> `jriter-cli plugins X.flp` lists the VSTs a project uses; the plan for the rest is in docs/VST.md.
+JRITER.exe (the tray) and jriter-cli.exe are built by desktop\build.ps1 (Java 21); see
+desktop/README.md. `jriter-cli plugins X.flp` lists the VSTs a project uses (docs/VST.md).
 
 ```
-cd client
-python jriter_client.py install --server http://127.0.0.1:7900 --folder "C:\Users\you\Music\Renders"
-python jriter_client.py scan      # what is new, without sending anything
-python jriter_client.py push      # send it
-python jriter_client.py watch     # keep doing that
+jriter-cli server http://127.0.0.1:7900
+jriter-cli add "C:\Users\you\Music\Renders"
+jriter-cli scan      # what is new, without sending anything
+jriter-cli push      # send it
+jriter-cli watch     # keep doing that
 ```
 
 It reads those folders and never writes to them. When it finds something new it asks the
@@ -258,22 +256,16 @@ whichever song they belong to.
 ## On your machine
 
 ```
-cd client
-python jriter_client.py install --server http://127.0.0.1:7900 --folder "C:\Users\you\Music\Renders"
+jriter-cli shell install
+jriter-cli autostart on
 ```
 
-That does three things, none of which needs an administrator:
+That does two things, neither of which needs an administrator:
 
-- the folder watcher runs at logon
+- the tray app runs at logon
 - a **right click menu** appears on audio files, on `.flp` projects, and on folders
-- a daily task pulls a newer JR!TER from GitHub at 05:00
 
-You can also run it without the flags if you have already set the server and folders:
-
-```
-cd client
-python jriter_client.py install
-```
+A newer build of the desktop app replaces the old one; there is no daily update task.
 
 The right click entries are:
 
@@ -286,14 +278,14 @@ The right click entries are:
 
 All of it is written under `HKEY_CURRENT_USER`, so it belongs to you rather than the
 machine, no file associations are touched (an mp3 still opens with whatever opened it
-before), and `jriter_client.py shell remove` takes it away completely.
+before), and `jriter-cli shell remove` takes it away completely.
 
 ---
 
 ## Rendering FL Studio projects
 
 ```
-python jriter_client.py render "C:\Users\you\Projects"
+jriter-cli render "C:\Users\you\Projects"
 ```
 
 **FL Studio's command line render is not headless, and this does not pretend otherwise.**
@@ -317,7 +309,7 @@ everywhere.
 If FL is somewhere unusual:
 
 ```
-python jriter_client.py flpath "C:\Program Files\Image-Line\FL Studio 2024\FL64.exe"
+jriter-cli flpath "C:\Program Files\Image-Line\FL Studio 2024\FL64.exe"
 ```
 
 ---
@@ -332,7 +324,7 @@ reach GitHub instead of reporting that you are up to date.
 Python has already imported the running code, so after an update that touches `.py` files
 the app tells you to restart. It does not pretend a reload was enough.
 
-The client has the same thing: `python jriter_client.py update`.
+The desktop app updates by installing a newer build (desktop\build.ps1).
 
 ---
 
@@ -410,7 +402,7 @@ ui/                    the interface: Svelte 5 + TypeScript, built with Vite
   src/ui/              shared controls (Dropdown, Segmented, Slider, menus, sheets)
   public/lexicon/      the word lists the rhyme finder uses
 web/                   what `npm run ship` builds; the server serves this
-client/                the desktop agent
+desktop/               the desktop app (Java 21): tray, watcher, FL renders, jriter-cli
 tools/                 build_lexicon.py and other one-off builders
 tests/                 python -m pytest -q; node --test tests/daw/*.test.mjs
 data/                  your library. Not in git.

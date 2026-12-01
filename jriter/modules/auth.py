@@ -68,8 +68,8 @@ SCHEMA = []
 #: laptop should not be able to. "upload" is every route the client actually calls;
 #: "full" exists for a token you deliberately make for something else.
 SCOPES = {
-    # Every route the client actually calls, checked against client/jriter_client.py rather
-    # than assumed: the first version of this list left out /api/versions/have and
+    # Every route the desktop app actually calls, checked against desktop/src/main/java
+    # (tests/test_upload_scope.py) rather than assumed: the first version of this list left out /api/versions/have and
     # /api/songs/match, which survey() calls on every pass, so a token carrying agent got
     # a 401 on its first request and the watcher swallowed it.
     "upload": (

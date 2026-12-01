@@ -211,21 +211,8 @@ $icon = Join-Path $Dir 'web\favicon.ico'
 $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 $deskDir  = [Environment]::GetFolderPath('Desktop')
 
-# pythonw for the app, so logon does not put a console in the taskbar beside the window.
-$appScript = Join-Path $Dir 'client\jriter_app.py'
-# Beside the interpreter the launcher actually picks, not beside the launcher. $py.Exe is
-# usually C:\Windows\py.exe, and there is no pythonw.exe next to that (only pyw.exe), so
-# this used to fall back to py.exe itself: the shortcut opened a console window with the
-# app and killed the app when it was closed. Asking Python where it lives is one line with
-# no double quotes, which PowerShell 5.1 would mangle on the way to a native program.
-$real = "$(& $py.Exe @($py.Args) '-c' 'import sys;print(sys.executable)' 2>$null)".Trim()
-if (-not $real -or -not (Test-Path $real)) { $real = $py.Exe }
-$windowless = Join-Path (Split-Path $real -Parent) 'pythonw.exe'
-$appRunner = if (Test-Path $windowless) { $windowless } else { $real }
-
 foreach ($pair in @(
-    @{ Name = 'JR!TER.lnk';        Target = $appRunner; Args = ('"{0}"' -f $appScript) },
-    @{ Name = 'JR!TER Server.lnk'; Target = $launcher;  Args = '' })) {
+    @{ Name = 'JR!TER Server.lnk'; Target = $launcher; Args = '' })) {
   foreach ($into in @($programs, $deskDir)) {
     $link = Join-Path $into $pair.Name
     try {
@@ -237,16 +224,10 @@ foreach ($pair in @(
   }
 }
 
-# ── part of the machine ──────────────────────────────────────────────────────
-# Autostart and the right click menu, both per user, both reversible, neither needing an
-# administrator. This is the difference between a folder of code and something installed.
-Step 'Wiring it into Windows'
-Push-Location (Join-Path $Dir 'client')
-try {
-  & $py.Exe @($py.Args) 'jriter_client.py' 'install'
-} catch {
-  Warn ('autostart and the right click menu could not be set up: ' + $_.Exception.Message)
-} finally { Pop-Location }
+# ── the desktop app ─────────────────────────────────────────────────────────
+# The tray app, the right click menu and autostart are the Java desktop app now.
+Step 'The desktop app'
+Say 'the tray app, right click menu and autostart come from the desktop app: build it with desktop\build.ps1 (needs Java 21), see desktop\README.md'
 
 # ── reaching it from elsewhere (optional) ───────────────────────────────────
 # The same two questions as install.sh, asked only when somebody is at the keyboard, and

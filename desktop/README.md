@@ -68,4 +68,3 @@ The first time the window opens (`welcomed` is not in client.json yet) it shows 
 - The token lives in Windows Credential Manager (generic credential `JRITER:<path of client.json>`); an old token in `client.json` moves there on first use. Off Windows it stays in `client.json`.
 - The .msi needs WiX 3.14 binaries in `%USERPROFILE%\tools\wix314` (or `JRITER_WIX`). It installs per user (no admin), with a Start menu entry and a desktop shortcut; a fixed upgrade UUID lets newer versions install over it.
 - `update`/`install`/`uninstall` from the Python client are gone: a new build replaces the app.
-- `client/` stays until the app has been used on the owner's PC.

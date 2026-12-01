@@ -1,6 +1,6 @@
 """Can a token with the upload scope actually upload.
 
-The list in auth.py says, in its own words, that "upload" is every route the client
+The list in auth.py says, in its own words, that "upload" is every route the desktop app
 actually calls, and carries a note about having once left out two of them. It was still
 missing the two that do the work:
 
@@ -9,7 +9,7 @@ missing the two that do the work:
 
 Everything on the list was a read, so a token passed every check right up to the moment it
 had something to say. That is the third time this list has been out of step with the
-client, so it is not checked by hand any more: the routes are read out of the client and
+desktop app, so it is not checked by hand any more: the routes are read out of its Java and
 compared with the scope.
 
 A list kept in step with another file by a person is a list that goes out of step with it.
@@ -24,38 +24,41 @@ sys.path.insert(0, HERE)
 
 from jriter.modules import auth   # noqa: E402
 
-CLIENT = os.path.join(HERE, "client", "jriter_client.py")
+DESKTOP = os.path.join(HERE, "desktop", "src", "main", "java", "dev", "jriter", "desktop")
 
-#: `server.get("/api/x")`, `server.post("/api/y", ...)`, `server.upload("/api/z", ...)`.
-#: The client reaches the library through that one object and nothing else, which is what
-#: makes reading the calls out of it possible at all.
-CALL = re.compile(r"""server\.(get|post|upload|delete)\(\s*["']([^"']*/api/[^"'?]*)""")
-
-#: How the client builds a path with an id in it, and what the scope calls that shape.
-FORMAT = re.compile(r"%[sd]")
+#: `lib.get("/api/x")`, `lib.postJson("/api/y", ...)`, `lib.upload("/api/z" + id + "/v", ...)`.
+#: The desktop app reaches the library through that one Library object and nothing else,
+#: which is what makes reading the calls out of it possible at all. A path with an id is
+#: built by string concatenation: each `+ expr + "lit"` becomes `<id>lit`.
+CALL = re.compile(r"""\b\w+\.(get|postJson|upload|delete)\(\s*"(/api/[^"?]*)"((?:\s*\+\s*[\w.()]+\s*\+\s*"[^"?]*")*)""")
+PIECE = re.compile(r'\+\s*[\w.()]+\s*\+\s*"([^"?]*)"')
 
 
 def _source():
-    return io.open(CLIENT, encoding="utf-8").read()
+    parts = []
+    for name in sorted(os.listdir(DESKTOP)):
+        if name.endswith(".java"):
+            parts.append(io.open(os.path.join(DESKTOP, name), encoding="utf-8").read())
+    return "\n".join(parts)
 
 
 def _bare(source):
-    source = re.sub(r'"""(?:.|\n)*?"""', '""', source)
-    source = re.sub(r"^\s*#.*$", "", source, flags=re.M)
+    source = re.sub(r"/\*(?:.|\n)*?\*/", "", source)
+    source = re.sub(r"^\s*//.*$", "", source, flags=re.M)
     return source
 
 
 def _routes():
     """Every (method, path) the client asks the library for, in its route shape."""
-    verbs = {"get": "GET", "post": "POST", "upload": "POST", "delete": "DELETE"}
+    verbs = {"get": "GET", "postJson": "POST", "upload": "POST", "delete": "DELETE"}
     out = set()
     for found in CALL.finditer(_bare(_source())):
-        path = FORMAT.sub("<id>", found.group(2))
+        path = found.group(2) + "".join("<id>" + p for p in PIECE.findall(found.group(3) or ""))
         out.add((verbs[found.group(1)], path))
     return out
 
 
-def test_the_client_only_calls_routes_the_upload_scope_allows():
+def test_the_desktop_app_only_calls_routes_the_upload_scope_allows():
     """The whole list, checked against the file it claims to describe.
 
     A token that cannot reach one of these is a client that stops working, and the way it
@@ -63,13 +66,14 @@ def test_the_client_only_calls_routes_the_upload_scope_allows():
     nothing, so the failure is silent and lasts until somebody uploads by hand.
     """
     found = _routes()
-    assert found, "no /api calls were found in the client at all; the pattern is stale"
+    assert found, "no /api calls were found in the desktop app at all; the pattern is stale"
+    assert ("POST", "/api/songs/<id>/versions") in found, "the id-in-path pattern is stale: %s" % sorted(found)
 
     allowed = set(auth.SCOPES["upload"])
     missing = sorted(r for r in found if r not in allowed)
 
     assert not missing, (
-        "the client calls %d route(s) an upload token is refused:\n    %s\n"
+        "the desktop app calls %d route(s) an upload token is refused:\n    %s\n"
         "Add them to SCOPES[\"upload\"] in jriter/modules/auth.py, or the agent gets a 401"
         " and says nothing about it." % (len(missing),
                                          "\n    ".join("%s %s" % r for r in missing)))

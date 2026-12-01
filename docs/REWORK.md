@@ -11,7 +11,7 @@ One server and one desktop app, with nothing in Python:
 |-----------|--------------------------------------|------------------------------------------------|
 | server    | Python stdlib, `server.py`, `jriter/` | Spring Boot 3, Java 21, one jar, `server/`     |
 | interface | vanilla JS in `web/js`, Svelte 5 in `ui/` on the owner's PC | the Svelte 5 + TypeScript rebuild, `ui/` |
-| PC side   | `client/*.py` (watcher, FL renders, agent token) | a Java 21 desktop app, `desktop/`, packaged with jpackage |
+| PC side   | `client/*.py` (watcher, FL renders, agent token), removed | a Java 21 desktop app, `desktop/`, packaged with jpackage |
 | data      | SQLite per account + blobs on disk   | the **same files**, unchanged                  |
 
 ### Server: Spring Boot, but not JQZZ's database
@@ -61,8 +61,8 @@ Svelte UI shows there once it is served. The token stays in client.json for now.
 
 #### Tauri
 
-A real PC app replaces `client/jriter_client.py`, `jriter_app.py`, `jriter_shell.py` and
-`flrender.py`: a tray app that watches the song folders, picks up FL Studio renders and
+A real PC app replaced the Python client (`jriter_client.py`, `jriter_app.py`, `jriter_shell.py` and
+`flrender.py`, now removed), driven by `jriter-cli`: a tray app that watches the song folders, picks up FL Studio renders and
 uploads them, and holds the agent token. Tauri 2, because it reuses the Svelte interface
 (the app is JR!TER in a window plus the watcher) and makes a small Windows installer. The
 Rust side stays small: folder watching, starting FL Studio's render, the token in the
@@ -75,7 +75,7 @@ Windows credential store.
 3. Run it beside the Python server on another port against a copy of the data, until every
    test passes and every library reads the same (task 12).
 4. New look finished in `ui/` (task 11).
-5. `desktop/` replaces `client/` (task 10).
+5. `desktop/` replaces `client/` (task 10, done: `client/` removed).
 6. Switch the host: in an elevated PowerShell run `C:\JR-TER\hostsetup\Switch-JriterServer.ps1 -To jar`
    (the "JRITER Server" task then runs `Start-JriterJar.ps1`, the jar on 7900; the task is saved first and it
    goes back to Python by itself if the jar does not answer). The way back is `-To python`; `server.py` is
@@ -100,7 +100,7 @@ checks and the matching Python tests agree.
   `hostsetup/Start-JriterJar.ps1` is the launcher for the jar: it runs a copy in `server/run/` so Maven can rewrite `target/`, keeping the
   old one as `jriter.prev.jar`.
   YouTube done too (9e3): posts, the account file, both Google sign-ins, the mix, the upload job (resumable, with retries) and the pinned ffmpeg fetch (`Video`, `YouTube`, `YouTubeController`; `tools/parity_youtube.py`, `YouTubeUploadTest` against a local stand-in). The checks never reach Google; a real upload through Spring is untested.
-- [x] 10: desktop/ (Java app: tray, watcher, FL renders, right-click menu; 	ools/check_desktop.py). client/ kept until used on the PC.
+- [x] 10: desktop/ (Java app: tray, watcher, FL renders, right-click menu; tools/check_desktop.py). client/ removed after the PC build (jriter-cli).
 - [x] 12: `tools/check_libraries.py` copies the host's data and compares all 4 real libraries through Spring and Python
   (60 files hashed, every answer equal, both servers' export v2 identical). Nothing left unported (2026-11-21).
   Rerun it before the switch (task 13).
