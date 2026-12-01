@@ -28,7 +28,7 @@ public class GraveController {
         } catch (NumberFormatException e) {
             // falls through to the 404
         }
-        if (row == null) throw new ApiError("That's not in the grave any more.", 404);
+        if (row == null) throw new ApiError("That's not in the bin any more.", 404);
         return row;
     }
 

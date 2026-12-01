@@ -206,7 +206,7 @@
       has("renders") || has("sync") ? { id: "go.inbox", group: "Go to", title: "Inbox", sub: shell.waiting ? `${shell.waiting} waiting` : undefined, icon: "inbox", hint: "G I", keywords: "renders bounces waiting", run: () => go(href.inbox()) } : null,
       has("sync") && ownsTheMachine() ? { id: "go.sources", group: "Go to", title: "Watched folders", icon: "folder", keywords: "sync sources folders", run: () => go(href.inbox("sources")) } : null,
       has("sharing") ? { id: "go.shared", group: "Go to", title: "Shared with me", icon: "share", run: () => go(href.library("shared")) } : null,
-      has("grave") ? { id: "go.grave", group: "Go to", title: "Grave", sub: "deleted things, for a while", icon: "trash", keywords: "trash bin deleted restore undo", run: () => go(href.grave()) } : null,
+      has("grave") ? { id: "go.grave", group: "Go to", title: "Bin", sub: "what you deleted, kept for a while", icon: "trash", keywords: "grave trash bin deleted restore undo", run: () => go(href.grave()) } : null,
       { id: "go.settings", group: "Go to", title: "Settings", icon: "settings", hint: "G S", keywords: "preferences account appearance", run: () => go(href.settings()) },
       has("orarend") ? { id: "go.orarend", group: "Go to", title: "Órarend", sub: "the timetable", icon: "calendar", keywords: "timetable week classes", run: () => go("/orarend") } : null,
       player.song && player.song.kind !== "render" ? { id: "go.playing", group: "Go to", title: "The song that is playing", sub: player.song.title, icon: "songs", hint: "G P", run: () => go(href.song(player.song!.id)) } : null,

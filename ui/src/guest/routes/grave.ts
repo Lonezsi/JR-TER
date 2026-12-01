@@ -126,7 +126,7 @@ function restore(e: Entry): number {
 
 const get = (id: string) => {
   const e = grave().find((x) => x.id === Number(id));
-  if (!e) throw new GuestError("That's not in the grave any more.", 404);
+  if (!e) throw new GuestError("That's not in the bin any more.", 404);
   return e;
 };
 

@@ -1,4 +1,4 @@
-<!-- The grave: everything deleted lately, waiting to be brought back or let go.
+<!-- The bin: everything deleted lately, waiting to be brought back or let go.
 
      Undo covers the seconds after a delete; this covers the month. Each thing comes back
      whole (a song with its renders, words and places on albums), with one press. Emptying
@@ -32,11 +32,11 @@
     await grave.reload();
   }
   async function forget(item: Item) {
-    if (!(await confirm(`Gone for good: ${item.title || item.kind_said}?`, "It leaves the grave and can't come back.", "Let it go"))) return;
+    if (!(await confirm(`Gone for good: ${item.title || item.kind_said}?`, "It leaves the bin and can't come back.", "Let it go"))) return;
     if (await attempt(() => del(`/api/grave/${item.id}`))) await grave.reload();
   }
   async function empty() {
-    if (!(await confirm(`Empty the grave?`, `${plural(items.length, "thing")} go for good. This can't be undone.`, "Empty it"))) return;
+    if (!(await confirm(`Empty the bin?`, `${plural(items.length, "thing")} go for good. This can't be undone.`, "Empty it"))) return;
     if (await attempt(() => del("/api/grave"))) await grave.reload();
   }
 </script>
@@ -44,7 +44,7 @@
 <div class="page grave">
   <a class="btn ghost sm uplink" href={href.library()} data-up><Icon name="chev-left" size={16} /> Library</a>
   <div class="page-head">
-    <h1>Grave</h1>
+    <h1>Bin</h1>
     {#if items.length}<button class="btn sm ghost danger-ghost" onclick={empty}><Icon name="trash" size={14} /> Empty it</button>{/if}
   </div>
   <p class="lede">What you delete waits here for {grave.data?.keep_days ?? 30} days. Bring it back whole, or let it go.</p>

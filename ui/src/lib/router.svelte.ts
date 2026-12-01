@@ -72,7 +72,7 @@ export function parse(hash: string): Route {
   if (head === "orarend") return route("orarend");
   // How to run JR!TER on a machine of your own (the guest's way out of being a guest).
   if (head === "own" || head === "self-host") return route("own");
-  if (head === "grave" || head === "trash" || head === "deleted") return route("grave");
+  if (head === "bin" || head === "grave" || head === "trash" || head === "deleted") return route("grave");
 
   return route("missing", { path: pathPart });
 }
@@ -130,5 +130,5 @@ export const href = {
   inbox: (tab?: string) => `#/inbox${tab ? "/" + tab : ""}`,
   settings: (section?: string) => `#/settings${section ? "/" + section : ""}`,
   own: () => "#/own",
-  grave: () => "#/grave",
+  grave: () => "#/bin",
 };

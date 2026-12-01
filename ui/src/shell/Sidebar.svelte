@@ -40,7 +40,6 @@
     has("renders") || has("sync")
       ? { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.waiting }
       : null,
-    has("grave") ? { key: "grave", label: "Grave", icon: "trash", to: href.grave(), on: route.view === "grave" } : null,
   ].filter(Boolean) as { key: string; label: string; icon: string; to: string; on: boolean; badge?: number }[]);
 
   // Which shortcut lists are folded. A preference about looking, kept per browser.
@@ -320,6 +319,10 @@
       {#if app.version}
         <span class="version" title={app.summary.updater?.commit ? "commit " + app.summary.updater.commit : ""}>v{app.version}</span>
       {/if}
+      {#if has("grave")}
+        <a class="binlink" class:on={route.view === "grave"} href={href.grave()} onclick={onnavigate}
+           title="Bin" aria-label="Bin" aria-current={route.view === "grave" ? "page" : undefined}><Icon name="trash" size={14} /></a>
+      {/if}
     </div>
   </div>
 </nav>
@@ -430,6 +433,8 @@
     .meta a:hover, .meta button:hover { color: var(--text); }
   }
   .meta button { font-size: inherit; color: inherit; }
+  .binlink { display: grid; place-items: center; width: 22px; height: 22px; margin: -4px; border-radius: var(--r-sm); color: inherit; transition: background var(--fast), color var(--fast); }
+  .binlink.on { color: var(--accent-text); background: var(--hover); }
   .version { font-variant-numeric: tabular-nums; }
   /* The phone drawer: the tab bar already has Library, Inbox and Settings, and "+" up top
      makes things, so the drawer keeps only what is its own (shared, pinned, songs,

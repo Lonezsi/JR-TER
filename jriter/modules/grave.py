@@ -253,7 +253,7 @@ def _restore(tables):
 def _get(row_id):
     row = db.one("SELECT * FROM grave WHERE id = ?", (row_id,))
     if not row:
-        raise Error("That's not in the grave any more.", 404)
+        raise Error("That's not in the bin any more.", 404)
     return row
 
 

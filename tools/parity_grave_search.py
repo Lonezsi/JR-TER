@@ -202,7 +202,7 @@ try:
           {t: (before[t], after[t]) for t in before if not same(before[t], after[t])})
     check("grave is empty again", not py_rows(1, "SELECT * FROM grave"))
     st, b, _, _ = call("POST", "/api/grave/%d/restore" % gid, cookie=owner)
-    check("restoring twice is a 404", st == 404 and b["error"] == "That's not in the grave any more.", b)
+    check("restoring twice is a 404", st == 404 and b["error"] == "That's not in the bin any more.", b)
 
     # -- the grave: Spring buries, Python restores -------------------------------------------
     call("DELETE", "/api/songs/%d" % s_half, cookie=owner)

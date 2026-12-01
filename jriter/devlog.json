@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.41.0",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "The Grave is now the Bin",
+  "notes": [
+   "The Bin left the sidebar's list: it's a small bin icon at the bottom right, beside the version. Hover it and it says Bin.",
+   "It's called the Bin everywhere now: its page, the command palette and the messages. Old #/grave links still open it."
+  ]
+ },
+ {
   "version": "4.40.1",
   "date": "2026-12-01",
   "name": "JR!TER",
