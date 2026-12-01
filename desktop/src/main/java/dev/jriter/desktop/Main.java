@@ -141,6 +141,15 @@ public final class Main {
                         Thread.sleep(cfg.intervalMinutes() * 60_000L);
                     }
                 }
+                case "bridge": {
+                    Desk desk = new Desk(Config::load, log, (k, t) -> { }, () -> { });
+                    Bridge b = new Bridge(Config::load, desk).start();
+                    desk.start();
+                    out.println(b.windowUrl());
+                    out.flush();
+                    Thread.currentThread().join();
+                    return 0;
+                }
                 case "shell": {
                     if (a.isEmpty() || a.get(0).equals("install")) {
                         Path icon = cfg.dir().resolve("jriter.ico");
@@ -352,11 +361,11 @@ public final class Main {
 
     static int tray(boolean minimised, Config cfg, Log log) {
         if (!Windows.firstInstance()) {
-            if (!minimised) Windows.openWindow(cfg.server());
+            if (!minimised) Windows.openWindow(Bridge.windowUrlFromFile(Bridge.infoPath(), cfg.server()));
             return 0;
         }
-        Tray.run(cfg, log);
-        if (!minimised) Windows.openWindow(cfg.server());
+        Bridge bridge = Tray.run(cfg, log);
+        if (!minimised) Windows.openWindow(bridge != null ? bridge.windowUrl() : cfg.server());
         try { Thread.currentThread().join(); } catch (InterruptedException ignored) { }
         return 0;
     }
@@ -384,6 +393,7 @@ public final class Main {
                   jriter-cli watch [--once]     keep sending new renders
                   jriter-cli shell install|remove    right-click menu
                   jriter-cli autostart on|off   start the tray at logon
+                  jriter-cli bridge             the desktop window's local endpoint, for testing (prints the window address)
                   JRITER.exe [--minimised]      the tray app""");
         return 0;
     }

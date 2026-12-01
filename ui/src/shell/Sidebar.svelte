@@ -3,6 +3,8 @@
      the lists themselves, with everything you can do to them, are scopes of the Library. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
+  import DesktopTools from "./DesktopTools.svelte";
+  import { desktop } from "$lib/desktop.svelte";
   import AlbumArt from "$ui/AlbumArt.svelte";
   import PlaylistArt from "$ui/PlaylistArt.svelte";
   import { behindOf } from "../views/library/kinds";
@@ -276,6 +278,8 @@
   <div class="haze top" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="haze bottom" aria-hidden="true"><i></i><i></i><i></i></div>
   </div>
+
+  {#if desktop.on}<DesktopTools />{/if}
 
   <div class="foot">
     {#if isGuest()}

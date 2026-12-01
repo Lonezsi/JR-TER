@@ -1,5 +1,17 @@
 [
  {
+  "version": "4.38.0",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "The JRITER.exe window is a desktop app",
+  "notes": [
+   "Opened from the tray, the library now has a slim desktop strip on top: whether the tray is watching, paused or working, how many folders, when it last checked, and a switch to pause.",
+   "A new This PC group in the sidebar (and in the Ctrl+K palette) holds what only the desktop can do: watched folders, Check now, Render an .flp, Plugins of a project, VST render, Open the log and Start at logon.",
+   "The window talks to the tray app over a local address that only that window can use (its own key, the library page as the only allowed origin). A normal browser tab looks and works exactly as before.",
+   "Needs the server rebuilt once: its page policy now lets the window call 127.0.0.1."
+  ]
+ },
+ {
   "version": "4.37.6",
   "date": "2026-12-01",
   "name": "JR!TER",

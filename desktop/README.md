@@ -41,6 +41,20 @@ Gives `desktop\target\dist\JRITER\` and `desktop\target\JRITER-0.1.0-win.zip`. U
 `python tools/check_desktop.py` drives the built `jriter-cli.exe` against the Spring server on a
 scratch data folder.
 
+## The window
+
+JRITER.exe opens the library in its own app window (a chromeless Edge/Chrome `--app` window with a profile of its own), not a tab. The page runs in **desktop mode**: the same UI as the web, plus a slim strip on top (the tray's state, a Pause switch) and a "This PC" group in the sidebar and palette for what only the desktop can do: watched folders and Check now, Render an .flp, Plugins of a project, VST render, Open the log, Start at logon.
+
+The buttons call the tray app on `127.0.0.1` (`Bridge.java`, a random port). Who may call it:
+
+- the `Host` header must be `127.0.0.1:<port>` (no DNS rebinding);
+- `Origin` must be the library's own address (`server` in client.json);
+- every call carries `X-Jriter-Desktop: <key>`, a key made new each time the tray starts.
+
+The key travels in the window address, `#/?desktop=PORT-KEY`. It is shaped like a route so it survives the sign-in page; the page keeps it in its own storage and removes it from the address at once (`ui/src/lib/desktop.svelte.ts`). A second `JRITER.exe` launch reads the running tray's port and key from `%LOCALAPPDATA%\JRITER\bridge.json`. The server's page policy allows `connect-src http://127.0.0.1:*` for this. Pickers (folder, .flp, .mid/.wav) open on the PC; renders run one at a time as jobs the page follows.
+
+`jriter-cli bridge` starts the watcher and the endpoint without a tray and prints the window address, for testing.
+
 ## Notes
 
 - Why Java and not Tauri (as `docs/REWORK.md` first said): no Rust or MSVC on the build machine.

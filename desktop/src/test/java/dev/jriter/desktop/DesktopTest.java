@@ -180,6 +180,20 @@ class DesktopTest {
         assertFalse(line.contains("cmd"));
     }
 
+    @Test void windowSwitchesOffTheLocalNetworkPrompt() {
+        assertTrue(Windows.windowCommand("http://h", "edge.exe", Path.of("P")).contains("--disable-features=LocalNetworkAccessChecks"));
+    }
+
+    @Test void removeFolderKeepsOtherKeys() throws Exception {
+        Config c = new Config(tmp.resolve("client.json"));
+        c.set("server", "http://x").addFolder("A").addFolder("B").removeFolder("A").save();
+        Config back = Config.load(tmp.resolve("client.json"));
+        assertEquals(List.of("B"), back.folders());
+        assertEquals("http://x", back.server());
+        back.removeFolder("nope");
+        assertEquals(List.of("B"), back.folders());
+    }
+
     @Test void releaseWaitsForTheFilesTheCardNames() throws Exception {
         Files.writeString(tmp.resolve("jriter-release-5.json"),
                 "{\"cover\":{\"file\":\"c.png\"},\"tracks\":[{\"file\":\"t.wav\"},{\"file\":\"\"}]}");

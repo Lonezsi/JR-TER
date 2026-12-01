@@ -17,22 +17,40 @@ public final class Tray {
         return img;
     }
 
-    public static void run(Config cfg, Log log) {
-        if (!SystemTray.isSupported()) { System.err.println("No system tray here; watching without one."); return; }
-        PopupMenu menu = new PopupMenu();
-        TrayIcon tray = new TrayIcon(icon(), "JR!TER", menu);
-        tray.setImageAutoSize(true);
-        Watcher w = new Watcher(log, (kind, text) -> tray.setToolTip(("JR!TER: " + text).substring(0, Math.min(63, ("JR!TER: " + text).length()))));
-        item(menu, "Open library", () -> Windows.openWindow(Config.load().server()));
-        item(menu, "Check now", w::checkNow);
+    /** Starts the watcher and the window's endpoint, and the tray icon if there is a tray.
+     *  Returns the endpoint, or null if it could not start. */
+    public static Bridge run(Config cfg, Log log) {
+        boolean hasTray = SystemTray.isSupported();
+        if (!hasTray) System.err.println("No system tray here; watching without one.");
+        TrayIcon[] tray = new TrayIcon[1];
         MenuItem pause = new MenuItem("Pause");
-        pause.addActionListener(e -> { w.pause(!w.paused()); pause.setLabel(w.paused() ? "Resume" : "Pause"); });
-        menu.add(pause);
-        item(menu, "Open log", () -> { try { Desktop.getDesktop().open(log.file().toFile()); } catch (IOException | RuntimeException ignored) { } });
-        menu.addSeparator();
-        item(menu, "Quit", () -> { w.quit(); SystemTray.getSystemTray().remove(tray); System.exit(0); });
-        try { SystemTray.getSystemTray().add(tray); } catch (AWTException e) { System.err.println(e); }
-        w.start();
+        Desk[] self = new Desk[1];
+        Desk desk = new Desk(Config::load, log, (kind, text) -> {
+            if (tray[0] != null) tray[0].setToolTip(("JR!TER: " + text).substring(0, Math.min(63, ("JR!TER: " + text).length())));
+        }, () -> pause.setLabel(self[0].paused() ? "Resume" : "Pause"));
+        self[0] = desk;
+        Watcher w = desk.watcher();
+        Bridge bridge = null;
+        try {
+            bridge = new Bridge(Config::load, desk).start();
+            bridge.writeInfo(Bridge.infoPath());
+        } catch (IOException e) { System.err.println("The window's endpoint did not start: " + e); }
+        final Bridge b = bridge;
+        if (hasTray) {
+            PopupMenu menu = new PopupMenu();
+            tray[0] = new TrayIcon(icon(), "JR!TER", menu);
+            tray[0].setImageAutoSize(true);
+            item(menu, "Open library", () -> Windows.openWindow(b != null ? b.windowUrl() : Config.load().server()));
+            item(menu, "Check now", w::checkNow);
+            pause.addActionListener(e -> { w.pause(!w.paused()); pause.setLabel(w.paused() ? "Resume" : "Pause"); });
+            menu.add(pause);
+            item(menu, "Open log", desk::openLog);
+            menu.addSeparator();
+            item(menu, "Quit", () -> { w.quit(); if (b != null) b.stop(); SystemTray.getSystemTray().remove(tray[0]); System.exit(0); });
+            try { SystemTray.getSystemTray().add(tray[0]); } catch (AWTException e) { System.err.println(e); }
+        }
+        desk.start();
+        return bridge;
     }
 
     private static void item(PopupMenu m, String label, Runnable r) {

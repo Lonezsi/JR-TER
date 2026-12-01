@@ -31,8 +31,10 @@ public final class Windows {
 
     /** The window command: a Chromium browser in --app mode with a profile of its own. */
     static List<String> windowCommand(String url, String exe, Path profile) {
+        // The window talks to the tray's endpoint on 127.0.0.1 from an https page: its own profile
+        // lets us switch off Chromium's local-network prompt without touching any other browsing.
         return List.of(exe, "--app=" + url, "--user-data-dir=" + profile, "--window-size=1180,860",
-                "--no-first-run", "--no-default-browser-check");
+                "--no-first-run", "--no-default-browser-check", "--disable-features=LocalNetworkAccessChecks");
     }
 
     static final List<String> BROWSERS = List.of(
@@ -125,6 +127,9 @@ public final class Windows {
         for (Entry e : entries()) for (String parent : e.parents())
             reg("delete", KEY_ROOT + "\\" + parent + "\\" + e.name(), "/f");
     }
+
+    /** Whether the tray starts at logon (the Run key has a JRITER value). */
+    public static boolean autostartOn() { return reg("query", RUN_KEY, "/v", "JRITER") == 0; }
 
     public static void autostart(boolean on, Path exe) {
         if (on) reg("add", RUN_KEY, "/v", "JRITER", "/d", "\"" + exe + "\" --minimised", "/f");

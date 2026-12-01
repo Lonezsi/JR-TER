@@ -64,6 +64,17 @@ class SecurityHeadersTest {
         assertTrue(daw.contains("script-src 'self' blob: https:"));
     }
 
+    @Test
+    void theDesktopWindowMayCallItsOwnTrayAndNothingElseNew() {
+        for (String path : new String[] {"/", "/login", "/daw.html"}) {
+            String p = csp.policy(path);
+            assertTrue(p.contains("connect-src 'self' http://127.0.0.1:*"), p);
+            assertFalse(p.contains("connect-src *"));
+        }
+        String plain = csp.policy("/");
+        assertFalse(plain.substring(plain.indexOf("connect-src"), plain.indexOf(";", plain.indexOf("connect-src"))).contains("https:"));
+    }
+
     private MockHttpServletResponse call(String path) throws Exception {
         MockHttpServletRequest req = new MockHttpServletRequest("GET", path);
         req.setRequestURI(path);

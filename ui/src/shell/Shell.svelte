@@ -17,6 +17,9 @@
   import NowPlaying from "./NowPlaying.svelte";
   import Palette from "./Palette.svelte";
   import KeysSheet from "./KeysSheet.svelte";
+  import DesktopFrame from "./DesktopFrame.svelte";
+  import { desktop } from "$lib/desktop.svelte";
+  import { openFolders, checkNow, renderFlp, pluginsOfProject, vstRender, openLog, setLogon } from "$lib/desktopActions";
   import SheetHost from "$ui/SheetHost.svelte";
   import MenuHost from "$ui/MenuHost.svelte";
   import Toasts from "$ui/Toasts.svelte";
@@ -212,6 +215,15 @@
       { id: "p.repeat", group: "Player", title: "Change repeat", sub: REPEAT_SAYS[player.repeat].toLowerCase(), icon: "repeat", hint: "R", run: () => { toast(REPEAT_SAYS[cycleRepeat()] + "."); } },
       player.song ? { id: "p.clear", group: "Player", title: "Stop and clear the player", icon: "close", run: stopAndClear } : null,
 
+      ...(desktop.on ? [
+        { id: "pc.folders", group: "This PC", title: "Watched folders", icon: "folder", keywords: "sync sources", run: openFolders },
+        { id: "pc.check", group: "This PC", title: "Check the folders now", icon: "refresh", keywords: "scan watch", run: checkNow },
+        { id: "pc.render", group: "This PC", title: "Render an .flp", icon: "flp", keywords: "fl studio project bounce", run: renderFlp },
+        { id: "pc.plugins", group: "This PC", title: "Plugins of a project", icon: "plug", keywords: "vst fl studio missing", run: pluginsOfProject },
+        { id: "pc.vst", group: "This PC", title: "VST render", icon: "piano", keywords: "plugin midi play", run: vstRender },
+        { id: "pc.log", group: "This PC", title: "Open the log", icon: "log", keywords: "watch.log", run: openLog },
+        { id: "pc.logon", group: "This PC", title: desktop.state?.logon ? "Stop starting at logon" : "Start at logon", icon: "power", keywords: "autostart boot", run: () => setLogon(!desktop.state?.logon) },
+      ] : []),
       { id: "app.sidebar", group: "App", title: shell.railShut ? "Show the sidebar" : "Hide the sidebar", icon: "sidebar", hint: "[", run: toggleRail },
       { id: "app.keys", group: "App", title: "Keyboard shortcuts", icon: "command", hint: "?", run: showKeys },
       shell.updateReady ? { id: "app.update", group: "App", title: "Update now", sub: shell.updateNote, icon: "download", run: update } : null,
@@ -308,6 +320,7 @@
 <svelte:window onkeydown={onkey} />
 
 <Ground />
+{#if desktop.on}<DesktopFrame />{/if}
 
 <div id="shell" class:rail-shown={railShown} class:narrow={shell.narrow} class:playing={!!player.song} class:roomy
      class:behind={shell.palette || shell.drawer || sheets.stack.length > 0}>
@@ -403,6 +416,14 @@
      moment). The app behind the search, a sheet or the phone's sidebar is blurred by those
      overlays' own dim layer instead (a backdrop blur that fades itself). */
   #shell { position: fixed; inset: 0; z-index: 1; }
+  /* The JRITER.exe window (lib/desktop.svelte.ts): a slim strip on top of everything the
+     shell draws, so the shell starts below it; and a hairline round the whole window. */
+  :global(html[data-desktop]) { --frame-h: 30px; }
+  :global(html[data-desktop]) #shell { top: var(--frame-h); }
+  :global(html[data-desktop])::after {
+    content: ""; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none;
+    border: 1px solid var(--accent-line, color-mix(in srgb, var(--text) 25%, transparent));
+  }
 
   .rail {
     position: absolute; z-index: 20;

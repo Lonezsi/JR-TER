@@ -89,6 +89,13 @@ public final class Config {
         return this;
     }
 
+    /** Stops watching a folder (exact text match). Other keys stay as they were. */
+    public Config removeFolder(String folder) {
+        ArrayNode a = node.withArrayProperty("folders");
+        for (int i = a.size() - 1; i >= 0; i--) if (a.get(i).asText().equals(folder)) a.remove(i);
+        return this;
+    }
+
     public void save() throws IOException {
         Files.createDirectories(dir());
         Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
