@@ -1,5 +1,48 @@
 [
  {
+  "version": "4.41.1",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "The PC hints name the desktop app",
+  "notes": [
+   "Inbox sources and Settings, Devices now show the jriter-cli commands of the desktop app, not the old Python client.",
+   "The Devices note and token hint talk about the desktop app, and say the token is kept in Windows Credential Manager."
+  ]
+ },
+ {
+  "version": "4.41.0",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "The Grave is now the Bin",
+  "notes": [
+   "The Bin left the sidebar's list: it's a small bin icon at the bottom right, beside the version. Hover it and it says Bin.",
+   "It's called the Bin everywhere now: its page, the command palette and the messages. Old #/grave links still open it."
+  ]
+ },
+ {
+  "version": "4.40.1",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "The old Python PC client is gone",
+  "notes": [
+   "client/ (jriter_client.py and friends) is removed: the desktop app in desktop/ (JRITER.exe and jriter-cli) does all of it.",
+   "The Windows installer no longer makes the Python app shortcut, right-click menu or autostart; it points to desktop/build.ps1 instead.",
+   "The upload-token check now reads the desktop app's own calls, so the token still covers every route it uses."
+  ]
+ },
+ {
+  "version": "4.40.0",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "Link a samples folder from your PC",
+  "notes": [
+   "One-shots and samples in the desktop welcome (and This PC settings) can now be Linked instead of copied: nothing is uploaded, the folder stays on your PC.",
+   "In the DAW's Browser, the desktop window shows a This PC branch next to One-shots, with your folder's own sub-folders. Search and Hear work on it, and hearing a sound uploads nothing.",
+   "When you add a This PC sound to a song (Inst, Drum or drag it in), that one sound is copied into My one-shots first, so the song still plays on every other device.",
+   "A plain browser tab has no This PC branch; it only appears in the JRITER.exe window."
+  ]
+ },
+ {
   "version": "4.39.0",
   "date": "2026-12-01",
   "name": "JR!TER",

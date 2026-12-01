@@ -103,7 +103,7 @@ public class Blobs {
     public void room(long payer, long length) throws IOException {
         if (used(payer) + length > Api.ACCOUNT_MOST)
             throw new ApiError("That would take you past " + Api.gb(Api.ACCOUNT_MOST)
-                    + ", the most one account keeps here. Delete something and empty the grave to make room.", 413);
+                    + ", the most one account keeps here. Delete something and empty the bin to make room.", 413);
     }
 
     /** An upload from a request: the guest pays when it came through a share, else the library's account. */

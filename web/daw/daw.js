@@ -11,7 +11,8 @@ import { run as runScript, defaultScripts } from "./script.js";
 import { mountRack } from "./rackview.js";
 import { mountSong } from "./songview.js";
 import { songNotes, songBars, addAudioClip, cleanLoop, inSpan } from "./playlist.js";
-import { SOUND_TYPE } from "./library.js";
+import { SOUND_TYPE, mySamples } from "./library.js";
+import { isPc, pcBytes, keepPcSound } from "./thispc.js";
 import { createMixer } from "./mixgraph.js";
 import { mountSampler } from "./samplerview.js";
 import { sliceFor, playSlice, cutVoice, songAudio, sampleEnd, chop, gateFor, clipPlay, cleanSample, clipBars } from "./sampler.js";
@@ -591,8 +592,10 @@ function bufferOf(src) {
   if (!b) {
     b = { buf: null, promise: null };
     const url = soundUrl(src, shareId);
-    b.promise = (url === null ? Promise.reject(new Error("That sound is not part of this share.")) : fetch(url, { credentials: "include" }))
-      .then((r) => { if (!r.ok) throw new Error("The library said " + r.status + "."); return r.arrayBuffer(); })
+    const bytes = isPc(src) ? pcBytes(src) // a sound on this PC, read through the desktop window; nothing is uploaded
+      : (url === null ? Promise.reject(new Error("That sound is not part of this share.")) : fetch(url, { credentials: "include" }))
+        .then((r) => { if (!r.ok) throw new Error("The library said " + r.status + "."); return r.arrayBuffer(); });
+    b.promise = bytes
       .then((a) => ctx.decodeAudioData(a))
       .then((x) => { b.buf = x; return x; })
       .catch((e) => { buffers.delete(src); if (!toldBad) { toldBad = true; toast("Could not load a sound: " + (e.message || "unreadable audio")); setTimeout(() => { toldBad = false; }, 4000); } throw e; });
@@ -726,8 +729,16 @@ function audition(t, from, to) {
 }
 const sampleOf = (sound) => cleanSample({ name: sound.name, src: sound.src, seconds: sound.seconds || 0, start: 0, end: 0, root: 60, slices: [], oneshot: sound.kind === "oneshot" });
 const samplerTrack = (sound) => ({ name: sound.name, instrument: "sampler", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [], sample: sampleOf(sound) });
+// A sound from This PC never goes into a song as it is (the song would not play anywhere else): that one
+// sound is kept in My one-shots first, and the song uses the kept copy.
+async function kept(sound) {
+  toast("Adding " + sound.name + " to your one-shots…");
+  try { return await keepPcSound(sound, await mySamples()); }
+  catch (e) { toast("Could not add " + sound.name + ": " + (e.message === "tray" ? "the tray app did not answer." : e.message || "failed.")); return null; }
+}
 let pendingRack = false; // set by + Sample in the rack: the next sound added becomes a rack channel
 function addSampler(sound, opts = {}) {
+  if (isPc(sound.src)) return kept(sound).then((s) => s && addSampler(s, opts));
   const rack = !!opts.rack || pendingRack;
   const sample = sampleOf(sound);
   const empty = song.tracks[sel] && song.tracks[sel].instrument === "sampler" && !song.tracks[sel].sample;
@@ -918,6 +929,7 @@ function soundTarget(e) {
   return null;
 }
 function dropSound(sound, where, e) {
+  if (isPc(sound.src)) return kept(sound).then((s) => s && dropSound(s, where, e));
   const undo = { label: "Undo", run: doUndo };
   if (where.kind === "rack") return addSampler(sound, { rack: true });
   if (where.kind === "track") {
