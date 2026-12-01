@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.41.1",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "The PC hints name the desktop app",
+  "notes": [
+   "Inbox sources and Settings, Devices now show the jriter-cli commands of the desktop app, not the old Python client.",
+   "The Devices note and token hint talk about the desktop app, and say the token is kept in Windows Credential Manager."
+  ]
+ },
+ {
   "version": "4.41.0",
   "date": "2026-12-01",
   "name": "JR!TER",
