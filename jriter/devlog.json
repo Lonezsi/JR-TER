@@ -1,5 +1,29 @@
 [
  {
+  "version": "4.39.0",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "The desktop app says hello",
+  "notes": [
+   "The first time the JRITER.exe window opens, it asks two things: where your FL Studio projects live (Watch them and send new renders, only render on demand, or leave them alone), and where your one-shots and samples live (copy them into My one-shots, or leave them alone).",
+   "Both folders are chosen in a picker on the PC and start filled in: the FL Studio Projects folder in your Documents, and FL's Packs folder, when they exist. Skipping the welcome is fine: it is not asked again.",
+   "Everything can be changed later from This PC settings (the cog in the sidebar's This PC group, or Ctrl+K), and is saved in client.json.",
+   "With Copy on, new sounds from your samples folder are copied into My one-shots each time the window opens, in folders named after theirs. Your files stay where they are. Linking them instead of copying comes later."
+  ]
+ },
+ {
+  "version": "4.38.0",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "The JRITER.exe window is a desktop app",
+  "notes": [
+   "Opened from the tray, the library now has a slim desktop strip on top: whether the tray is watching, paused or working, how many folders, when it last checked, and a switch to pause.",
+   "A new This PC group in the sidebar (and in the Ctrl+K palette) holds what only the desktop can do: watched folders, Check now, Render an .flp, Plugins of a project, VST render, Open the log and Start at logon.",
+   "The window talks to the tray app over a local address that only that window can use (its own key, the library page as the only allowed origin). A normal browser tab looks and works exactly as before.",
+   "Needs the server rebuilt once: its page policy now lets the window call 127.0.0.1."
+  ]
+ },
+ {
   "version": "4.37.6",
   "date": "2026-12-01",
   "name": "JR!TER",

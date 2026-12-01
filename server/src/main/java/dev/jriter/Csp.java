@@ -38,7 +38,7 @@ public class Csp {
                 + "; img-src 'self' https://i.ytimg.com blob: data:" + more
                 + "; media-src 'self' blob:" + more
                 + "; font-src 'self' data:" + more
-                + "; connect-src 'self'" + (daw ? " blob: data: https:" : "")
+                + "; connect-src 'self' http://127.0.0.1:*" + (daw ? " blob: data: https:" : "")
                 + "; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     }
 
