@@ -14,8 +14,12 @@ public final class Setup {
 
     /** watch: new renders go to the Inbox. demand: only when asked. leave: untouched. */
     public static final Set<String> FL_MODES = Set.of("watch", "demand", "leave");
-    /** copy: the window copies new sounds into My one-shots. leave: untouched. */
-    public static final Set<String> SAMPLES_MODES = Set.of("copy", "leave");
+    /** copy: the window copies new sounds into My one-shots. link: the DAW reads them from this PC, nothing is
+     *  uploaded. leave: untouched. */
+    public static final Set<String> SAMPLES_MODES = Set.of("copy", "link", "leave");
+
+    /** Whether the one-shots folder is listed and served to the window (/samples, /samples/file). */
+    public static boolean readable(String mode) { return mode.equals("copy") || mode.equals("link"); }
     static final Set<String> SOUND_EXT = Set.of(".wav", ".mp3", ".ogg", ".opus", ".flac", ".m4a", ".aiff", ".aif");
     /** The library's own cap per one-shot (SamplesController.MOST). */
     static final long MOST_BYTES = 50L * 1024 * 1024;
@@ -56,7 +60,7 @@ public final class Setup {
     /** Checks and stores the answers in the config (the caller saves). Null on success, else a plain sentence. */
     public static String apply(Config c, String flPath, String flMode, String samplesPath, String samplesMode) {
         if (!FL_MODES.contains(flMode)) return "Pick watch, on demand or leave alone for the FL projects";
-        if (!SAMPLES_MODES.contains(samplesMode)) return "Pick copy or leave alone for the one-shots";
+        if (!SAMPLES_MODES.contains(samplesMode)) return "Pick copy, link or leave alone for the one-shots";
         StringBuilder err = new StringBuilder();
         String fl = dirOrError(flPath, "The FL projects folder", err);
         if (fl == null) return err.toString();

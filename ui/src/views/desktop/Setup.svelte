@@ -30,10 +30,12 @@
   };
   const SMP = [
     { value: "copy", label: "Copy", icon: "plus", title: "Copy new sounds into My one-shots" },
+    { value: "link", label: "Link", icon: "link", title: "Use them from this PC, nothing is uploaded" },
     { value: "leave", label: "Leave alone", icon: "close", title: "Do nothing with them" },
   ];
   const SMP_SAYS: Record<string, string> = {
     copy: "New sounds here are copied into My one-shots in the DAW, in folders named after theirs. Your files stay where they are.",
+    link: "The DAW's Browser shows this folder under This PC. The sounds stay on this PC; one is copied into My one-shots only when you add it to a song.",
     leave: "JRITER does not touch this folder.",
   };
 

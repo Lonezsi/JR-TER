@@ -66,11 +66,22 @@ class SetupTest {
     @Test void badAnswersAreRefusedAndChangeNothing() throws Exception {
         Config c = cfg();
         assertNotNull(Setup.apply(c, "", "sometimes", "", "copy"));
-        assertNotNull(Setup.apply(c, "", "watch", "", "link"));
+        assertNotNull(Setup.apply(c, "", "watch", "", "bogus"));
         assertNotNull(Setup.apply(c, tmp.resolve("nope").toString(), "watch", "", "copy"));
         assertNotNull(Setup.apply(c, "", "watch", tmp.resolve("nope").toString(), "copy"));
         assertFalse(c.welcomed());
         assertEquals(List.of(), c.folders());
+    }
+
+    @Test void linkModeIsAcceptedAndKept() throws Exception {
+        Path s = dir("Packs");
+        Config c = cfg();
+        assertNull(Setup.apply(c, "", "leave", s.toString(), "link"));
+        assertEquals("link", c.samplesMode());
+        assertEquals(s.toString(), c.samplesDir());
+        assertTrue(Setup.readable("link"));
+        assertTrue(Setup.readable("copy"));
+        assertFalse(Setup.readable("leave"));
     }
 
     @Test void emptyPathsAreFineAndDefaultsAreWatchAndCopy() {

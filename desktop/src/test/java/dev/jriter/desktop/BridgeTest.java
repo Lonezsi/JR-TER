@@ -201,6 +201,22 @@ class BridgeTest {
         assertEquals(404, ok("GET", "/samples/file?path=Drums%2FKick.wav", null).status());
     }
 
+    @Test void linkedOneShotsAreListedAndServedToo() throws Exception {
+        Path smp = Files.createDirectories(tmp.resolve("packs/Drums"));
+        Files.writeString(smp.resolve("Kick.wav"), "RIFFkick");
+        Files.writeString(tmp.resolve("secret.wav"), "RIFFsecret");
+        Config c = Config.load(tmp.resolve("client.json"));
+        c.set("samples_dir", tmp.resolve("packs").toString()).set("samples_mode", "link").save();
+        JsonNode list = ok("GET", "/samples", null).json().path("sounds");
+        assertEquals(1, list.size());
+        assertEquals("Drums/Kick.wav", list.get(0).path("path").asText());
+        Reply got = ok("GET", "/samples/file?path=Drums%2FKick.wav", null);
+        assertEquals(200, got.status());
+        assertEquals("RIFFkick", got.body());
+        assertEquals(404, ok("GET", "/samples/file?path=..%2Fsecret.wav", null).status());
+        assertEquals(403, send("GET", "/samples/file?path=Drums%2FKick.wav", null, SERVER, null, null).status());
+    }
+
     @Test void windowAddressSurvivesTheSignInRedirect() {
         String url = Bridge.windowUrl("https://lib.example.ts.net/", 5123, Bridge.newKey());
         String hash = url.substring(url.indexOf('#'));

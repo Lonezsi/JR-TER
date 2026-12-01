@@ -1,5 +1,17 @@
 [
  {
+  "version": "4.40.0",
+  "date": "2026-12-01",
+  "name": "JR!TER",
+  "title": "Link a samples folder from your PC",
+  "notes": [
+   "One-shots and samples in the desktop welcome (and This PC settings) can now be Linked instead of copied: nothing is uploaded, the folder stays on your PC.",
+   "In the DAW's Browser, the desktop window shows a This PC branch next to One-shots, with your folder's own sub-folders. Search and Hear work on it, and hearing a sound uploads nothing.",
+   "When you add a This PC sound to a song (Inst, Drum or drag it in), that one sound is copied into My one-shots first, so the song still plays on every other device.",
+   "A plain browser tab has no This PC branch; it only appears in the JRITER.exe window."
+  ]
+ },
+ {
   "version": "4.39.0",
   "date": "2026-12-01",
   "name": "JR!TER",

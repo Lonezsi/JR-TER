@@ -185,7 +185,7 @@ public final class Bridge {
         String rel = null;
         String q = ex.getRequestURI().getRawQuery();
         if (q != null) for (String kv : q.split("&")) if (kv.startsWith("path=")) rel = java.net.URLDecoder.decode(kv.substring(5), StandardCharsets.UTF_8);
-        Optional<Path> file = c.samplesMode().equals("copy") && !c.samplesDir().isEmpty() ? Setup.resolve(Path.of(c.samplesDir()), rel) : Optional.empty();
+        Optional<Path> file = Setup.readable(c.samplesMode()) && !c.samplesDir().isEmpty() ? Setup.resolve(Path.of(c.samplesDir()), rel) : Optional.empty();
         if (file.isEmpty()) { send(ex, 404, origin, err("no such sound")); return; }
         byte[] b = Files.readAllBytes(file.get());
         var h = ex.getResponseHeaders();
@@ -279,7 +279,7 @@ public final class Bridge {
             case "GET /samples": {
                 Config c = cfg.get();
                 ArrayNode a = Config.JSON.createArrayNode();
-                if (c.samplesMode().equals("copy") && !c.samplesDir().isEmpty())
+                if (Setup.readable(c.samplesMode()) && !c.samplesDir().isEmpty())
                     for (Setup.Sound s : Setup.sounds(Path.of(c.samplesDir())))
                         a.addObject().put("path", s.rel()).put("folder", s.folder()).put("name", s.name()).put("size", s.size());
                 return ok().set("sounds", a);

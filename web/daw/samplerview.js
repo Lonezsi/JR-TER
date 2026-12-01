@@ -4,15 +4,17 @@
 //   api: song(), selected(), change(fn) (undoable edit), snap(), pushUndo(before), save(), toast(text),
 //        addSampler(sound), buffer(src) -> Promise<AudioBuffer>, hear(src) (play 4 s), audition(track, from, to),
 //        placeOnSong(track)
-// The sounds are a browser of folders, the way a desktop DAW lists them: two roots, One-shots (your own
-// sounds, library.js mySamples, in the folders they came in) and Samples (waiting renders, and each song's
-// takes and vocals). A folder opens with a click, its contents are fetched the first time, and the filter
+// The sounds are a browser of folders, the way a desktop DAW lists them: three roots, One-shots (your own
+// sounds, library.js mySamples, in the folders they came in), This PC (only in the JRITER desktop window: the
+// folder linked in This PC settings, read through its local endpoint, thispc.js, nothing uploaded) and Samples
+// (waiting renders, and each song's takes and vocals). A folder opens with a click, its contents are fetched the first time, and the filter
 // searches everything that has been fetched. One-shots: add files or a folder, drop them on the tab, hear,
 // add as an instrument or a rack channel, delete (Undo brings it back).
 // Sounds come from library.js. Model and maths: sampler.js.
 import { icon } from "./icons.js";
 import { chop, addSlice, removeSliceNear, sampleEnd, peaks, guessBpm, clipRate, ENV } from "./sampler.js";
 import { knob, wireKnobs } from "./knob.js";
+import { desktopPair, pcSounds } from "./thispc.js";
 import { librarySongs, soundsOf, waitingRenders, mySamples, uploadSamples, removeSample, restoreSample, changeSample, each, isSound, MIDI_TYPE, SOUND_TYPE } from "./library.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -36,6 +38,8 @@ export function mountSampler(el, api) {
   const guest = api.guest || null; // a friend in the owner's song: only that song's takes and vocals
   let songs = guest ? [{ id: guest.songId, title: "This song" }] : null, problem = "", query = "", busy = "";
   let shots = null;                 // My one-shots, once fetched
+  let pc = null;                    // the sounds linked from this PC, once fetched
+  const hasPc = !guest && !!desktopPair();
   const kids = new Map();           // "renders" | song id -> its sounds, once fetched
   const asking = new Set();         // what is being fetched right now
   const open = opened();            // which folders are open, kept between visits
@@ -56,13 +60,14 @@ export function mountSampler(el, api) {
     asking.add(key); problem = "";
     try {
       if (key === "oneshots") shots = await mySamples();
+      else if (key === "thispc") pc = await pcSounds();
       else if (key === "samples") { if (!songs) songs = await librarySongs(); }
       else if (key === "renders") kids.set("renders", await waitingRenders());
       else if (key.startsWith("song:")) { const id = key.slice(5); kids.set(id, guest ? await soundsOf(guest.songId, guest.prefix) : await soundsOf(id)); }
-    } catch (e) { problem = said(e); }
+    } catch (e) { problem = e.message === "tray" ? "The JRITER tray app did not answer. Open the library from its tray icon." : said(e); if (key === "thispc") pc = []; }
     asking.delete(key); list();
   }
-  const fetched = (key) => key === "oneshots" ? shots !== null : key === "samples" ? songs !== null : key === "renders" ? kids.has("renders") : key.startsWith("song:") ? kids.has(key.slice(5)) : true;
+  const fetched = (key) => key === "oneshots" ? shots !== null : key === "thispc" ? pc !== null : key === "samples" ? songs !== null : key === "renders" ? kids.has("renders") : key.startsWith("song:") ? kids.has(key.slice(5)) : true;
   function want() { for (const k of open) if (!fetched(k)) fetchFor(k); }
   function load(which) { // older callers: open that folder and show it
     if (which === "oneshots") { open.add("oneshots"); shots = null; }
@@ -243,7 +248,7 @@ export function mountSampler(el, api) {
       return `<div class="sp-row sp-renaming" style="--depth:${depth}"><span class="sp-ic" aria-hidden="true">${icon(ICON.oneshot, 14)}</span>` +
         `<input class="sp-rename" data-renamesound="${i}" value="${esc(x.name)}" aria-label="Name of the sound"></div>`;
     }
-    const arrange = mine && editing, midi = x.kind === "midi";
+    const arrange = mine && editing && !x.pc, midi = x.kind === "midi";
     const drag = arrange ? ` draggable="true" data-movesound="${i}"` : midi ? ` draggable="true" data-midi="${i}"` : ` draggable="true" data-sound="${i}"`;
     return `<div class="sp-row${midi ? " midi" : ""}" role="treeitem" style="--depth:${depth}"${drag}><span class="sp-ic" aria-hidden="true">${icon(arrange ? "drag" : ICON[x.kind] || "songs", 14)}</span>` +
       `<button class="sp-name" data-hear="${i}" data-tip="${midi ? "Hear it. Drag it onto the roll or a pattern number" : arrange ? "Hear it" : "Hear it. Drag it onto the Drumroll, a track or the Layout"}" aria-label="Hear ${esc(x.name)}">${esc(x.name)}</button><span class="sp-len">${midi ? "MIDI" : mmss(x.seconds)}</span>` +
@@ -252,7 +257,7 @@ export function mountSampler(el, api) {
         : midi ? `<span class="sp-acts"><button data-topat="${i}" data-tip="A new pattern with these notes, on the selected track" aria-label="Make a pattern from ${esc(x.name)}">Pattern</button></span>`
         : `<span class="sp-acts">` +
           `<button data-add="${i}" data-tip="Add as a sampler instrument" aria-label="Add ${esc(x.name)} as an instrument">Inst</button>` +
-          (mine ? `<button data-rack="${i}" data-tip="Add to the Drumroll as a channel" aria-label="Add ${esc(x.name)} to the Drumroll">Drum</button>` : "") +
+          (mine || x.pc ? `<button data-rack="${i}" data-tip="Add to the Drumroll as a channel" aria-label="Add ${esc(x.name)} to the Drumroll">Drum</button>` : "") +
           `</span>`) + `</div>`;
   }
 
@@ -296,8 +301,16 @@ export function mountSampler(el, api) {
   // One-shots nest by their folder path, "Drums / Kicks" being two levels.
   function shotTree() {
     if (shots === null) return "";
-    const rows = shots.filter((x) => hit(x));
     if (!shots.length) return `<div class="sv-doc sp-note" style="--depth:1">No one-shots yet. Add files or a folder, or drop them here.</div>`;
+    return folderTree(shots, "shot:", true);
+  }
+  function pcTree() {
+    if (pc === null) return "";
+    if (!pc.length) return `<div class="sv-doc sp-note" style="--depth:1">No sounds here. Link a folder in This PC settings, with the mode Link.</div>`;
+    return folderTree(pc, "pcd:", false);
+  }
+  function folderTree(all, prefix, mine) {
+    const rows = all.filter((x) => hit(x));
     if (!rows.length) return `<div class="sv-doc sp-note" style="--depth:1">Nothing matches.</div>`;
     const root = { dirs: new Map(), sounds: [], n: 0 };
     for (const x of rows) {
@@ -311,12 +324,12 @@ export function mountSampler(el, api) {
     const walk = (node, path, depth) => {
       let html = "";
       for (const [name, sub] of [...node.dirs].sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: "base", numeric: true }))) {
-        const key = "shot:" + path + name + "/";  // ends in / so a path is never a prefix of its neighbour's
+        const key = prefix + path + name + "/";  // ends in / so a path is never a prefix of its neighbour's
         const on = !!q() || open.has(key);
         html += folderRow(key, name, depth, sub.n);
         if (on) html += walk(sub, path + name + "/", depth + 1);
       }
-      for (const x of node.sounds) html += soundRow(x, depth, true);
+      for (const x of node.sounds) html += soundRow(x, depth, mine);
       return html;
     };
     return walk(root, "", 1);
@@ -340,6 +353,7 @@ export function mountSampler(el, api) {
     const sh = open.has("oneshots") || !!q(), sa = open.has("samples") || (!!q() && songs !== null);
     return (problem ? `<div class="cv-err">${esc(problem)}</div>` : "") +
       (guest ? "" : folderRow("oneshots", "One-shots", 0, shots ? shots.length : null) + (sh ? shotTree() : "")) +
+      (hasPc ? folderRow("thispc", "This PC", 0, pc ? pc.length : null) + (open.has("thispc") || (!!q() && pc !== null) ? pcTree() : "") : "") +
       folderRow("samples", "Samples", 0, songs ? songs.length + (guest ? 0 : 1) : null) + (sa ? sampleTree() : "");
   }
   function list() {
@@ -505,7 +519,7 @@ export function mountSampler(el, api) {
     if (e.target.id !== "sp-q") return;
     query = e.target.value;
     // Searching looks in everything: fetch the roots it needs, then draw.
-    if (q()) { if (!guest && shots === null) fetchFor("oneshots"); if (songs === null) fetchFor("samples"); }
+    if (q()) { if (!guest && shots === null) fetchFor("oneshots"); if (hasPc && pc === null) fetchFor("thispc"); if (songs === null) fetchFor("samples"); }
     list();
   });
   // Renaming in place: Enter keeps it, Escape or leaving the field without a change puts it back.
@@ -523,7 +537,7 @@ export function mountSampler(el, api) {
     if (!m && !s) return;
     const x = items[+(m || s).dataset[m ? "midi" : "sound"]];
     if (m) e.dataTransfer.setData(MIDI_TYPE, JSON.stringify({ name: x.name, src: x.src }));
-    else e.dataTransfer.setData(SOUND_TYPE, JSON.stringify({ name: x.name, src: x.src, seconds: x.seconds || 0, kind: x.kind }));
+    else e.dataTransfer.setData(SOUND_TYPE, JSON.stringify({ name: x.name, src: x.src, seconds: x.seconds || 0, kind: x.kind, ...(x.pc ? { pc: true, file: x.file, folder: x.folder } : {}) }));
     e.dataTransfer.setData("text/plain", x.name);
     e.dataTransfer.effectAllowed = "copy";
   });
