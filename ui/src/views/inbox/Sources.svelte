@@ -325,9 +325,9 @@
     <div class="section-head"><h2>Desktop agent</h2>
       <a class="btn sm ghost" href={href.settings("devices")}><Icon name="key" size={14} />Tokens</a></div>
     <div class="card agent col">
-      <p>A small program on the computer you make music on. It watches your exports folder and sends new renders here, only the ones the library doesn't have yet. It never writes to your folders, and signs in with a token from <a class="link" href={href.settings("devices")}>Settings, Devices</a>.</p>
-      <div class="code mono">cd client<br />python jriter_client.py install --server http://127.0.0.1:7900 --folder "C:\Users\you\Music\Renders"</div>
-      <p class="muted small">No admin needed. It starts at logon, adds a right-click menu and updates itself daily at 05:00. <span class="mono">jriter_client.py shell remove</span> takes the menu away.</p>
+      <p>The JR!TER desktop app, on the computer you make music on. It watches your exports folder and sends new renders here, only the ones the library doesn't have yet. It never writes to your folders, and signs in with a token from <a class="link" href={href.settings("devices")}>Settings, Devices</a>.</p>
+      <div class="code mono">jriter-cli server {location.origin}<br />jriter-cli login --name "this machine"<br />jriter-cli add "C:\Users\you\Music\Renders"<br />jriter-cli shell install<br />jriter-cli autostart on</div>
+      <p class="muted small">No admin needed. Build it with <span class="mono">desktop\build.ps1</span> (or unzip a build) and run these in its folder. It starts at logon and adds a right-click menu. <span class="mono">jriter-cli shell remove</span> takes the menu away; a new build replaces the app.</p>
       <div class="eyebrow">The right click menu</div>
       <div class="table">
         <div><span class="muted">An mp3, wav, flac, m4a, ogg</span><b>Upload to JR!TER</b></div>

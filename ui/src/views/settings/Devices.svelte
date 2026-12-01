@@ -1,5 +1,5 @@
 <!-- Machines that may reach this library without a person at the keyboard: the desktop
-     agent that watches a folder. A token belongs to one account, is shown once, and only
+     app that watches a folder. A token belongs to one account, is shown once, and only
      a digest of it is kept. -->
 <script lang="ts">
   import { get, post, del, attempt } from "$lib/api";
@@ -17,7 +17,7 @@
   const tokens = resource(() => get<{ tokens: MachineToken[] }>("/api/auth/tokens"));
 
   const origin = location.origin;
-  const steps = $derived(`python jriter_client.py server ${origin}\npython jriter_client.py login --name "this machine"`);
+  const steps = $derived(`jriter-cli server ${origin}\njriter-cli login --name "this machine"`);
 
   export async function create() {
     const said = await sheet<{ name: string; scope: string }>({
@@ -41,7 +41,7 @@
       confirm: "", cancel: "Done",
       body: CodeBody,
       props: { code: made.token, copyHint: "Token copied.",
-               hint: "Put it in the agent's config file as its token. Using the login command below does this for you." },
+               hint: "The login command below does this for you: it keeps the token in Windows Credential Manager." },
     });
   }
 
@@ -59,7 +59,7 @@
 
 <div class="sections">
   <Block title="Devices"
-         note="The desktop agent watches a folder on a computer and sends what lands there. It signs in with a token of its own, so your password is never kept on it.">
+         note="The JR!TER desktop app watches a folder on a computer and sends what lands there. It signs in with a token of its own, so your password is never kept on it.">
     {#snippet actions()}
       <button class="btn sm primary" onclick={create}><Icon name="plus" size={14} /> Add a device</button>
     {/snippet}
@@ -85,8 +85,8 @@
     {/if}
   </Block>
 
-  <Block title="Connecting the agent" bare
-         note="On the machine that runs the agent, point it at this library, then sign in once. The password is used for that one call and not written down.">
+  <Block title="Connecting the desktop app" bare
+         note="On the computer with the desktop app, point jriter-cli at this library, then sign in once. The password is used for that one call and not written down.">
     <pre class="card mono steps">{steps}</pre>
     <div class="row">
       <button class="btn sm" onclick={() => copyText(steps, "Commands copied.")}><Icon name="copy" size={14} /> Copy</button>
