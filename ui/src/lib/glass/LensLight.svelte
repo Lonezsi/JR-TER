@@ -116,7 +116,7 @@ void main() {
     wsum += w;
   }
   col /= wsum;
-  col *= vec3(1.0, 0.93, 0.82) * vS.w * (vFar > 0.5 ? 0.45 : 0.85);
+  col *= vec3(1.0, 0.93, 0.82) * vS.w * (vFar > 0.5 ? 0.28 : 0.5);
   col *= 1.0 - smoothstep(-0.5, 0.5, d);
   // Light only adds: alpha follows the brightest channel, so it brightens what is under it.
   outColor = vec4(col, max(col.r, max(col.g, col.b)));
@@ -145,6 +145,8 @@ void main() {
     const data = new Float32Array(MAX * 4);
     // The pane's own corners, so the smear follows its edge.
     const radius = parseFloat(getComputedStyle(cv.parentElement!).borderTopLeftRadius) || 0;
+    // The blur below spreads a few px; it stops at the pane's own edge.
+    cv.style.clipPath = `inset(0 round ${radius}px)`;
 
     let raf = 0, last = 0;
     const frame = (t: number) => {
@@ -187,6 +189,10 @@ void main() {
   .lens-light {
     position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1;
     border-radius: inherit; pointer-events: none;
+    /* Seen through a frost of its own (text, blur, this light, the pane's blur, the page): a
+       plain filter on this canvas's picture, which reads nothing behind it, so it cannot
+       flicker. The shape, rim and fringes stay, out of focus. */
+    filter: blur(2.5px);
   }
   @media (prefers-reduced-transparency: reduce) { .lens-light { display: none; } }
 </style>
