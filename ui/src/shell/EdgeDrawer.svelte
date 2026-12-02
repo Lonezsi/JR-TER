@@ -213,7 +213,12 @@
   }
   .drawer.open, .drawer.dragging { transform: translateX(0); visibility: visible; transition: transform 380ms var(--spring), visibility 0s; }
   .drawer.dragging { transition: none; }
-  .drawer :global(.rail) { box-shadow: var(--edge-top), var(--shadow-3); }
+  /* Over the page rather than the ground: the same film as the sheets. */
+  .drawer :global(.rail) {
+    background: linear-gradient(rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02)), rgb(255 255 255 / 0.09);
+    box-shadow: var(--edge-top), var(--shadow-3);
+  }
+  :global(html[data-theme="light"]) .drawer :global(.rail) { background: var(--glass); }
 
   /* Out of the same edge as the drawer, and back into it. */
   .bubble {

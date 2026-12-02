@@ -454,6 +454,13 @@
     transition: left var(--sheet);
   }
   .rail-shown .main { left: calc(var(--rail-w) + var(--gap) + var(--safe-l)); }
+  /* With the phone's sidebar, a sheet or the search open, the app behind goes out of focus.
+     A plain filter on the page, not a backdrop blur: it blurs a still picture once instead of
+     re-reading whatever moves under it, so it cannot flicker, and the glass on top then has
+     something soft behind it in every blur mode. */
+  .main { transition: left var(--sheet), filter 240ms var(--ease); }
+  .behind :is(.main, .dock) { filter: blur(14px) brightness(0.85); }
+  @media (prefers-reduced-motion: reduce) { .main { transition: left var(--sheet); } #shell .dock { transition: left var(--sheet); } }
 
   /* The bar across the top is not a bar: three pieces of glass floating over the screen,
      which scrolls underneath them and fades out as it goes. */
@@ -512,7 +519,7 @@
     position: absolute; z-index: 25; pointer-events: none;
     left: var(--gap); right: calc(var(--gap) + var(--safe-r)); bottom: calc(var(--gap) + var(--safe-b));
     display: flex; flex-direction: column; gap: var(--gap);
-    transition: left var(--sheet);
+    transition: left var(--sheet), filter 240ms var(--ease);
   }
   .dock > :global(*) { pointer-events: auto; }
   .rail-shown .dock { left: calc(var(--rail-w) + var(--gap) * 2 + var(--safe-l)); }
