@@ -28,7 +28,7 @@ public class DevlogController {
         this.file = config.repo.resolve("jriter").resolve("devlog.json");
     }
 
-    private synchronized List<Map<String, Object>> entries() {
+    synchronized List<Map<String, Object>> entries() {
         try {
             long m = Files.getLastModifiedTime(file).toMillis();
             if (m != stamp) {
