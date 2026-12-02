@@ -146,14 +146,14 @@
            ondragover={(e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); over = true; } }}
            ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) over = false; }}
            ondrop={dropped}>
-    <div class="section-head">
-      <h3>Vocals{#if takes.length} <span class="faint num">{takes.length}</span>{/if}</h3>
-      {#if takes.length}
+    <!-- The tab says what this is; no heading of its own. -->
+    {#if takes.length}
+      <div class="section-head vox-head">
         <button class="btn sm ghost" type="button" disabled={mixing} onclick={mixMenu}>
           {#if mixing}<span class="spinner"></span> Putting it together{:else}<Icon name="download" size={15} /> Download combined{/if}
         </button>
-      {/if}
-    </div>
+      </div>
+    {/if}
 
     <div class="card panel">
       <div class="controls">
@@ -226,6 +226,7 @@
 {/if}
 
 <style>
+  .vox-head { justify-content: flex-end; }
   .vox { display: flex; flex-direction: column; gap: var(--s3); border-radius: var(--r-lg); }
   .panel { padding: var(--s3); display: flex; flex-direction: column; gap: var(--s3); }
   .controls { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
