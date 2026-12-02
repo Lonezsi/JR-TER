@@ -15,6 +15,8 @@
   import { get, attempt } from "$lib/api";
   import { player, arranged } from "$lib/player.svelte";
   import { contextMenu, showMenu, type MenuItem } from "$lib/menu.svelte";
+  import { renderMenu } from "./renders";
+  import { versionName } from "./helpers";
   import { anySheetOpen } from "$lib/dialog.svelte";
   import { resource } from "$lib/resource.svelte";
   import { toast } from "$lib/toast.svelte";
@@ -34,7 +36,9 @@
 
   /* Whether the editor is open belongs to the song's tabs (the Arrange tab), not to this
    * card: `editing` comes in, and asking to open or close goes out through `onediting`. */
-  let { editing = false, onediting = () => {} }: { editing?: boolean; onediting?: (on: boolean) => void } = $props();
+  let { editing = false, onediting = () => {}, uploader = null }: {
+    editing?: boolean; onediting?: (on: boolean) => void; uploader?: { pick: () => void } | null;
+  } = $props();
   const arrangeOn = $derived(song.has("arrange"));
   const myId = $derived(Number(song.id));
 
@@ -270,7 +274,11 @@
 {#if song.has("versions") && song.current}
   <section class="timeline card" aria-label="Timeline" data-swipe>
     <div class="top">
-      <span class="eyebrow">Timeline</span>
+      <!-- Which render is arranged, and everything about renders, in one picker. -->
+      <button class="chip renderpick" type="button" aria-haspopup="menu" title="Which render, and adding or managing them"
+              onclick={(e) => showMenu(renderMenu(song, uploader ? () => uploader!.pick() : undefined), { anchor: e.currentTarget as HTMLElement })}>
+        <Icon name="wave" size={13} /><span class="truncate">{versionName(song.current)}{song.current?.label ? ` · ${song.current.label}` : ""}</span><Icon name="chev-down" size={12} />
+      </button>
       <span class="meta faint num">{time(seconds)} / {time(axis)}{#if ready && clips.length}{" · "}{Math.round(A.bpm)} bpm{/if}</span>
       <span class="grow"></span>
 
@@ -371,6 +379,7 @@
 {/if}
 
 <style>
+  .renderpick { gap: var(--s1); max-width: 220px; min-width: 0; }
   .timeline { padding: var(--s3) var(--s4) var(--s4); display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
   .top { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; min-height: 32px; }
   .meta { font-size: var(--t-sm); }

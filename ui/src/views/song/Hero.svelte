@@ -65,6 +65,7 @@
   }
 
   const moreItems = (): MenuItem[] => [
+    song.has("versions") && !song.guest && current ? { label: "Add a render", icon: "upload", run: () => uploader.pick() } : null,
     { label: current ? `Download ${versionName(current)}` : "Download", icon: "download", disabled: !current, run: () => act.downloadVersion(song, current) },
     { divider: true },
     editable ? { label: "Rename", icon: "edit", hint: "F2", run: startRename } : null,
@@ -168,8 +169,8 @@
         {/if}
       </div>
       <div class="manage">
-        {#if song.has("versions") && !song.guest}
-          <button class="btn" onclick={() => uploader.pick()}><Icon name="upload" size={16} />{current ? "Add render" : "Add the first render"}</button>
+        {#if song.has("versions") && !song.guest && !current}
+          <button class="btn" onclick={() => uploader.pick()}><Icon name="upload" size={16} />Add the first render</button>
         {/if}
         {#if song.has("sharing")}
           <button class="btn ghost" onclick={() => shareSong(song)} title="Let somebody else work on this song"><Icon name="share" size={16} />Share</button>

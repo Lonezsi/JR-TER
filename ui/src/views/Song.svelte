@@ -21,7 +21,6 @@
   import Timeline from "./song/Timeline.svelte";
   import WordsTab from "./song/WordsTab.svelte";
   import SoundTab from "./song/SoundTab.svelte";
-  import TakesTab from "./song/TakesTab.svelte";
   import VocalsPanel from "./song/VocalsPanel.svelte";
   import ReleaseTab from "./song/ReleaseTab.svelte";
   import AboutTab from "./song/AboutTab.svelte";
@@ -47,16 +46,16 @@
   });
 
   // ── tabs ──────────────────────────────────────────────────────────────────
-  type Tab = "words" | "arrange" | "sound" | "takes" | "vocals" | "plugins" | "about";
+  type Tab = "words" | "arrange" | "sound" | "vocals" | "plugins" | "about";
   const tabs = $derived.by(() => {
     const out: { value: Tab; label: string; icon: string; badge?: number | null }[] = [];
     if (song.has("lyrics")) out.push({ value: "words", label: "Words", icon: "words" });
     // Arranging is a tab like the others: choosing it opens the timeline into the editor,
     // leaving it folds the timeline back. It used to be a dropdown on the timeline itself,
     // a second way of switching what the page is about, beside the tabs that already do.
-    if (song.has("arrange") && song.has("versions") && song.current) out.push({ value: "arrange", label: "Arrange", icon: "timeline" });
+    // Arrange holds the renders too: which one it arranges is a picker on the timeline.
+    if (song.has("arrange") && song.has("versions")) out.push({ value: "arrange", label: "Arrange", icon: "timeline", badge: song.versions.length > 1 ? song.versions.length : null });
     if (song.has("sound")) out.push({ value: "sound", label: "Effects", icon: "eq" });
-    if (song.has("versions")) out.push({ value: "takes", label: "Renders", icon: "wave", badge: song.versions.length || null });
     if (song.has("vocals")) out.push({ value: "vocals", label: "Vocals", icon: "mic" });
     if (!song.guest && song.versions.some((v) => Array.isArray(v.plugins) && v.plugins.length)) out.push({ value: "plugins", label: "Plugins", icon: "eq" });
     out.push({ value: "about", label: "About", icon: "info" });
@@ -175,16 +174,23 @@
          loads this song's arrangement, and playing "as arranged" needs that from any tab. -->
     {#if song.has("versions")}
       <div class="timeline-slot" hidden={tab !== "arrange"}>
-      <Timeline editing={tab === "arrange"} onediting={(on) => choose(on ? "arrange" : (tabs.find((t) => t.value !== "arrange")?.value ?? "about"))} />
+      <Timeline {uploader} editing={tab === "arrange"} onediting={(on) => choose(on ? "arrange" : (tabs.find((t) => t.value !== "arrange")?.value ?? "about"))} />
       </div>
     {/if}
 
     {#key tab}
       <div class="pane enter">
-        {#if tab === "arrange"}<!-- the editor is the timeline above -->
+        {#if tab === "arrange"}
+          <!-- The editor is the timeline above. Before the first render there is nothing to arrange. -->
+          {#if !song.current}
+            <div class="card empty-renders">
+              <h3>No renders yet</h3>
+              <p>Drop audio anywhere on the song, or add one. Every export you add becomes a render you can arrange and compare.</p>
+              {#if !song.guest}<button class="btn primary" onclick={() => uploader.pick()}><Icon name="upload" size={16} />Add the first render</button>{/if}
+            </div>
+          {/if}
         {:else if tab === "words"}<WordsTab />
         {:else if tab === "sound"}<SoundTab />
-        {:else if tab === "takes"}<TakesTab {uploader} />
         {:else if tab === "vocals"}<VocalsPanel />
         {:else if tab === "plugins"}<PluginsTab />
         {:else}
@@ -201,6 +207,8 @@
 </div>
 
 <style>
+  .empty-renders { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); padding: var(--s5); }
+  .empty-renders p { color: var(--text-2); max-width: 52ch; }
   .song { position: relative; }
   .skeleton { display: flex; gap: var(--s6); align-items: flex-end; }
   .skeleton .art { width: 232px; aspect-ratio: 1; border-radius: var(--r-xl); flex: none; }

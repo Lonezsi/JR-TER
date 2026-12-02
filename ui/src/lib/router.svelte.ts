@@ -25,7 +25,7 @@ export interface Route {
 }
 
 const LIBRARY_SCOPES = ["songs", "albums", "playlists", "shared"];
-const SONG_TABS: Record<string, string> = { youtube: "about", publish: "about", release: "about", daw: "about" };
+const SONG_TABS: Record<string, string> = { youtube: "about", publish: "about", release: "about", daw: "about", takes: "arrange", renders: "arrange" };
 
 export function parse(hash: string): Route {
   const raw = (hash || "#/").replace(/^#/, "");
