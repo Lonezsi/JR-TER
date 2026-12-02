@@ -94,7 +94,7 @@
     const t = Math.min(1, Math.max(0, (c.score - 4) / 6));
     const p = cols.length < 2 ? null : {
       cols, t,
-      fill: cols.map((x) => `color-mix(in oklab, ${x} ${Math.round(8 + 24 * t)}%, rgb(20 21 25))`).join(", "),
+      fill: cols.map((x) => `color-mix(in oklab, ${x} ${Math.round(8 + 24 * t)}%, var(--chip-ground))`).join(", "),
       rim: cols.map((x) => `color-mix(in oklab, ${x} ${Math.round(35 + 65 * t)}%, transparent)`).join(", "),
       line: cols.join(", "),
     };
@@ -309,6 +309,10 @@
 
 <style>
   .scrim { position: fixed; inset: 0; z-index: 640; }
+  /* What the chips' colour is mixed into: the dark glass, or the page in the light theme, so
+     the text on them (--text) stays readable either way. */
+  .picker { --chip-ground: rgb(20 21 25); }
+  :global(html[data-theme="light"]) .picker { --chip-ground: var(--bg); }
   .picker {
     position: absolute; z-index: 650; width: min(440px, calc(100vw - 32px)); max-height: 380px;
     display: flex; flex-direction: column; border-radius: var(--r-lg); overflow: hidden;
@@ -374,7 +378,7 @@
   .define {
     position: absolute; left: 0; right: 0; bottom: 0; max-height: 62%; z-index: 2;
     display: flex; flex-direction: column; overflow: hidden;
-    background: rgb(20 21 25); border-top: 1px solid var(--line);
+    background: var(--chip-ground); border-top: 1px solid var(--line);
     border-radius: var(--r-lg) var(--r-lg) 0 0;
   }
   .dhead { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s3) var(--s2) var(--s4); }

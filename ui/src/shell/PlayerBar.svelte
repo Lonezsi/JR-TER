@@ -72,7 +72,10 @@
 {#if song}
   <div class="player glass" class:narrow={shell.narrow} role="region" aria-label="Player" use:pane>
     {#if shell.narrow}
-      <div class="edge"><Scrubber thin position={player.position} duration={player.duration} onseek={() => {}} /></div>
+      <!-- How far in: the top of the glass's own rim, lit in the accent up to here, so it
+           bends round the corners with the edge instead of lying across them. -->
+      <div class="edge" aria-hidden="true"
+           style:--p="{player.duration ? Math.min(100, (player.position / player.duration) * 100) : 0}%"></div>
     {/if}
 
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -202,7 +205,19 @@
     grid-template-columns: 1fr auto; gap: var(--s2); padding: 0 var(--s2) 0 var(--s2);
     border-radius: var(--r-lg); overflow: hidden;
   }
-  .edge { position: absolute; left: 0; right: 0; top: 0; height: 3px; }
+  .edge {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+    /* A band along the top of the rim only: thicker in the middle of the edge, thinning into
+       the corners the way the rim's own light does. */
+    padding: 2px 0 0;
+    background: linear-gradient(90deg,
+      color-mix(in srgb, var(--accent) 55%, transparent) 0%,
+      var(--accent) max(0%, calc(var(--p) - 3%)),
+      color-mix(in srgb, var(--accent) 20%, transparent) var(--p),
+      transparent calc(var(--p) + 4%));
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
   .mini { display: flex; align-items: center; gap: var(--s1); }
   .open { color: var(--text-2); }
   .narrow .what { cursor: pointer; height: 100%; }

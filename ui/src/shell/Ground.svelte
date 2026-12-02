@@ -144,8 +144,8 @@
   :global(html[data-theme="light"][data-glass="gl"]) .veil { display: block; }
   :global(html[data-theme="light"]) .art { filter: blur(17px) saturate(130%) brightness(1.15); }
   :global(html[data-theme="light"]) .art.on { opacity: 0.55; }
-  :global(html[data-theme="light"]) .hue { opacity: 0; }
-  :global(html[data-theme="light"]) .hue.on { opacity: 0.35; }
+  /* Light is a plain page: no colour wash and no accent glow, only the artwork if it is on. */
+  :global(html[data-theme="light"]) .hue, :global(html[data-theme="light"]) .wash { display: none; }
   :global(html[data-theme="light"]) .veil {
     background: linear-gradient(to bottom, transparent 40%, color-mix(in srgb, var(--bg) 60%, transparent) 70%, var(--bg) 100%);
   }

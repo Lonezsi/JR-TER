@@ -30,6 +30,17 @@
     font-size: var(--t-sm); font-weight: 600;
   }
   .toast.bad { border-color: color-mix(in srgb, var(--bad) 55%, transparent); color: #FFD9D9; }
+  /* Light: a crisp white slip with a soft shadow, not a pressed-in neumorphic blob; a bad
+     one is tinted red with dark red text instead of the dark theme's pale pink. */
+  :global(html[data-theme="light"]) .toast {
+    background: #fff; color: var(--text);
+    box-shadow: 0 8px 24px rgb(70 50 80 / 0.16), 0 1px 3px rgb(70 50 80 / 0.10);
+  }
+  :global(html[data-theme="light"]) .toast.bad {
+    background: color-mix(in srgb, var(--bad) 10%, #fff);
+    color: color-mix(in srgb, var(--bad) 70%, #000);
+    box-shadow: 0 8px 24px rgb(120 30 30 / 0.16), inset 0 0 0 1px color-mix(in srgb, var(--bad) 30%, transparent);
+  }
   .msg { min-width: 0; overflow-wrap: anywhere; }
   .times { color: var(--text-3); }
   .act { color: var(--accent-text); font-weight: 600; flex: none; padding: 2px var(--s1); border-radius: var(--r-sm); }

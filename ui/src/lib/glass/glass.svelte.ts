@@ -63,7 +63,9 @@ const DUST_GAIN = 5;
 let grainDial = 15;
 // Over artwork too: a lens shows its bokeh over a photo as much as over the dark, and dust
 // that vanished whenever a song with a cover opened read as a fault.
-const dustOn = () => dustDial > 0 && !!gl;
+// Not in the light theme: bokeh is light out of focus, and on a pale ground it reads as dirt.
+const isLight = () => document.documentElement.getAttribute("data-theme") === "light";
+const dustOn = () => dustDial > 0 && !!gl && !isLight();
 
 function seedDust() {
   const power = dustDial / 100;
@@ -417,6 +419,13 @@ export const glassGL = {
 
 if (typeof window !== "undefined") {
   window.addEventListener("resize", size);
+  // The theme switches without a reload: the dust goes with the dark and comes back with it.
+  new MutationObserver(() => {
+    if (!gl) return;
+    if (dustOn()) { if (!motes.length) seedDust(); }
+    else { motes = []; seen = []; gl.setSpecks([]); }
+    lastKey = "";
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   matchMedia("(prefers-reduced-transparency: reduce)").addEventListener?.("change", () => {
     if (reducedTransparency()) stop(); else if (wanted) start();
   });
