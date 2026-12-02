@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.46.5",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "One picture under menus and Now playing",
+  "notes": [
+   "Menus and Now playing blur everything under them as one picture too, the same as sheets, the search and the phone's sidebar, and the page holds still while they are open."
+  ]
+ },
+ {
   "version": "4.46.4",
   "date": "2026-12-02",
   "name": "JR!TER",
