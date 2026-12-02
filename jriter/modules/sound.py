@@ -8,6 +8,8 @@ editor lets you put a node anywhere and the server should not be the thing that 
 how many there can be.
 """
 import json
+import math
+import re
 import time
 
 from .. import db
@@ -53,6 +55,30 @@ def _clamp(value, low, high, default):
     return max(low, min(high, number))
 
 
+# The effects chain (ui/src/lib/audio/rack.ts). The server checks its shape and nothing more:
+# which kinds exist and what each knob's range is live in one place, rack.ts, which clamps
+# every value it reads (valueOf). Copying that table here and into the Java server would be
+# three lists to keep in step.
+MAX_UNITS = 16
+_KIND = re.compile(r"^[a-z][a-z0-9-]{0,23}$")
+
+
+def _unit(raw):
+    if not isinstance(raw, dict) or not isinstance(raw.get("kind"), str) or not _KIND.match(raw["kind"]):
+        return None
+    uid = raw.get("id")
+    out = {"id": uid[:40] if isinstance(uid, str) and uid else raw["kind"],
+           "kind": raw["kind"], "on": bool(raw.get("on", True))}
+    for key, value in list(raw.items())[:40]:
+        if key in out or not isinstance(key, str) or len(key) > 24:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        if math.isfinite(value) and abs(value) <= 1e6:
+            out[key] = value
+    return out
+
+
 def normalise(raw):
     """Clamp anything a client sends into ranges Web Audio will actually accept.
 
@@ -90,6 +116,10 @@ def normalise(raw):
             "release": _clamp(limiter.get("release", 120.0), 1.0, 1000.0, 120.0),
             "attack": _clamp(limiter.get("attack", 5.0), 0.0, 100.0, 5.0),
         }
+    if isinstance(raw.get("rack"), list):
+        out["rack"] = [u for u in (_unit(x) for x in raw["rack"][:MAX_UNITS]) if u]
+    if "rack_v" in raw:
+        out["rack_v"] = int(_clamp(raw.get("rack_v"), 0, 99, 0))
     return out
 
 

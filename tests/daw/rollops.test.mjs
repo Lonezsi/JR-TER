@@ -67,3 +67,17 @@ test("note names put middle C at C4", () => {
   assert.equal(noteName(61), "C#4");
   assert.equal(noteName(0), "C-1");
 });
+
+import { rowKind, inRange } from "../../web/daw/rollops.js";
+test("rows light by the piano keys, or by a scale with its root", () => {
+  assert.equal(rowKind(61, { type: "keys" }), "black");
+  assert.equal(rowKind(60, null), "white");
+  const a = { type: "minor", root: 9 }; // A minor
+  assert.equal(rowKind(69, a), "root");
+  assert.equal(rowKind(60, a), "in");   // C
+  assert.equal(rowKind(61, a), "out");  // C#
+});
+test("a ruler range picks every note it touches, at any pitch", () => {
+  const ns = [{ pitch: 40, start: 0, length: 1 }, { pitch: 90, start: 3, length: 1 }, { pitch: 60, start: 5, length: 1 }];
+  assert.deepEqual(inRange(ns, 4, 0.5).map((n) => n.pitch), [40, 90]);
+});

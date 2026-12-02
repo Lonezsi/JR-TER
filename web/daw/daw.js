@@ -23,7 +23,7 @@ import { encodeWav, bounceSeconds } from "./bounce.js";
 import { startTogether, apiPrefix, soundUrl } from "./together.js";
 import { ROLL_STEPS, stepFor, autoStep, snapFloor, snapRound, snapOptions, loadSnap, saveSnap } from "./snap.js";
 import { emptySteps, allNotes, usePattern, addPattern, removePattern, removeTrackEverywhere } from "./pattern.js";
-import { spanOf, transpose, nudge, duplicate, placeAt, quantize, inBox, paintStarts, stretchEnds, stretchStarts, noteName } from "./rollops.js";
+import { spanOf, transpose, nudge, duplicate, placeAt, quantize, inBox, paintStarts, stretchEnds, stretchStarts, noteName, SCALES, rowKind, inRange, NAMES as KEYNAMES } from "./rollops.js";
 
 const $ = (id) => document.getElementById(id);
 const songId = new URLSearchParams(location.search).get("song"); // /daw.html?song=ID: this library song's own project
@@ -314,6 +314,11 @@ let W = 0, H = 0;
 const pxBeat = () => 64 * zoom;
 const loopLen = () => song.bars * 4;
 const velH = () => (COARSE ? 56 : 64); // the velocity lane under the notes
+const RULER = 18; // the ruler over the notes: bar numbers, and a time range for Select to drag
+// What lights the rows: the plain piano keys, or a scale (its root strongest). Kept per browser.
+const HL_KEY = "jriter-daw-highlight";
+let hl = (() => { try { const v = JSON.parse(localStorage.getItem(HL_KEY) || "null"); return v && (v.type === "keys" || SCALES[v.type]) ? v : { type: "keys", root: 0 }; } catch { return { type: "keys", root: 0 }; } })();
+let span = null; // the time range being dragged on the ruler: { b0, b1 }
 const NH = () => Math.max(ROW * 4, H - velH()); // where the notes end
 /* Past the pattern's end the roll keeps going for two shaded bars: a note put there, or dragged or
  * stretched into it, grows the pattern to the bar it ends in (up to 64), and the runway moves on. */
@@ -347,7 +352,7 @@ function resize() {
 function clampScroll() {
   const [lo, hi] = range();
   scrollX = clamp(scrollX, 0, Math.max(0, roomLen() * pxBeat() - (W - GUTTER)));
-  scrollY = clamp(scrollY, 0, Math.max(0, (hi - lo + 1) * ROW - NH()));
+  scrollY = clamp(scrollY, 0, Math.max(0, (hi - lo + 1) * ROW - (NH() - RULER)));
 }
 const cssv = (n, d) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
 // The picked notes that are still in the track (an undo or a track switch leaves none).
@@ -360,15 +365,18 @@ function draw() {
   const fg = cssv("--d-fg", "#fff"), acc = cssv("--d-acc", "#FAA8B8"), grid = cssv("--d-grid", "#333"), bar = cssv("--d-bar", "#666");
   const blk = cssv("--d-black", "#0003"), mute = cssv("--d-mute", "#888"), ink = cssv("--d-acc-ink", "#16080C");
   g.clearRect(0, 0, W, H);
-  g.save(); g.beginPath(); g.rect(0, 0, W, nh); g.clip();
-  const y = (p) => (hi - p) * ROW - scrollY, x = (b) => GUTTER + b * pb - scrollX;
+  g.save(); g.beginPath(); g.rect(0, RULER, W, nh - RULER); g.clip();
+  const y = (p) => RULER + (hi - p) * ROW - scrollY, x = (b) => GUTTER + b * pb - scrollX;
   g.font = "11px system-ui, sans-serif"; g.textBaseline = "middle";
   for (let p = hi; p >= lo; p--) {
     const yy = y(p);
-    if (yy > nh || yy + ROW < 0) continue;
-    const black = [1, 3, 6, 8, 10].includes(p % 12);
-    if (black) { g.fillStyle = blk; g.fillRect(GUTTER, yy, W - GUTTER, ROW); }
-    g.fillStyle = p % 12 === 0 ? bar : grid; g.fillRect(GUTTER, yy + ROW - 1, W - GUTTER, 1); // each octave's C is marked, as in FL
+    if (yy > nh || yy + ROW < RULER) continue;
+    // The rows: the plain keys, or the chosen scale (out of it darker, its root tinted).
+    const kind = rowKind(p, hl);
+    if (kind === "black" || kind === "out") { g.fillStyle = blk; g.fillRect(GUTTER, yy, W - GUTTER, ROW); if (kind === "out") g.fillRect(GUTTER, yy, W - GUTTER, ROW); }
+    if (kind === "root") { g.fillStyle = acc; g.globalAlpha = 0.09; g.fillRect(GUTTER, yy, W - GUTTER, ROW); g.globalAlpha = 1; }
+    const marked = hl.type === "keys" ? p % 12 === 0 : kind === "root";
+    g.fillStyle = marked ? bar : grid; g.fillRect(GUTTER, yy + ROW - 1, W - GUTTER, 1); // each octave's C (or the root) is marked, as in FL
   }
   const total = loopLen(), room = roomLen();
   let ls = step() || autoStep(pb, 14, ROLL_STEPS); // grid lines at the snap, never closer than 6px
@@ -378,8 +386,7 @@ function draw() {
     if (xx < GUTTER - 1 || xx > W) continue;
     const isBar = Math.abs(b / 4 - Math.round(b / 4)) < 1e-6;
     g.fillStyle = isBar ? bar : grid;
-    g.fillRect(Math.round(xx), 0, 1, nh);
-    if (isBar && b < room) { g.fillStyle = mute; g.fillText(String(b / 4 + 1), xx + 4, 8); }
+    g.fillRect(Math.round(xx), RULER, 1, nh - RULER);
   }
   // The runway: shaded, with its edge marked, so it reads as "not in the pattern yet".
   g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(x(total), 0, W, nh);
@@ -393,7 +400,7 @@ function draw() {
     const here = ti === sel;
     for (const n of t.notes) {
       const xx = x(n.start), ww = Math.max(3, n.length * pb), yy = y(n.pitch);
-      if (xx + ww < GUTTER || xx > W || yy + ROW < 0 || yy > nh) continue;
+      if (xx + ww < GUTTER || xx > W || yy + ROW < RULER || yy > nh) continue;
       const on = here && picked.has(n);
       const x0 = Math.max(xx, GUTTER), w0 = ww - (x0 - xx) - 1;
       g.globalAlpha = here ? (anyPicked && !on ? 0.3 : 0.45 + 0.55 * (n.velocity / 127)) : 0.16; // the ghosts of the other tracks, as in FL
@@ -434,17 +441,41 @@ function draw() {
     g.fillText(COARSE ? "Tap a square to add a note" : "Click a square to add a note", GUTTER + (W - GUTTER) / 2, nh / 2);
     g.textAlign = "left"; g.globalAlpha = 1; g.font = "11px system-ui, sans-serif";
   }
-  // The keyboard on the left.
-  g.clearRect(0, 0, GUTTER, nh);
+  // The keyboard on the left: always the real keys; with a scale, its notes are named.
+  g.clearRect(0, RULER, GUTTER, nh - RULER);
   for (let p = hi; p >= lo; p--) {
     const yy = y(p);
-    if (yy > nh || yy + ROW < 0) continue;
-    const black = [1, 3, 6, 8, 10].includes(p % 12);
+    if (yy > nh || yy + ROW < RULER) continue;
+    const black = [1, 3, 6, 8, 10].includes(p % 12), kind = rowKind(p, hl);
     g.fillStyle = black ? blk : grid; g.fillRect(0, yy, GUTTER, ROW - 1);
-    if (p % 12 === 0 || p % 12 === 7) { g.fillStyle = mute; g.fillText(noteName(p), 6, yy + ROW / 2); }
+    if (kind === "root") { g.fillStyle = acc; g.globalAlpha = 0.35; g.fillRect(GUTTER - 3, yy, 3, ROW - 1); g.globalAlpha = 1; }
+    const named = hl.type === "keys" ? p % 12 === 0 || p % 12 === 7 : kind === "root";
+    if (named) { g.fillStyle = kind === "root" ? acc : mute; g.fillText(noteName(p), 6, yy + ROW / 2); }
   }
   g.restore();
+  drawRuler(x, pb, acc, mute, grid, bar);
   drawLane(x, fg, acc, mute, grid);
+}
+// The ruler: bar numbers, and the range Select is dragging on it.
+function drawRuler(x, pb, acc, mute, grid, bar) {
+  g.clearRect(0, 0, W, RULER);
+  g.fillStyle = cssv("--d-well", "rgba(0,0,0,.28)"); g.fillRect(GUTTER, 0, W - GUTTER, RULER);
+  g.fillStyle = grid; g.fillRect(GUTTER, RULER - 1, W - GUTTER, 1);
+  g.save(); g.beginPath(); g.rect(GUTTER, 0, W - GUTTER, RULER); g.clip();
+  if (span) {
+    const a = x(Math.min(span.b0, span.b1)), b = x(Math.max(span.b0, span.b1));
+    g.fillStyle = acc; g.globalAlpha = 0.35; g.fillRect(a, 0, b - a, RULER); g.globalAlpha = 1;
+  }
+  g.font = "10.5px system-ui, sans-serif"; g.textBaseline = "middle";
+  const room = roomLen(), every = pb * 4 < 28 ? 4 : 1; // bars this close are numbered every fourth
+  for (let bar0 = 0; bar0 * 4 <= room; bar0++) {
+    const xx = Math.round(x(bar0 * 4));
+    if (xx > W) break;
+    g.fillStyle = bar; g.fillRect(xx, RULER - 7, 1, 7);
+    if (bar0 % every === 0 && bar0 * 4 < room) { g.fillStyle = mute; g.fillText(String(bar0 + 1), xx + 4, RULER / 2); }
+  }
+  if (playing) { g.fillStyle = acc; g.fillRect(Math.round(x(curBeat() % loopLen())) - 3, 0, 6, 4); }
+  g.restore();
 }
 // The velocity lane: a stem per note of this track, as tall as it is loud.
 function drawLane(x, fg, acc, mute, grid) {
@@ -472,7 +503,7 @@ function drawLane(x, fg, acc, mute, grid) {
 function cell(e) {
   const r = cv.getBoundingClientRect(), [lo, hi] = range();
   const beat = (e.clientX - r.left - GUTTER + scrollX) / pxBeat();
-  const pitch = hi - Math.floor((e.clientY - r.top + scrollY) / ROW);
+  const pitch = hi - Math.floor((e.clientY - r.top - RULER + scrollY) / ROW);
   return { beat, pitch: clamp(pitch, lo, hi) };
 }
 function hit(c) {
@@ -502,6 +533,7 @@ const onEdge = (n, c, fat) => (n.start + n.length - c.beat) * pxBeat() < Math.mi
 const onStart = (n, c, fat) => n.length * pxBeat() >= (fat ? 48 : 24) && (c.beat - n.start) * pxBeat() < (fat ? 12 : 5);
 const inGutter = (e) => e.clientX - cv.getBoundingClientRect().left < GUTTER;
 const inLane = (e) => e.clientY - cv.getBoundingClientRect().top > NH();
+const inRuler = (e) => e.clientY - cv.getBoundingClientRect().top < RULER;
 function keyPreview(e) {
   const t = song.tracks[sel];
   if (t) preview(t, { pitch: cell(e).pitch, velocity: 90 });
@@ -535,6 +567,14 @@ function beginNew(c, e) {
   if (tool === "paint") drag = { mode: "paint", before, made: [n], from: start, len: n.length };
   else drag = { mode: "move", n, group: [n], before, c0: c, was: [{ start: n.start, pitch: n.pitch, length: n.length }] };
   draw();
+}
+// The ruler, in Select (or with Ctrl): drag a time range and every note in it is picked, as in FL.
+function beginSpan(c, add) {
+  const b = Math.max(0, snapFloor(c.beat, step()));
+  drag = { mode: "span", base: add ? new Set(picked) : new Set(), before: null };
+  span = { b0: b, b1: b };
+  if (!add) picked.clear();
+  draw(); showPicked();
 }
 function beginBox(c, add) {
   drag = { mode: "box", base: add ? new Set(picked) : new Set(), before: null };
@@ -585,6 +625,13 @@ function dragTo(e) {
     for (const n of inBox(song.tracks[sel].notes, box)) picked.add(n);
     draw(); showPicked(); return;
   }
+  if (drag.mode === "span") {
+    span.b1 = Math.max(0, free ? c.beat : snapRound(c.beat, step()) || c.beat);
+    picked.clear();
+    for (const n of drag.base) picked.add(n);
+    for (const n of inRange(song.tracks[sel].notes, span.b0, span.b1)) picked.add(n);
+    draw(); showPicked(); return;
+  }
   if (drag.mode === "sweep") return sweepAt(c);
   if (drag.mode === "vel") return velAt(e);
   if (drag.mode === "paint") {
@@ -622,7 +669,7 @@ function dragTo(e) {
 const endDrag = () => {
   if (!drag) return;
   if (drag.mode === "move") lastLen = drag.n.length;
-  if (drag.mode === "box") { box = null; }
+  if (drag.mode === "box" || drag.mode === "span") { box = null; span = null; }
   else if (snap() !== drag.before) { pushUndo(drag.before); save(); renderBar(); }
   if (drag.mode === "sweep" && drag.gone > 1) toast(`${drag.gone} notes deleted.`, { label: "Undo", run: doUndo });
   drag = null; draw(); showPicked();
@@ -634,6 +681,10 @@ function mouseDown(e) {
   if (inGutter(e)) return keyPreview(e);
   cv.setPointerCapture(e.pointerId);
   if (inLane(e)) { if (e.button === 0) beginVel(e); return; }
+  if (inRuler(e)) {
+    if (e.button === 0 && (tool === "select" || e.ctrlKey || e.metaKey)) beginSpan(cell(e), e.shiftKey || e.ctrlKey || e.metaKey);
+    return;
+  }
   const c = cell(e), n = hit(c);
   if (e.button === 2 || tool === "erase") return beginSweep(c);
   if (tool === "select" || ((e.ctrlKey || e.metaKey) && !n)) {
@@ -666,8 +717,8 @@ function touchDown(e) {
   }
   if (inGutter(e)) { keyPreview(e); touch = null; return; }
   if (inLane(e)) { touch = { lane: true }; beginVel(e); return; }
-  const c = cell(e);
-  touch = { c, n: hit(c), x0: scrollX, y0: scrollY, started: false, done: false };
+  const c = cell(e), ruler = inRuler(e);
+  touch = { c, n: ruler ? null : hit(c), ruler, x0: scrollX, y0: scrollY, started: false, done: false };
   longTimer = setTimeout(() => {
     if (!touch || touch.started || !touch.n || tool === "select" || classify(gs, performance.now()).kind !== "long") return;
     touch.done = true;
@@ -696,7 +747,9 @@ function touchMove(e) {
   if (!touch.started) {
     touch.started = true; clearTimeout(longTimer);
     const n = touch.n, c = touch.c;
-    if (tool === "erase") beginSweep(c);
+    if (touch.ruler && tool === "select") beginSpan(c, false);
+    else if (touch.ruler) { /* the ruler pans like empty space */ }
+    else if (tool === "erase") beginSweep(c);
     else if (n) { if (tool === "select" && !picked.has(n)) { picked.clear(); picked.add(n); } beginDrag(n, c, e, true); }
     else if (tool === "select") beginBox(c, false);
     else if (tool === "paint") beginNew(c, e);
@@ -710,7 +763,8 @@ function touchUp(e, cancelled) {
   if (pinch) { if (!fingers.size) touchEnd(); return; }
   const t = touch;
   endDrag();
-  if (t && !t.lane && !t.done && !t.started && classify(gs).kind === "tap") {
+  if (t && t.ruler && !t.started && tool === "select" && classify(gs).kind === "tap") { picked.clear(); draw(); showPicked(); }
+  else if (t && !t.lane && !t.ruler && !t.done && !t.started && classify(gs).kind === "tap") {
     const n = t.n, tr = song.tracks[sel];
     if (tool === "erase") { if (n) removeNote(n); }
     else if (tool === "select") {
@@ -795,6 +849,9 @@ function renderRollTools() {
     btn("tool-erase", "eraser", "Delete: click or sweep over notes (D). The right button deletes in every tool", false, "Delete") +
     btn("tool-select", "pointer", "Select: drag a box, Shift adds (E). Ctrl+drag selects in any tool", false, "Select") + `</div>` +
     `<span class="rt-snap" id="rtsnap"></span>` +
+    `<span class="rt-hl"><label data-tip="Which rows light up: the piano keys, or a scale">Highlight <select id="hl" aria-label="Highlight">` +
+    `<option value="keys">Piano keys</option>` + Object.keys(SCALES).map((k) => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join("") +
+    `</select></label><span id="hlrootbox"><select id="hlroot" aria-label="Root note">` + KEYNAMES.map((k, i) => `<option value="${i}">${k}</option>`).join("") + `</select></span></span>` +
     `<div class="rt-grp rt-picked" id="picked" role="group" aria-label="Picked notes" hidden><span class="num" id="pickn"></span>` +
     tb("pk-up", "arrow-up", "Up a semitone (Up, Shift+Up an octave)", "Up a semitone") +
     tb("pk-down", "arrow-down", "Down a semitone (Down, Shift+Down an octave)", "Down a semitone") +
@@ -809,6 +866,14 @@ function renderRollTools() {
   $("pk-q").onclick = () => rollDo("quantize");
   $("pk-del").onclick = () => rollDo("delete");
   $("pk-none").onclick = unpick;
+  const setHl = () => {
+    hl = { type: $("hl").value, root: +$("hlroot").value || 0 };
+    try { localStorage.setItem(HL_KEY, JSON.stringify(hl)); } catch { /* storage off: it lasts until reload */ }
+    $("hlrootbox").hidden = hl.type === "keys";
+    draw();
+  };
+  $("hl").onchange = setHl; $("hlroot").onchange = setHl;
+  $("hl").value = hl.type; $("hlroot").value = String(hl.root); $("hlrootbox").hidden = hl.type === "keys";
   // Snap belongs to the roll, as in FL.
   const snapLabel = $("snap")?.closest("label");
   if (snapLabel) $("rtsnap").append(snapLabel);

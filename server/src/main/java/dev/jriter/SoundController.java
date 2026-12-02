@@ -103,6 +103,44 @@ public class SoundController {
             o.put("attack", clamp(l.getOrDefault("attack", 5.0), 0.0, 100.0, 5.0));
             out.put("limiter", o);
         }
+        // The effects chain (ui/src/lib/audio/rack.ts): its shape only. The kinds and each
+        // knob's range live in rack.ts, which clamps every value it reads; jriter/modules/sound.py
+        // checks the same shape.
+        if (raw.get("rack") instanceof List<?> units) {
+            List<Object> rack = new ArrayList<>();
+            for (Object u : units.subList(0, Math.min(MAX_UNITS, units.size()))) {
+                Map<String, Object> unit = unit(u);
+                if (unit != null) rack.add(unit);
+            }
+            out.put("rack", rack);
+        }
+        if (raw.containsKey("rack_v")) out.put("rack_v", (int) clamp(raw.get("rack_v"), 0.0, 99.0, 0.0));
+        return out;
+    }
+
+    static final int MAX_UNITS = 16;
+    private static final java.util.regex.Pattern KIND = java.util.regex.Pattern.compile("^[a-z][a-z0-9-]{0,23}$");
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> unit(Object in) {
+        if (!(in instanceof Map)) return null;
+        Map<String, Object> raw = (Map<String, Object>) in;
+        if (!(raw.get("kind") instanceof String kind) || !KIND.matcher(kind).matches()) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        Object id = raw.get("id");
+        out.put("id", id instanceof String s && !s.isEmpty() ? (s.length() > 40 ? s.substring(0, 40) : s) : kind);
+        out.put("kind", kind);
+        out.put("on", truthy(raw.get("on"), true));
+        int seen = 0;
+        for (Map.Entry<String, Object> e : raw.entrySet()) {
+            if (++seen > 40) break;
+            String key = e.getKey();
+            if (out.containsKey(key) || key.length() > 24) continue;
+            if (e.getValue() instanceof Number n && !(e.getValue() instanceof Boolean)) {
+                double d = n.doubleValue();
+                if (Double.isFinite(d) && Math.abs(d) <= 1e6) out.put(key, n);
+            }
+        }
         return out;
     }
 

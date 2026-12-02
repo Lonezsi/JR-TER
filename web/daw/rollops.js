@@ -99,6 +99,35 @@ export function stretchStarts(notes, by, min) {
   return d;
 }
 
-const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+/** The scales the roll can light up, as semitones above the root. */
+export const SCALES = {
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 10],
+  "harmonic minor": [0, 2, 3, 5, 7, 8, 11],
+  "melodic minor": [0, 2, 3, 5, 7, 9, 11],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  phrygian: [0, 1, 3, 5, 7, 8, 10],
+  lydian: [0, 2, 4, 6, 7, 9, 11],
+  mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  locrian: [0, 1, 3, 5, 6, 8, 10],
+  "major pentatonic": [0, 2, 4, 7, 9],
+  "minor pentatonic": [0, 3, 5, 7, 10],
+  blues: [0, 3, 5, 6, 7, 10],
+};
+/** How a row is lit: "root", "in" (in the scale), "out"; or "white"/"black" for the plain keys. */
+export function rowKind(pitch, hl) {
+  const pc = ((pitch % 12) + 12) % 12;
+  const steps = hl && SCALES[hl.type];
+  if (!steps) return [1, 3, 6, 8, 10].includes(pc) ? "black" : "white";
+  const d = (pc - (hl.root || 0) + 12) % 12;
+  return d === 0 ? "root" : steps.includes(d) ? "in" : "out";
+}
+/** The notes a time range touches (the ruler's select). */
+export const inRange = (notes, b0, b1) => {
+  const a = Math.min(b0, b1), b = Math.max(b0, b1);
+  return notes.filter((n) => n.start < b && n.start + n.length > a);
+};
+
+export const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 /** C4 is middle C (60), as FL names it. */
 export const noteName = (p) => NAMES[((p % 12) + 12) % 12] + (Math.floor(p / 12) - 1);

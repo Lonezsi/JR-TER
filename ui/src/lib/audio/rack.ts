@@ -115,10 +115,13 @@ export function rackOf(data: SoundData | null | undefined): RackUnit[] {
   return out;
 }
 
+/** A knob's value, always inside its range: the servers keep a chain's numbers as they come
+ *  (they check its shape only), so this is the one place a range is enforced. */
 export const valueOf = (unit: RackUnit, key: string): number => {
+  const knob = UNITS[unit.kind]?.knobs.find((k) => k.key === key);
   const v = unit[key];
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  return UNITS[unit.kind]?.knobs.find((k) => k.key === key)?.value ?? 0;
+  if (typeof v !== "number" || !Number.isFinite(v)) return knob?.value ?? 0;
+  return knob ? Math.min(knob.max, Math.max(knob.min, v)) : v;
 };
 
 const fmt = (n: number, unit: string) =>

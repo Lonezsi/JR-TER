@@ -305,6 +305,9 @@ body:not([data-view="roll"]) .transport .sep { display: none; }
 .rt-grp > button[aria-pressed="true"] { background: var(--d-tint); color: var(--d-acc-text); }
 .rt-grp > button .lb { display: none; }
 .rt-snap { flex: none; }
+.rt-hl { flex: none; display: inline-flex; align-items: center; gap: var(--d-s2); }
+.rt-hl label { display: inline-flex; align-items: center; gap: var(--d-s2); color: var(--d-mute); }
+#hlrootbox[hidden] { display: none; }
 .rt-snap label { display: inline-flex; align-items: center; gap: var(--d-s2); color: var(--d-mute); }
 .rt-picked { margin-left: auto; animation: d-pop 140ms var(--ease, ease-out) both; }
 .rt-picked[hidden] { display: none; }
