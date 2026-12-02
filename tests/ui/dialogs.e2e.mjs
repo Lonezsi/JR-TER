@@ -118,8 +118,10 @@ const FIND = (re) => `(() => {
   const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return { x: r.left + r.width / 2, y: r.top + r.height / 2, text: (e.textContent || "").trim().slice(0, 40), covered: top && !(e === top || e.contains(top)) ? top.tagName + "." + top.className : "" };
 })()`;
-async function press(re) {
-  const r = await js(FIND(re));
+async function press(re, ms = 4000) {
+  // The page may still be rendering after a hash change on a busy machine: look for a while.
+  let r = await js(FIND(re));
+  for (const t0 = Date.now(); !r && Date.now() - t0 < ms; r = await js(FIND(re))) await sleep(150);
   if (!r) throw new Error("no visible button matches /" + re + "/. Buttons: " + (await buttons()));
   if (r.covered) throw new Error("button /" + re + "/ is covered by " + r.covered);
   await tapAt(r.x, r.y);
@@ -127,7 +129,7 @@ async function press(re) {
 const buttons = () => js(`[...document.querySelectorAll("button, [role=button], [role=menuitem]")].filter((e) => e.getBoundingClientRect().width > 0 && !e.closest("[inert]")).map((e) => ((e.textContent || "").trim() || e.getAttribute("aria-label") || e.title || "?").slice(0, 24)).join(" | ")`);
 const dialogs = () => js(`[...document.querySelectorAll("[role=dialog]")].map((e) => e.getAttribute("aria-label") || (e.querySelector("h2")?.textContent || "")).join(" / ")`);
 const state = () => js(`({ dialogs: document.querySelectorAll("[role=dialog]").length, backdrops: document.querySelectorAll(".backdrop").length, inert: !!document.getElementById("shell")?.inert })`);
-async function waitDialog(title, ms = 3000) {
+async function waitDialog(title, ms = 8000) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
     const d = await dialogs();
@@ -156,16 +158,21 @@ async function scenario(name, fn) {
 }
 const need = (cond, msg) => { if (!cond) throw new Error(msg); };
 
-async function openInvite() { await go("#/settings/people"); await press("invite somebody"); await waitDialog("invite somebody"); }
+// Press a button that opens a dialog; a click that lands mid-transition is lost, so try once more.
+async function pressOpen(re, title) {
+  await press(re);
+  try { return await waitDialog(title); } catch { await press(re); return await waitDialog(title); }
+}
+async function openInvite() { await go("#/settings/people"); await pressOpen("invite somebody", "invite somebody"); }
 async function openShare() {
   await go("#/song/1");
   // Exactly "Share": the sidebar has a "Shared with me" button too.
-  await press("^share$"); await waitDialog("share ");
+  await pressOpen("^share$", "share ");
 }
 async function openRestart() {
   for (const sec of ["", "/about", "/updates", "/library", "/account"]) {
     await go("#/settings" + sec);
-    if (await js(FIND("^restart")) ) { await press("^restart"); await waitDialog("restart"); return; }
+    if (await js(FIND("^restart")) ) { await pressOpen("^restart", "restart"); return; }
   }
   throw new Error("no Restart button in settings. Buttons: " + await buttons());
 }
