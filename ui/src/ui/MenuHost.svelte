@@ -98,7 +98,7 @@
 
 {#if menu.open}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="scrim under-glass" onpointerdown={() => close(false)} oncontextmenu={(e) => { e.preventDefault(); close(false); }}></div>
+  <div class="scrim" onpointerdown={() => close(false)} oncontextmenu={(e) => { e.preventDefault(); close(false); }}></div>
   <div class="menu glass-2" use:overlay role="menu" bind:this={node} style:left="{at.x}px" style:top="{at.y}px">
     {@render list(menu.open.items)}
   </div>
@@ -110,10 +110,8 @@
 {/if}
 
 <style>
-  /* The same one blur over everything as under a sheet; it fades itself in, never an ancestor. */
-  .scrim { position: fixed; inset: 0; z-index: 800; animation: menu-dim 120ms var(--ease) both; }
-  @keyframes menu-dim { from { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .scrim { animation: none; } }
+  /* Only catches the click that closes the menu: no dim and no blur behind a menu. */
+  .scrim { position: fixed; inset: 0; z-index: 800; }
   .menu {
     position: fixed; z-index: 801; min-width: 210px; max-width: min(320px, 92vw);
     max-height: calc(100vh - 16px); overflow-y: auto;
