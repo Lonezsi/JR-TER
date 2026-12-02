@@ -223,7 +223,8 @@ _DEFAULTS = {
     # How the Words tab shows rhymes: vowel marks (as underlines, or as highlights), each
     # stanza's structure and the warnings about lines that break it (all on to start), and
     # the browser's spellcheck while editing (off to start).
-    "lyrics_view": {"marks": True, "highlight": False, "structure": True, "warnings": True, "spellcheck": False},
+    "lyrics_view": {"marks": True, "highlight": False, "structure": True, "warnings": True, "spellcheck": False,
+                    "threads": True},
     "auto_update": True,
     "sync_interval_minutes": 5,
     # Two dials, nought to a hundred, for the two things on this page that are taste

@@ -74,6 +74,15 @@ public class Door extends OncePerRequestFilter {
         String cookies = req.getHeader("Cookie");
         Long who = auth.accountFor(cookies);
         req.setAttribute(WHO, who);
+        // A session that is used stays: one more than a week old is swapped for a fresh one, so only
+        // a month without opening JR!TER signs anyone out. An account made from a share link with
+        // just a name has no password to sign back in with, and depends on this.
+        Long renew = who == null ? null : auth.renewFor(cookies);
+        if (renew != null && renew.equals(who)) {
+            boolean https = "https".equalsIgnoreCase(req.getHeader("X-Forwarded-Proto"));
+            res.addHeader("Set-Cookie", Auth.COOKIE + "=" + auth.issue(who) + "; Path=/; HttpOnly; SameSite=Lax;"
+                    + (https ? " Secure;" : "") + " Max-Age=" + (Auth.SESSION_DAYS * 86400));
+        }
         if (!isOpen(method, path) && who == null) {
             String raw = req.getHeader("X-Jriter-Token");
             if (raw == null || raw.isBlank()) raw = req.getHeader("X-Jong-Token");

@@ -177,12 +177,25 @@ def test_making_an_account_this_way_hands_back_a_session(owner_with_a_song):
     assert cookie, "no session came back, so the new account is signed out immediately"
 
 
-def test_a_handle_is_required_rather_than_invented(owner_with_a_song):
+def test_a_name_is_all_it_takes(owner_with_a_song):
+    """The link is the invitation: whoever opens it types their name and is in, signed in."""
+    owner, song = owner_with_a_song
+    token = _link(owner, song)["token"]
+    with nobody():
+        got = sharing.accept(Ask(params={"token": token}, body={"name": "Vendég Béla"}))
+    assert (getattr(got, "headers", {}) or {}).get("Set-Cookie"), "no session: they'd be signed out at once"
+    made = [a for a in accounts.everybody() if a.get("name") == "Vendég Béla"]
+    assert made and made[0]["name"] == "Vendég Béla", "no account was made from the name"
+    with who.acting_as(made[0]["id"]):
+        assert [s["title"] for s in sharing.shared_with_me(Ask())["shared"]] == ["Kettle"]
+
+
+def test_with_neither_a_name_nor_a_handle_it_asks_for_the_name(owner_with_a_song):
     owner, song = owner_with_a_song
     token = _link(owner, song)["token"]
     with nobody():
         with pytest.raises(Error):
-            sharing.accept(Ask(params={"token": token}, body={"password": "a password"}))
+            sharing.accept(Ask(params={"token": token}, body={}))
 
 
 # ── spending it ──────────────────────────────────────────────────────────────

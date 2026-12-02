@@ -342,6 +342,28 @@ public class Auth {
     }
 
     /** Which account this request is, by this library's cookie first and then Foyer's. */
+    /** A session renews itself while it's used: a valid session cookie older than this gets a fresh one. */
+    static final int RENEW_DAYS = 7;
+
+    /** The account whose session cookie in this header is valid but old enough to renew, or null. */
+    public Long renewFor(String cookieHeader) {
+        if (cookieHeader != null) for (String part : cookieHeader.split(";")) {
+            String p = part.strip();
+            int eq = p.indexOf('=');
+            if (eq <= 0 || !p.substring(0, eq).equals(COOKIE)) continue;
+            String token = p.substring(eq + 1);
+            Long id = whose(token);
+            if (id == null) continue;
+            try {
+                long age = System.currentTimeMillis() / 1000 - Long.parseLong(token.split("\\.", -1)[0]);
+                if (age > RENEW_DAYS * 86400L) return id;
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     public Long accountFor(String cookieHeader) {
         if (cookieHeader != null) for (String part : cookieHeader.split(";")) {
             String p = part.strip();
