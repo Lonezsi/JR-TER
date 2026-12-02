@@ -44,7 +44,8 @@ let song = loadSaved() || defaultSong();
 let sel = 0, selNote = null;
 let lastLen = matchMedia("(pointer: coarse)").matches ? 0.5 : 0.25; // a thumb can grab an eighth
 let zoom = 1, scrollX = 0, scrollY = 0;
-let undo = [];
+let undo = [], redo = [];
+let cue = 0; // the song position: where Play starts (a click on the ruler moves it), in beats
 let looping = true, playing = false, tool = "draw", wakeLock = null;
 const VIEWS = ["chords", "rack", "roll", "script", "song", "mixer", "sampler"];
 // A wide window with a mouse is a studio: toolbar on top, the library (Sampler) docked left, the Mixer
@@ -69,10 +70,19 @@ function save() { try { localStorage.setItem(KEY, songToText(song)); } catch { /
 
 // ---- undo: snapshots of the song text -------------------------------------------------
 const snap = () => songToText(song);
-function pushUndo(before) { undo.push(before); if (undo.length > 50) undo.shift(); }
+function pushUndo(before) { undo.push(before); if (undo.length > 50) undo.shift(); redo = []; }
 function doUndo() {
   const s = undo.pop();
   if (!s) return;
+  redo.push(snap());
+  song = textToSong(s); sel = Math.min(sel, song.tracks.length - 1); selNote = null;
+  changed(true);
+}
+// Redo (Ctrl+Shift+Z or Ctrl+Y): what undo took back, until the next new edit.
+function doRedo() {
+  const s = redo.pop();
+  if (!s) return;
+  undo.push(snap());
   song = textToSong(s); sel = Math.min(sel, song.tracks.length - 1); selNote = null;
   changed(true);
 }
@@ -132,6 +142,8 @@ function renderBar() {
   bar.innerHTML = `<div class="transport">` + btn("home", "library", "Back to the library", undefined, "Library") +
     btn("play", "play", "Play (Space)", undefined, "Play") + btn("loop", "repeat", "Loop (L)", looping, "Loop") +
     btn("mode", "timeline", "Play the whole song, not just the pattern (S)", song.mode === "song", "Song") +
+    `<span class="pos num" id="pos" data-tip="Song position, bar:beat. Click the Layout ruler to move it">1:1</span>` +
+    `<span class="barset" id="barset"></span>` +
     `<span class="sep"></span>` +
     btn("tool-draw", "edit", "Draw notes (P)", true, "Draw") + btn("tool-erase", "eraser", "Erase notes (E)", false, "Erase") +
     btn("tool-select", "pointer", "Select notes (V)", false, "Select") +
@@ -158,6 +170,7 @@ function renderBar() {
   $("bpm").onchange = (e) => { edit(() => { song.bpm = clamp(+e.target.value || 120, 20, 300); }); if (playing) play(curBeat() % loopLen()); };
   $("bars").onchange = (e) => edit(() => { song.bars = clamp(Math.round(+e.target.value) || 4, 1, 64); });
   $("pat").onchange = (e) => switchPattern(+e.target.value);
+  placeSettings();
   $("snap").onchange = (e) => { snapSet.roll = e.target.value; saveSnap(localStorage, { roll: snapSet.roll }); draw(); showSnap(); };
   showSnap();
   $("add").onclick = addTrack;
@@ -203,13 +216,15 @@ const HELP = [
   ["zoom-in", "Drag empty space to scroll. Pinch to zoom.", "wheel, Ctrl+wheel, + and -"],
   ["songs", "Tap a key on the left to hear it.", "click"],
   ["edit", "Draw adds notes, Erase removes them, Select only picks them.", "P, E, V"],
-  ["play", "Play runs the loop. Loop turns repeating on and off.", "Space, L"],
+  ["play", "Play runs the loop. Loop turns repeating on and off. The bar:beat next to them is where Play starts.", "Space, L"],
+  ["undo", "Undo and redo every edit.", "Ctrl+Z, Ctrl+Y"],
+  ["grid", "The windows have FL's keys: Layout, Drumroll, roll, Browser, Mixer.", "F5, F6, F7, F8, F9"],
   ["more", "More opens and saves .mid and .json files, and the projects your bounces kept.", ""],
   ["album", "Bounce renders the song to audio and saves it as a new version. The project is kept with it.", "B"],
   ["sidebar", "Tracks sit next to the roll. Pick one to edit it. M mutes, S solos.", "J, K, N"],
   ["songs", "Chords: pick a root and a type, or type a progression. To MIDI writes the notes into the song.", "Alt+1"],
   ["grid", "Drumroll: tap a step to light it, drag it up or down for its velocity or pitch. Swing loosens the groove.", "Alt+2, [ and ]"],
-  ["timeline", "Layout: tap a lane to place a pattern. Drag a clip to move it, drag its end to repeat it, drag its start to trim it (Alt+arrows too), hold it to delete it. Automate draws a knob's moves under the clips.", "Alt+5, S"],
+  ["timeline", "Layout: tap a lane to place a pattern. Drag a clip to move it, drag its end to repeat it, drag its start to trim it (Alt+arrows too), right-click it (or hold it, on touch) to delete it. Click the ruler to play from there. Automate draws a knob's moves under the clips.", "Alt+5 or F5, S"],
   ["eq", "Mixer: pick a strip, then click the arrow under another to send there. Double-click makes it the main output. The master ends in a limiter.", "Alt+6"],
   ["folder", "Browser: your one-shots, MIDI files, renders and takes. Drag a sound onto the Drumroll, a track or the Layout, a MIDI file onto the roll. Inst opens a sound in its own sampler.", "Alt+7"],
   ["code", "Script: pick one, set its sliders, run it on the track. Humanize and arpeggios come with it; edit them or write your own.", "Alt+4"],
@@ -795,7 +810,28 @@ function placeOnSong(i) {
   songUI.paintWith("t" + i); setView("song");
 }
 const curBeat = () => (ctx ? ((ctx.currentTime - t0) * song.bpm) / 60 : 0);
-function togglePlay() { if (playing) stop(); else play(0); }
+function togglePlay() { if (playing) stop(); else play(cueFrom()); }
+// Where Play starts within what plays: the song position in song mode (inside the loop, if there
+// is one), the top of the pattern otherwise.
+function cueFrom() {
+  if (!inSong() || !cue) return 0;
+  const span = loopSpan();
+  if (!span) return cue;
+  return cue >= span.from * 4 && cue < span.to * 4 ? cue - span.from * 4 : 0;
+}
+function setCue(beat) {
+  cue = Math.max(0, beat);
+  if (playing) play(cueFrom());
+  showPos(cue);
+}
+// The bar:beat readout on the bar, as FL's song position.
+function showPos(beat) {
+  const el = $("pos");
+  if (!el) return;
+  const b = Math.max(0, beat);
+  const txt = `${Math.floor(b / 4) + 1}:${Math.floor(b % 4) + 1}`;
+  if (el.textContent !== txt) el.textContent = txt;
+}
 function setMode(m) {
   edit(() => { song.mode = m; });
   if (m === "song" && !(song.clips || []).length) toast("Place a pattern on the Layout tab first.");
@@ -864,6 +900,7 @@ function tick() {
 }
 function frame() {
   draw();
+  showPos(playing ? (inSong() ? loopAt + (curBeat() % runLen()) : curBeat() % loopLen()) : cue);
   if (view === "rack") rackUI.playhead(playing ? Math.floor((curBeat() % 4) / 0.25) : -1);
   if (view === "song") songUI.playhead(playing ? loopAt + (curBeat() % runLen()) : -1);
   if (view === "mixer" || (studio && dockOpen("mixer"))) mixUI.meters(playing && mix ? mix.levels() : null);
@@ -1016,6 +1053,9 @@ addEventListener("keydown", (e) => {
   if (e.target.closest && e.target.closest("input,select,textarea")) return;
   const k = e.key;
   if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1234567]$/.test(e.code)) { e.preventDefault(); pickView(VIEWS[+e.code.slice(5) - 1]); }
+  // FL's windows: F5 playlist, F6 channel rack, F7 piano roll, F8 browser, F9 mixer.
+  else if (/^F[5-9]$/.test(k) && !e.ctrlKey && !e.metaKey) { e.preventDefault(); pickView({ F5: "song", F6: "rack", F7: "roll", F8: "sampler", F9: "mixer" }[k]); }
+  else if ((e.ctrlKey || e.metaKey) && (k.toLowerCase() === "y" || (e.shiftKey && k.toLowerCase() === "z"))) { e.preventDefault(); doRedo(); }
   else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") { e.preventDefault(); doUndo(); }
   else if (e.ctrlKey || e.metaKey || e.altKey) return;
   else if (k === " ") { e.preventDefault(); togglePlay(); }
@@ -1059,8 +1099,16 @@ function showDock(v) {
   if (open) (v === "mixer" ? mixUI : samplerUI).render();
   resize(); draw();
 }
+// In the studio the tempo and the pattern sit on the bar, as in FL; on a phone they stay in More.
+function placeSettings() {
+  const bpm = $("bpm")?.closest("label"), pat = $("pat")?.closest("label"), set = document.querySelector("#morebox .grp.set");
+  if (!bpm || !pat || !set) return;
+  if (studio) $("barset").append(bpm, pat);
+  else set.prepend(bpm, pat);
+}
 function applyStudio() {
   document.body.classList.toggle("studio", studio);
+  placeSettings();
   if (studio) for (const v of DOCKED) $("view-" + v)?.setAttribute("aria-selected", dockOpen(v));
   if (studio && DOCKED.includes(view)) setView("song"); else setView(view);
   resize(); draw();
@@ -1200,6 +1248,7 @@ const songUI = mountSong($("songview"), {
   editPattern: (k) => { switchPattern(k); setView("rack"); },
   editSample: (i) => { sel = i; selNote = null; renderTracks(); setView("sampler"); },
   cursor: (b) => { myBeat = b; },
+  cue: setCue,
 });
 
 // ---- errors are shown, and the page can be scripted ----------------------------------------

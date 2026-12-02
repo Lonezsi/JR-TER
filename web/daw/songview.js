@@ -152,7 +152,8 @@ export function mountSong(el, api) {
   const endLoop = (e) => {
     if (!ldrag || e.pointerId !== ldrag.id) return;
     const d = ldrag; ldrag = null;
-    if (!d.moved) return;
+    // A click on the ruler (no drag) puts the song position there, as in FL.
+    if (!d.moved) { if (d.kind === "draw" && api.cue) api.cue(Math.max(0, d.bar0) * 4); return; }
     if (api.snap() !== d.before) { api.pushUndo(d.before); api.save(); }
     render();
   };
@@ -161,6 +162,7 @@ export function mountSong(el, api) {
   el.addEventListener("dblclick", (e) => {
     if (e.target.closest(".sl-ruler") && cleanLoop(api.song().loop)) clearLoop();
   });
+  el.addEventListener("contextmenu", (e) => { if (e.target.closest(".sl-clip, .sl-ruler")) e.preventDefault(); });
 
   function removeSel(i) {
     api.change(() => { removeClip(api.song(), i); selected = -1; });
@@ -172,11 +174,13 @@ export function mountSong(el, api) {
     if (!clip) return;
     const i = +clip.dataset.c, c = api.song().clips[i], grid = el.querySelector(".sl-grid");
     const atEnd = !!e.target.closest(".sl-end"), atStart = !!e.target.closest(".sl-start");
+    if (e.button === 2) { e.preventDefault(); removeSel(i); return; }   // FL: right click deletes
     selected = i; if (c.pattern != null) brush = c.pattern;
     drag = { i, end: atEnd, start: atStart, off0: c.offset || 0, id: e.pointerId, x0: e.clientX, y0: e.clientY, bar0: barAt(e, grid), start0: c.start, len0: c.length, moved: false, before: api.snap(), grid };
     try { clip.setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
     clearTimeout(hold);
-    if (!atEnd && !atStart) hold = setTimeout(() => { if (drag && !drag.moved) { const d = drag; drag = null; navigator.vibrate?.(12); removeSel(d.i); } }, 460);
+    // A long press deletes on touch only: a mouse has its right button for that.
+    if (!atEnd && !atStart && e.pointerType !== "mouse") hold = setTimeout(() => { if (drag && !drag.moved) { const d = drag; drag = null; navigator.vibrate?.(12); removeSel(d.i); } }, 460);
     el.querySelectorAll(".sl-clip.sel").forEach((x) => x.classList.remove("sel"));
     clip.classList.add("sel");
   });

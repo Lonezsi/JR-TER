@@ -92,10 +92,11 @@ export function mountLanes(el, api, { barPx, step, render }) {
     const pt = e.target.closest(".al-pt");
     if (!pt) return;
     const l = +pt.dataset.l, i = +pt.dataset.i;
+    if (e.button === 2) { e.preventDefault(); quiet = Date.now() + 700; dropPoint(l, i); return; }   // FL: right click deletes
     drag = { l, i, id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, before: api.snap(), laneEl: pt.parentElement, pt };
     try { pt.setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
     clearTimeout(hold);
-    hold = setTimeout(() => { if (drag && !drag.moved) { const d = drag; drag = null; navigator.vibrate?.(12); quiet = Date.now() + 700; dropPoint(d.l, d.i); } }, 460);
+    if (e.pointerType !== "mouse") hold = setTimeout(() => { if (drag && !drag.moved) { const d = drag; drag = null; navigator.vibrate?.(12); quiet = Date.now() + 700; dropPoint(d.l, d.i); } }, 460);
   });
   el.addEventListener("pointermove", (e) => {
     if (!drag || e.pointerId !== drag.id) return;

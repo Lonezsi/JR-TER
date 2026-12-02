@@ -76,6 +76,8 @@ export function mountRack(el, api) {
     const b = e.target.closest(".rk-step");
     if (!b) return;
     const ti = +b.dataset.t, i = +b.dataset.i, s = api.song().tracks[ti].steps[i];
+    // Right click clears a lit step, as in FL; it never lights one.
+    if (e.button === 2) { e.preventDefault(); if (s) toggle(ti, i); return; }
     drag = { ti, i, b, y0: e.clientY, moved: false, before: api.snap(), v0: s ? (lane === "velocity" ? s.velocity : s.pitch) : 0, lit: !!s, id: e.pointerId };
     try { b.setPointerCapture(e.pointerId); } catch { /* not capturable: moves still arrive */ }
   });
@@ -101,6 +103,7 @@ export function mountRack(el, api) {
   };
   el.addEventListener("pointerup", (e) => end(e, false));
   el.addEventListener("pointercancel", (e) => end(e, true));
+  el.addEventListener("contextmenu", (e) => { if (e.target.closest(".rk-step")) e.preventDefault(); });
   // Keyboard: Enter/Space fire click on the button; pointer taps are handled above, so ignore
   // clicks that carry a pointer (detail > 0).
   el.addEventListener("click", (e) => {
