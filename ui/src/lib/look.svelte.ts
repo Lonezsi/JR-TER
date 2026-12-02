@@ -7,6 +7,7 @@ import { app } from "./app.svelte";
 import { clamp, hue as hueOf } from "./util";
 import { rgb, neon, hueOfImage } from "./color";
 import { dust, dither } from "./ambient";
+import { grainTile } from "./glass/grain";
 import { glassGL } from "./glass/glass.svelte";
 import { u } from "./api";
 import type { Song, Settings } from "./types";
@@ -145,6 +146,7 @@ export function applyLook(settings: Partial<Settings>) {
   // Whatever an older build wrote inline would outrank the stylesheet, so it is taken off.
   root.style.removeProperty("--glass-filter-edge");
   dither.apply(Number(settings.dither ?? 60));
+  root.style.setProperty("--grain", grainTile(Number(settings.dither ?? 60)));
   dust.strength(Number(settings.dust ?? 100));
 }
 

@@ -10,6 +10,7 @@
      focused chip) shows what the word means, from Wiktionary through the server, in a sheet that
      comes up from the bottom of the popup, with a Use button. A long press never picks. -->
 <script lang="ts">
+  import { overlay } from "$lib/glass/glass.svelte";
   import Icon from "$ui/Icon.svelte";
   import { fly } from "svelte/transition";
   import { closesOnBack } from "$lib/back.svelte";
@@ -190,7 +191,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="scrim" onclick={(e) => { if (!onoutside?.(e)) onclose(); }}></div>
-<div class="picker glass-2" style:top="{top}px" style:left="{left}px" role="dialog" aria-label="Rhymes for {word.text}"
+<div class="picker glass-2" use:overlay style:top="{top}px" style:left="{left}px" role="dialog" aria-label="Rhymes for {word.text}"
      transition:fly={{ y: -8, duration: 200 }}>
   <div class="head">
     <button class="icon-btn sm backbtn" onclick={onclose} aria-label="Back"><Icon name="chev-left" size={18} /></button>

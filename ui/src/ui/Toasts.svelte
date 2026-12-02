@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { overlay } from "$lib/glass/glass.svelte";
   import { toasts, dismiss } from "$lib/toast.svelte";
   import { fly, fade } from "svelte/transition";
   import { flip } from "svelte/animate";
@@ -6,7 +7,7 @@
 
 <div class="stack" aria-live="polite">
   {#each toasts.list as t (t.id)}
-    <div class="toast glass-2" class:bad={t.kind === "bad"} role="status"
+    <div class="toast glass-2" use:overlay class:bad={t.kind === "bad"} role="status"
          in:fly={{ y: 16, duration: 280 }} out:fade={{ duration: 160 }} animate:flip={{ duration: 220 }}>
       <span class="msg">{t.message}{#if t.times > 1}<span class="times"> ({t.times})</span>{/if}</span>
       {#if t.action}

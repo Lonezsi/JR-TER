@@ -181,7 +181,8 @@
   // Shut by anything else (a link, the button) takes the offer away with it.
   $effect(() => { if (!shell.drawer && x === null) withdraw(); });
   // While the drawer is out the dust stands still, so its second blur has nothing moving under it.
-  $effect(() => { glassGL.hold(shell.drawer || x !== null); return () => glassGL.hold(false); });
+  const me = {};
+  $effect(() => { glassGL.hold(me, shell.drawer || x !== null); return () => glassGL.hold(me, false); });
 </script>
 
 {#if shell.narrow}
@@ -220,7 +221,10 @@
   .drawer.dragging { transition: none; }
   /* Its own stacking context in every blur mode, so the lens light inside it (LensLight,
      z-index -1) stays above its background. */
-  .drawer :global(.rail) { box-shadow: var(--edge-top), var(--shadow-3); isolation: isolate; }
+  .drawer :global(.rail) {
+    background: var(--grain, none), var(--glass-over);
+    box-shadow: var(--edge-top), var(--shadow-3);
+  }
 
   /* Out of the same edge as the drawer, and back into it. */
   .bubble {

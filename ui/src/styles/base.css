@@ -213,6 +213,10 @@ kbd {
   /* What a pane or a control becomes under the pointer: a lighter film, never a darker one. */
   --glass-hover: rgb(255 255 255 / 0.15);
   --glass-2: rgb(24 25 29 / 0.86);
+  /* The film of every glass over the page (sheets, the search, menus, toasts, the phone's
+     sidebar): the panes' own light-at-the-top film, over a little shade so text on it reads
+     whatever the page behind is. One value, so they are all the same glass. */
+  --glass-over: linear-gradient(rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02)), rgb(24 25 29 / 0.38);
   /* Blur only. saturate() and brightness() clip a vivid ground (pink goes to a flat 255 in
      one channel) and compound whenever a region is filtered twice. */
   --glass-filter: blur(14px);
@@ -268,8 +272,7 @@ html[data-blur="native"] .glass:not(.screen .glass) {
  * and tests/test_glass_rules.py holds every file to them:
  *
  *   1. Only this file says backdrop-filter. A surface that wants glass is a .glass, .glass-2
- *      or .card; a dim behind a sheet is a plain dark film. (One exception, named in the test:
- *      the palette's backing, which only exists in "gl" mode.)
+ *      or .card; a dim behind a sheet is a plain dark film.
  *   2. Blur only. saturate() and brightness() compound wherever a patch is read twice (under
  *      a hover, under the player's ticking clock), and that patch is the flicker. 4.43.1 took
  *      saturate(160%) off the panes again: native mode had brought it back.
@@ -279,14 +282,27 @@ html[data-blur="native"] .glass:not(.screen .glass) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-/* The phone's sidebar: a second blur over the lens, the page and the glints behind it. Safe
-   only because the dust stands still while the drawer is out (glassGL.hold, EdgeDrawer). */
-html[data-blur="gl"] .frosted > .glass {
+/* ONE GLASS. Two ways to make it, one look:
+ *   - a pane over the ground only (the bars, the player, the sidebar beside the page): the
+ *     shader draws its blur, grain, colour split and lens light (lib/glass/gl.ts);
+ *   - glass over the page (sheets, the search, menus, toasts, now playing, the phone's
+ *     sidebar): the browser's blur, the same film, a grain tile like the shader's (--grain,
+ *     lib/glass/grain.ts) and the lens light drawn inside it (LensLight). Its blur is safe
+ *     because everything under it holds still while it is open: the canvas (use:overlay,
+ *     glassGL.hold) and the page's animations (Shell, .behind).
+ * Glass is glass from its first frame: it slides or fades ITSELF, never an ancestor (an
+ * ancestor below full opacity cuts the blur off until it is back), and nothing fades in
+ * after it. */
+html[data-blur="gl"] :is(.glass.modal, .frosted > .glass) {
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
-/* The search's own backing layer is for "gl" mode; in native the panel itself is filtered. */
-html[data-blur="native"] .backing { display: none; }
+html[data-blur="off"] :is(.glass, .glass-2, .card) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Its own stacking context in every mode, so LensLight (z-index -1) sits above its film. */
+:is(.glass.modal, .glass-2, .frosted > .glass) { isolation: isolate; }
 
 /* A floating pane: the sidebar, the player, the bar's controls, the tab bar. */
 .glass {
@@ -301,14 +317,14 @@ html[data-blur="native"] .backing { display: none; }
    them is the page itself (blurred by Shell.svelte while they are open) rather than the
    quiet ground. */
 .glass.modal {
-  background: linear-gradient(rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02)), rgb(255 255 255 / 0.09);
+  background: var(--grain, none), var(--glass-over);
   box-shadow: var(--edge-top), var(--shadow-3);
 }
 
 /* The same pane, a little heavier, for what opens over other glass: menus, sheets, the
    palette, toasts. */
 .glass-2 {
-  background: var(--glass-2);
+  background: var(--grain, none), var(--glass-over, var(--glass-2));
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
   border: 0;
@@ -318,7 +334,7 @@ html[data-blur="native"] .backing { display: none; }
 /* A card inside a screen: the same film and the same edge. It takes the thin blur, so
    a card over artwork or the particles reads as glass like the panes do (Look 2). */
 .card {
-  background: var(--glass);
+  background: var(--grain, none), var(--glass);
   -webkit-backdrop-filter: var(--glass-filter-thin);
   backdrop-filter: var(--glass-filter-thin);
   border: 0;
@@ -370,6 +386,10 @@ html[data-blur="native"] .backing { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes shimmer { 0% { opacity: 0.5; } 50% { opacity: 0.9; } 100% { opacity: 0.5; } }
 .enter { animation: rise 320ms var(--spring) both; }
+/* A screen holds glass (cards), so it rises without fading: a fading ancestor would cut the
+   cards' blur off until the end and then switch it on at once. */
+@keyframes rise-solid { from { transform: translateY(8px); } to { transform: none; } }
+.screen.enter { animation-name: rise-solid; }
 
 .spinner {
   width: 16px; height: 16px; border-radius: 50%;
@@ -416,6 +436,8 @@ html[data-narrow] kbd, html[data-narrow] .combo { display: none !important; }
   --neu-in-sm: inset 2px 2px 4px var(--neu-lo), inset -2px -2px 4px var(--neu-hi);
   --glass: var(--bg);
   --glass-2: #F1EEF3;
+  --glass-over: var(--bg);
+  --grain: none;
 }
 :root[data-theme="light"] .glass, :root[data-theme="light"] .glass-2, :root[data-theme="light"] .card {
   background: var(--bg); box-shadow: var(--neu-out); -webkit-backdrop-filter: none; backdrop-filter: none;

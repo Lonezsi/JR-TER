@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.45.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "One glass",
+  "notes": [
+   "All glass is the same glass now. Sheets, the search, menus, toasts, Now playing and the phone's sidebar have the same frost, the same grain (set by the Dither dial) and lens light drawn inside them, the way the bars and the player do.",
+   "Glass is glass from its first frame. The search no longer fades its blur in late, and a page arriving no longer leaves its cards unblurred until it has finished fading in.",
+   "No flicker under any of it: while anything made of glass is open over the page, nothing behind it is redrawn."
+  ]
+ },
+ {
   "version": "4.44.7",
   "date": "2026-12-02",
   "name": "JR!TER",

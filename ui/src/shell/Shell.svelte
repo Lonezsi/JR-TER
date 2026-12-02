@@ -459,11 +459,12 @@
      re-reading whatever moves under it, so it cannot flicker, and the glass on top then has
      something soft behind it in every blur mode. */
   .main { transition: left var(--sheet), filter 240ms var(--ease); }
-  .behind :is(.main, .dock) { filter: blur(14px) brightness(0.85); }
+  /* The overlay's own glass does the real blurring; the page only steps back a little. */
+  .behind :is(.main, .dock) { filter: blur(3px) brightness(0.85); }
   /* The drawer has no dim of its own (it would cover the lens under it), so the page darker. */
   .drawer-open .main { filter: blur(3px) brightness(0.72); }
   /* Under the sidebar's backdrop blur nothing may move, or it flickers: animations wait. */
-  .drawer-open :is(.main, .dock) :global(*) { animation-play-state: paused !important; }
+  .behind :is(.main, .dock) :global(*) { animation-play-state: paused !important; }
   /* The bar is glass inside the glass: its own frost, then the page's, then the sidebar's. */
   .drawer-open .dock { filter: blur(8px) brightness(0.72); }
   @media (prefers-reduced-motion: reduce) { .main { transition: left var(--sheet); } #shell .dock { transition: left var(--sheet); } }

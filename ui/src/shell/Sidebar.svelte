@@ -35,7 +35,9 @@
   let { onnavigate, drawer = false }: { onnavigate?: () => void; drawer?: boolean } = $props();
   // A pane in both places: on a phone the page steps back while it is open (Shell.svelte),
   // so what is behind it is only the ground, which the shader blurs.
-  const asPane = (node: HTMLElement) => pane(node);
+  // On a phone it is overlay glass (the browser's blur over the page, EdgeDrawer holds the
+  // canvas still); beside the page it is a shader pane.
+  const asPane = (node: HTMLElement) => (drawer ? undefined : pane(node));
 
   const route = $derived(router.route);
   const scope = $derived(route.view === "library" ? (route.params.scope || "songs") : "");

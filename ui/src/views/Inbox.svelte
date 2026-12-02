@@ -9,6 +9,7 @@
      either side) are in the page, and the rest is padding. Five hundred renders cost
      what forty do. -->
 <script lang="ts">
+  import { overlay } from "$lib/glass/glass.svelte";
   import { onMount, tick } from "svelte";
   import { hidden } from "$lib/later.svelte";
   import { fade } from "svelte/transition";
@@ -554,7 +555,7 @@
 </div>
 
 {#if dragging}
-  <div class="drop glass-2" transition:fade={{ duration: 120 }} aria-hidden="true">
+  <div class="drop glass-2" use:overlay transition:fade={{ duration: 120 }} aria-hidden="true">
     <Icon name="upload" size={34} />
     <b>Drop to add to the inbox</b>
     <span class="muted">Audio files wait here until you say which song they belong to.</span>

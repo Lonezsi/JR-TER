@@ -2,6 +2,7 @@
      screen. Arrow keys walk it, Enter runs, Escape closes; a letter jumps to the first
      item starting with it. One level of submenu, opened to the side. -->
 <script lang="ts">
+  import { overlay } from "$lib/glass/glass.svelte";
   import { menu, closeMenu, type MenuItem } from "$lib/menu.svelte";
   import Icon from "./Icon.svelte";
   import { tick } from "svelte";
@@ -98,11 +99,11 @@
 {#if menu.open}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" onpointerdown={() => close(false)} oncontextmenu={(e) => { e.preventDefault(); close(false); }}></div>
-  <div class="menu glass-2" role="menu" bind:this={node} style:left="{at.x}px" style:top="{at.y}px">
+  <div class="menu glass-2" use:overlay role="menu" bind:this={node} style:left="{at.x}px" style:top="{at.y}px">
     {@render list(menu.open.items)}
   </div>
   {#if sub}
-    <div class="menu glass-2" role="menu" style:left="{sub.x}px" style:top="{sub.y}px">
+    <div class="menu glass-2" use:overlay role="menu" style:left="{sub.x}px" style:top="{sub.y}px">
       {@render list(sub.items)}
     </div>
   {/if}

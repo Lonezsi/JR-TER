@@ -17,7 +17,8 @@
   import { debounce, fuzzy } from "$lib/util";
   import { shell } from "./state.svelte";
   import { songCover } from "../views/library/kinds";
-  import { pane, leavePane } from "$lib/glass/glass.svelte";
+  import { overlay } from "$lib/glass/glass.svelte";
+  import LensLight from "$lib/glass/LensLight.svelte";
   import { fade, fly } from "svelte/transition";
   import { tick } from "svelte";
 
@@ -181,8 +182,6 @@
   // (the blur behind it) shows up before the search itself does.
   const enter = (node: Element) => fly(node, { y: -10, duration: 150 });
   const leave = (node: Element) => fade(node, { duration: 120 });
-  /** Off on the first frame of closing, held off while the panel fades. */
-  const gone = (_node: Element) => ({ duration: 120, css: () => "opacity: 0" });
 
   // A phone: a big gap at the bottom to tap out on, and once the keyboard is up, a gap
   // above the keyboard too. The visual viewport is what the keyboard shrinks.
@@ -206,18 +205,12 @@
      The blurred element fading ITSELF is fine. So the dim is its own layer, and the glass
      panel carries its own fade. -->
     <div class="dim" transition:fade={{ duration: 140 }}></div>
-    <!-- The frame holds two layers. The backing blurs the (lightly blurred) app under the
-         panel strongly; it never contains anything that repaints, so hovering rows or typing
-         cannot make it re-filter a patch (the flicker). The panel on top is the glass:
-         its film and edge are CSS, and the shader draws the colour split at its rim. -->
+    <!-- The same overlay glass as every sheet: the browser's blur from its first frame, over a
+         canvas held still while it is open, with the lens light drawn inside it. -->
     <div class="frame">
-    <!-- The blurred colour behind the search (the covers and dust under it) shimmers in
-         only once the panel has arrived, so nothing moves ahead of the search itself. -->
-    <!-- Slow in, gone at once: the specks and colour behind it shimmer in well after the
-         panel has landed, and leave the moment it starts to go. -->
-    <div class="backing" aria-hidden="true" in:fade={{ delay: 300, duration: 550 }} out:gone></div>
-    <div class="palette glass modal" use:pane={{ delay: 300, fade: 550 }} role="dialog" aria-label="Search and commands"
-         in:enter out:leave onoutrostart={(e) => leavePane(e.currentTarget)}>
+    <div class="palette glass modal" use:overlay role="dialog" aria-label="Search and commands"
+         in:enter out:leave>
+      <LensLight />
       <div class="box">
         <button class="icon-btn sm backbtn" onclick={close} aria-label="Back"><Icon name="chev-left" size={18} /></button>
         {#if searching}<span class="spinner"></span>{:else}<Icon name="search" size={19} />{/if}
@@ -276,13 +269,6 @@
   }
   .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.3); pointer-events: none; }
   .frame { position: relative; width: min(100%, 640px); border-radius: var(--r-xl); }
-  /* Blur only, never saturate or brightness: those compound when a patch is filtered twice,
-     which is what the flicker was. What it blurs is already softened (Shell.svelte), so a
-     blur of a blur, if it ever happened, would look the same. */
-  .backing {
-    position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px);
-  }
   .palette { position: relative; width: 100%; max-height: min(70vh, 620px); display: flex; flex-direction: column; border-radius: var(--r-xl); overflow: hidden; }
   .box { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s4); height: 56px; border-bottom: 1px solid var(--line); color: var(--text-2); flex: none; }
   input { flex: 1 1 auto; min-width: 0; height: 100%; background: none; border: 0; outline: none; font-size: var(--t-lg); font-weight: 500; }

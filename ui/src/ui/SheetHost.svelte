@@ -7,7 +7,8 @@
 <script lang="ts">
   import { sheets, type OpenSheet } from "$lib/dialog.svelte";
   import Dropdown from "./Dropdown.svelte";
-  import { pane } from "$lib/glass/glass.svelte";
+  import { overlay } from "$lib/glass/glass.svelte";
+  import LensLight from "$lib/glass/LensLight.svelte";
   import { closesOnBack } from "$lib/back.svelte";
   import Icon from "./Icon.svelte";
   import { fade } from "svelte/transition";
@@ -141,8 +142,9 @@
      The blurred element fading ITSELF is fine. So the dim is its own layer, and the glass
      panel carries its own fade. -->
     <div class="dim" transition:fade={{ duration: 180 }}></div>
-    <div class="sheet glass modal" use:pane class:wide={sheet.wide} role="dialog" aria-modal="true" aria-label={sheet.title}
+    <div class="sheet glass modal" use:overlay class:wide={sheet.wide} role="dialog" aria-modal="true" aria-label={sheet.title}
          tabindex="-1" use:mounted={sheet} in:arrive out:arrive={{ out: true }}>
+      <LensLight />
       <div class="grab" aria-hidden="true"><span></span></div>
       <div class="head">
         <div class="titlerow"><button class="icon-btn sm backbtn" onclick={() => close(sheet, null)} aria-label="Back"><Icon name="chev-left" size={18} /></button><h2>{sheet.title}</h2></div>

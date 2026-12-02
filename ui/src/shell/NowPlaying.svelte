@@ -2,6 +2,8 @@
      wide screen, the whole screen on a phone, where it also carries the full transport
      because the bar there has room for two buttons. -->
 <script lang="ts">
+  import { overlay } from "$lib/glass/glass.svelte";
+  import LensLight from "$lib/glass/LensLight.svelte";
   import Icon from "$ui/Icon.svelte";
   import { slideBack } from "$lib/slideback";
   import { closesOnBack } from "$lib/back.svelte";
@@ -59,8 +61,9 @@
 {#if song}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" class:narrow={shell.narrow} onclick={close} transition:fade|global={{ duration: 160 }}></div>
-  <div class="panel glass-2" class:narrow={shell.narrow} role="dialog" aria-label="Now playing" use:slideBack={{ close, dir: "down", enabled: shell.narrow }}
+  <div class="panel glass-2" class:narrow={shell.narrow} role="dialog" aria-label="Now playing" use:overlay use:slideBack={{ close, dir: "down", enabled: shell.narrow }}
        in:grow|global out:grow|global>
+    <LensLight />
     <header>
       <h3 class="grow">Now playing</h3>
       <button class="icon-btn sm" onclick={close} aria-label="Close" title="Close (Esc)">

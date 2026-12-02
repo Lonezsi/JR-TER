@@ -15,6 +15,7 @@
      "marks" draws only the marks, with the text itself invisible, so it can sit exactly
      under the editor's textarea and decorate what is being typed. -->
 <script lang="ts">
+  import { overlay } from "$lib/glass/glass.svelte";
   import Icon from "$ui/Icon.svelte";
   import { analyse, asides, exactRun, famColours, findRhymes, lexicon, score, vowelRun, type Analysis, type Line } from "$lib/lyrics/rhyme";
   import type { Syl } from "$lib/lyrics/phon";
@@ -353,7 +354,7 @@
         </div>
         {#if openFinding === index && findings.has(index)}
           {@const f = findings.get(index)!}
-          <div class="pop glass-2" transition:fly={{ y: -6, duration: 180 }}>
+          <div class="pop glass-2" use:overlay transition:fly={{ y: -6, duration: 180 }}>
             <div class="pophead">
               <span class="says">{f.says}</span>
               <button type="button" class="icon-btn sm hide" title="Hide this warning" aria-label="Hide this warning"

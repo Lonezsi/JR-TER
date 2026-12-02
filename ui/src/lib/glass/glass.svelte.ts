@@ -211,6 +211,7 @@ function collect(): { list: PaneInfo[]; key: string } {
  * Once the panes have stood still for a moment one frame is drawn (the sidebar's own lens
  * glass in its final place), and that picture stays until the hold ends. */
 let held = false;
+const holders = new Set<unknown>();
 let heldKey = "";
 let heldSince = 0;
 let heldDrawn = "";
@@ -340,10 +341,12 @@ export const glassGL = {
     return true;
   },
 
-  /** Stop the dust where it is, or let it go on from there. */
-  hold(on: boolean) {
-    if (on === held) return;
-    held = on;
+  /** Keep the canvas still for as long as anyone holds it (an open overlay, the drawer). */
+  hold(by: unknown, on: boolean) {
+    if (on) holders.add(by); else holders.delete(by);
+    const next = holders.size > 0;
+    if (next === held) return;
+    held = next;
     heldKey = lastKey; heldDrawn = lastKey; heldSince = performance.now();
   },
 
@@ -385,4 +388,12 @@ export function pane(node: HTMLElement, opts?: { delay?: number; fade?: number }
       lastKey = "";
     },
   };
+}
+
+/** Glass over the page (a sheet, the search, a menu, a toast): the browser's blur, which
+ *  flickers over anything redrawn under it, so the canvas stands still while it is open.
+ *  Its lens light is drawn inside it (LensLight), above the blur, where it may move. */
+export function overlay(node: HTMLElement) {
+  glassGL.hold(node, true);
+  return { destroy() { glassGL.hold(node, false); } };
 }

@@ -18,10 +18,7 @@ SRC = os.path.join(HERE, "ui", "src")
 MATERIAL = os.path.join(SRC, "styles", "base.css")
 
 #: The one other place allowed a blur of its own, and why. Path relative to ui/src.
-ALLOWED = {
-    # Only shown in "gl" mode, where the panes have no CSS blur for it to stack with.
-    os.path.join("shell", "Palette.svelte"): 1,
-}
+ALLOWED = {}  # none since 4.45.0: the search's backing layer went with "one glass"
 
 DECL = re.compile(r"(?:-webkit-)?backdrop-filter\s*:\s*([^;}\n]+)")
 
