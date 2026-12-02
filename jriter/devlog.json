@@ -1,5 +1,17 @@
 [
  {
+  "version": "4.48.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "What plays next, and why",
+  "notes": [
+   "Now playing shows the next three songs Keep playing will pick after your queue, each with what made it pick it: the album it shares, how often you open it, how recently it was touched.",
+   "Next plays the song it said it would.",
+   "The phone's player has a Previous button when there is something to go back to, and, when there is room, Keep playing with the next song's name under it.",
+   "The song's tabs are glass while the page scrolls under them, instead of sitting on a black band."
+  ]
+ },
+ {
   "version": "4.47.0",
   "date": "2026-12-02",
   "name": "JR!TER",
