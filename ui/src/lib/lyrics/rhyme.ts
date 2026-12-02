@@ -5,12 +5,13 @@
  * PUBLIC API
  *   loadLexicon()               -> Promise<Lexicon>   (once; later calls share it)
  *   lexicon                     the loaded one, or null
- *   score(a, b)                 how well two tails rhyme: 0 (not) .. 10 (identical)
+ *   vowelRun(a, b)              how many syllables from the end have the same vowel
+ *   score(a, b)                 how well two endings rhyme: 0 (not) .. 10 (identical)
  *   kindOf(score)               "perfect" | "near" | "vowels" | null
  *   analyse(text, opts)         -> Analysis  (lines, words, stanzas, schemes, findings)
  *   depth(target, cand)         how many syllables from the end agree
  *   rhymeColours(word, lang, depth?)  the vowel colours of a word's rhyme, for a gradient
- *   findRhymes(tail, opts)      -> Candidate[]  (opts.syls + opts.before: mark and lead with echoes)
+ *   findRhymes(target, opts)    -> Candidate[]  every word whose last opts.n vowels match the target's
  *   tailText(tail)              a readable spelling of a tail, for labels
  *   warm(lang)                  build a language's search index ahead of time
  */
@@ -58,13 +59,6 @@ function codaScore(a: string[], b: string[]): number {
   if (cls(a[a.length - 1]) === cls(b[b.length - 1])) return 1;
   return 0;
 }
-function vowelScore(a: string, b: string, weight: number): number {
-  if (a === b) return weight;
-  const fa = VOWELS[a], fb = VOWELS[b];
-  if (!fa || !fb) return 0;
-  if (fa.family === fb.family) return weight * (fa.long === fb.long ? 0.75 : 0.55);
-  return 0;
-}
 
 /* A Hungarian vowel followed by j sounds as an English diphthong does (háj, eye; hej, hey;
  * oly, boy), so before comparing, that pair is read as the diphthong. */
@@ -75,28 +69,47 @@ function canonical(s: Syl): Syl {
   return s;
 }
 
-/** 0..10. The last syllable counts most (its vowel, then what ends it), then the one
- *  before (its vowel, then the consonant that starts the last one). */
+/* WHAT A RHYME IS HERE. A rhyme is the vowels: the same vowel sounds, counted back from the end
+ * (anya, apa, kalap; lány, madár). The consonants around them don't decide anything; where they
+ * agree too, the match is ranked a little higher. Before 4.42 a different final consonant
+ * capped a match as "only the vowels", which threw out exactly the rhymes rap is made of. */
+
+/** How many syllables, counted from the end, have the same vowel (its family: a and á are
+ *  both a), stopping at the first that doesn't. */
+export function vowelRun(a0: Syl[], b0: Syl[]): number {
+  const n = Math.min(a0.length, b0.length);
+  let k = 0;
+  while (k < n) {
+    const a = canonical(a0[a0.length - 1 - k]), b = canonical(b0[b0.length - 1 - k]);
+    const fa = VOWELS[a.v]?.family ?? a.v, fb = VOWELS[b.v]?.family ?? b.v;
+    if (fa !== fb) break;
+    k++;
+  }
+  return k;
+}
+
+/** 0..10, from the vowels: 4 for the last, 3 more for the one before, 1 for a third. Small
+ *  extras for the same length (a against a, not á) and consonants that agree, and for two
+ *  one-syllable words, which have nothing further back to agree on. */
 export function score(a0: Syl[], b0: Syl[]): number {
   if (!a0.length || !b0.length) return 0;
   const a = a0.map(canonical), b = b0.map(canonical);
+  const run = vowelRun(a, b);
+  if (!run) return 0;
+  const len = (x: Syl) => VOWELS[x.v]?.long;
   const la = a[a.length - 1], lb = b[b.length - 1];
-  const v = vowelScore(la.v, lb.v, 4);
-  if (!v) return 0;
+  let s = 4 + (len(la) === len(lb) ? 0.5 : 0);
+  if (run >= 2) s += 3 + (len(a[a.length - 2]) === len(b[b.length - 2]) ? 0.3 : 0);
+  if (run >= 3) s += 1;
   const c = codaScore(la.coda, lb.coda);
-  let s = v + c;
-  if (a.length > 1 && b.length > 1) {
-    s += vowelScore(a[a.length - 2].v, b[b.length - 2].v, 2);
-    s += la.onset.join() === lb.onset.join() && la.onset.length ? 1 : 0;
-  } else if (c >= 2) {
-    // A one-syllable ending has nothing more to agree on: two of them match fully; one
-    // against a longer word matches its last syllable, which is a rhyme, ranked below
-    // one that also agrees a syllable further back (szerelem: elem before nem).
-    s += a.length === 1 && b.length === 1 ? 2 : 1.5;
+  s += c === 3 ? 1.2 : c === 2 ? 0.8 : c === 1 ? 0.3 : 0;
+  // The consonants between the last two vowels (where the syllables split them doesn't matter).
+  if (run >= 2) {
+    const mid = (x: Syl[]) => [...x[x.length - 2].coda, ...x[x.length - 1].onset];
+    const m = codaScore(mid(a), mid(b));
+    s += m === 3 ? 0.5 : m === 2 ? 0.3 : 0;
   }
-  // Endings that close on unlike consonants (lány, madár) agree in their vowels and no
-  // more: that is asszonánc, never a rhyme, however well the rest matches.
-  if (c === 0 && (la.coda.length || lb.coda.length)) s = Math.min(s, 5.5);
+  if (run === 1 && Math.min(a.length, b.length) === 1) s += 1.5;
   return Math.min(10, s);
 }
 
@@ -133,6 +146,8 @@ export interface Line {
   /** The rhyming word (the last) and its tail. */
   end: Word | null;
   tail: Syl[];
+  /** The line's last three syllables, across its words: what its end rhymes on. */
+  rim: Syl[];
   syllables: number;
   /** Letter in the stanza's scheme, and the stanza-wide group number for colour. */
   letter: string;
@@ -230,6 +245,7 @@ export function analyse(text: string, opts: AnalyseOptions = {}): Analysis {
     const line: Line = {
       index, text: t, words, lang, end,
       tail: end ? tailOf(end.syls, end.lang) : [],
+      rim: words.flatMap((w) => w.syls).slice(-3),
       syllables: words.reduce((n, w) => n + w.syls.length, 0),
       letter: "", group: -1, partners: [], quiet: QUIET.test(t),
     };
@@ -249,7 +265,7 @@ export function analyse(text: string, opts: AnalyseOptions = {}): Analysis {
     for (const ln of st.lines) {
       let best = -1, bestScore = 0;
       reps.forEach((members, g) => {
-        const s = Math.max(...members.map((m) => score(ln.tail, m.tail)));
+        const s = Math.max(...members.map((m) => score(ln.rim, m.rim)));
         if (s >= RHYMES && s > bestScore) { best = g; bestScore = s; }
       });
       if (best < 0) { reps.push([ln]); best = reps.length - 1; } else reps[best].push(ln);
@@ -259,7 +275,7 @@ export function analyse(text: string, opts: AnalyseOptions = {}): Analysis {
     for (const ln of st.lines) {
       for (const other of st.lines) {
         if (other === ln) continue;
-        const k = kindOf(score(ln.tail, other.tail));
+        const k = kindOf(score(ln.rim, other.rim));
         if (k && k !== "vowels") ln.partners.push({ line: other.index, kind: k });
       }
     }
@@ -345,23 +361,8 @@ function fitMisses(scheme: string, tpl: string): number[] {
 
 // ── finding rhymes ──────────────────────────────────────────────────────────
 
-/** How many syllables, counted from the end, agree: the last must really rhyme, each
- *  earlier one needs the same vowel family. Stops at the first that doesn't. */
-export function depth(target: Syl[], cand: Syl[]): number {
-  const n = Math.min(target.length, cand.length);
-  let d = 0;
-  for (let k = 1; k <= n; k++) {
-    const a = canonical(target[target.length - k]), b = canonical(cand[cand.length - k]);
-    // An earlier syllable has to sound alike too: the same vowel length and family, and a
-    // consonant before it of the same kind (r and l do, r and sz don't).
-    if (k === 1 ? !vowelScore(a.v, b.v, 4) || codaScore(a.coda, b.coda) < 2
-      : vowelScore(a.v, b.v, 2) < 1.5 || a.onset.map(cls).join() !== b.onset.map(cls).join()) break;
-    d = k;
-  }
-  return d;
-}
-/** From this many agreeing syllables, a match counts as an echo. */
-export const DEEP = 3;
+/** How many syllables, counted from the end, agree: the same as vowelRun. */
+export const depth = vowelRun;
 
 /* The colour of each vowel family (the tokens are in styles/base.css), a diphthong as the
  * two it glides between. */
@@ -383,9 +384,8 @@ export function rhymeColours(word: string, lang: Lang, depth = 0): string[] {
 
 export interface Candidate {
   word: string; lang: Lang; score: number; kind: Kind; syllables: number;
-  /** Syllables that agree from the end, what they reach ("word": the whole clicked word,
-   *  "line": into the words before it), and where in the spelling the matched part starts. */
-  depth?: number; echo?: "word" | "line"; from?: number;
+  /** Syllables whose vowels agree from the end, and where in its spelling the matched part starts. */
+  depth?: number; from?: number;
   /** Made from a stem plus the same ending as the word asked about (-ban, -ság…): a
    *  Hungarian rhyme on the suffix, listed apart from rhymes on the word itself. */
   suffix?: string;
@@ -429,7 +429,8 @@ export function endingOf(word: string): { end: string; slot: number; forms: stri
   return best;
 }
 
-const madeCache = new Map<string, { word: string; tail: Syl[]; n: number }[]>();
+type Entry = { word: string; syls: Syl[]; n: number };
+const madeCache = new Map<string, Entry[]>();
 /* Every stem that takes this form of the ending, with the ending on. Built once per
  * ending form and kept: a few tens of thousands of words, made the first time it is
  * asked for. */
@@ -445,26 +446,25 @@ function madeWith(end: string, slot: number, forms: string[]) {
     if (forms.some((f) => stem.endsWith(f))) continue;        // already carries it
     const word = join(stem, end);
     const syls = sounds(word, "hu");
-    made.push({ word, tail: tailOf(syls, "hu"), n: syls.length });
+    made.push({ word, syls, n: syls.length });
   }
   madeCache.set(key, made);
   return made;
 }
 
-const indexes: Partial<Record<Lang, Map<string, { word: string; tail: Syl[]; n: number }[]>>> = {};
+const indexes: Partial<Record<Lang, Map<string, Entry[]>>> = {};
 /* Words bucketed by their last vowel's family, so a search compares a few thousand
- * endings rather than every word. Built the first time a language is searched. */
+ * words rather than every one. Built the first time a language is searched. */
 function indexOf(lang: Lang) {
   if (indexes[lang]) return indexes[lang]!;
-  const map = new Map<string, { word: string; tail: Syl[]; n: number }[]>();
+  const map = new Map<string, Entry[]>();
   for (const word of lexicon?.words[lang] ?? []) {
     const syls = sounds(word, lang);
-    const tail = tailOf(syls, lang);
-    const last = tail[tail.length - 1];
+    const last = syls[syls.length - 1];
     if (!last) continue;
-    const key = VOWELS[last.v]?.family ?? last.v;
+    const key = VOWELS[canonical(last).v]?.family ?? last.v;
     const list = map.get(key) || [];
-    list.push({ word, tail, n: syls.length });
+    list.push({ word, syls, n: syls.length });
     map.set(key, list);
   }
   indexes[lang] = map;
@@ -474,35 +474,33 @@ function indexOf(lang: Lang) {
 /** Build a language's index ahead of the first search, when the page is idle. */
 export function warm(lang: Lang) { if (lexicon) indexOf(lang); }
 
-export function findRhymes(tail: Syl[], opts: { langs: Lang[]; exclude?: string; syllables?: number; limit?: number; word?: string; syls?: Syl[]; before?: Syl[] }): Candidate[] {
-  const last = tail[tail.length - 1];
+/** Every word whose last `n` vowels match the target's: the target is the syllables of what
+ *  was picked (one word or several), n how many of them, counted from the end, must match.
+ *  All of them, deepest match first, then the closest consonants, then the nearest in length;
+ *  `limit` only if the caller wants fewer. Hungarian words made with the target's case
+ *  ending (házban: fában) come after, marked with it. */
+export function findRhymes(target: Syl[], opts: { langs: Lang[]; n?: number; exclude?: string; limit?: number; word?: string }): Candidate[] {
+  const last = target[target.length - 1];
   if (!last || !lexicon) return [];
-  /* Echoes: how far back a candidate keeps agreeing, over the clicked word and the words
-   * before it on its line. Needs the clicked word's syllables. */
-  const echoed = <T extends Candidate>(c: T, lang: Lang): T => {
-    if (!opts.syls) return c;
-    const cs = sounds(c.word, lang);
-    const d = depth([...(opts.before ?? []), ...opts.syls], cs);
-    c.depth = d;
-    if (d >= DEEP && d >= opts.syls.length && d > tail.length) {
-      c.echo = d > opts.syls.length ? "line" : "word";
-      c.from = cs[cs.length - d].at[0];
-    }
-    return c;
-  };
-  const family = VOWELS[last.v]?.family ?? last.v;
-  const out: Candidate[] = [];
+  const n = Math.max(1, Math.min(opts.n ?? 2, target.length));
+  const family = VOWELS[canonical(last).v]?.family ?? last.v;
   const skip = (opts.exclude || "").toLowerCase();
+  const take = (word: string, syls: Syl[], lang: Lang, suffix?: string): Candidate | null => {
+    const run = vowelRun(target, syls);
+    if (run < n) return null;
+    const s = score(target.slice(-run), syls.slice(-run));
+    return { word, lang, score: s, kind: kindOf(s) ?? "vowels", syllables: syls.length, depth: run,
+             from: syls[syls.length - run].at[0], suffix };
+  };
+  const out: Candidate[] = [];
   for (const lang of opts.langs) {
     for (const c of indexOf(lang).get(family) ?? []) {
       if (c.word === skip) continue;
-      const s = score(tail, c.tail);
-      const kind = kindOf(s);
-      if (!kind) continue;
-      out.push(echoed({ word: c.word, lang, score: s, kind, syllables: c.n }, lang));
+      const got = take(c.word, c.syls, lang);
+      if (got) out.push(got);
     }
   }
-  // A Hungarian word with an ending rhymes with every stem that takes the same ending.
+  sortCandidates(out, target.length);
   const ending = opts.langs.includes("hu") && opts.word ? endingOf(opts.word) : null;
   if (ending) {
     const seen = new Set(out.map((c) => c.word));
@@ -510,28 +508,18 @@ export function findRhymes(tail: Syl[], opts: { langs: Lang[]; exclude?: string;
     for (const c of madeWith(ending.end, ending.slot, ending.forms)) {
       if (c.word === skip || seen.has(c.word)) continue;
       seen.add(c.word);
-      const s = score(tail, c.tail);
-      const kind = kindOf(s);
-      if (kind !== "perfect" && kind !== "near") continue;
-      made.push(echoed({ word: c.word, lang: "hu", score: s, kind, syllables: c.n, suffix: ending.end }, "hu"));
+      const got = take(c.word, c.syls, "hu", ending.end);
+      if (got) made.push(got);
     }
-    // Best match first, then the shortest: short stems are the common words.
-    made.sort((a, b) => echoDepth(b) - echoDepth(a) || b.score - a.score || a.word.length - b.word.length);
-    const own = sortCandidates(out, opts.syllables ?? 0, opts.limit ?? 120);
-    return [...own, ...made.slice(0, 80)];
+    sortCandidates(made, target.length);
+    out.push(...made);
   }
-  return sortCandidates(out, opts.syllables ?? 0, opts.limit ?? 120);
+  return opts.limit ? out.slice(0, opts.limit) : out;
 }
 
-const echoDepth = (c: Candidate) => (c.echo ? c.depth ?? 0 : 0);
-/** Echoes first, deepest first; at most 40 of them, so they never crowd the ordinary
- *  rhymes out of the list's limit. */
-function sortCandidates(list: Candidate[], want: number, limit: number): Candidate[] {
-  list.sort((a, b) => echoDepth(b) - echoDepth(a) || b.score - a.score
-    || (want ? Math.abs(a.syllables - want) - Math.abs(b.syllables - want) : 0)
-    || a.word.length - b.word.length);
-  const echoes = list.filter((c) => c.echo).slice(0, 40);
-  return [...echoes, ...list.filter((c) => !c.echo)].slice(0, limit);
+function sortCandidates(list: Candidate[], size: number) {
+  list.sort((a, b) => (b.depth ?? 0) - (a.depth ?? 0) || b.score - a.score
+    || Math.abs(a.syllables - size) - Math.abs(b.syllables - size) || a.word.length - b.word.length);
 }
 
 export { FAMILIES };

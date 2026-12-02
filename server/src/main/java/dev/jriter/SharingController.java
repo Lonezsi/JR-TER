@@ -735,12 +735,19 @@ public class SharingController {
         Long me = Door.who(req);
         String session = null;
         if (me == null) {
-            Object h = data.get("handle");
+            Object h = data.get("handle"), p = data.get("password"), n = data.get("name");
             String handle = h == null ? "" : String.valueOf(h).strip();
-            if (handle.isEmpty()) throw new ApiError("Pick a handle so the song has somebody to belong to.", 400);
-            Object p = data.get("password"), n = data.get("name");
-            Object[] made = authController.signUpForShare(req, handle, p == null ? "" : String.valueOf(p),
-                    n == null ? "" : String.valueOf(n).strip());
+            String name = n == null ? "" : String.valueOf(n).strip();
+            String password = p == null ? "" : String.valueOf(p);
+            if (handle.isEmpty()) {
+                // A share link is an invitation too: a name is all it takes. The handle is made from
+                // it, and the password is random and never shown: this browser stays signed in
+                // (sessions renew while used); to keep it on another device, tie it to a Foyer account.
+                if (name.isEmpty()) throw new ApiError("Say your name, so they know who's on the song.", 400);
+                handle = accounts.freeHandle(name);
+                password = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(Accounts.randomBytes(24));
+            }
+            Object[] made = authController.signUpForShare(req, handle, password, name);
             me = (Long) made[0];
             session = (String) made[1];
         }

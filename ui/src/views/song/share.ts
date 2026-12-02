@@ -27,7 +27,7 @@ export async function shareSong(song: SongStore) {
   if (!made.token) return;
   await sheet({
     title: "Send this link",
-    sub: "Whoever opens it gets this song. They can sign in, or pick a handle and a password there and then. It works once.",
+    sub: "Whoever opens it gets this song: they only type their name, and that makes them an account here. It works once.",
     confirm: "", cancel: "", body: LinkSheet, props: { url: location.origin + made.path },
   });
   toast("Link made");

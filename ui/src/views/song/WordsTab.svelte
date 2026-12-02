@@ -15,7 +15,7 @@
   import Icon from "$ui/Icon.svelte";
   import { get, post, put, del, attempt } from "$lib/api";
   import { emit, on } from "$lib/bus";
-  import { contextMenu, showMenu, type MenuItem } from "$lib/menu.svelte";
+  import { showMenu, type MenuItem } from "$lib/menu.svelte";
   import { confirm } from "$lib/dialog.svelte";
   import { toast } from "$lib/toast.svelte";
   import { copyText } from "$lib/actions";
@@ -57,10 +57,10 @@
   const LANG_KEY = "jriter.words.lang";
   /* What is shown, saved with the account (lyrics_view), all on to start. The marks can be
    * underlines or highlights; the structure is each stanza's head and the gutter. */
-  type View = { marks: boolean; highlight: boolean; structure: boolean; warnings: boolean; spellcheck: boolean };
-  const VIEW_DEFAULT: View = { marks: true, highlight: false, structure: true, warnings: true, spellcheck: false };
+  type View = { marks: boolean; highlight: boolean; structure: boolean; warnings: boolean; spellcheck: boolean; threads: boolean };
+  const VIEW_DEFAULT: View = { marks: true, highlight: false, structure: true, warnings: true, spellcheck: false, threads: true };
   const look = $derived<View>({ ...VIEW_DEFAULT, ...(app.settings.lyrics_view || {}) });
-  const rhymes = $derived(look.marks || look.structure || look.warnings);
+  const rhymes = $derived(look.marks || look.structure || look.warnings || look.threads);
   /* Languages: shown while the button is held; a quick tap pins them so a line's language
    * can be changed, and another tap unpins. */
   let langsHeld = $state(false);
@@ -461,7 +461,9 @@
       <span>Click and start writing. The first line is the title. You can keep several versions, so a rewrite never kills the old one.</span>
     </button>
   {:else}
-    <article class="card sheet" class:reading={!!viewing} use:contextMenu={() => menuFor(sheet!)} bind:this={wrap}>
+    <!-- No long-press or right-click menu on the sheet: a press on the words is for the words
+         (selecting, the phone's own copy and paste). The same menu is the … button at the bottom. -->
+    <article class="card sheet" class:reading={!!viewing} bind:this={wrap}>
       {#if picking}
         {@const w = picking.line.words[picking.word]}
         <RhymePicker word={w} before={picking.line.words.slice(0, picking.word)} top={picking.top} left={picking.left} onoutside={retarget}
@@ -503,6 +505,7 @@
             {#if look.marks}
               <button class="rt" transition:slide={{ duration: 160, axis: "x" }} class:on={look.highlight} aria-pressed={look.highlight} onclick={() => flip("highlight")} title="Highlight instead of underline"><Icon name="highlight" size={17} /></button>
             {/if}
+            <button class="rt" class:on={look.threads} aria-pressed={look.threads} onclick={() => flip("threads")} title="Threads between words that rhyme, wherever they are in the line"><Icon name="link" size={17} /></button>
             <button class="rt" class:on={look.structure} aria-pressed={look.structure} onclick={() => flip("structure")} title="Structure: rhyme scheme and syllables"><Icon name="structure" size={17} /></button>
             <button class="rt" class:on={look.warnings} aria-pressed={look.warnings} onclick={() => flip("warnings")} title="Warnings for lines that break the scheme"><Icon name="warning" size={17} /></button>
             <button class="rt" class:on={showLangs} aria-pressed={showLangs} title="Languages: hold to show, tap to pin"

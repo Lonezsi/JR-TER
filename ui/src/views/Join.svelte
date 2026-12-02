@@ -2,7 +2,8 @@
 
      The screen a share link opens, and the only one that may be reached before there is an
      account. So it does both jobs: it says what has been sent and by whom, and either
-     takes the share for whoever is signed in, or makes an account right here.
+     takes the share for whoever is signed in, or makes an account right here from a name
+     alone: the link is the invitation, so there's nothing else to ask for.
 
      The token in the address is the permission and the invitation together. It cannot be
      guessed, the server keeps only its digest, and it is spent the first time it works,
@@ -23,8 +24,6 @@
   const res = resource(() => get<Invitation>(`/api/shares/invitation/${encodeURIComponent(token)}`));
   const invite = $derived(res.data);
 
-  let handle = $state("");
-  let password = $state("");
   let name = $state("");
   let working = $state(false);
 
@@ -43,8 +42,8 @@
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
-    if (!handle.trim()) { toast("Pick a handle so the song has an owner.", "bad"); return; }
-    take({ handle: handle.trim(), password, name: name.trim() });
+    if (!name.trim()) { toast("Say your name, so they know who's on the song.", "bad"); return; }
+    take({ name: name.trim() });
   }
 </script>
 
@@ -77,19 +76,15 @@
       {#if invite.signed_in}
         <div><button class="btn primary lg" disabled={working} onclick={() => take()}>{working ? "Taking it…" : "Take it"}</button></div>
       {:else}
+        <!-- Just a name: the link is the invitation. This browser stays signed in while it's used;
+             to keep the account on another device, tie it to a Foyer account in Settings. -->
         <form class="card form" onsubmit={submit}>
-          <label class="label">Pick a handle
-            <input class="field" bind:value={handle} autocomplete="username" autocapitalize="none" spellcheck="false" required />
+          <label class="label">Your name
+            <input class="field" bind:value={name} autocomplete="name" maxlength="80" required />
           </label>
-          <label class="label">And a password
-            <input class="field" type="password" bind:value={password} autocomplete="new-password" required />
-          </label>
-          <label class="label">What people should call you
-            <input class="field" bind:value={name} autocomplete="name" placeholder="optional" />
-          </label>
-          <button class="btn primary lg" type="submit" disabled={working}>{working ? "Making it…" : "Make an account and take it"}</button>
-          <p class="faint small">Already have one here? <a class="link" href={`/login#/join/${encodeURIComponent(token)}`}>Sign in</a> and this page will finish by itself.</p>
-          <p class="faint small">Accounts are for people 16 and over.</p>
+          <button class="btn primary lg" type="submit" disabled={working}>{working ? "Opening it…" : "Open the song"}</button>
+          <p class="faint small">Already have an account here? <a class="link" href={`/login#/join/${encodeURIComponent(token)}`}>Sign in</a> and this page will finish by itself.</p>
+          <p class="faint small">This makes you an account on this library, kept in this browser. Accounts are for people 16 and over.</p>
         </form>
       {/if}
     </div>

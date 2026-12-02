@@ -986,11 +986,18 @@ def accept(req):
     me = who.now()
     if me is None:
         from . import auth
+        import secrets
         handle = (data.get("handle") or "").strip()
+        name = (data.get("name") or "").strip()
+        password = data.get("password") or ""
         if not handle:
-            raise Error("Pick a handle so the song has somebody to belong to.", 400)
-        made = auth.sign_up_for_share(req, handle, data.get("password") or "",
-                                      (data.get("name") or "").strip())
+            # A name is all it takes (the same as the Spring server): the handle is made from it
+            # and the password is random and never shown; this browser stays signed in.
+            if not name:
+                raise Error("Say your name, so they know who's on the song.", 400)
+            handle = accounts.free_handle(name)
+            password = secrets.token_urlsafe(24)
+        made = auth.sign_up_for_share(req, handle, password, name)
         me = made["account"]["id"]
         session = made["cookie"]
     else:

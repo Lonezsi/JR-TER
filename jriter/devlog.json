@@ -1,5 +1,19 @@
 [
  {
+  "version": "4.42.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Rhymes are the vowels, and threads tie them together",
+  "notes": [
+   "A song's share link is the invitation: whoever opens it just types their name and they're in, signed in on that browser.",
+   "Rhymes go by the vowels only (anya, apa, kalap), not the consonants around them. Matching consonants just put a word higher up.",
+   "The rhyme list shows every match, deepest first, a page at a time, instead of a short pick.",
+   "Choose how many vowels have to match: tap a dot under the word, or use - and +. Tap the words before it to rhyme with the whole phrase.",
+   "Threads: a soft line in the rhyme's colours ties words that rhyme on the next line or two, at the start or in the middle of a line too. New ones draw themselves in as you write. The link button above the words turns them off.",
+   "A long press on the lyric sheet no longer opens its menu: the ... button at the bottom right has it, and a long press just selects text."
+  ]
+ },
+ {
   "version": "4.41.3",
   "date": "2026-12-02",
   "name": "JR!TER",

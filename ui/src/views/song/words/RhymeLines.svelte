@@ -7,11 +7,15 @@
      syllable count and the line's language. A stanza says what shape it rhymes in; a line
      that breaks that shape says so under itself, with words that would mend it.
 
+     Threads: a soft line, in the rhyme's colours, from a word to the next word in the next line
+     or two that ends on the same two vowels, wherever in the line either one sits. They are
+     drawn behind the text and blurred, and a new one draws itself in slowly as it is typed.
+
      "marks" draws only the marks, with the text itself invisible, so it can sit exactly
      under the editor's textarea and decorate what is being typed. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
-  import { analyse, asides, findRhymes, tailText, lexicon, type Analysis, type Line } from "$lib/lyrics/rhyme";
+  import { analyse, asides, famColours, findRhymes, lexicon, type Analysis, type Line } from "$lib/lyrics/rhyme";
   import { slide, fly } from "svelte/transition";
   import { VOWELS, type Lang } from "$lib/lyrics/phon";
 
@@ -24,7 +28,7 @@
     target?: { line: number; word: number } | null;
     /** What to draw: vowel marks (underlined, or highlighted behind the letters), each
      *  stanza's structure (its head and the gutter), the warnings. */
-    show?: { marks: boolean; highlight: boolean; structure: boolean; warnings: boolean; spellcheck?: boolean };
+    show?: { marks: boolean; highlight: boolean; structure: boolean; warnings: boolean; spellcheck?: boolean; threads?: boolean };
     /** Show each line's language (held or pinned from the toolbar). */
     langs?: boolean;
     text: string;
@@ -116,6 +120,78 @@
     return out;
   }
 
+  // ── threads ─────────────────────────────────────────────────────────────────
+
+  /* Which words are tied: within a stanza, each word of two syllables or more (or a line's
+     last word) ends on two vowels, counted back across the words before it if it is short.
+     It is tied to the first word on the next two lines that ends on the same two, exactly
+     (a against a, not á: the same sound). One thread out of each word at most. */
+  type End = { l: number; w: number; key: string; fams: string[] };
+  type Thread = { id: string; a: End; b: End };
+  const threads = $derived.by<Thread[]>(() => {
+    if (!show.threads) return [];
+    const out: Thread[] = [];
+    for (const st of result.stanzas) {
+      const ends: End[] = [];
+      for (const line of st.lines) {
+        let flat: { v: string }[] = [];
+        line.words.forEach((w, wi) => {
+          flat = flat.concat(w.syls);
+          if (flat.length < 2 || !(w.syls.length >= 2 || w === line.end)) return;
+          const two = flat.slice(-2).map((x) => VOWELS[x.v] ? x.v : "");
+          if (two.some((v) => !v)) return;
+          ends.push({ l: line.index, w: wi, key: two.join("|"), fams: two.flatMap((v) => famColours(VOWELS[v].family)) });
+        });
+      }
+      for (const a of ends) {
+        const b = ends.find((x) => x.l > a.l && x.l - a.l <= 2 && x.key === a.key);
+        if (b) out.push({ id: `${a.l}.${a.w}>${b.l}.${b.w}:${a.key}`, a, b });
+      }
+    }
+    return out;
+  });
+
+  /* Where each thread runs, measured off the drawn words once they are on screen: from under
+     one word to under the other, as an S. */
+  let rl = $state<HTMLElement>();
+  const uid = Math.random().toString(36).slice(2, 8);
+  const safe = (id: string) => id.replace(/[^a-z0-9]/gi, "_");
+  let paths = $state<{ id: string; d: string; x1: number; y1: number; x2: number; y2: number; cols: string[] }[]>([]);
+  let size = $state(0);
+  function spot(l: number, w: number, box: DOMRect) {
+    const spans = [...rl!.querySelectorAll<HTMLElement>(`.row[data-l="${l}"] .text [data-w="${w}"]`)];
+    if (!spans.length) return null;
+    const rects = spans.map((s) => s.getBoundingClientRect());
+    const last = rects[rects.length - 1];
+    const row = rects.filter((r) => Math.abs(r.top - last.top) < 2);
+    const left = Math.min(...row.map((r) => r.left)), right = Math.max(...row.map((r) => r.right));
+    return { x: (left + right) / 2 - box.left, y: last.bottom - box.top - last.height * 0.18 };
+  }
+  $effect(() => {
+    void size; void raw;
+    const list = threads;
+    if (!rl) return;
+    const id = requestAnimationFrame(() => {
+      const box = rl!.getBoundingClientRect();
+      const next: typeof paths = [];
+      for (const t of list) {
+        const a = spot(t.a.l, t.a.w, box), b = spot(t.b.l, t.b.w, box);
+        if (!a || !b) continue;
+        const dy = (b.y - a.y) * 0.55;
+        next.push({ id: t.id, x1: a.x, y1: a.y, x2: b.x, y2: b.y, cols: t.a.fams,
+                    d: `M${a.x.toFixed(1)} ${a.y.toFixed(1)} C${a.x.toFixed(1)} ${(a.y + dy).toFixed(1)} ${b.x.toFixed(1)} ${(b.y - dy).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}` });
+      }
+      paths = next;
+    });
+    return () => cancelAnimationFrame(id);
+  });
+  $effect(() => {
+    if (!rl) return;
+    const ro = new ResizeObserver(() => size++);
+    ro.observe(rl);
+    return () => ro.disconnect();
+  });
+
   const hueOf = (g: number) => (g * 137.508 + 20) % 360;
   /* Each family's colour, spelled out (the tokens are defined in the style below). */
   const FAM: Record<string, string> = {
@@ -133,11 +209,25 @@
     const partner = f?.partner !== undefined ? result.byIndex.get(f.partner) : undefined;
     if (!f || !line || !partner || !lexicon) return [];
     const lang = line.end?.lang ?? "hu";
-    return findRhymes(partner.tail, { langs: [lang], exclude: line.end?.text, syllables: line.end?.syls.length, limit: 8 });
+    return findRhymes(partner.rim.slice(-2), { langs: [lang], n: Math.min(2, partner.rim.length), exclude: line.end?.text, limit: 8 });
   }
 </script>
 
-<div class="rl" class:marks={mode === "marks"} class:edit={mode === "edit"} class:nomarks={!show.marks} class:hl={show.marks && show.highlight}>
+<div class="rl" bind:this={rl} class:marks={mode === "marks"} class:edit={mode === "edit"} class:nomarks={!show.marks} class:hl={show.marks && show.highlight}>
+  {#if paths.length}
+    <svg class="threads" aria-hidden="true">
+      <defs>
+        {#each paths as p (p.id)}
+          <linearGradient id="th-{uid}-{safe(p.id)}" gradientUnits="userSpaceOnUse" x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2}>
+            {#each p.cols as c, k (k)}<stop offset={p.cols.length > 1 ? k / (p.cols.length - 1) : 0} style:stop-color={c} />{/each}
+          </linearGradient>
+        {/each}
+      </defs>
+      {#each paths as p (p.id)}
+        <path d={p.d} pathLength="1" stroke="url(#th-{uid}-{safe(p.id)})" />
+      {/each}
+    </svg>
+  {/if}
   {#each raw as t, index (index)}
     {@const line = result.byIndex.get(index)}
     {@const st = mode === "read" ? stanzaAt.get(index) : undefined}
@@ -239,8 +329,18 @@
 <style>
   /* The vowel families' colours (--fam-*) live in styles/base.css: they are drawn here and in the rhyme popup. */
   .rl {
+    position: relative;
     font-size: var(--t-lg); line-height: 1.85;
   }
+  /* Threads sit under the words (the rows come after them and are positioned), soft and thin:
+     the glass over them blurs them further. A new one draws itself in. */
+  .threads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
+             filter: blur(1.2px); opacity: 0.55; }
+  .threads path { fill: none; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0;
+                  animation: thread-in 2.4s cubic-bezier(0.3, 0, 0.2, 1) both; }
+  @keyframes thread-in { from { stroke-dashoffset: 1; } }
+  @media (prefers-reduced-motion: reduce) { .threads path { animation-duration: 0.01s; } }
+  .row, .stanza-head, .finding { position: relative; }
   .row { display: flex; align-items: baseline; gap: var(--s4); }
   .row.blank { min-height: 1.4em; }
   .text { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: break-word; }

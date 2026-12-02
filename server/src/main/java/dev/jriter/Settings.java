@@ -36,6 +36,7 @@ public class Settings {
         lv.put("structure", true);
         lv.put("warnings", true);
         lv.put("spellcheck", false);
+        lv.put("threads", true);
         d.put("lyrics_view", lv);
         d.put("auto_update", true);
         d.put("sync_interval_minutes", 5);
