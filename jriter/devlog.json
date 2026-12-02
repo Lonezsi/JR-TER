@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.46.2",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "No seam in short glass",
+  "notes": [
+   "Short glass like the tab bar no longer shows a line through its middle: the colour split fades out before it reaches the middle, however far the Falloff dial is set."
+  ]
+ },
+ {
   "version": "4.46.1",
   "date": "2026-12-02",
   "name": "JR!TER",

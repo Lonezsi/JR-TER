@@ -101,7 +101,7 @@ void main() {
   if (d > 0.5) discard;
   vec2 g = (q.x > 0.0 && q.y > 0.0) ? normalize(q) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
   vec2 n = g * sign(rel + 1e-4);
-  float rimK = 1.0 - smoothstep(0.0, uFalloff, -d);
+  float rimK = 1.0 - smoothstep(0.0, min(uFalloff, min(h.x, h.y) * 0.95), -d);
   rimK *= rimK;
   vec2 fromMid = rel / max(h, vec2(1.0));
   vec2 o = fromMid * uSplit * 0.55 + n * uSplit * 1.6 * rimK;
