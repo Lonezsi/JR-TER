@@ -170,7 +170,7 @@
 
     <!-- The tabs first: everything under them is the tab's, the timeline included (it
          opens into the arrangement editor on Arrange). -->
-    <div class="tabbar sticky-glass" class:stuck bind:this={tabbar} bind:offsetHeight={tabsH} use:pane data-clear><Segmented options={tabs} value={tab} onchange={choose} label="Song sections" grow={shell.narrow} stack={shell.narrow} /></div>
+    <div class="tabbar" class:stuck bind:this={tabbar} bind:offsetHeight={tabsH} use:pane data-clear><Segmented options={tabs} value={tab} onchange={choose} label="Song sections" grow={shell.narrow} stack={shell.narrow} /></div>
 
     <!-- Shown on Arrange only. Kept mounted on the other tabs (hidden), because it is what
          loads this song's arrangement, and playing "as arranged" needs that from any tab. -->
@@ -205,10 +205,8 @@
   .skeleton .art { width: 232px; aspect-ratio: 1; border-radius: var(--r-xl); flex: none; }
   @media (max-width: 640px) { .skeleton { flex-direction: column; align-items: stretch; } .skeleton .art { width: 60%; } }
   .guest { align-items: center; flex-wrap: wrap; }
-  /* The tabs stay in reach while a tab scrolls under them, as glass: the browser's blur over
-     the page (.sticky-glass, base.css) on top of the shader's glass for the ground (use:pane).
-     The shader's patch has no dust in it (data-clear), so it is the same still picture every
-     frame, which is what keeps a blur over it from flickering. */
+  /* The tabs stay in reach while a tab scrolls under them. In place they are the shader's
+     glass (use:pane, no dust: data-clear); stuck, they go solid (below). */
   .tabbar { display: flex; max-width: 100%; position: sticky; top: 14px; z-index: 6; align-self: stretch; border-radius: 18px; }
   /* Stuck, nothing shows in the gap above it: the page's top fade ends where the bar
      begins, and what scrolls on comes back into view under the bar, not over it. */
@@ -216,9 +214,11 @@
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 14px, #000 34px, #000 calc(100% - 14px), transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0, transparent 14px, #000 34px, #000 calc(100% - 14px), transparent 100%);
   }
-  /* Thicker film than a pane: what scrolls under it shows as colour and light, never as
-     words under words. */
-  .tabbar > :global(.seg) { background: var(--grain, none), linear-gradient(rgb(14 15 19 / 0.5), rgb(14 15 19 / 0.5)), var(--glass-over); box-shadow: var(--edge-top), 0 6px 18px rgba(0, 0, 0, 0.35); }
+  /* In its place it is glass like any pane. Stuck, the page scrolls under it, and the
+     browser's backdrop blur can't be trusted there (it doesn't draw inside the masked
+     scroller), so it goes solid: words never show under words. */
+  .tabbar > :global(.seg) { transition: background-color var(--fast); background: var(--grain, none), var(--glass-over); box-shadow: var(--edge-top), 0 6px 18px rgba(0, 0, 0, 0.35); }
+  .tabbar.stuck > :global(.seg) { background: var(--grain, none), linear-gradient(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.02)), rgb(22 23 27); }
   :global(html[data-theme="light"]) .tabbar > :global(.seg) { background: var(--bg); box-shadow: var(--neu-out-sm); }
   .tabbar > :global(.seg.stack) { flex: 1; }
   .pane { min-width: 0; }

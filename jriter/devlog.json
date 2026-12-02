@@ -11,7 +11,7 @@
    "An effect's on/off button is a small glass bead that lights in the accent.",
    "Arrange is quieter: tempo and snapping fold into one chip, zoom and panels are in the More menu, the sections list is hidden until you ask for it, and looping and exporting are under the timeline's More button.",
    "The buttons in Arrange are round again on the phone, not stretched ovals.",
-   "The song's tabs have a thicker glass, and nothing peeks out in the gap above them while they're stuck."
+   "Once the song's tabs stick to the top, they go solid instead of trying to be glass, so nothing reads through them, and nothing peeks out in the gap above them."
   ]
  }, {
   "version": "4.49.0",
