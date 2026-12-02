@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.46.6",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Menus and Now playing over a clear app",
+  "notes": [
+   "Menus and Now playing no longer blur or darken the app behind them (on the phone, Now playing's dim is gone too). The page still holds still while they are open, so their glass does not flicker."
+  ]
+ },
+ {
   "version": "4.46.5",
   "date": "2026-12-02",
   "name": "JR!TER",
