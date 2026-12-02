@@ -18,7 +18,7 @@
   import { toast } from "$lib/toast.svelte";
   import {
     player, coverOf, toggle, next, previous, seek, switchTo, setVolume, toggleMute,
-    cycleRepeat, setAutoplay, canCompare, arranged, stopAndClear, REPEAT_SAYS,
+    cycleRepeat, setAutoplay, canCompare, arranged, stopAndClear, REPEAT_SAYS, upNext, lookAhead, past,
   } from "$lib/player.svelte";
   import { shell } from "./state.svelte";
   import { pane } from "$lib/glass/glass.svelte";
@@ -52,6 +52,12 @@
   };
 
   function repeat() { toast(REPEAT_SAYS[cycleRepeat()] + "."); }
+
+  // The phone's bar names what plays next; worked out again whenever that could change.
+  $effect(() => {
+    void [song?.id, player.index, player.queue.length, player.repeat, player.autoplay];
+    void lookAhead();
+  });
 
   /* What the right side had to give up for room, still reachable: whichever of these the
      bar's width has hidden (the container queries below hide them in this order) shows in
@@ -142,10 +148,21 @@
       <!-- The phone's bar keeps what a thumb reaches for (play, next) and says it opens: the chevron, or a tap anywhere on the words, brings up
            the full player with everything else. -->
       <div class="mini">
+        {#if player.index > 0 || past.n > 0}
+          <button class="icon-btn" onclick={previous} aria-label="Previous"><Icon name="prev" size={20} /></button>
+        {/if}
         <button class="play-btn sm" onclick={toggle} aria-label={player.playing ? "Pause" : "Play"}>
           <Icon name={player.playing ? "pause" : "play"} size={18} />
         </button>
         <button class="icon-btn" onclick={next} aria-label="Next"><Icon name="next" size={20} /></button>
+        <!-- Keep playing, with what comes next under it. Only when the bar has room for it
+             (the container query below); Now playing has it either way. -->
+        <button class="upnext" class:on={player.autoplay} onclick={autoplay} aria-pressed={player.autoplay}
+                aria-label={player.autoplay ? "Keeps playing when the queue runs out" : "Stops when the queue runs out"}
+                title={upNext.title ? `Next: ${upNext.title}` : player.autoplay ? "Keeps playing" : "Stops after this"}>
+          <Icon name="autoplay" size={16} />
+          <span class="truncate">{upNext.title || (player.autoplay ? "picking…" : "stops here")}</span>
+        </button>
         <button class="icon-btn sm open" onclick={() => (shell.nowPlaying = true)} aria-label="Open the player"><Icon name="chev-up" size={18} /></button>
       </div>
     {/if}
@@ -218,7 +235,19 @@
     -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   }
-  .mini { display: flex; align-items: center; gap: var(--s1); }
+  .mini { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+  .player.narrow { container: minibar / inline-size; }
+  .upnext {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    width: 62px; height: 44px; padding: 0 2px; border-radius: var(--r-md);
+    color: var(--text-2); transition: background var(--fast), color var(--fast);
+  }
+  .upnext span { max-width: 100%; font-size: var(--t-xs); line-height: 1.2; color: var(--text-3); }
+  .upnext.on { color: var(--accent-text); }
+  .upnext.on span { color: var(--text-2); }
+  @media (hover: hover) { .upnext:hover { background: var(--hover); } }
+  .upnext:active { transform: scale(0.96); }
+  @container minibar (max-width: 440px) { .upnext { display: none; } }
   .open { color: var(--text-2); }
   .narrow .what { cursor: pointer; height: 100%; }
 </style>

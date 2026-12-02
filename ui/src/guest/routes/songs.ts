@@ -86,7 +86,25 @@ function upNext(req: import("../http").Req) {
     return { score, row };
   }).sort((a, b) => b.score - a.score);
   const best = scored[0].row;
-  return { song: decorate([best])[0], why: mates.has(best.id) ? "from the same album" : "from your library" };
+  let album: string | null = null;
+  if (mates.has(best.id)) {
+    const both = rows("album_songs").filter((r) => r.song_id === best.id && albums.has(r.album_id))[0];
+    album = both ? String(rows("albums").find((a) => a.id === both.album_id)?.title ?? "") : "";
+  }
+  return { song: decorate([best])[0], why: mates.has(best.id) ? "from the same album" : "from your library",
+           reasons: reasonsFor(best, album, most, t) };
+}
+
+/** What made upNext pick it, in words: the same as jriter/modules/songs.py reasons_for. */
+function reasonsFor(row: Row, album: string | null, most: number, t: number): string[] {
+  const out: string[] = [];
+  if (album !== null) out.push(album ? `on the album "${album}"` : "on the same album");
+  const opened = Number(row.opened || 0);
+  if (opened >= 3 && opened / most >= 0.5) out.push(`one you keep going back to (opened ${opened} times)`);
+  else if (opened > 0) out.push(`opened ${opened} time${opened === 1 ? "" : "s"}`);
+  const days = Math.floor(Math.max(0, t - Number(row.updated_at || t)) / 86400);
+  if (days < 60) out.push(days === 0 ? "touched today" : days === 1 ? "touched yesterday" : `touched ${days} days ago`);
+  return out.length ? out : ["a lucky draw from your library"];
 }
 
 /** difflib.SequenceMatcher.ratio, near enough: twice the common characters over both lengths. */

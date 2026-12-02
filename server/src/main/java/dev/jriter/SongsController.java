@@ -203,9 +203,34 @@ public class SongsController {
             score *= 0.5 + ThreadLocalRandom.current().nextDouble();
             if (score > bestScore) { bestScore = score; best = row; }
         }
+        boolean mate = mates.contains(Accounts.num(best.get("id")));
+        String album = null;
+        if (mate) {
+            List<Map<String, Object>> shared = db.query("SELECT al.title FROM albums al JOIN album_songs x ON"
+                    + " x.album_id = al.id JOIN album_songs y ON y.album_id = al.id WHERE x.song_id = ? AND"
+                    + " y.song_id = ? LIMIT 1", after, Accounts.num(best.get("id")));
+            album = shared.isEmpty() ? "" : String.valueOf(shared.get(0).get("title"));
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("song", one(db, new LinkedHashMap<>(best)));
-        out.put("why", mates.contains(Accounts.num(best.get("id"))) ? "from the same album" : "from your library");
+        out.put("why", mate ? "from the same album" : "from your library");
+        out.put("reasons", reasonsFor(best, album, most, now));
+        return out;
+    }
+
+    /** What made upNext pick this song, in words: the same as jriter/modules/songs.py reasons_for. */
+    static List<String> reasonsFor(Map<String, Object> row, String album, long most, double now) {
+        List<String> out = new ArrayList<>();
+        if (album != null) out.add(album.isEmpty() ? "on the same album" : "on the album \"" + album + "\"");
+        long opened = Accounts.num(row.get("opened"));
+        if (opened >= 3 && opened / (double) most >= 0.5)
+            out.add("one you keep going back to (opened " + opened + " times)");
+        else if (opened > 0) out.add("opened " + opened + " time" + (opened == 1 ? "" : "s"));
+        double updated = row.get("updated_at") == null ? now : Accounts.dbl(row.get("updated_at"));
+        long days = (long) Math.floor(Math.max(0.0, now - updated) / 86400);
+        if (days < 60)
+            out.add(days == 0 ? "touched today" : days == 1 ? "touched yesterday" : "touched " + days + " days ago");
+        if (out.isEmpty()) out.add("a lucky draw from your library");
         return out;
     }
 

@@ -18,7 +18,7 @@
   import { SLOTS, type Slot } from "$lib/audio/engine";
   import {
     player, coverOf, toggle, next, previous, seek, switchTo, setVolume, cycleRepeat, setAutoplay,
-    canCompare, arranged, jumpTo, removeFromQueue, setSlot, REPEAT_SAYS,
+    canCompare, arranged, jumpTo, removeFromQueue, setSlot, REPEAT_SAYS, upNext as ahead,
   } from "$lib/player.svelte";
   import { shell } from "./state.svelte";
   import { growFrom } from "$lib/grow";
@@ -134,6 +134,19 @@
       {:else}
         <p class="tip">Nothing queued.</p>
       {/each}
+      {#if player.autoplay && ahead.picks.length}
+        <!-- After the list: what "keep playing" will pick, and what made it pick each. -->
+        <div class="qhead picked"><span class="eyebrow grow">Then, keep playing</span><Icon name="autoplay" size={14} /></div>
+        {#each ahead.picks as pick (pick.song.id)}
+          <div class="q pick">
+            <Cover url={coverFor(pick.song)} title={pick.song.title} size={34} />
+            <span class="grow">
+              <span class="t truncate">{pick.song.title}</span>
+              <span class="why">{pick.reasons.join(" · ")}</span>
+            </span>
+          </div>
+        {/each}
+      {/if}
     </div>
   </div>
 {/if}
@@ -164,6 +177,10 @@
     .q:hover { background: var(--hover); }
   }
   .q.past { opacity: 0.5; }
+  .qhead.picked { margin-top: var(--s3); padding: 0 var(--s2); gap: var(--s2); color: var(--text-3); }
+  .q.pick { gap: var(--s3); padding: var(--s1) var(--s2); align-items: flex-start; }
+  .q.pick .grow { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .why { display: block; font-size: var(--t-xs); color: var(--text-3); line-height: 1.35; }
   .hit { display: flex; align-items: center; gap: var(--s3); flex: 1 1 auto; min-width: 0; padding: var(--s1) var(--s2); text-align: left; }
   .q .t { display: block; font-size: var(--t-sm); font-weight: 600; }
   .q .s { display: block; font-size: var(--t-xs); color: var(--text-3); }

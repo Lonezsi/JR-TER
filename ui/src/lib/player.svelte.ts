@@ -229,6 +229,7 @@ function remember() {
   if (goingBack || !entry) return;
   history.push({ entry, kind: player.queueKind, queue: player.queue.slice() });
   while (history.length > HISTORY) history.shift();
+  past.n = history.length;
 }
 
 const defaultPreset = () => player.presets.find((p) => p.is_current) || player.presets[0] || null;
@@ -647,6 +648,7 @@ export async function next() {
 /** One step back through where you have actually been, list and all. */
 export async function back() {
   const was = history.pop();
+  past.n = history.length;
   if (!was) return;                    // the beginning of the evening; nothing to do
   goingBack = true;
   try {
@@ -660,14 +662,66 @@ export async function back() {
 /** The end of the queue, and the switch is on. The choosing happens on the server, which
  *  can see the whole library. One song comes back and is played as a queue of one, so
  *  the next end lands here again. */
-async function keepGoing() {
-  const from = player.song && player.song.kind !== "render" ? Number(player.song.id) : 0;
-  if (from) lately = [from, ...lately.filter((id) => id !== from)].slice(0, LATELY);
-  const asked = await get<{ song?: Song }>(
-    `/api/songs/up-next?after=${from || 0}&not=${lately.join(",")}`).catch(() => null);
-  // Nothing to go to is a player that stops, quietly.
-  if (asked?.song) await playSong(asked.song, [asked.song]);
+/** One of "keep playing"'s picks, and the server's words for why it picked it. */
+export interface Pick { song: Song; reasons: string[] }
+
+async function askNext(from: number, also: number[] = []): Promise<Pick | null> {
+  const recent = from ? [from, ...lately.filter((id) => id !== from)].slice(0, LATELY) : lately;
+  const not = [...new Set([...recent, ...also])];
+  const asked = await get<{ song?: Song; why?: string; reasons?: string[] }>(
+    `/api/songs/up-next?after=${from || 0}&not=${not.join(",")}`).catch(() => null);
+  if (!asked?.song) return null;
+  return { song: asked.song, reasons: asked.reasons?.length ? asked.reasons : asked.why ? [asked.why] : [] };
 }
+
+const idOf = (e: Entry | Song | null | undefined) => (e && e.kind !== "render" ? Number(e.id) : 0);
+
+async function keepGoing() {
+  const from = idOf(player.song);
+  // What the player already said comes next is what comes next.
+  const pick = chain && chain.from === from && chain.picks.length ? chain.picks[0] : await askNext(from);
+  if (chain && chain.from === from && chain.picks[0] === pick) chain = { from: idOf(pick?.song), picks: chain.picks.slice(1) };
+  else chain = null;
+  if (from) lately = [from, ...lately.filter((id) => id !== from)].slice(0, LATELY);
+  // Nothing to go to is a player that stops, quietly.
+  if (pick) await playSong(pick.song, [pick.song]);
+}
+
+/* What comes next, said ahead of time. The title is what Next plays: the next in the list,
+ * the top of it again when the whole list repeats, or the first of "keep playing"'s picks.
+ * The picks are what plays once the list runs out, three deep, each asked after the one
+ * before it as it will really go, and kept, so the player never names one song and then
+ * plays another. */
+const AHEAD = 3;
+let chain: { from: number; picks: Pick[] } | null = null;
+let asking = 0;
+export const upNext = $state({ title: "", picks: [] as Pick[] });
+export async function lookAhead() {
+  const q = player.queue;
+  const named = (e: Entry | undefined) => String((e as { title?: string } | undefined)?.title ?? "");
+  const inList = player.index >= 0 && player.index + 1 < q.length ? named(q[player.index + 1])
+    : player.repeat === "all" && q.length > 1 ? named(q[0]) : "";
+  if (!player.autoplay || !player.song || (player.repeat === "all" && q.length > 1)) {
+    upNext.title = inList; upNext.picks = []; return;
+  }
+  // From the end of the list: that is where "keep playing" takes over.
+  const last = q.length ? q[q.length - 1] : player.song;
+  const from = idOf(last as Entry);
+  if (!chain || chain.from !== from) chain = { from, picks: [] };
+  const mine = ++asking;
+  while (chain.picks.length < AHEAD) {
+    const at = chain.picks.length ? idOf(chain.picks[chain.picks.length - 1].song) : from;
+    const pick = await askNext(at, [from, ...chain.picks.map((x) => idOf(x.song))]);
+    if (mine !== asking || !chain || chain.from !== from) return;   // a newer look answers
+    if (!pick) break;
+    chain.picks = [...chain.picks, pick];
+  }
+  upNext.picks = chain.picks;
+  upNext.title = inList || chain.picks[0]?.song.title || "";
+}
+
+/** Whether Previous has anywhere to go: back in the list, or back through what played. */
+export const past = $state({ n: 0 });
 
 /** Add to the end of what is playing, or play it if nothing is. */
 export function enqueue(item: Entry, next = false) {

@@ -5,6 +5,7 @@
   import { onMount } from "svelte";
   import Icon from "$ui/Icon.svelte";
   import Segmented from "$ui/Segmented.svelte";
+  import { pane } from "$lib/glass/glass.svelte";
   import { shell } from "../shell/state.svelte";
   import { replace, href } from "$lib/router.svelte";
   import { setGround, accent } from "$lib/look.svelte";
@@ -169,7 +170,7 @@
 
     <!-- The tabs first: everything under them is the tab's, the timeline included (it
          opens into the arrangement editor on Arrange). -->
-    <div class="tabbar" class:stuck bind:this={tabbar} bind:offsetHeight={tabsH}><Segmented options={tabs} value={tab} onchange={choose} label="Song sections" grow={shell.narrow} stack={shell.narrow} /></div>
+    <div class="tabbar sticky-glass" class:stuck bind:this={tabbar} bind:offsetHeight={tabsH} use:pane data-clear><Segmented options={tabs} value={tab} onchange={choose} label="Song sections" grow={shell.narrow} stack={shell.narrow} /></div>
 
     <!-- Shown on Arrange only. Kept mounted on the other tabs (hidden), because it is what
          loads this song's arrangement, and playing "as arranged" needs that from any tab. -->
@@ -204,19 +205,13 @@
   .skeleton .art { width: 232px; aspect-ratio: 1; border-radius: var(--r-xl); flex: none; }
   @media (max-width: 640px) { .skeleton { flex-direction: column; align-items: stretch; } .skeleton .art { width: 60%; } }
   .guest { align-items: center; flex-wrap: wrap; }
-  /* The tabs stay in reach while a tab scrolls under them. Solid, not glass: page content
-     passes under it, and glass over moving content is what flickered. */
-  .tabbar { display: flex; max-width: 100%; position: sticky; top: 14px; z-index: 6; align-self: stretch; }
-  .tabbar::before {
-    content: ""; position: absolute; z-index: -1; pointer-events: none; opacity: 0;
-    left: calc(var(--s6) * -1); right: calc(var(--s6) * -1); top: -14px; bottom: -8px;
-    background: linear-gradient(to bottom, var(--bg, #000) calc(100% - 8px), transparent);
-    transition: opacity 160ms var(--ease);
-  }
-  .tabbar.stuck::before { opacity: 1; }
-  .tabbar.stuck > :global(.seg) { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); }
-  :global(html[data-narrow]) .tabbar::before { left: calc(var(--s4) * -1); right: calc(var(--s4) * -1); }
-  .tabbar > :global(.seg) { background: color-mix(in srgb, var(--bg, #0b0b0d) 94%, transparent); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 2px rgba(0, 0, 0, 0.4); }
+  /* The tabs stay in reach while a tab scrolls under them, as glass: the browser's blur over
+     the page (.sticky-glass, base.css) on top of the shader's glass for the ground (use:pane).
+     The shader's patch has no dust in it (data-clear), so it is the same still picture every
+     frame, which is what keeps a blur over it from flickering. */
+  .tabbar { display: flex; max-width: 100%; position: sticky; top: 14px; z-index: 6; align-self: stretch; border-radius: 18px; }
+  .tabbar > :global(.seg) { background: var(--grain, none), var(--glass-over); box-shadow: var(--edge-top), 0 6px 18px rgba(0, 0, 0, 0.35); }
+  :global(html[data-theme="light"]) .tabbar > :global(.seg) { background: var(--bg); box-shadow: var(--neu-out-sm); }
   .tabbar > :global(.seg.stack) { flex: 1; }
   .pane { min-width: 0; }
   .uploads { padding: var(--s3) var(--s4); display: flex; flex-direction: column; gap: var(--s2); }

@@ -311,6 +311,15 @@ html[data-blur="gl"] .screen :is(.card, .glass):not(:is(.glass, .glass-2, .card,
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
+/* Glass that stays put while the page scrolls under it (the song's sticky tabs). */
+.sticky-glass {
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+html[data-blur="off"] .sticky-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 html[data-blur="off"] .under-glass {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
