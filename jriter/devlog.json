@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.44.5",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Dust in water",
+  "notes": [
+   "The lens light is fewer and slower now, and it drifts in a slow swirl, like specks hanging in a glass of water. Move the mouse and it leans away a few pixels, the near layer more than the far one.",
+   "The page behind the phone's sidebar is only lightly blurred and dimmed now."
+  ]
+ },
+ {
   "version": "4.44.4",
   "date": "2026-12-02",
   "name": "JR!TER",
