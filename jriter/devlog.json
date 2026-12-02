@@ -1,5 +1,20 @@
 [
  {
+  "version": "4.54.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "A piano roll that works like FL's",
+  "notes": [
+   "The roll has its own toolbar, as in FL: Draw, Paint, Delete and Select (P, B, D, E), and the snap next to them.",
+   "Paint lays a run of notes as you drag. Delete sweeps notes away. Select draws a box; Ctrl+drag selects in any tool. The right button deletes everywhere, and right-drag sweeps.",
+   "Picked notes move, stretch and copy together (Shift+drag copies). FL's keys work: Ctrl+A, Ctrl+D, Ctrl+C, X and V (paste lands at the mouse), Ctrl+B duplicates after them, Ctrl+Q quantizes, the arrows move and transpose (Shift for an octave or a bar), Delete.",
+   "A new note takes the length and loudness of the last note you touched. The left end of a long note moves its start. Alt lets go of the snap.",
+   "A velocity lane under the notes: drag across it to set how loud each note is. Alt+wheel on a note works too.",
+   "Notes show their names, each octave's C is marked, and the other tracks' notes show faintly behind.",
+   "On a phone: Select picks notes by tapping and gets a row of buttons (up, down, duplicate, quantize, delete), a finger across the velocity lane sets velocities, and two fingers still pan and zoom.",
+   "Bounce is Ctrl+R now, FL's export key, since B is Paint."
+  ]
+ }, {
   "version": "4.53.0",
   "date": "2026-12-02",
   "name": "JR!TER",

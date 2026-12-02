@@ -277,8 +277,6 @@ body.offline .people::after { content: "offline"; color: var(--d-mute); font-siz
 body:not(.studio):not([data-view="mixer"]) .mixer { display: none; }
 body:not(.studio):not([data-view="sampler"]) .sampler { display: none; }
 body:not(.studio)[data-view="mixer"] .daw-main, body:not(.studio)[data-view="sampler"] .daw-main { display: none; }
-/* The note tools belong to the roll. */
-body:not([data-view="roll"]) :is(#tool-draw, #tool-erase, #tool-select) { display: none; }
 body:not([data-view="roll"]) .transport .sep { display: none; }
 
 /* ---- tracks and the roll ------------------------------------------------------------------------ */
@@ -294,7 +292,29 @@ body:not([data-view="roll"]) .transport .sep { display: none; }
 }
 .track [data-a="mute"][aria-pressed="true"], .mx-ms [data-ms="mute"][aria-pressed="true"] { background: color-mix(in srgb, var(--d-bad) 22%, transparent); color: var(--d-bad); }
 .track [data-a="solo"][aria-pressed="true"] { background: var(--d-tint); color: var(--d-acc-text); }
-.roll { flex: 1; overflow: hidden; }
+.roll { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+#roll { flex: 1; min-height: 0; height: auto; }
+/* The roll's own toolbar, as FL's: the tools, the snap, and what you can do to picked notes. */
+.rolltools { display: flex; align-items: center; gap: var(--d-s2); padding: 0 0 var(--d-s2); overflow-x: auto; scrollbar-width: none; flex: none; }
+.rolltools::-webkit-scrollbar { display: none; }
+.rt-grp { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--d-rc); background: var(--d-well); flex: none; }
+.rt-grp > button { min-height: var(--d-h); min-width: var(--d-h); padding: 0 var(--d-s2); background: transparent; color: var(--d-mute); }
+@media (hover: hover) {
+  .rt-grp > button:hover { background: var(--d-press); color: var(--d-fg); }
+}
+.rt-grp > button[aria-pressed="true"] { background: var(--d-tint); color: var(--d-acc-text); }
+.rt-grp > button .lb { display: none; }
+.rt-snap { flex: none; }
+.rt-snap label { display: inline-flex; align-items: center; gap: var(--d-s2); color: var(--d-mute); }
+.rt-picked { margin-left: auto; animation: d-pop 140ms var(--ease, ease-out) both; }
+.rt-picked[hidden] { display: none; }
+.rt-picked .num { padding: 0 var(--d-s2); color: var(--d-acc-text); white-space: nowrap; }
+@media (pointer: coarse) {
+  .rt-grp > button { min-height: 40px; min-width: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rt-picked { animation: none; }
+}
 canvas { width: 100%; height: 100%; display: block; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; }
 body.drop .roll, .midi-over { box-shadow: inset 0 0 0 2px var(--d-acc) !important; }
 
@@ -667,6 +687,10 @@ body:not(.studio) .sampler .sp-editor:has(.sp-wave) { padding-bottom: var(--d-s3
   .help { top: auto; left: var(--d-s2); right: var(--d-s2); width: auto; bottom: calc(88px + env(safe-area-inset-bottom)); max-height: 60vh; }
   /* Above the bottom bar, never on it; with More open they move to the top instead of covering it. */
   .toasts { left: var(--d-s2); right: var(--d-s2); bottom: calc(88px + env(safe-area-inset-bottom)); max-width: none; }
+  /* A message never takes a touch from what is under it (the velocity lane sits right there);
+     only its own button does. It fades by itself. */
+  .toasts, .toast { pointer-events: none; }
+  .toast button { pointer-events: auto; }
   .bar.open ~ .toasts { bottom: auto; top: var(--d-s2); }
 
   .cv-chips button { min-width: 44px; }
@@ -705,7 +729,6 @@ body.studio .bar .name { order: 2; flex: 0 1 auto; min-width: 0; }
 body.studio :is(#play, #loop, #mode) { order: 3; }
 body.studio :is(#pos, #barset) { order: 3; }
 body.studio .transport .sep { order: 4; }
-body.studio :is(#tool-draw, #tool-erase, #tool-select) { order: 5; }
 body.studio .bar .grp.set { order: 6; margin-left: auto; }
 body.studio .bar .grp.acts { order: 7; margin-left: var(--d-s2); padding-left: var(--d-s2); border-left: 1px solid var(--d-line); }
 body.studio #help { order: 8; }
