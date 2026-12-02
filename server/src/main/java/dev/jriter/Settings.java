@@ -30,6 +30,10 @@ public class Settings {
         d.put("artwork_ground", true);
         d.put("effect_presets", new LinkedHashMap<String, Object>());
         d.put("pinned", new ArrayList<Object>());
+        Map<String, Object> rail = new LinkedHashMap<>();
+        rail.put("v", 1);
+        rail.put("tree", new ArrayList<Object>());
+        d.put("rail", rail);
         Map<String, Object> lv = new LinkedHashMap<>();
         lv.put("marks", true);
         lv.put("highlight", false);

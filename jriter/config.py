@@ -220,6 +220,9 @@ _DEFAULTS = {
     "effect_presets": {},
     # Sidebar pins: [{"kind": "song" | "album" | "playlist" | "render", "id": n}], in order.
     "pinned": [],
+    # The sidebar's folders (ui/src/lib/rail.svelte.ts says it in full): {"v": 1, "tree": [...]}
+    # where a thing is {"kind", "id"} and a folder is {"folder": id, "name", "pin"?, "items"}.
+    "rail": {"v": 1, "tree": []},
     # How the Words tab shows rhymes: vowel marks (as underlines, or as highlights), each
     # stanza's structure and the warnings about lines that break it (all on to start), and
     # the browser's spellcheck while editing (off to start).

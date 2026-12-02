@@ -101,6 +101,7 @@ public class CoreController {
             }
             patch.put("pinned", clean);
         }
+        if (patch.containsKey("rail")) patch.put("rail", rail(patch.get("rail")));
         if (patch.containsKey("lyrics_view")) {
             @SuppressWarnings("unchecked")
             Map<String, Object> base = (Map<String, Object>) Settings.defaults().get("lyrics_view");
@@ -118,6 +119,44 @@ public class CoreController {
         // the ffmpeg lookup is cached; somebody who has just typed a path in should be believed
         if (patch.containsKey("ffmpeg_path")) video.forget();
         return saved;
+    }
+
+    /** The sidebar's folders (core._rail): things are {kind, id}, folders {folder, name, pin?,
+     *  items}, at most eight deep and two thousand entries in all, rebuilt rather than kept. */
+    private static Object rail(Object value) {
+        if (!(value instanceof Map<?, ?> m) || !(m.get("tree") instanceof List<?> tree))
+            throw new ApiError("rail takes {v: 1, tree: [...]}");
+        int[] seen = {0};
+        List<Object> clean = new ArrayList<>();
+        for (Object n : tree) clean.add(railNode(n, 0, seen));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("v", 1);
+        out.put("tree", clean);
+        return out;
+    }
+
+    private static Object railNode(Object value, int depth, int[] seen) {
+        if (++seen[0] > 2000 || !(value instanceof Map<?, ?> n))
+            throw new ApiError("rail: too many entries, or one that is not an object");
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (n.containsKey("folder")) {
+            Object id = n.get("folder"), name = n.get("name"), items = n.containsKey("items") ? n.get("items") : List.of();
+            if (!(id instanceof String fid) || fid.isEmpty() || fid.length() > 16 || !(name instanceof String nm)
+                    || nm.strip().isEmpty() || nm.strip().length() > 80 || !(items instanceof List<?> list) || depth >= 8)
+                throw new ApiError("rail: a folder needs an id, a name of up to 80 characters and items, at most 8 deep");
+            out.put("folder", fid);
+            out.put("name", nm.strip());
+            List<Object> kids = new ArrayList<>();
+            for (Object i : list) kids.add(railNode(i, depth + 1, seen));
+            out.put("items", kids);
+            if (Boolean.TRUE.equals(n.get("pin"))) out.put("pin", true);
+            return out;
+        }
+        if (!List.of("song", "album", "playlist", "render").contains(n.get("kind")) || !whole(n.get("id")))
+            throw new ApiError("rail: a thing is {kind, id}");
+        out.put("kind", n.get("kind"));
+        out.put("id", n.get("id"));
+        return out;
     }
 
     private static Object effectPresets(Object value) {
