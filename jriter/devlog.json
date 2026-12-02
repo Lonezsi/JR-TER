@@ -1,5 +1,19 @@
 [
  {
+  "version": "4.44.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "The lens, and a sidebar you arrange",
+  "notes": [
+   "The glass is drawn by the app's own shader now, and that ends the flicker: the browser's blur kept re-reading the moving background under it. Settings, Appearance, Backdrop blur calls it Lens; the browser's blur is still there as Browser.",
+   "Behind the glass the background gets a wide, smooth blur, the colour splits at the rims, and the drifting dust turns into out-of-focus lens light: seven-blade discs with bright rims, a hint of colour at their edges, and cat's eyes toward the corners of the screen.",
+   "The tab bar's current tab is pressed into the glass and lit from below, and a tab sinks in under your pointer or finger.",
+   "The sidebar starts with four buttons for Albums, Songs, Playlists and Shared with me, then what's pinned, the last three pages you opened, and everything else by how often you open it.",
+   "Make folders, and folders inside them, from any row's menu or the folder button, drag things into them, fold them, and pin a folder to the top. Folders are saved with your account.",
+   "The Inbox badge only counts renders that arrived since you last opened the inbox."
+  ]
+ },
+ {
   "version": "4.43.1",
   "date": "2026-12-02",
   "name": "JR!TER",
