@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.41.2",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Invite and Share open again, for good this time",
+  "notes": [
+    "Invite somebody, Share and Restart open again on the computer and the phone.",
+    "An invite is one link to send: opening it lets them make an account.",
+    "Why it kept breaking: the earlier fixes were made in the finished app, not in its source, so every new version quietly put the bug back. They are in the source now, with a test that clicks all three in a real browser before anything ships."
+  ]
+ }, {
   "version": "4.41.1",
   "date": "2026-12-01",
   "name": "JR!TER",
