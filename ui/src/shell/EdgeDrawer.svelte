@@ -200,8 +200,7 @@
      scroll its list: without this the browser takes the swipe and cancels it. */
   .scrim, .drawer, .drawer :global(*) { touch-action: pan-y; }
   .scrim {
-    position: fixed; inset: 0; z-index: 400; background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    position: fixed; inset: 0; z-index: 400; background: rgba(0, 0, 0, 0.55);
     pointer-events: none; transition: opacity 300ms var(--ease);
   }
   .scrim.on { pointer-events: auto; }

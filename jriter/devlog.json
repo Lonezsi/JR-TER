@@ -1,5 +1,18 @@
 [
  {
+  "version": "4.43.1",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "The glass stops flickering, and stays stopped",
+  "notes": [
+   "The flicker was one bug in many places: glass that blurs what's behind it re-reads the screen whenever something nearby moves, and a colour boost on top of the blur turned any spot read twice into a bright patch. The sidebar, the player and the tab bar had that boost again, and it's gone.",
+   "The sidebar's list no longer fades out under three layers of blur stacked inside the sidebar's own; the list's soft edge does that now.",
+   "The dark layer behind a sheet, the search, the phone menu and the drop target is a plain dim now instead of another blur over everything, so music playing underneath can't make the sheet shimmer.",
+   "Glass inside glass no longer blurs twice, anywhere.",
+   "A test now fails if any new part of the app adds a blur of its own, or anything but a blur, so the next feature can't bring the flicker back."
+  ]
+ },
+ {
   "version": "4.43.0",
   "date": "2026-12-02",
   "name": "JR!TER",

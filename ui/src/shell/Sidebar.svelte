@@ -274,8 +274,6 @@
   <!-- The edges of the list blur gradually rather than stopping: three layers, each a
        stronger blur over a shorter reach, so what scrolls under an edge goes soft before it
        goes. Inside the rail, so what they blur is the list, not the page. -->
-  <div class="haze top" aria-hidden="true"><i></i><i></i><i></i></div>
-  <div class="haze bottom" aria-hidden="true"><i></i><i></i><i></i></div>
   </div>
 
   {#if desktop.on}<DesktopTools />{/if}
@@ -358,16 +356,6 @@
   .lists { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0 calc(var(--s3) * -1); }
   .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--s3) var(--s3) var(--s5);
             mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 26px), transparent 100%); }
-  .haze { position: absolute; left: 0; right: 0; height: 30px; pointer-events: none; }
-  .haze.top { top: 0; }
-  .haze.bottom { bottom: 0; transform: scaleY(-1); }
-  .haze i { position: absolute; inset: 0; }
-  .haze i:nth-child(1) { backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px);
-    mask-image: linear-gradient(to bottom, #000 0 55%, transparent); }
-  .haze i:nth-child(2) { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
-    mask-image: linear-gradient(to bottom, #000 0 30%, transparent 70%); }
-  .haze i:nth-child(3) { backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
-    mask-image: linear-gradient(to bottom, #000 0 12%, transparent 42%); }
   section { margin-top: var(--s3); }
   .heading { display: flex; align-items: center; gap: 2px; height: 30px; padding-left: var(--s1); }
   .fold {
@@ -443,9 +431,8 @@
   .ownlink { margin-top: var(--s1); color: var(--text-2); font-size: var(--t-sm); }
   /* Light: the place you are on stands up out of the pane. */
   :global(html[data-theme="light"]) .place.on { background: var(--bg); box-shadow: var(--neu-out-sm); }
-  /* Light: no fading haze (it needs glass to blur). The lists sit in a groove pressed into
+  /* Light: no fading edge (it needs glass behind it). The lists sit in a groove pressed into
      the pane instead, rounded, and scroll inside it, so the edge says where they end. */
-  :global(html[data-theme="light"]) .haze { display: none; }
   :global(html[data-theme="light"]) .lists {
     margin: var(--s2) 0 var(--s2); border-radius: var(--r-lg); overflow: hidden;
     background: var(--bg); box-shadow: var(--neu-in);

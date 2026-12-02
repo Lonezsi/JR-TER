@@ -259,8 +259,25 @@ kbd {
    the fade ended, and glass inside a screen only ever has the (already blurred) ground
    behind it anyway. */
 html[data-blur="native"] .glass:not(.screen .glass) {
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+/* THE GLASS RULES. The flicker kept coming back because each new surface wrote its own
+ * backdrop-filter, and each one broke a rule the last fix had learned. So the rules live here
+ * and tests/test_glass_rules.py holds every file to them:
+ *
+ *   1. Only this file says backdrop-filter. A surface that wants glass is a .glass, .glass-2
+ *      or .card; a dim behind a sheet is a plain dark film. (One exception, named in the test:
+ *      the palette's backing, which only exists in "gl" mode.)
+ *   2. Blur only. saturate() and brightness() compound wherever a patch is read twice (under
+ *      a hover, under the player's ticking clock), and that patch is the flicker. 4.43.1 took
+ *      saturate(160%) off the panes again: native mode had brought it back.
+ *   3. Never glass inside glass. A filtered surface inside another reads its parent's output
+ *      back on every repaint; the inner one stays a film, the outer one already blurs. */
+:is(.glass, .glass-2, .card) :is(.glass, .glass-2, .card) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 /* The search's own backing layer is for "gl" mode; in native the panel itself is filtered. */
 html[data-blur="native"] .backing { display: none; }

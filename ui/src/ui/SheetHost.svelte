@@ -201,8 +201,7 @@
   .backdrop {
     position: fixed; inset: 0; display: grid; place-items: center; padding: var(--s4);
   }
-  .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.24); pointer-events: none;
-          backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.34); pointer-events: none; }
   .sheet {
     width: min(100%, 460px); max-height: min(86vh, 760px);
     display: flex; flex-direction: column; border-radius: var(--r-xl);

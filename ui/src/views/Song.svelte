@@ -224,7 +224,7 @@
   .bar span { display: block; height: 100%; background: var(--accent); transition: width 200ms linear; }
   .drop-hint {
     position: fixed; inset: var(--gap); z-index: 600; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: var(--s3); border: 2px dashed var(--accent); border-radius: var(--r-xl); background: color-mix(in srgb, var(--bg) 70%, transparent);
-    font-weight: 600; pointer-events: none; backdrop-filter: blur(6px);
+    gap: var(--s3); border: 2px dashed var(--accent); border-radius: var(--r-xl); background: color-mix(in srgb, var(--bg) 86%, transparent);
+    font-weight: 600; pointer-events: none;
   }
 </style>

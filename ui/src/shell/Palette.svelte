@@ -274,8 +274,7 @@
     position: fixed; inset: 0; z-index: 750; display: flex; justify-content: center; align-items: flex-start;
     padding: min(14vh, 120px) var(--s4) var(--s4);
   }
-  .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.2); pointer-events: none;
-          backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.3); pointer-events: none; }
   .frame { position: relative; width: min(100%, 640px); border-radius: var(--r-xl); }
   /* Blur only, never saturate or brightness: those compound when a patch is filtered twice,
      which is what the flicker was. What it blurs is already softened (Shell.svelte), so a
