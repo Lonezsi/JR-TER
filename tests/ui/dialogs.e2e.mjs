@@ -159,7 +159,8 @@ const need = (cond, msg) => { if (!cond) throw new Error(msg); };
 async function openInvite() { await go("#/settings/people"); await press("invite somebody"); await waitDialog("invite somebody"); }
 async function openShare() {
   await go("#/song/1");
-  await press("^share$|share"); await waitDialog("share ");
+  // Exactly "Share": the sidebar has a "Shared with me" button too.
+  await press("^share$"); await waitDialog("share ");
 }
 async function openRestart() {
   for (const sec of ["", "/about", "/updates", "/library", "/account"]) {
