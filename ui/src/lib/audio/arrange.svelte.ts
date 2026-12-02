@@ -151,6 +151,8 @@ function fill(a: Arrangement) {
   state.lyrics = a.lyrics || {};
   state.loaded = true;
   Object.assign(mix, UNITY, store.get(mixKey(), {}));
+  // An arrangement that plays starts decoding now, quietly, so most presses never even stream.
+  if (state.enabled && state.clips.length) queueMicrotask(() => arrange.warm());
   if (state.selected && !state.clips.some((c) => c.id === state.selected)) state.selected = null;
 }
 
@@ -176,7 +178,110 @@ function laid(): Laid[] {
   });
 }
 
+/* Streaming: arranged playback before the render is decoded. Pressing play never waits for a
+ * forty megabyte download. Until the decoded audio is in hand, one audio element streams the
+ * render and jumps to each clip's place in it as the clip comes up (a jump is skipped when the
+ * next clip simply carries on, so an unedited song plays straight through). Meanwhile the
+ * render decodes in the background, and the moment it is ready playback hands over to the
+ * scheduled buffers, which join clips with no gap at all. */
+let streamEl: HTMLAudioElement | null = null;
+let streamNode: MediaElementAudioSourceNode | null = null;
+let streaming = false;
+let streamClip = 0;       // which laid() row the element is in
+let streamDone = false;   // it ran past the last clip
+let streamTimer: ReturnType<typeof setInterval> | null = null;
+let streamLane: { gain: GainNode; pan: StereoPannerNode } | null = null;
+
+function stopStream() {
+  if (streamTimer) { clearInterval(streamTimer); streamTimer = null; }
+  if (streamEl) streamEl.pause();
+  try { streamNode?.disconnect(); } catch { /* already gone */ }
+  if (streamLane && streamLane !== lane) {
+    try { streamLane.gain.disconnect(); streamLane.pan.disconnect(); } catch { /* already gone */ }
+  }
+  streamLane = null;
+  streaming = false;
+}
+
+function streamPosition(): number {
+  const row = laid()[streamClip];
+  if (streamDone || !row || !streamEl) return duration();
+  return row.at + clamp(streamEl.currentTime - row.sourceAt, 0, row.seconds);
+}
+
+// Each tick: has the element reached the end of its clip? Then on to the next one.
+function streamTick() {
+  if (!streamEl || !streaming) return;
+  const rows = laid(), row = rows[streamClip];
+  if (!row) { streamDone = true; streamEl.pause(); return; }
+  const end = row.sourceAt + row.seconds;
+  if (streamEl.currentTime < end - 0.012 && !streamEl.ended) return;
+  streamClip++;
+  const next = rows[streamClip];
+  if (!next) { streamDone = true; streamEl.pause(); return; }
+  if (Math.abs(next.sourceAt - streamEl.currentTime) > 0.04) streamEl.currentTime = next.sourceAt;
+  if (streamEl.paused) void streamEl.play().catch(() => {});
+}
+
+/* The lane's channel, into both decks. */
+function openLane(ctx: AudioContext, inputs: GainNode[]) {
+  const made = { gain: ctx.createGain(), pan: ctx.createStereoPanner() };
+  made.gain.gain.value = heard();
+  made.pan.pan.value = mix.pan;
+  made.gain.connect(made.pan);
+  for (const input of inputs) made.pan.connect(input);
+  return made;
+}
+
+function stream(from: number): boolean {
+  const ctx = engine.context();
+  if (!ctx || state.versionId == null) return false;
+  const rows = laid();
+  const i = rows.findIndex((r) => from < r.at + r.seconds);
+  if (i < 0) return false;
+  const inputs = (["A", "B"] as const).map((slot) => engine.inputOf(slot)).filter((n): n is GainNode => !!n);
+  if (!inputs.length) return false;
+  stopSources();
+  if (!streamEl) {
+    streamEl = new Audio();
+    streamEl.preload = "auto";
+    streamEl.crossOrigin = "anonymous";
+  }
+  if (!streamNode) streamNode = ctx.createMediaElementSource(streamEl);
+  const want = u(`/api/versions/${state.versionId}/audio`);
+  if (streamEl.dataset.src !== want) { streamEl.dataset.src = want; streamEl.src = want; }
+  lane = openLane(ctx, inputs);
+  streamLane = lane;
+  streamNode.connect(lane.gain);
+  streamClip = i; streamDone = false;
+  streamEl.currentTime = rows[i].sourceAt + Math.max(0, from - rows[i].at);
+  void streamEl.play().catch(() => {});
+  streaming = true;
+  startedFrom = from;
+  streamTimer = setInterval(streamTick, 15);
+  return true;
+}
+
+/* Play from `at`: the scheduled buffers when the render is decoded, the stream until then
+ * (and start decoding, so the hand over comes). */
+function go(at: number): boolean {
+  if (state.versionId != null && buffers.has(state.versionId)) return schedule(at);
+  const ok = stream(at);
+  if (ok) {
+    const id = state.versionId;
+    arrange.ensure().then((buffer) => {
+      // Hand over where the stream has got to, a moment ahead so the two meet.
+      if (!buffer || !running || !streaming || state.versionId !== id) return;
+      const lead = 0.06, next = positionNow() + lead;
+      if (next >= duration() - 0.05) return;  // nearly done: let the stream finish
+      schedule(next, lead);
+    }).catch(() => { /* the stream keeps playing */ });
+  }
+  return ok;
+}
+
 function stopSources() {
+  stopStream();
   for (const source of sources) {
     try { source.onended = null; source.stop(); } catch { /* already done */ }
     try { source.disconnect(); } catch { /* already gone */ }
@@ -188,25 +293,33 @@ function stopSources() {
   }
 }
 
-/* Put every clip on the schedule, starting from `from` seconds into the timeline. */
-function schedule(from: number): boolean {
+/* Put every clip on the schedule, starting from `from` seconds into the timeline. `handOver`
+ * (seconds) is set while the stream plays: it keeps sounding until the buffers come in. */
+function schedule(from: number, handOver = 0): boolean {
   const ctx = engine.context();
   const buffer = state.versionId == null ? null : buffers.get(state.versionId);
   if (!ctx || !buffer) return false;
-  stopSources();
-
   const inputs = (["A", "B"] as const).map((slot) => engine.inputOf(slot)).filter((n): n is GainNode => !!n);
   if (!inputs.length) return false;
+  if (handOver && streaming) {
+    // Leave the stream and its lane running for the lead, then stop them.
+    const oldLane = streamLane;
+    if (streamTimer) clearInterval(streamTimer);
+    streamTimer = null; streamLane = null; lane = null; streaming = false;
+    setTimeout(() => {
+      if (!streaming) streamEl?.pause();
+      try { if (oldLane) { streamNode?.disconnect(oldLane.gain); oldLane.gain.disconnect(); oldLane.pan.disconnect(); } } catch { /* gone */ }
+    }, handOver * 1000);
+    for (const source of sources) { try { source.onended = null; source.stop(); source.disconnect(); } catch { /* done */ } }
+    sources = [];
+  } else stopSources();
 
   // Every clip goes through the lane's channel, so a fader moves while it plays.
-  lane = { gain: ctx.createGain(), pan: ctx.createStereoPanner() };
-  lane.gain.gain.value = heard();
-  lane.pan.pan.value = mix.pan;
-  lane.gain.connect(lane.pan);
-  for (const input of inputs) lane.pan.connect(input);
+  const live = openLane(ctx, inputs);
+  lane = live;
 
   // A small lead so the first clip is scheduled rather than started late.
-  const begin = ctx.currentTime + 0.06;
+  const begin = ctx.currentTime + (handOver || 0.06);
   let started = false;
 
   for (const row of laid()) {
@@ -221,7 +334,7 @@ function schedule(from: number): boolean {
 
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(lane.gain);
+    source.connect(live.gain);
     // Never ask for more than the file holds: a clip that runs off the end simply stops,
     // which is honest, rather than throwing and killing the whole run.
     const playable = Math.min(length, Math.max(0, buffer.duration - sourceStart));
@@ -239,6 +352,7 @@ function schedule(from: number): boolean {
 
 function positionNow(): number {
   const ctx = engine.context();
+  if (running && streaming) return Math.min(duration(), streamPosition());
   if (!running || !ctx) return startedFrom;
   return Math.max(0, Math.min(duration(), startedFrom + (ctx.currentTime - startedAt)));
 }
@@ -345,7 +459,7 @@ export const arrange = {
     if (resyncTimer) clearTimeout(resyncTimer);
     resyncTimer = setTimeout(() => {
       resyncTimer = null;
-      if (running) schedule(clamp(positionNow(), 0, Math.max(0, duration() - 0.01)));
+      if (running) go(clamp(positionNow(), 0, Math.max(0, duration() - 0.01)));
     }, 140);
   },
 
@@ -624,7 +738,7 @@ export const arrange = {
     if (!ctx) return false;
     engine.wire("A"); engine.wire("B");
     const at = from === undefined ? positionNow() : from;
-    const ok = schedule(at >= duration() - 0.02 ? 0 : at);
+    const ok = go(at >= duration() - 0.02 ? 0 : at);
     running = ok;
     if (ok) arrange._watch();
     return ok;
@@ -640,7 +754,7 @@ export const arrange = {
 
   seek(seconds: number) {
     const at = clamp(seconds, 0, Math.max(0, duration() - 0.01));
-    if (running) schedule(at); else startedFrom = at;
+    if (running) go(at); else startedFrom = at;
   },
 
   /** Has the run reached the end. The player asks each frame rather than relying on an
@@ -659,3 +773,5 @@ export const arrange = {
 /** The same object, typed as what the player takes over the transport with. */
 export const arranger: Arranger = arrange;
 setArranger(arranger);
+// Dev only: the tests and the browser console reach the live instance here.
+if (import.meta.env.DEV) (globalThis as Record<string, unknown>).__arrange = arrange;

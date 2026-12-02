@@ -167,15 +167,8 @@ function applyGains() {
 
 async function startBoth() {
   if (arranged() && arranger) {
-    // Arranged playback needs the whole render decoded, a real wait the first time. It
-    // happens with the bar showing what it is doing rather than behind a dead press.
-    if (!arranger.ready()) {
-      player.preparing = 0;
-      const got = await attempt(() => arranger!.ensure((f) => { player.preparing = f; }));
-      player.preparing = null;
-      if (got === null) return;
-      if (!player.playing) return;          // they gave up while it loaded, which is fair
-    }
+    // Arranged playback starts at once: until the render is decoded the arranger streams it
+    // (lib/audio/arrange, "Streaming") and hands over to the decoded audio by itself.
     // The elements must be quiet: the same render from two places at once is a flam.
     SLOTS.forEach((slot) => audioOf(slot).pause());
     const ok = await arranger.start();
@@ -329,6 +322,8 @@ export async function play(song: Song, version: Version, queue?: Entry[]) {
     if (mine !== token) return;              // they moved on while this was starting
     if (different) {
       await loadVersion("B", null);
+      // The file starts arriving now, while the presets and the arrangement are asked for.
+      await loadVersion("A", version);
       await Promise.all([
         loadPresets(song.id, () => mine !== token),
         arranger && has("arrange") ? arranger.load(song.id).catch(() => {}) : Promise.resolve(),
