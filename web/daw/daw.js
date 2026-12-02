@@ -23,6 +23,7 @@ import { encodeWav, bounceSeconds } from "./bounce.js";
 import { startTogether, apiPrefix, soundUrl } from "./together.js";
 import { ROLL_STEPS, stepFor, autoStep, snapFloor, snapRound, snapOptions, loadSnap, saveSnap } from "./snap.js";
 import { emptySteps, allNotes, usePattern, addPattern, removePattern, removeTrackEverywhere } from "./pattern.js";
+import { spanOf, transpose, nudge, duplicate, placeAt, quantize, inBox, paintStarts, stretchEnds, stretchStarts, noteName } from "./rollops.js";
 
 const $ = (id) => document.getElementById(id);
 const songId = new URLSearchParams(location.search).get("song"); // /daw.html?song=ID: this library song's own project
@@ -41,7 +42,9 @@ const GUTTER = 44;
 const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 let song = loadSaved() || defaultSong();
-let sel = 0, selNote = null;
+let sel = 0;
+const picked = new Set(); // the notes picked in the roll, all of the selected track
+let lastVel = 90; // a new note is as loud as the last one you touched, as in FL
 let lastLen = matchMedia("(pointer: coarse)").matches ? 0.5 : 0.25; // a thumb can grab an eighth
 let zoom = 1, scrollX = 0, scrollY = 0;
 let undo = [], redo = [];
@@ -75,7 +78,7 @@ function doUndo() {
   const s = undo.pop();
   if (!s) return;
   redo.push(snap());
-  song = textToSong(s); sel = Math.min(sel, song.tracks.length - 1); selNote = null;
+  song = textToSong(s); sel = Math.min(sel, song.tracks.length - 1); picked.clear();
   changed(true);
 }
 // Redo (Ctrl+Shift+Z or Ctrl+Y): what undo took back, until the next new edit.
@@ -83,7 +86,7 @@ function doRedo() {
   const s = redo.pop();
   if (!s) return;
   undo.push(snap());
-  song = textToSong(s); sel = Math.min(sel, song.tracks.length - 1); selNote = null;
+  song = textToSong(s); sel = Math.min(sel, song.tracks.length - 1); picked.clear();
   changed(true);
 }
 function edit(fn) { const before = snap(); fn(); pushUndo(before); changed(); }
@@ -131,7 +134,7 @@ function renderBar() {
     }
     $("loop").setAttribute("aria-pressed", looping);
     $("mode").setAttribute("aria-pressed", song.mode === "song");
-    for (const t of ["draw", "erase", "select"]) $("tool-" + t).setAttribute("aria-pressed", tool === t);
+    for (const t of ["draw", "paint", "erase", "select"]) $("tool-" + t)?.setAttribute("aria-pressed", tool === t);
     $("bpm").value = song.bpm; $("bars").value = song.bars;
     $("pat").innerHTML = (song.patterns || []).map((p, i) => `<option value="${i}"${i === song.pattern ? " selected" : ""}>${i + 1}. ${p.name.replace(/[&<>"]/g, "")}</option>`).join("");
     return;
@@ -145,8 +148,6 @@ function renderBar() {
     `<span class="pos num" id="pos" data-tip="Song position, bar:beat. Click the Layout ruler to move it">1:1</span>` +
     `<span class="barset" id="barset"></span>` +
     `<span class="sep"></span>` +
-    btn("tool-draw", "edit", "Draw notes (P)", true, "Draw") + btn("tool-erase", "eraser", "Erase notes (E)", false, "Erase") +
-    btn("tool-select", "pointer", "Select notes (V)", false, "Select") +
     btn("help", "help", "How it works (?)", false, "Help") + btn("more", "more", "More", false, "More") + `<span class="people" id="people"></span></div>` +
     `<div class="more" id="morebox"><span class="name" id="songname">JR!TER DAW</span>` +
     `<div class="grp set"><label>BPM <input id="bpm" type="number" min="20" max="300" step="1"></label>` +
@@ -154,13 +155,12 @@ function renderBar() {
     `<label>Pattern <select id="pat" aria-label="Pattern"></select></label>` +
     `<label>Snap <select id="snap" aria-label="Snap"></select></label></div>` +
     `<div class="grp acts">` + btn("add", "plus", "New track (N)") + btn("undo", "undo", "Undo (Ctrl+Z)") +
-    btn("bounce", "album", "Bounce: render to audio as a new version of the song (B)") + `</div>` +
+    btn("bounce", "album", "Bounce: render to audio as a new version of the song (Ctrl+R)") + `</div>` +
     `<div class="grp files">` + btn("open", "upload", "Open a .mid or .json song", undefined, "Open a song file") +
     btn("savemid", "download", "Save as .mid", undefined, "Save as .mid") +
     btn("savejson", "doc", "Save as .json text", undefined, "Save as .json") +
     (songId && !shareId ? `<span class="friends" id="friends"></span><span class="friends" id="bounces"></span>` : "") + `</div></div>`;
   if (songId && !shareId) { loadFriends(); loadBounces(); }
-  for (const t of ["draw", "erase", "select"]) $("tool-" + t).onclick = () => setTool(t);
   $("more").onclick = () => setMore(!bar.classList.contains("open"));
   $("help").onclick = () => setHelp($("helpbox").hidden);
   $("home").onclick = () => location.assign(songId ? "/#/song/" + songId : "/");
@@ -171,6 +171,7 @@ function renderBar() {
   $("bars").onchange = (e) => edit(() => { song.bars = clamp(Math.round(+e.target.value) || 4, 1, 64); });
   $("pat").onchange = (e) => switchPattern(+e.target.value);
   placeSettings();
+  renderRollTools();
   $("snap").onchange = (e) => { snapSet.roll = e.target.value; saveSnap(localStorage, { roll: snapSet.roll }); draw(); showSnap(); };
   showSnap();
   $("add").onclick = addTrack;
@@ -183,9 +184,10 @@ function renderBar() {
 }
 const toldTool = new Set();
 const TOOL_TIPS = {
-  draw: "Draw: tap a square to add a note.",
-  erase: "Erase: tap a note to delete it.",
-  select: "Select: tap a note to pick it; nothing gets added.",
+  draw: "Draw: tap a square to add a note, drag one to move it.",
+  paint: "Paint: drag along a row to lay a run of notes.",
+  erase: "Delete: tap a note, or sweep over several.",
+  select: "Select: tap notes to pick them, or drag a box. Picked notes get their own buttons.",
 };
 function setTool(t) {
   tool = t; renderBar();
@@ -209,9 +211,13 @@ function showSnap() {
 
 // ---- the help sheet: one list, so the words live in one place ------------------------------
 const HELP = [
-  ["plus", "Tap an empty square to add a note.", "click"],
-  ["drag", "Drag a note to move it, or its right end to make it longer.", "drag"],
-  ["eraser", "Hold a note to delete it. Undo brings it back.", "right-click or Delete"],
+  ["plus", "Tap an empty square to add a note. It takes the length and loudness of the last note you touched.", "click"],
+  ["drag", "Drag a note to move it, its right end to make it longer, the left end of a long one to move its start. Shift+drag copies.", "Alt: no snap"],
+  ["eraser", "Hold a note to delete it. Undo brings it back.", "right-click, right-drag sweeps"],
+  ["brush", "Tools: Draw, Paint (drag to lay a run of notes), Delete (sweep), Select (drag a box; tap notes on a phone).", "P, B, D, E"],
+  ["pointer", "Picked notes move, stretch and copy together, and get buttons: up, down, duplicate, quantize, delete.", "Ctrl+A, arrows, Ctrl+B, Ctrl+Q, Delete"],
+  ["copy", "Copy, cut and paste notes. Paste lands where the mouse is.", "Ctrl+C, Ctrl+X, Ctrl+V"],
+  ["eq", "Velocity: the lane under the notes. Drag across it to set how loud each note is.", "Alt+wheel on a note"],
   ["grid", "Snap follows the zoom: zoom in and notes snap finer. Snap in the bar fixes it.", "Snap"],
   ["zoom-in", "Drag empty space to scroll. Pinch to zoom.", "wheel, Ctrl+wheel, + and -"],
   ["songs", "Tap a key on the left to hear it.", "click"],
@@ -220,7 +226,7 @@ const HELP = [
   ["undo", "Undo and redo every edit.", "Ctrl+Z, Ctrl+Y"],
   ["grid", "The windows have FL's keys: Layout, Drumroll, roll, Browser, Mixer.", "F5, F6, F7, F8, F9"],
   ["more", "More opens and saves .mid and .json files, and the projects your bounces kept.", ""],
-  ["album", "Bounce renders the song to audio and saves it as a new version. The project is kept with it.", "B"],
+  ["album", "Bounce renders the song to audio and saves it as a new version. The project is kept with it.", "Ctrl+R"],
   ["sidebar", "Tracks sit next to the roll. Pick one to edit it. M mutes, S solos.", "J, K, N"],
   ["songs", "Chords: pick a root and a type, or type a progression. To MIDI writes the notes into the song.", "Alt+1"],
   ["grid", "Drumroll: tap a step to light it, drag it up or down for its velocity or pitch. Swing loosens the groove.", "Alt+2, [ and ]"],
@@ -255,7 +261,7 @@ function download(name, data, type) {
 function addTrack() {
   edit(() => {
     song.tracks.push({ name: "Track " + (song.tracks.length + 1), instrument: "piano", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [] });
-    sel = song.tracks.length - 1; selNote = null;
+    sel = song.tracks.length - 1; picked.clear();
   });
 }
 function renderTracks() {
@@ -277,29 +283,38 @@ function renderTracks() {
       edit(() => { t.instrument = e.target.value; });
       if (t.instrument === "sampler" && !t.sample) { sel = i; samplerUI.show("oneshots"); setView("sampler"); toast("Pick a sound for this track: Inst puts it here."); }
     };
-    el.querySelector("[data-a=ins]")?.addEventListener("click", () => { sel = i; selNote = null; renderTracks(); samplerUI.edit(); });
+    el.querySelector("[data-a=ins]")?.addEventListener("click", () => { sel = i; picked.clear(); renderTracks(); samplerUI.edit(); });
     el.querySelector("[data-a=mute]").onclick = () => edit(() => { t.mute = !t.mute; });
     el.querySelector("[data-a=solo]").onclick = () => edit(() => { t.solo = !t.solo; });
     el.querySelector("[data-a=del]").onclick = (e) => { e.stopPropagation(); removeTrack(i); };
     const vol = el.querySelector("input[type=range]");
     vol.oninput = () => { t.volume = +vol.value; syncGains(); save(); };
-    el.addEventListener("pointerdown", (e) => { if (sel !== i && !e.target.closest("input,select,button")) { sel = i; selNote = null; renderTracks(); draw(); } });
+    el.addEventListener("pointerdown", (e) => { if (sel !== i && !e.target.closest("input,select,button")) { sel = i; picked.clear(); renderTracks(); draw(); } });
     box.append(el);
   });
 }
 function removeTrack(i) {
   const before = snap();
   removeTrackEverywhere(song, i);
-  sel = Math.max(0, Math.min(sel, song.tracks.length - 1)); selNote = null;
+  sel = Math.max(0, Math.min(sel, song.tracks.length - 1)); picked.clear();
   changed();
   toast("Track deleted.", { label: "Undo", run: () => { song = textToSong(before); sel = Math.min(i, song.tracks.length - 1); changed(); } });
 }
 
 // ---- the piano roll ---------------------------------------------------------------------
+// It works as FL Studio's does. Draw (P) places a note the length of the last one you touched and
+// lets you drag it on; Paint (B) lays a run of them as you drag; Delete (D) sweeps notes away;
+// Select (E) draws a box. Right mouse deletes in every tool. A picked group moves, stretches and
+// copies (Shift+drag) together; the keys are FL's (Ctrl+A, C, X, V, B, Q, arrows, Delete), and
+// Alt lets go of the snap. Under the notes is the velocity lane: drag across it to set them.
+// A phone gets the same: one finger works the tool, two pan and zoom, and a picked group gets a
+// row of buttons for what the keys do.
 const cv = $("roll"), g = cv.getContext("2d");
 let W = 0, H = 0;
 const pxBeat = () => 64 * zoom;
 const loopLen = () => song.bars * 4;
+const velH = () => (COARSE ? 56 : 64); // the velocity lane under the notes
+const NH = () => Math.max(ROW * 4, H - velH()); // where the notes end
 /* Past the pattern's end the roll keeps going for two shaded bars: a note put there, or dragged or
  * stretched into it, grows the pattern to the bar it ends in (up to 64), and the runway moves on. */
 const RUNWAY = 2, MOST_BARS = 64;
@@ -332,24 +347,28 @@ function resize() {
 function clampScroll() {
   const [lo, hi] = range();
   scrollX = clamp(scrollX, 0, Math.max(0, roomLen() * pxBeat() - (W - GUTTER)));
-  scrollY = clamp(scrollY, 0, Math.max(0, (hi - lo + 1) * ROW - H));
+  scrollY = clamp(scrollY, 0, Math.max(0, (hi - lo + 1) * ROW - NH()));
 }
 const cssv = (n, d) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
+// The picked notes that are still in the track (an undo or a track switch leaves none).
+const pickedNotes = () => { const t = song.tracks[sel]; return t ? t.notes.filter((n) => picked.has(n)) : []; };
+let box = null; // the select box being drawn: { b0, b1, p0, p1 }
 function draw() {
   if (!W) return;
   clampScroll();
-  const [lo, hi] = range(), pb = pxBeat();
+  const [lo, hi] = range(), pb = pxBeat(), nh = NH();
   const fg = cssv("--d-fg", "#fff"), acc = cssv("--d-acc", "#FAA8B8"), grid = cssv("--d-grid", "#333"), bar = cssv("--d-bar", "#666");
-  const blk = cssv("--d-black", "#0003"), mute = cssv("--d-mute", "#888");
+  const blk = cssv("--d-black", "#0003"), mute = cssv("--d-mute", "#888"), ink = cssv("--d-acc-ink", "#16080C");
   g.clearRect(0, 0, W, H);
+  g.save(); g.beginPath(); g.rect(0, 0, W, nh); g.clip();
   const y = (p) => (hi - p) * ROW - scrollY, x = (b) => GUTTER + b * pb - scrollX;
   g.font = "11px system-ui, sans-serif"; g.textBaseline = "middle";
   for (let p = hi; p >= lo; p--) {
     const yy = y(p);
-    if (yy > H || yy + ROW < 0) continue;
+    if (yy > nh || yy + ROW < 0) continue;
     const black = [1, 3, 6, 8, 10].includes(p % 12);
     if (black) { g.fillStyle = blk; g.fillRect(GUTTER, yy, W - GUTTER, ROW); }
-    g.fillStyle = grid; g.fillRect(GUTTER, yy + ROW - 1, W - GUTTER, 1);
+    g.fillStyle = p % 12 === 0 ? bar : grid; g.fillRect(GUTTER, yy + ROW - 1, W - GUTTER, 1); // each octave's C is marked, as in FL
   }
   const total = loopLen(), room = roomLen();
   let ls = step() || autoStep(pb, 14, ROLL_STEPS); // grid lines at the snap, never closer than 6px
@@ -357,30 +376,46 @@ function draw() {
   for (let i = 0; i * ls <= room + 1e-9; i++) {
     const b = i * ls, xx = x(b);
     if (xx < GUTTER - 1 || xx > W) continue;
-    const isBar = Math.abs(b / 4 - Math.round(b / 4)) < 1e-6, isBeat = Math.abs(b - Math.round(b)) < 1e-6;
+    const isBar = Math.abs(b / 4 - Math.round(b / 4)) < 1e-6;
     g.fillStyle = isBar ? bar : grid;
-    g.fillRect(Math.round(xx), 0, 1, H);
+    g.fillRect(Math.round(xx), 0, 1, nh);
     if (isBar && b < room) { g.fillStyle = mute; g.fillText(String(b / 4 + 1), xx + 4, 8); }
   }
   // The runway: shaded, with its edge marked, so it reads as "not in the pattern yet".
-  g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(x(total), 0, W, H);
+  g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(x(total), 0, W, nh);
   if (total < room && x(total) < W) {
-    g.fillStyle = acc; g.globalAlpha = 0.5; g.fillRect(Math.round(x(total)) - 1, 0, 2, H); g.globalAlpha = 1;
-    g.fillStyle = mute; g.fillText("+ place a note to grow the pattern", x(total) + 8, H - 10);
+    g.fillStyle = acc; g.globalAlpha = 0.5; g.fillRect(Math.round(x(total)) - 1, 0, 2, nh); g.globalAlpha = 1;
+    g.fillStyle = mute; g.fillText("+ place a note to grow the pattern", x(total) + 8, nh - 10);
   }
-  g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(x(room), 0, W, H);
+  g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(x(room), 0, W, nh);
+  const anyPicked = picked.size > 0;
   song.tracks.forEach((t, ti) => {
     const here = ti === sel;
     for (const n of t.notes) {
       const xx = x(n.start), ww = Math.max(3, n.length * pb), yy = y(n.pitch);
-      if (xx + ww < GUTTER || xx > W || yy + ROW < 0 || yy > H) continue;
-      g.globalAlpha = here ? 0.4 + 0.6 * (n.velocity / 127) : 0.18;
+      if (xx + ww < GUTTER || xx > W || yy + ROW < 0 || yy > nh) continue;
+      const on = here && picked.has(n);
+      const x0 = Math.max(xx, GUTTER), w0 = ww - (x0 - xx) - 1;
+      g.globalAlpha = here ? (anyPicked && !on ? 0.3 : 0.45 + 0.55 * (n.velocity / 127)) : 0.16; // the ghosts of the other tracks, as in FL
       g.fillStyle = here ? acc : fg;
-      g.fillRect(Math.max(xx, GUTTER), yy + 1, ww - (Math.max(xx, GUTTER) - xx) - 1, ROW - 2);
-      if (here && n === selNote) { g.globalAlpha = 1; g.strokeStyle = fg; g.strokeRect(Math.max(xx, GUTTER) + 0.5, yy + 1.5, ww - 2, ROW - 3); }
+      g.fillRect(x0, yy + 1, w0, ROW - 2);
+      if (on) { g.globalAlpha = 1; g.strokeStyle = fg; g.lineWidth = 1.5; g.strokeRect(x0 + 0.75, yy + 1.75, w0 - 1.5, ROW - 3.5); }
+      // Its name inside, when there is room for it.
+      if (here && w0 > 26 && ROW >= 14) {
+        g.globalAlpha = 0.85; g.fillStyle = ink; g.font = "600 9.5px system-ui, sans-serif";
+        g.fillText(noteName(n.pitch), x0 + 4, yy + ROW / 2);
+        g.font = "11px system-ui, sans-serif";
+      }
     }
   });
   g.globalAlpha = 1;
+  if (box) {
+    const bx0 = x(Math.min(box.b0, box.b1)), bx1 = x(Math.max(box.b0, box.b1));
+    const by0 = y(Math.max(box.p0, box.p1)), by1 = y(Math.min(box.p0, box.p1)) + ROW;
+    g.fillStyle = acc; g.globalAlpha = 0.12; g.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
+    g.globalAlpha = 0.9; g.strokeStyle = acc; g.lineWidth = 1; g.strokeRect(bx0 + 0.5, by0 + 0.5, bx1 - bx0 - 1, by1 - by0 - 1);
+    g.globalAlpha = 1;
+  }
   if (playing) {
     const px = x(curBeat() % total);
     g.fillStyle = acc; g.fillRect(Math.round(px), 0, 2, H);
@@ -390,23 +425,48 @@ function draw() {
     if (c.tab !== "roll" || typeof c.beat !== "number") continue;
     const px = Math.round(x(c.beat));
     if (px < GUTTER || px > W) continue;
-    g.globalAlpha = 1; g.fillStyle = `hsl(${p.hue} 70% 60%)`; g.fillRect(px, 0, 2, H);
+    g.globalAlpha = 1; g.fillStyle = `hsl(${p.hue} 70% 60%)`; g.fillRect(px, 0, 2, nh);
     g.font = "11px system-ui, sans-serif"; g.textAlign = "left"; g.fillText(p.name, px + 4, 12);
   }
   const cur = song.tracks[sel];
   if (cur && !cur.notes.length && !playing) {
     g.globalAlpha = 0.8; g.fillStyle = mute; g.font = "13px system-ui, sans-serif"; g.textAlign = "center";
-    g.fillText(matchMedia("(pointer: coarse)").matches ? "Tap a square to add a note" : "Click a square to add a note", GUTTER + (W - GUTTER) / 2, H / 2);
+    g.fillText(COARSE ? "Tap a square to add a note" : "Click a square to add a note", GUTTER + (W - GUTTER) / 2, nh / 2);
     g.textAlign = "left"; g.globalAlpha = 1; g.font = "11px system-ui, sans-serif";
   }
-  g.clearRect(0, 0, GUTTER, H);
+  // The keyboard on the left.
+  g.clearRect(0, 0, GUTTER, nh);
   for (let p = hi; p >= lo; p--) {
     const yy = y(p);
-    if (yy > H || yy + ROW < 0) continue;
+    if (yy > nh || yy + ROW < 0) continue;
     const black = [1, 3, 6, 8, 10].includes(p % 12);
     g.fillStyle = black ? blk : grid; g.fillRect(0, yy, GUTTER, ROW - 1);
-    if (p % 12 === 0 || p % 12 === 7) { g.fillStyle = mute; g.fillText(NAMES[p % 12] + (Math.floor(p / 12) - 1), 6, yy + ROW / 2); }
+    if (p % 12 === 0 || p % 12 === 7) { g.fillStyle = mute; g.fillText(noteName(p), 6, yy + ROW / 2); }
   }
+  g.restore();
+  drawLane(x, fg, acc, mute, grid);
+}
+// The velocity lane: a stem per note of this track, as tall as it is loud.
+function drawLane(x, fg, acc, mute, grid) {
+  const top = NH(), h = H - top;
+  g.clearRect(0, top, W, h);
+  g.fillStyle = cssv("--d-well", "rgba(0,0,0,.28)"); g.fillRect(0, top + 2, W, h - 2);
+  g.fillStyle = grid; g.fillRect(0, top + 1, W, 1);
+  g.fillStyle = mute; g.font = "10px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillText("Vel", 8, top + h / 2);
+  const t = song.tracks[sel];
+  if (!t) return;
+  const any = picked.size > 0, room = h - 12;
+  g.save(); g.beginPath(); g.rect(GUTTER, top, W - GUTTER, h); g.clip();
+  for (const n of t.notes) {
+    const xx = Math.round(x(n.start));
+    if (xx < GUTTER - 4 || xx > W) continue;
+    const vh = Math.max(2, (n.velocity / 127) * room), on = picked.has(n);
+    g.globalAlpha = any && !on ? 0.35 : 1;
+    g.fillStyle = any && !on ? fg : acc;
+    g.fillRect(xx, top + h - 4 - vh, 2, vh);
+    g.fillRect(xx - 2, top + h - 4 - vh - 2, 6, 4); // the knob at the top of the stem
+  }
+  g.restore(); g.globalAlpha = 1;
 }
 
 function cell(e) {
@@ -426,76 +486,168 @@ function hit(c) {
 }
 let drag = null;
 function removeNote(n) {
-  edit(() => { const t = song.tracks[sel]; t.notes.splice(t.notes.indexOf(n), 1); if (selNote === n) selNote = null; });
+  edit(() => { const t = song.tracks[sel]; t.notes.splice(t.notes.indexOf(n), 1); picked.delete(n); });
 }
-function addNoteAt(c) {
-  const start = Math.max(0, snapFloor(c.beat, step()));
+function addNoteAt(c, free) {
+  const start = Math.max(0, free ? c.beat : snapFloor(c.beat, step()));
   if (start >= roomLen()) return null;
-  const n = { pitch: c.pitch, start, length: Math.max(lastLen, minLen()), velocity: 90 };
+  const n = { pitch: c.pitch, start, length: Math.max(lastLen, minLen()), velocity: lastVel };
   edit(() => { song.tracks[sel].notes.push(n); grow(n.start + n.length); });
   return n;
 }
-// The right end of a note resizes it, the rest moves it. The end is at most the last 40% of the
-// note: a sixteenth is only 16px wide, and a fixed 16px "fat finger" end used to be the whole
-// note, so dragging a note on a phone could only ever resize it.
+// The right end of a note resizes it, the left end (on a wide note) moves its start, the rest moves
+// it. An end is at most the last 40% of the note: a sixteenth is only 16px wide, and a fixed 16px
+// "fat finger" end used to be the whole note, so dragging a note on a phone could only resize it.
 const onEdge = (n, c, fat) => (n.start + n.length - c.beat) * pxBeat() < Math.min(fat ? 18 : 6, 0.4 * n.length * pxBeat());
+const onStart = (n, c, fat) => n.length * pxBeat() >= (fat ? 48 : 24) && (c.beat - n.start) * pxBeat() < (fat ? 12 : 5);
 const inGutter = (e) => e.clientX - cv.getBoundingClientRect().left < GUTTER;
+const inLane = (e) => e.clientY - cv.getBoundingClientRect().top > NH();
 function keyPreview(e) {
   const t = song.tracks[sel];
   if (t) preview(t, { pitch: cell(e).pitch, velocity: 90 });
 }
-function beginDrag(n, mode, c) {
-  drag = { n, mode, before: snap(), c0: c, start0: n.start };
+// Grab a note: it and, when it is picked, every picked note move (or stretch) together.
+// Shift makes copies first and drags those, as FL does.
+function beginDrag(n, c, e, fat) {
+  const t = song.tracks[sel], before = snap();
+  let group = picked.has(n) ? pickedNotes() : [n];
+  if (e.shiftKey) {
+    const copies = group.map((m) => ({ ...m }));
+    t.notes.push(...copies);
+    n = copies[group.indexOf(n)]; group = copies;
+    picked.clear(); for (const m of copies) picked.add(m);
+  }
+  const mode = onEdge(n, c, fat) ? "end" : onStart(n, c, fat) ? "start" : "move";
+  lastLen = n.length; lastVel = n.velocity;
+  drag = { mode, n, group, before, c0: c, was: group.map((m) => ({ start: m.start, pitch: m.pitch, length: m.length })) };
+  preview(t, n);
+  draw(); showPicked();
+}
+// Draw and Paint on empty space: a new note, then drag it on (Draw) or lay more (Paint).
+function beginNew(c, e) {
+  const t = song.tracks[sel], before = snap(), free = e.altKey;
+  const start = Math.max(0, free ? c.beat : snapFloor(c.beat, step()));
+  if (start >= roomLen()) return;
+  if (picked.size) { picked.clear(); showPicked(); }
+  const n = { pitch: c.pitch, start, length: Math.max(lastLen, minLen()), velocity: lastVel };
+  t.notes.push(n); grow(n.start + n.length);
+  preview(t, n);
+  if (tool === "paint") drag = { mode: "paint", before, made: [n], from: start, len: n.length };
+  else drag = { mode: "move", n, group: [n], before, c0: c, was: [{ start: n.start, pitch: n.pitch, length: n.length }] };
   draw();
 }
-
-// Mouse: press to add or grab, drag to move or resize, right-click to delete.
-function mouseDown(e) {
-  if (e.button !== 0 || !song.tracks[sel]) return;
-  if (inGutter(e)) return keyPreview(e);
-  const c = cell(e), t = song.tracks[sel];
-  let n = hit(c);
-  if (tool === "erase") { if (n) removeNote(n); return; }
-  if (!n) {
-    if (tool === "select") { selNote = null; draw(); return; }
-    const start = Math.max(0, snapFloor(c.beat, step()));
-    if (start >= roomLen()) return;
-    const before = snap();
-    n = { pitch: c.pitch, start, length: Math.max(lastLen, minLen()), velocity: 90 };
-    t.notes.push(n);
-    grow(n.start + n.length);
-    selNote = n; preview(t, n);
-    drag = { n, mode: "move", before, c0: c, start0: n.start };
-  } else {
-    selNote = n; preview(t, n);
-    beginDrag(n, onEdge(n, c, false) ? "resize" : "move", c);
+function beginBox(c, add) {
+  drag = { mode: "box", base: add ? new Set(picked) : new Set(), before: null };
+  box = { b0: c.beat, b1: c.beat, p0: c.pitch, p1: c.pitch };
+  if (!add) picked.clear();
+  draw(); showPicked();
+}
+// Delete (and the right mouse): every note the pointer passes over goes.
+function beginSweep(c) {
+  drag = { mode: "sweep", before: snap(), gone: 0 };
+  sweepAt(c);
+}
+function sweepAt(c) {
+  const n = hit(c);
+  if (!n) return;
+  const t = song.tracks[sel];
+  t.notes.splice(t.notes.indexOf(n), 1); picked.delete(n); drag.gone++;
+  draw(); showPicked();
+}
+// The velocity lane: drag across it and each note you pass takes the height you are at; with
+// notes picked, only those.
+function beginVel(e) {
+  drag = { mode: "vel", before: snap(), lastX: e.clientX };
+  velAt(e);
+}
+function velAt(e) {
+  const t = song.tracks[sel];
+  if (!t) return;
+  const r = cv.getBoundingClientRect(), top = NH(), h = H - top;
+  const v = clamp(Math.round(((r.top + top + h - 4 - e.clientY) / (h - 12)) * 127), 1, 127);
+  const a = Math.min(drag.lastX, e.clientX) - r.left - 4, b = Math.max(drag.lastX, e.clientX) - r.left + 4;
+  const pool = picked.size ? pickedNotes() : t.notes;
+  let hitAny = false;
+  for (const n of pool) {
+    const xx = GUTTER + n.start * pxBeat() - scrollX;
+    if (xx >= a && xx <= b) { n.velocity = v; hitAny = true; }
   }
-  cv.setPointerCapture(e.pointerId);
-  draw();
+  drag.lastX = e.clientX;
+  if (hitAny) { lastVel = v; draw(); }
 }
 function dragTo(e) {
-  const c = cell(e), n = drag.n;
+  const c = cell(e), free = e.altKey;
+  const sn = (b) => (free ? b : snapRound(b, step()));
+  if (drag.mode === "box") {
+    box.b1 = c.beat; box.p1 = c.pitch;
+    picked.clear();
+    for (const n of drag.base) picked.add(n);
+    for (const n of inBox(song.tracks[sel].notes, box)) picked.add(n);
+    draw(); showPicked(); return;
+  }
+  if (drag.mode === "sweep") return sweepAt(c);
+  if (drag.mode === "vel") return velAt(e);
+  if (drag.mode === "paint") {
+    const t = song.tracks[sel];
+    const want = paintStarts(drag.from, Math.min(sn(c.beat), roomLen() - drag.len), drag.len);
+    while (drag.made.length > want.length) { const n = drag.made.pop(); t.notes.splice(t.notes.indexOf(n), 1); }
+    while (drag.made.length < want.length) {
+      const n = { pitch: c.pitch, start: want[drag.made.length], length: drag.len, velocity: lastVel };
+      t.notes.push(n); drag.made.push(n); preview(t, n);
+    }
+    grow(drag.made[drag.made.length - 1].start + drag.len);
+    draw(); return;
+  }
+  const { n, group, was } = drag, i0 = group.indexOf(n), a = was[i0];
+  const room = roomLen(), mn = minLen();
+  group.forEach((m, i) => { m.start = was[i].start; m.pitch = was[i].pitch; m.length = was[i].length; });
   if (drag.mode === "move") {
-    const ns = Math.max(0, snapRound(drag.start0 + (c.beat - drag.c0.beat), step()));
-    if (n.pitch !== c.pitch) preview(song.tracks[sel], { ...n, pitch: c.pitch });
-    n.start = Math.min(ns, roomLen() - minLen()); n.pitch = c.pitch;
+    let d = sn(a.start + (c.beat - drag.c0.beat)) - a.start;
+    const from = Math.min(...was.map((w) => w.start)), to = Math.max(...was.map((w) => w.start + w.length));
+    d = clamp(d, -from, room - to);
+    nudge(group, d);
+    const dp = transpose(group, c.pitch - drag.c0.pitch);
+    if (dp !== drag.dp) { drag.dp = dp; preview(song.tracks[sel], n); }
+  } else if (drag.mode === "end") {
+    const d = sn(a.start + a.length + (c.beat - drag.c0.beat)) - (a.start + a.length);
+    stretchEnds(group, Math.min(d, room - Math.max(...was.map((w) => w.start + w.length))), mn);
+    lastLen = n.length;
   } else {
-    n.length = Math.max(minLen(), Math.min(snapRound(c.beat - n.start, step()), roomLen() - n.start));
+    stretchStarts(group, sn(a.start + (c.beat - drag.c0.beat)) - a.start, mn);
     lastLen = n.length;
   }
-  grow(n.start + n.length);
+  grow(Math.max(...group.map((m) => m.start + m.length)));
   draw();
 }
 const endDrag = () => {
   if (!drag) return;
   if (drag.mode === "move") lastLen = drag.n.length;
-  if (snap() !== drag.before) { pushUndo(drag.before); save(); renderBar(); }
-  drag = null; draw();
+  if (drag.mode === "box") { box = null; }
+  else if (snap() !== drag.before) { pushUndo(drag.before); save(); renderBar(); }
+  if (drag.mode === "sweep" && drag.gone > 1) toast(`${drag.gone} notes deleted.`, { label: "Undo", run: doUndo });
+  drag = null; draw(); showPicked();
 };
 
-// Touch: tap, drag, long press and pinch, told apart by gestures.js.
-// One finger on a note moves or resizes it; on empty space it pans; a long press deletes;
-// two fingers zoom and pan.
+// Mouse: the tool on the left button, delete on the right, the lane under the notes.
+function mouseDown(e) {
+  if (!song.tracks[sel] || (e.button !== 0 && e.button !== 2)) return;
+  if (inGutter(e)) return keyPreview(e);
+  cv.setPointerCapture(e.pointerId);
+  if (inLane(e)) { if (e.button === 0) beginVel(e); return; }
+  const c = cell(e), n = hit(c);
+  if (e.button === 2 || tool === "erase") return beginSweep(c);
+  if (tool === "select" || ((e.ctrlKey || e.metaKey) && !n)) {
+    if (n && !e.shiftKey && !e.ctrlKey) { if (!picked.has(n)) { picked.clear(); picked.add(n); } return beginDrag(n, c, e, false); }
+    if (n) { if (picked.has(n)) picked.delete(n); else picked.add(n); draw(); showPicked(); return; } // Shift or Ctrl click: add or take away
+    return beginBox(c, e.shiftKey || e.ctrlKey || e.metaKey);
+  }
+  if (n) beginDrag(n, c, e, false);
+  else beginNew(c, e);
+}
+
+// Touch: tap, drag, long press and pinch, told apart by gestures.js. One finger does what the tool
+// does (on empty space in Draw it pans, since a phone has no scroll wheel); two fingers zoom and
+// pan; a long press on a note deletes it; one finger in the lane sets velocities.
 const fingers = new Set();
 let gs = [], touch = null, pinch = null, longTimer = 0;
 const sample = (e, type) => gs.push({ id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, type });
@@ -507,15 +659,17 @@ function touchDown(e) {
   cv.setPointerCapture(e.pointerId);
   if (fingers.size >= 2) {
     clearTimeout(longTimer);
-    if (drag) return; // already dragging a note: leave it be
+    if (drag && drag.mode !== "box" && drag.mode !== "paint") return; // already moving notes: leave it be
+    if (drag) { drag = null; box = null; }
     touch = null; pinch = { zoom0: zoom, sx0: scrollX, sy0: scrollY, beat0: null };
     return;
   }
   if (inGutter(e)) { keyPreview(e); touch = null; return; }
+  if (inLane(e)) { touch = { lane: true }; beginVel(e); return; }
   const c = cell(e);
   touch = { c, n: hit(c), x0: scrollX, y0: scrollY, started: false, done: false };
   longTimer = setTimeout(() => {
-    if (!touch || touch.started || !touch.n || classify(gs, performance.now()).kind !== "long") return;
+    if (!touch || touch.started || !touch.n || tool === "select" || classify(gs, performance.now()).kind !== "long") return;
     touch.done = true;
     navigator.vibrate?.(12);
     removeNote(touch.n);
@@ -536,14 +690,16 @@ function touchMove(e) {
     draw(); showSnap(); return;
   }
   if (!touch || touch.done) return;
+  if (touch.lane) { if (drag) dragTo(e); return; }
   const k = classify(gs);
   if (k.kind !== "drag") return;
   if (!touch.started) {
     touch.started = true; clearTimeout(longTimer);
-    if (touch.n && tool !== "erase") {
-      selNote = touch.n;
-      beginDrag(touch.n, onEdge(touch.n, touch.c, true) ? "resize" : "move", touch.c);
-    }
+    const n = touch.n, c = touch.c;
+    if (tool === "erase") beginSweep(c);
+    else if (n) { if (tool === "select" && !picked.has(n)) { picked.clear(); picked.add(n); } beginDrag(n, c, e, true); }
+    else if (tool === "select") beginBox(c, false);
+    else if (tool === "paint") beginNew(c, e);
   }
   if (drag) dragTo(e);
   else { scrollX = touch.x0 - k.dx; scrollY = touch.y0 - k.dy; draw(); }
@@ -554,33 +710,126 @@ function touchUp(e, cancelled) {
   if (pinch) { if (!fingers.size) touchEnd(); return; }
   const t = touch;
   endDrag();
-  if (t && !t.done && !t.started && classify(gs).kind === "tap") {
+  if (t && !t.lane && !t.done && !t.started && classify(gs).kind === "tap") {
     const n = t.n, tr = song.tracks[sel];
     if (tool === "erase") { if (n) removeNote(n); }
-    else if (n) { selNote = n; preview(tr, n); draw(); }
-    else if (tool === "draw") { const m = addNoteAt(t.c); if (m) { selNote = m; preview(tr, m); draw(); } }
+    else if (tool === "select") {
+      if (n) { if (picked.has(n)) picked.delete(n); else picked.add(n); preview(tr, n); }
+      else picked.clear();
+      draw(); showPicked();
+    } else if (n) { lastLen = n.length; lastVel = n.velocity; preview(tr, n); draw(); }
+    else { const m = addNoteAt(t.c); if (m) { preview(tr, m); draw(); } }
   }
   touchEnd();
 }
 
 cv.addEventListener("pointerdown", (e) => { cv.focus(); if (e.pointerType === "mouse") mouseDown(e); else touchDown(e); });
-cv.addEventListener("pointermove", (e) => { myBeat = Math.round(cell(e).beat * 4) / 4;
+cv.addEventListener("pointermove", (e) => { myBeat = Math.round(cell(e).beat * 4) / 4; hover = cell(e);
    if (e.pointerType !== "mouse") touchMove(e); else if (drag) dragTo(e); });
+cv.addEventListener("pointerleave", () => { hover = null; });
 cv.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") endDrag(); else touchUp(e, false); });
 cv.addEventListener("pointercancel", (e) => { if (e.pointerType === "mouse") endDrag(); else touchUp(e, true); });
-cv.addEventListener("contextmenu", (e) => {
-  e.preventDefault();
-  if (e.pointerType && e.pointerType !== "mouse") return; // a long press is handled above
-  const n = hit(cell(e));
-  if (n) removeNote(n);
-});
+cv.addEventListener("contextmenu", (e) => e.preventDefault()); // the right button deletes (mouseDown)
+let wheelUndo = 0;
 cv.addEventListener("wheel", (e) => {
   e.preventDefault();
+  // Alt+wheel over a note: its velocity (the picked group's, if it is picked).
+  if (e.altKey) {
+    const n = hit(cell(e));
+    if (!n) return;
+    const group = picked.has(n) ? pickedNotes() : [n];
+    if (performance.now() - wheelUndo > 700) pushUndo(snap());
+    wheelUndo = performance.now();
+    const d = e.deltaY < 0 ? 4 : -4;
+    for (const m of group) m.velocity = clamp(m.velocity + d, 1, 127);
+    lastVel = n.velocity; save(); draw(); return;
+  }
   if (e.ctrlKey) { setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); return; }
   if (e.shiftKey) scrollX += e.deltaY; else { scrollY += e.deltaY; scrollX += e.deltaX; }
   draw();
 }, { passive: false });
 function setZoom(z) { zoom = clamp(z, 0.25, 4); draw(); showSnap(); }
+
+// ---- what the keys and the selection row do to the picked notes (FL's keys) ------------------
+let clip = [], hover = null;
+const rollStep = () => step() || 0.25;
+function pickAll() { picked.clear(); for (const n of song.tracks[sel]?.notes || []) picked.add(n); draw(); showPicked(); }
+function unpick() { picked.clear(); draw(); showPicked(); }
+// The picked notes, or (for the keys FL lets work on everything) the whole track when none are.
+const workOn = (all) => { const p = pickedNotes(); return p.length || !all ? p : song.tracks[sel]?.notes || []; };
+function rollDo(what, arg) {
+  const t = song.tracks[sel];
+  if (!t) return;
+  const group = workOn(what === "quantize" || what === "dup");
+  if (!group.length && what !== "paste") return;
+  if (what === "copy") { clip = group.map((n) => ({ ...n })); toast(`${clip.length} ${clip.length === 1 ? "note" : "notes"} copied.`); return; }
+  edit(() => {
+    if (what === "delete" || what === "cut") {
+      if (what === "cut") clip = group.map((n) => ({ ...n }));
+      t.notes = t.notes.filter((n) => !group.includes(n)); picked.clear();
+    } else if (what === "up") { transpose(group, arg); preview(t, group[0]); }
+    else if (what === "left") nudge(group, arg);
+    else if (what === "quantize") quantize(group, rollStep());
+    else if (what === "dup" || what === "paste") {
+      const made = what === "dup" ? duplicate(group) : placeAt(clip, hover ? Math.max(0, snapFloor(hover.beat, step())) : spanOf(clip)?.from || 0);
+      t.notes.push(...made); picked.clear(); for (const n of made) picked.add(n);
+      grow(Math.max(...made.map((n) => n.start + n.length)));
+    }
+  });
+  showPicked();
+}
+// The row of buttons a picked group gets, in the roll's own toolbar: what the keys do, for a phone.
+function showPicked() {
+  const row = $("picked");
+  if (!row) return;
+  const k = pickedNotes().length;
+  row.hidden = !k;
+  if (k) $("pickn").textContent = `${k} ${k === 1 ? "note" : "notes"}`;
+}
+function renderRollTools() {
+  const box = $("rolltools");
+  const tb = (id, ic, tip, label) => `<button id="${id}" data-tip="${tip}" aria-label="${label}">${icon(ic)}</button>`;
+  box.innerHTML = `<div class="rt-grp" role="group" aria-label="Tools">` +
+    btn("tool-draw", "edit", "Draw: click to place a note, drag to move it (P)", true, "Draw") +
+    btn("tool-paint", "brush", "Paint: drag to lay a run of notes (B)", false, "Paint") +
+    btn("tool-erase", "eraser", "Delete: click or sweep over notes (D). The right button deletes in every tool", false, "Delete") +
+    btn("tool-select", "pointer", "Select: drag a box, Shift adds (E). Ctrl+drag selects in any tool", false, "Select") + `</div>` +
+    `<span class="rt-snap" id="rtsnap"></span>` +
+    `<div class="rt-grp rt-picked" id="picked" role="group" aria-label="Picked notes" hidden><span class="num" id="pickn"></span>` +
+    tb("pk-up", "arrow-up", "Up a semitone (Up, Shift+Up an octave)", "Up a semitone") +
+    tb("pk-down", "arrow-down", "Down a semitone (Down, Shift+Down an octave)", "Down a semitone") +
+    tb("pk-dup", "copy", "Duplicate after them (Ctrl+B)", "Duplicate") +
+    tb("pk-q", "magnet", "Quantize the starts to the snap (Ctrl+Q)", "Quantize") +
+    tb("pk-del", "trash", "Delete them (Delete)", "Delete") +
+    tb("pk-none", "close", "Deselect (Ctrl+D)", "Deselect") + `</div>`;
+  for (const t of ["draw", "paint", "erase", "select"]) $("tool-" + t).onclick = () => setTool(t);
+  $("pk-up").onclick = () => rollDo("up", 1);
+  $("pk-down").onclick = () => rollDo("up", -1);
+  $("pk-dup").onclick = () => rollDo("dup");
+  $("pk-q").onclick = () => rollDo("quantize");
+  $("pk-del").onclick = () => rollDo("delete");
+  $("pk-none").onclick = unpick;
+  // Snap belongs to the roll, as in FL.
+  const snapLabel = $("snap")?.closest("label");
+  if (snapLabel) $("rtsnap").append(snapLabel);
+}
+// FL's piano roll keys. Only while the roll is what you see; the rest of the page keeps its own.
+function rollKey(e) {
+  if (view !== "roll" || !song.tracks[sel]) return false;
+  const k = e.key, ctrl = e.ctrlKey || e.metaKey, lk = k.toLowerCase();
+  if (ctrl && !e.altKey) {
+    const map = { a: pickAll, d: unpick, c: () => rollDo("copy"), x: () => rollDo("cut"), v: () => rollDo("paste"), b: () => rollDo("dup"), q: () => rollDo("quantize") };
+    if (!map[lk] || e.shiftKey) return false;
+    e.preventDefault(); map[lk](); return true;
+  }
+  if (e.altKey) return false;
+  if (k === "Delete" || k === "Backspace") { rollDo("delete"); return true; }
+  if (!picked.size) return false;
+  if (k === "ArrowUp" || k === "ArrowDown") { e.preventDefault(); rollDo("up", (k === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 12 : 1)); return true; }
+  if (k === "ArrowLeft" || k === "ArrowRight") { e.preventDefault(); rollDo("left", (k === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 4 : rollStep())); return true; }
+  if (k === "Escape") { unpick(); return true; }
+  return false;
+}
 
 // ---- sound ------------------------------------------------------------------------------
 function audio() {
@@ -758,9 +1007,9 @@ function addSampler(sound, opts = {}) {
   const empty = song.tracks[sel] && song.tracks[sel].instrument === "sampler" && !song.tracks[sel].sample;
   pendingRack = false;
   edit(() => {
-    if (empty) { const t = song.tracks[sel]; t.sample = sample; t.name = sound.name; selNote = null; return; }
+    if (empty) { const t = song.tracks[sel]; t.sample = sample; t.name = sound.name; picked.clear(); return; }
     song.tracks.push({ name: sound.name, instrument: "sampler", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [], sample });
-    sel = song.tracks.length - 1; selNote = null;
+    sel = song.tracks.length - 1; picked.clear();
   });
   if (rack) { setView("rack"); toast("Added " + sound.name + " to the Drumroll. Tap steps to play it.", { label: "Undo", run: doUndo }); return loadDuration(sound); }
   loadDuration(sound);
@@ -942,7 +1191,7 @@ async function midiToPattern(sound, { pattern = null, fresh = false } = {}) {
     t.notes.push(...notes);
     t.notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
     grow(Math.max(...notes.map((n) => n.start + n.length)));
-    selNote = null;
+    picked.clear();
   });
   scrollX = 0;
   setView("roll");
@@ -973,7 +1222,7 @@ function dropSound(sound, where, e) {
     if (!t) return;
     edit(() => {
       if (!t.sample || t.name === t.sample.name || /^Track d+$/.test(t.name)) t.name = sound.name;
-      t.instrument = "sampler"; t.sample = sampleOf(sound); sel = where.i; selNote = null;
+      t.instrument = "sampler"; t.sample = sampleOf(sound); sel = where.i; picked.clear();
     });
     loadDuration(sound);
     return toast("Put " + sound.name + " on " + t.name + ".", undo);
@@ -981,7 +1230,7 @@ function dropSound(sound, where, e) {
   const p = songUI.spotAt(e);
   if (!p) return;
   edit(() => {
-    song.tracks.push(samplerTrack(sound)); sel = song.tracks.length - 1; selNote = null;
+    song.tracks.push(samplerTrack(sound)); sel = song.tracks.length - 1; picked.clear();
     addAudioClip(song, sel, p.lane, p.bar, clipBars(song.tracks[sel].sample, song.bpm));
   });
   loadDuration(sound);
@@ -999,7 +1248,7 @@ async function openBytes(name, bytes) {
       if (!s.tracks.length) throw new Error("That MIDI file has no notes.");
     }
     const before = snap(); stop();
-    song = s; sel = 0; selNote = null; scrollX = 0;
+    song = s; sel = 0; picked.clear(); scrollX = 0;
     pushUndo(before); changed();
     const [lo, hi] = range(), first = s.tracks[0].notes[0];
     scrollY = first ? Math.max(0, (hi - first.pitch) * ROW - H / 2) : 0; draw();
@@ -1051,29 +1300,30 @@ addEventListener("drop", async (e) => {
 // ---- keys -------------------------------------------------------------------------------
 addEventListener("keydown", (e) => {
   if (e.target.closest && e.target.closest("input,select,textarea")) return;
+  if (rollKey(e)) return;
   const k = e.key;
   if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1234567]$/.test(e.code)) { e.preventDefault(); pickView(VIEWS[+e.code.slice(5) - 1]); }
   // FL's windows: F5 playlist, F6 channel rack, F7 piano roll, F8 browser, F9 mixer.
   else if (/^F[5-9]$/.test(k) && !e.ctrlKey && !e.metaKey) { e.preventDefault(); pickView({ F5: "song", F6: "rack", F7: "roll", F8: "sampler", F9: "mixer" }[k]); }
   else if ((e.ctrlKey || e.metaKey) && (k.toLowerCase() === "y" || (e.shiftKey && k.toLowerCase() === "z"))) { e.preventDefault(); doRedo(); }
   else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") { e.preventDefault(); doUndo(); }
+  else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && k.toLowerCase() === "r") { e.preventDefault(); bounce(); } // FL's export
   else if (e.ctrlKey || e.metaKey || e.altKey) return;
   else if (k === " ") { e.preventDefault(); togglePlay(); }
   else if (k === "?") setHelp($("helpbox").hidden);
   else if (k === "Escape") { setHelp(false); setMore(false); }
   else if (k === "[" || k === "]") switchPattern(clamp((song.pattern || 0) + (k === "]" ? 1 : -1), 0, song.patterns.length - 1));
   else if (k === "p" || k === "P") setTool("draw");
-  else if (k === "e" || k === "E") setTool("erase");
-  else if (k === "v" || k === "V") setTool("select");
+  // FL's tool letters: P draw, B paint, D delete, E select (V too, as before).
+  else if (k === "b" || k === "B") setTool("paint");
+  else if (k === "d" || k === "D") setTool("erase");
+  else if (k === "e" || k === "E" || k === "v" || k === "V") setTool("select");
   else if (k === "l" || k === "L") { looping = !looping; renderBar(); }
-  else if (k === "b" || k === "B") bounce();
   else if (k === "s" || k === "S") setMode(song.mode === "song" ? "pattern" : "song");
   else if (k === "j" || k === "k") {
-    sel = clamp(sel + (k === "j" ? 1 : -1), 0, song.tracks.length - 1); selNote = null; renderTracks(); draw();
+    sel = clamp(sel + (k === "j" ? 1 : -1), 0, song.tracks.length - 1); picked.clear(); renderTracks(); draw();
   } else if (k === "n" || k === "N") addTrack();
-  else if (k === "Delete" || k === "Backspace") {
-    if (selNote) edit(() => { const t = song.tracks[sel]; t.notes.splice(t.notes.indexOf(selNote), 1); selNote = null; });
-  } else if (k === "+" || k === "=") setZoom(zoom * 1.25);
+  else if (k === "+" || k === "=") setZoom(zoom * 1.25);
   else if (k === "-") setZoom(zoom / 1.25);
 });
 
@@ -1179,7 +1429,7 @@ function toMidi(notes, target) {
     t.notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
     const end = Math.max(...notes.map((n) => n.start + n.length));
     song.bars = clamp(Math.max(song.bars, Math.ceil(end / 4)), 1, 64);
-    selNote = null;
+    picked.clear();
   });
   scrollX = 0;
   setView("roll");
@@ -1192,7 +1442,7 @@ function runOn(code, values, name) {
   if (!t) return { ok: false, message: "There is no track to run it on." };
   try {
     const out = runScript(code, t.notes, { values, tracks: Object.fromEntries(song.tracks.map((x) => [x.name, allNotes(x, song)])) });
-    edit(() => { t.notes = out; selNote = null; });
+    edit(() => { t.notes = out; picked.clear(); });
     toast((name || "Script") + " ran on " + t.name + ": " + out.length + " notes.", { label: "Undo", run: doUndo });
     return { ok: true };
   } catch (e) { return { ok: false, message: e.message }; }
@@ -1204,14 +1454,14 @@ const scriptUI = mountScripts($("scriptview"), { song: () => song, change: edit,
 function switchPattern(k) {
   if (k === song.pattern || k < 0 || k >= song.patterns.length) return;
   const before = snap();
-  usePattern(song, k); selNote = null;
+  usePattern(song, k); picked.clear();
   pushUndo(before); changed();
 }
-function newPattern(dup) { edit(() => { addPattern(song, dup); selNote = null; }); }
+function newPattern(dup) { edit(() => { addPattern(song, dup); picked.clear(); }); }
 function dropPattern() {
   const before = snap();
   if (!removePattern(song, song.pattern)) return toast("A song needs at least one pattern.");
-  selNote = null; changed();
+  picked.clear(); changed();
   toast("Pattern deleted.", { label: "Undo", run: () => { song = textToSong(before); changed(true); } });
 }
 function addDrums() {
@@ -1227,7 +1477,7 @@ function addDrums() {
 }
 const rackUI = mountRack($("rackview"), {
   song: () => song, change: edit, snap, pushUndo, save, selected: () => sel,
-  select: (i) => { sel = i; selNote = null; renderTracks(); draw(); },
+  select: (i) => { sel = i; picked.clear(); renderTracks(); draw(); },
   addTrack, addDrums, usePattern: switchPattern, newPattern, removePattern: dropPattern,
   addSample: () => { pendingRack = true; samplerUI.show("oneshots"); setView("sampler"); toast("Pick a sound: Drum (or Inst) adds it as a channel."); },
   preview: (i, step) => { const t = song.tracks[i]; if (t) preview(t, { pitch: step.pitch, velocity: step.velocity }); },
@@ -1235,7 +1485,7 @@ const rackUI = mountRack($("rackview"), {
 
 const mixUI = mountMixer($("mixerview"), {
   song: () => song, change: edit, snap, pushUndo, save, toast, undo: doUndo, sync: syncGains, selected: () => sel,
-  select: (i) => { sel = i; selNote = null; renderTracks(); },
+  select: (i) => { sel = i; picked.clear(); renderTracks(); },
   plugins: () => (mix ? mix.plugins() : []), pluginsReady: () => (mix ? mix.ready() : Promise.resolve()),
 });
 const samplerUI = mountSampler($("samplerview"), {
@@ -1246,7 +1496,7 @@ const samplerUI = mountSampler($("samplerview"), {
 const songUI = mountSong($("songview"), {
   song: () => song, change: edit, snap, pushUndo, save, toast, undo: doUndo, setMode,
   editPattern: (k) => { switchPattern(k); setView("rack"); },
-  editSample: (i) => { sel = i; selNote = null; renderTracks(); setView("sampler"); },
+  editSample: (i) => { sel = i; picked.clear(); renderTracks(); setView("sampler"); },
   cursor: (b) => { myBeat = b; },
   cue: setCue,
 });
@@ -1266,7 +1516,7 @@ window.jriterDaw = {
   clips: () => JSON.parse(JSON.stringify(song.clips || [])),
   loop: () => (song.loop ? { ...song.loop } : null),
   usePattern: switchPattern,
-  load: (text) => { song = textToSong(text); sel = 0; selNote = null; changed(true); },
+  load: (text) => { song = textToSong(text); sel = 0; picked.clear(); changed(true); },
   zoom: () => zoom,
   scroll: () => ({ x: scrollX, y: scrollY }),
   playing: () => playing,
@@ -1349,7 +1599,7 @@ if (songId) {
     onReady: openAsked,
     songId, shareId,
     getText: () => songToText(song),
-    applyText: (text) => { const keep = sel; song = textToSong(text); sel = Math.min(keep, song.tracks.length - 1); selNote = null; changed(true); },
+    applyText: (text) => { const keep = sel; song = textToSong(text); sel = Math.min(keep, song.tracks.length - 1); picked.clear(); changed(true); },
     getCursor: () => ({ tab: view, track: sel, beat: myBeat }),
     onPeople: showPeople,
     onStatus: (s) => { document.body.classList.toggle("offline", s === "offline"); },

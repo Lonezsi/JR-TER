@@ -1,5 +1,7 @@
 # Where the DAW is going
 
+**The piano roll works as FL's (4.54.0).** Tools P draw, B paint, D delete, E select, in the roll's own toolbar (`#rolltools`, built by `renderRollTools` in `daw.js`) with the snap. `picked` (a Set of note objects of the selected track) is the selection; a grabbed picked note moves or stretches them all (`drag.group`), Shift+drag copies first. The right button deletes, right-drag sweeps. The velocity lane is the bottom `velH()` pixels of the canvas. FL's keys are `rollKey` (only while the roll is the view); the group operations themselves are pure, in `rollops.js` (tested in `tests/daw/rollops.test.mjs`). Bounce moved to Ctrl+R, FL's export key.
+
 **The sampler dialog (4.20.0).** A sample carries `cut`, `loop`, `env` {a,d,s,r} (`ENV` in `sampler.js`),
 `pitch` (semitones) and `stretch` (0.25..4; positions are then in the stretched copy, made by `stretchedOf`
 in `daw.js`). `playSlice` takes `{ env, loop }` and returns a voice that `cutVoice` can stop. The editor is a

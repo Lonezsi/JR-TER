@@ -214,6 +214,40 @@ try {
     await tapEl("#play");
     need(!(await js("window.jriterDaw.playing()")), "still playing after Stop");
   });
+  await scenario("roll on a phone: Select picks notes by tapping, and the picked row duplicates and transposes them", async () => {
+    await fresh();
+    await js("window.jriterDaw.setZoom(1)");
+    const r = await rect("#roll"), sx = (await js("window.jriterDaw.scroll()")).x;
+    const cellX = r.l + 44 + 64 * 1.55 - sx, cellY = r.t + 120;
+    await tapAt(cellX, cellY); await sleep(350);
+    // A new note takes the last one's length (FL), so the second goes well clear of the first.
+    await tapAt(cellX + 64 * 3, cellY); await sleep(350);
+    need((await song()).tracks[0].notes.length === 2, "expected 2 notes to start with: " + JSON.stringify((await song()).tracks[0].notes));
+    await tapEl("#tool-select");
+    await tapAt(cellX, cellY); await sleep(350); await tapAt(cellX + 64 * 3, cellY); await sleep(350);
+    need(!(await js(`document.getElementById("picked").hidden`)), "the picked row did not show");
+    need(/2 notes/.test(await js(`document.getElementById("pickn").textContent`)), "it should say 2 notes");
+    await tapEl("#pk-dup");
+    need((await song()).tracks[0].notes.length === 4, "duplicate should make 4 notes, got " + (await song()).tracks[0].notes.length);
+    const before = (await song()).tracks[0].notes.map((n) => n.pitch);
+    await tapEl("#pk-up");
+    const after = (await song()).tracks[0].notes.map((n) => n.pitch);
+    need(after.filter((p, i) => p === before[i] + 1).length === 2, "only the 2 picked copies go up: " + before + " -> " + after);
+    await tapEl("#pk-none");
+    need(await js(`document.getElementById("picked").hidden`), "deselect should hide the row");
+    await tapEl("#tool-draw");
+  });
+  await scenario("roll on a phone: a finger across the velocity lane sets the notes it passes", async () => {
+    await fresh();
+    await js("window.jriterDaw.setZoom(1)");
+    const r = await rect("#roll"), sx = (await js("window.jriterDaw.scroll()")).x;
+    const cellX = r.l + 44 + 64 * 1.55 - sx, cellY = r.t + 120;
+    await tapAt(cellX, cellY); await sleep(350);
+    const laneY = r.t + r.h - 12;
+    await dragAt({ x: cellX - 10, y: laneY }, { x: cellX + 40, y: laneY });
+    const v = (await song()).tracks[0].notes[0].velocity;
+    need(v < 40, "velocity should drop near the bottom of the lane, got " + v + "; under the finger: " + (await js(`(() => { const e = document.elementFromPoint(${cellX}, ${laneY}); return e ? e.tagName + "#" + e.id + "." + e.className : "none"; })()`)) + " lane at " + laneY);
+  });
   await scenario("the transport fits the screen and nothing sits on top of its buttons", async () => {
     for (const id of ["home", "play", "loop", "tool-draw", "tool-erase", "tool-select", "help", "more"]) {
       const r = await rect("#" + id);
