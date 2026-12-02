@@ -7,8 +7,8 @@
      syllable count and the line's language. A stanza says what shape it rhymes in; a line
      that breaks that shape says so under itself, with words that would mend it.
 
-     Threads: a soft line, in the rhyme's colours, from a word to the next word in the next line
-     or two that ends on the same two vowels, wherever in the line either one sits. They are
+     Threads: a soft line, in the rhyme's colours, between words that rhyme well and sit in the
+     same place on their lines (scored, see `threads`). They are
      worked out and measured here, and handed up (onthreads) to be drawn behind the sheet's
      glass by RhymeThreads, measured against `origin`, the element that layer sits in.
 
@@ -16,7 +16,8 @@
      under the editor's textarea and decorate what is being typed. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
-  import { analyse, asides, famColours, findRhymes, lexicon, type Analysis, type Line } from "$lib/lyrics/rhyme";
+  import { analyse, asides, exactRun, famColours, findRhymes, lexicon, score, vowelRun, type Analysis, type Line } from "$lib/lyrics/rhyme";
+  import type { Syl } from "$lib/lyrics/phon";
   import { slide, fly } from "svelte/transition";
   import { VOWELS, type Lang } from "$lib/lyrics/phon";
   import type { ThreadPath } from "./RhymeThreads.svelte";
@@ -127,30 +128,61 @@
 
   // ── threads ─────────────────────────────────────────────────────────────────
 
-  /* Which words are tied: within a stanza, each word of two syllables or more (or a line's
-     last word) ends on two vowels, counted back across the words before it if it is short.
-     It is tied to the first word on the next two lines that ends on the same two, exactly
-     (a against a, not á: the same sound). One thread out of each word at most. */
-  type End = { l: number; w: number; key: string; fams: string[] };
+  /* Which words are tied. Every pair of rhyming words in a stanza, on the same line or up to
+     two lines apart, gets a score, and only the best are drawn, so a verse shows a few calm
+     threads rather than a web:
+       - how well they rhyme: score() on the last three syllables that end at each word
+         (across the words before it), and at least the last two vowels must match;
+       - where they sit: the same number of words from the start of their lines, or from the
+         end, scores most, one off a little, further off counts against it;
+       - two lines apart counts a little less than the next line;
+       - on the same line, only an exact rhyme of three syllables or more counts at all.
+     Then, best first, each word takes at most one thread in and one out. Only words of two
+     syllables or more, and each line's last word, take part. */
+  type End = { l: number; w: number; n: number; id: string; rim: Syl[]; fams: string[] };
   type Thread = { id: string; a: End; b: End };
+  const THREAD_MIN = 9.5;
   const threads = $derived.by<Thread[]>(() => {
     if (!show.threads) return [];
     const out: Thread[] = [];
     for (const st of result.stanzas) {
       const ends: End[] = [];
       for (const line of st.lines) {
-        let flat: { v: string }[] = [];
+        let flat: Syl[] = [];
+        const seen = new Map<string, number>();
         line.words.forEach((w, wi) => {
           flat = flat.concat(w.syls);
+          const nth = (seen.get(w.text) ?? 0) + 1;
+          seen.set(w.text, nth);
           if (flat.length < 2 || !(w.syls.length >= 2 || w === line.end)) return;
-          const two = flat.slice(-2).map((x) => VOWELS[x.v] ? x.v : "");
-          if (two.some((v) => !v)) return;
-          ends.push({ l: line.index, w: wi, key: two.join("|"), fams: two.flatMap((v) => famColours(VOWELS[v].family)) });
+          const rim = flat.slice(-3);
+          if (rim.slice(-2).some((x) => !VOWELS[x.v])) return;
+          ends.push({ l: line.index, w: wi, n: line.words.length, id: `${line.index}:${w.text.toLowerCase()}#${nth}`, rim,
+                      fams: rim.slice(-2).flatMap((x) => famColours(VOWELS[x.v].family)) });
         });
       }
-      for (const a of ends) {
-        const b = ends.find((x) => x.l > a.l && x.l - a.l <= 2 && x.key === a.key);
-        if (b) out.push({ id: `${a.l}.${a.w}>${b.l}.${b.w}:${a.key}`, a, b });
+      const pairs: { a: End; b: End; s: number }[] = [];
+      for (const a of ends) for (const b of ends) {
+        const gap = b.l - a.l;
+        if (gap < 0 || gap > 2 || (gap === 0 && b.w <= a.w)) continue;
+        const run = vowelRun(a.rim, b.rim);
+        if (run < 2) continue;
+        let s = score(a.rim, b.rim) + (run >= 3 ? 1 : 0);
+        if (gap === 0) {
+          if (exactRun(a.rim, b.rim) < 3) continue;
+        } else {
+          const off = Math.min(Math.abs(a.w - b.w), Math.abs((a.n - a.w) - (b.n - b.w)));
+          s += off === 0 ? 3 : off === 1 ? 1.5 : off === 2 ? 0 : -2;
+          if (gap === 2) s -= 1;
+        }
+        if (s >= THREAD_MIN) pairs.push({ a, b, s });
+      }
+      pairs.sort((x, y) => y.s - x.s);
+      const from = new Set<string>(), into = new Set<string>();
+      for (const { a, b } of pairs) {
+        if (from.has(a.id) || into.has(b.id)) continue;
+        from.add(a.id); into.add(b.id);
+        out.push({ id: `${a.id}>${b.id}`, a, b });
       }
     }
     return out;
@@ -179,9 +211,11 @@
       for (const t of list) {
         const a = spot(t.a.l, t.a.w, box), b = spot(t.b.l, t.b.w, box);
         if (!a || !b) continue;
-        const dy = (b.y - a.y) * 0.55;
+        const flat = Math.abs(b.y - a.y) < 4;
+        const dy = flat ? 0 : (b.y - a.y) * 0.55;
+        const sag = flat ? Math.min(18, Math.abs(b.x - a.x) * 0.2) : 0;
         next.push({ id: t.id, x1: a.x, y1: a.y, x2: b.x, y2: b.y, cols: t.a.fams,
-                    d: `M${a.x.toFixed(1)} ${a.y.toFixed(1)} C${a.x.toFixed(1)} ${(a.y + dy).toFixed(1)} ${b.x.toFixed(1)} ${(b.y - dy).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}` });
+                    d: `M${a.x.toFixed(1)} ${a.y.toFixed(1)} C${a.x.toFixed(1)} ${(a.y + dy + sag).toFixed(1)} ${b.x.toFixed(1)} ${(b.y - dy + sag).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}` });
       }
       onthreads!(next);
     });

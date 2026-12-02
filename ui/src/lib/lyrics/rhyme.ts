@@ -88,6 +88,19 @@ export function vowelRun(a0: Syl[], b0: Syl[]): number {
   return k;
 }
 
+/** How many syllables, counted from the end, sound exactly the same: the same vowel (a is
+ *  not á here) and the same consonants closing it. */
+export function exactRun(a0: Syl[], b0: Syl[]): number {
+  const n = Math.min(a0.length, b0.length);
+  let k = 0;
+  while (k < n) {
+    const a = canonical(a0[a0.length - 1 - k]), b = canonical(b0[b0.length - 1 - k]);
+    if (a.v !== b.v || a.coda.join() !== b.coda.join()) break;
+    k++;
+  }
+  return k;
+}
+
 /** 0..10, from the vowels: 4 for the last, 3 more for the one before, 1 for a third. Small
  *  extras for the same length (a against a, not á) and consonants that agree, and for two
  *  one-syllable words, which have nothing further back to agree on. */

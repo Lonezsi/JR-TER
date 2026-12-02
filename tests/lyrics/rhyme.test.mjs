@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { sounds } from "../../ui/src/lib/lyrics/phon.ts";
-import { analyse, findRhymes, loadLexicon, score, vowelRun } from "../../ui/src/lib/lyrics/rhyme.ts";
+import { analyse, exactRun, findRhymes, loadLexicon, score, vowelRun } from "../../ui/src/lib/lyrics/rhyme.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../ui/public/lexicon");
 before(async () => {
@@ -54,4 +54,9 @@ test("line ends rhyme on their vowels", () => {
   const a = analyse("ez itt az anya\nmeg ott a kalap");
   const [l1, l2] = a.lines;
   assert.ok(l1.group != null && l1.group === l2.group, "anya and kalap rhyme");
+});
+
+test("an exact rhyme needs the same vowels and the same closing consonants", () => {
+  assert.equal(exactRun(hu("szeretet"), hu("keretet")), 3);
+  assert.ok(exactRun(hu("anya"), hu("kalap")) < 2, "the same vowel families are not an exact rhyme");
 });
