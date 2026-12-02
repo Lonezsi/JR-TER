@@ -65,7 +65,8 @@ const dustOn = () => !ground.url && dustDial > 0 && !!gl;
 function seedDust() {
   const power = dustDial / 100;
   const room = (innerWidth * innerHeight) / 18000;
-  const many = Math.round(clamp(room, 18, 90) * Math.min(power, 1));
+  // Few: lens light is an accent in the glass, not a snowfall.
+  const many = Math.round(clamp(room * 0.4, 6, 36) * Math.min(power, 1));
   motes = [];
   for (let i = 0; i < many; i++) {
     motes.push({
@@ -73,23 +74,23 @@ function seedDust() {
       y: Math.random() * innerHeight,
       size: 8 + Math.random() * (15 + 8 * power),
       peak: (0.05 + Math.random() * 0.12) + 0.55 * Math.pow(power, 1.6) * (0.3 + Math.random() * 0.7),
-      vx: 1 + Math.random() * 2,
-      vy: -(0.2 + Math.random() * 0.8),
+      vx: 0.4 + Math.random() * 0.8,
+      vy: -(0.1 + Math.random() * 0.3),
       phase: Math.random(),
       period: 7000 + Math.random() * 8000,
     });
   }
   // A second layer further back: half as many, drifting at half the speed, so the two
   // slide against each other the way near and far things do.
-  const deep = Math.round(many * 0.5);
+  const deep = Math.round(many * 0.6);
   for (let i = 0; i < deep; i++) {
     motes.push({
       x: Math.random() * innerWidth,
       y: Math.random() * innerHeight,
       size: 10 + Math.random() * (14 + 6 * power),
       peak: (0.05 + Math.random() * 0.1) + 0.4 * Math.pow(power, 1.6) * (0.3 + Math.random() * 0.7),
-      vx: 0.5 + Math.random(),
-      vy: -(0.1 + Math.random() * 0.4),
+      vx: 0.2 + Math.random() * 0.4,
+      vy: -(0.05 + Math.random() * 0.15),
       phase: Math.random(),
       period: 9000 + Math.random() * 9000,
       far: true,
@@ -97,21 +98,53 @@ function seedDust() {
   }
 }
 
+/* The pointer, -1..1 from the middle of the window, and where the dust has eased to. */
+let aimX = 0, aimY = 0, leanX = 0, leanY = 0;
+if (typeof window !== "undefined") {
+  window.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    aimX = e.clientX / innerWidth * 2 - 1;
+    aimY = e.clientY / innerHeight * 2 - 1;
+  }, { passive: true });
+}
+
+/* The water the dust hangs in: a slow swirl, from a stream function (two drifting waves
+ * crossed), so the flow has no sources or sinks and the specks curl round each other the
+ * way motes do in a glass of water instead of jittering. css px a second. */
+function flow(x: number, y: number, t: number, far: boolean): [number, number] {
+  const k = far ? 0.6 : 1;
+  const a = 0.0062, b = 0.0047, s = t / 1000;
+  // psi = A sin(a x + 0.05 s) cos(b y - 0.04 s) + B sin(b x - a y + 0.03 s)
+  const p1 = a * x + 0.05 * s, q1 = b * y - 0.04 * s, p2 = b * x - a * y + 0.03 * s;
+  const A = 170 * k, B = 100 * k;
+  const dpsiDx = A * a * Math.cos(p1) * Math.cos(q1) + B * b * Math.cos(p2);
+  const dpsiDy = -A * b * Math.sin(p1) * Math.sin(q1) - B * a * Math.cos(p2);
+  return [dpsiDy, -dpsiDx];
+}
+
 function stepDust(t: number, dt: number): Speck[] {
   const dpr = dprNow();
   const out: Speck[] = [];
   const still = reducedMotion();
+  // The mouse leans the dust a few px, near more than far: a hint of depth, eased slowly.
+  const ease = 1 - Math.exp(-dt / 900);
+  leanX += (aimX - leanX) * ease; leanY += (aimY - leanY) * ease;
   for (const m of motes) {
     if (!still) {
-      m.x += m.vx * dt / 1000;
-      m.y += m.vy * dt / 1000;
+      const [fx, fy] = flow(m.x, m.y, t, !!m.far);
+      m.x += (m.vx + fx) * dt / 1000;
+      m.y += (m.vy + fy) * dt / 1000;
       if (m.x - m.size > innerWidth) m.x = -m.size;
+      if (m.x + m.size < 0) m.x = innerWidth + m.size;
       if (m.y + m.size < 0) m.y = innerHeight + m.size;
+      if (m.y - m.size > innerHeight) m.y = -m.size;
     }
+    const lean = still ? 0 : (m.far ? 3 : 7);
+    const px = m.x - leanX * lean, py = m.y - leanY * lean;
     const breathe = still ? 1 : 0.55 + 0.45 * Math.sin(2 * Math.PI * (t / m.period + m.phase));
     // Brighter than the 2D dust on purpose: here a speck is spread across a 16px blur, so
     // most of its light lands on its neighbours, and at the 2D brightness it vanished.
-    out.push({ x: m.x * dpr, y: m.y * dpr, r: (m.size / 2) * dpr, a: Math.min(1, m.peak * breathe * DUST_GAIN), far: m.far });
+    out.push({ x: px * dpr, y: py * dpr, r: (m.size / 2) * dpr, a: Math.min(1, m.peak * breathe * DUST_GAIN), far: m.far });
   }
   return out;
 }

@@ -461,7 +461,7 @@
   .main { transition: left var(--sheet), filter 240ms var(--ease); }
   .behind :is(.main, .dock) { filter: blur(14px) brightness(0.85); }
   /* The drawer has no dim of its own (it would cover the lens under it), so the page darker. */
-  .drawer-open :is(.main, .dock) { filter: blur(14px) brightness(0.5); }
+  .drawer-open :is(.main, .dock) { filter: blur(6px) brightness(0.72); }
   @media (prefers-reduced-motion: reduce) { .main { transition: left var(--sheet); } #shell .dock { transition: left var(--sheet); } }
 
   /* The bar across the top is not a bar: three pieces of glass floating over the screen,
