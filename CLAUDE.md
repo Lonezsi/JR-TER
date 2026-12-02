@@ -17,12 +17,14 @@ never rename it. Put every release on both: commit on `main`, then bring the fil
 **The built bundle.** The Svelte source is `ui/` on `main`; `live-4.3.0` carries only what it
 builds. **Fix the UI in `ui/src`, never in `web/assets/`.** A hand patch to the bundle is lost
 at the next build from source: that is how Invite and Share broke three times (fixed in the
-bundle in 4.37.1 and 4.37.2, gone again in 4.40.0). To ship: `cd ui && npm run build` (into
-`web-next/`), copy `web-next/assets/*` and `web-next/index.html` into `web/` on `live-4.3.0`
-(remove the old `index-*.js`/`.css`), and before pushing run `node tests/ui/dialogs.e2e.mjs`
-against it (`WEB=` that folder; it needs the jar, JDK 21 and Edge, so on the host:
-`JAR=C:\JR-TER\server\run\jriter.jar JAVA=C:\Java\jdk-21\bin\java.exe`). Bundle files have
-content-hashed names, so they can be served `immutable`.
+bundle in 4.37.1 and 4.37.2, gone again in 4.40.0). **Ship ui/ only with
+`node tools/ship_ui.mjs`**: it builds `ui/` into a folder under `%LOCALAPPDATA%\Temp`, adds
+main's `web/daw.html`, `daw/`, `plugins*` and `release*`, runs `tools/look3_check.mjs` and
+`tests/ui/dialogs.e2e.mjs` against it (the host's jar, JDK 21 and Edge), and only if both pass
+prepares the `live-4.3.0` commit in a detached worktree (`web/assets` replaced, main's new
+devlog entries added). That is a dry run; add `--push` to push it (only from a clean checkout
+already on `origin/main`), then back up and `git pull --ff-only` in `C:\JR-TER`. Bundle files
+have content-hashed names, so they can be served `immutable`.
 
 **The DAW.** `web/daw.html` and `web/daw/` are plain ES modules with no build step. The plan
 is in `docs/DAW.md`. `node --test tests/daw/*.test.mjs` runs its tests. The rhyme code's tests (`ui/src/lib/lyrics/`, which Node reads as TypeScript)
