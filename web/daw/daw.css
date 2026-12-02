@@ -75,8 +75,8 @@ body::before {
 .chords > *, .scripts > *, .rack > *, .song > *, .mixer > *, .sampler > * { flex-shrink: 0; }
 
 /* ---- controls --------------------------------------------------------------------------------- */
-button, select, input, textarea { font: inherit; color: inherit; }
-button {
+button:where(:not(.mx-fxbox *)), select:where(:not(.mx-fxbox *)), input:where(:not(.mx-fxbox *)), textarea:where(:not(.mx-fxbox *)) { font: inherit; color: inherit; }
+button:where(:not(.mx-fxbox *)) {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--d-s2); position: relative;
   min-height: var(--d-h); min-width: var(--d-h); padding: 0 var(--d-s3); cursor: pointer;
   background: var(--d-key); border: 1px solid transparent; border-radius: var(--d-rc);
@@ -86,35 +86,35 @@ button {
 @media (hover: hover) {
   button:hover { background: var(--d-press); }
 }
-button:active { transform: scale(0.97); }
-button:disabled { opacity: 0.4; pointer-events: none; }
-button:has(> .ic:only-child) { padding: 0; }
-button[aria-pressed="true"] { background: var(--d-tint); color: var(--d-acc-text); }
+button:active:where(:not(.mx-fxbox *)) { transform: scale(0.97); }
+button:disabled:where(:not(.mx-fxbox *)) { opacity: 0.4; pointer-events: none; }
+button:has(> .ic:only-child):where(:not(.mx-fxbox *)) { padding: 0; }
+button[aria-pressed="true"]:where(:not(.mx-fxbox *)) { background: var(--d-tint); color: var(--d-acc-text); }
 /* The one strong button in a group: off-white, dark text. */
-button.primary { background: var(--d-fg); color: var(--d-bg); font-weight: 600; }
+button.primary:where(:not(.mx-fxbox *)) { background: var(--d-fg); color: var(--d-bg); font-weight: 600; }
 @media (hover: hover) {
   button.primary:hover { background: color-mix(in srgb, var(--d-fg) 86%, transparent); }
 }
 :focus-visible { outline: 2px solid var(--d-acc); outline-offset: 1px; }
 .ic { flex: none; display: block; }
 
-input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, .dd {
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):where(:not(.mx-fxbox *)), textarea:where(:not(.mx-fxbox *)), .dd {
   min-height: var(--d-h); padding: 0 var(--d-s2); color: var(--d-fg);
   background: var(--d-well); border: 1px solid var(--d-line); border-radius: var(--d-rc);
   transition: border-color var(--d-fast), box-shadow var(--d-fast);
 }
-textarea { padding: var(--d-s2); }
+textarea:where(:not(.mx-fxbox *)) { padding: var(--d-s2); }
 @media (hover: hover) {
   input:hover, textarea:hover, .dd:hover { border-color: var(--d-line-2); }
 }
-input:focus, textarea:focus, .dd[aria-expanded="true"] { outline: none; border-color: var(--d-acc); box-shadow: 0 0 0 3px var(--d-tint); }
-input::placeholder, textarea::placeholder { color: var(--d-faint); }
-input[type="text"] { min-width: 0; width: 100%; }
-input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1) brightness(1.6); cursor: pointer; }
-label { display: inline-flex; align-items: center; gap: var(--d-s2); color: var(--d-mute); font-size: 12.5px; }
+input:focus:where(:not(.mx-fxbox *)), textarea:focus:where(:not(.mx-fxbox *)), .dd[aria-expanded="true"] { outline: none; border-color: var(--d-acc); box-shadow: 0 0 0 3px var(--d-tint); }
+input:where(:not(.mx-fxbox *))::placeholder, textarea:where(:not(.mx-fxbox *))::placeholder { color: var(--d-faint); }
+input[type="text"]:where(:not(.mx-fxbox *)) { min-width: 0; width: 100%; }
+input[type="search"]:where(:not(.mx-fxbox *))::-webkit-search-cancel-button { filter: grayscale(1) brightness(1.6); cursor: pointer; }
+label:where(:not(.mx-fxbox *)) { display: inline-flex; align-items: center; gap: var(--d-s2); color: var(--d-mute); font-size: 12.5px; }
 
 /* The dropdown ui.js lays over every <select>: the field, its value and a chevron. */
-select.dd-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none; overflow: hidden; clip-path: inset(50%); }
+select.dd-native:where(:not(.mx-fxbox *)) { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none; overflow: hidden; clip-path: inset(50%); }
 .dd { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--d-s2); cursor: pointer; text-align: left; min-width: 0; max-width: 100%; font-weight: 500; transform: none !important; }
 .dd .dd-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .dd svg { flex: none; color: var(--d-faint); transition: transform var(--d-fast); }
@@ -139,8 +139,8 @@ select.dd-native { position: absolute !important; width: 1px !important; height:
 .dd-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Number fields: no browser spinners; drag up or down to change, or the two chevrons on hover. */
-input[type="number"] { width: 64px; -moz-appearance: textfield; appearance: textfield; padding-right: 20px !important; font-variant-numeric: tabular-nums; }
-input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"]:where(:not(.mx-fxbox *)) { width: 64px; -moz-appearance: textfield; appearance: textfield; padding-right: 20px !important; font-variant-numeric: tabular-nums; }
+input[type="number"]:where(:not(.mx-fxbox *))::-webkit-inner-spin-button, input[type="number"]:where(:not(.mx-fxbox *))::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .nf { position: relative; display: inline-flex; align-items: stretch; }
 .nf > input { width: 100%; }
 .nf > input:not(:focus) { cursor: ns-resize; touch-action: none; }
@@ -155,15 +155,15 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .nf-step svg { width: 11px; height: 11px; }
 
 /* Sliders: a thin track filled behind the thumb (--fill comes from ui.js), neutral, not accent. */
-input[type="range"] {
+input[type="range"]:where(:not(.mx-fxbox *)) {
   -webkit-appearance: none; appearance: none; background: transparent; height: 20px; margin: 0; padding: 0; border: 0; cursor: pointer; --fill: 50%;
   --d-trk: var(--d-line-2); --d-trk-on: color-mix(in srgb, var(--d-fg) 55%, transparent);
 }
-input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--d-trk-on) var(--fill), var(--d-trk) var(--fill)); }
-input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--d-trk); }
-input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--d-trk-on); }
-input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
-input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
+input[type="range"]:where(:not(.mx-fxbox *))::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--d-trk-on) var(--fill), var(--d-trk) var(--fill)); }
+input[type="range"]:where(:not(.mx-fxbox *))::-moz-range-track { height: 4px; border-radius: 2px; background: var(--d-trk); }
+input[type="range"]:where(:not(.mx-fxbox *))::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--d-trk-on); }
+input[type="range"]:where(:not(.mx-fxbox *))::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
+input[type="range"]:where(:not(.mx-fxbox *))::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
 
 /* A knob (knob.js): a pointer line that turns. Drawn like the hardware it stands for. */
 .mx-knob {
@@ -175,10 +175,10 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .mx-knob:focus-visible { box-shadow: 0 0 0 2px var(--d-acc); }
 .mx-knob.blank { visibility: hidden; }
 /* A knob with its name and value under it. */
-.ins-k, .mx-p { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 48px; font-size: 11px; color: var(--d-mute); }
+.ins-k { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 48px; font-size: 11px; color: var(--d-mute); }
 .ins-k .mx-knob { width: 32px; height: 32px; }
 .ins-k .mx-knob i { height: 10px; transform-origin: 50% 13px; }
-.ins-k output, .mx-p output { font-size: 11px; color: var(--d-faint); font-variant-numeric: tabular-nums; }
+.ins-k output { font-size: 11px; color: var(--d-faint); font-variant-numeric: tabular-nums; }
 
 /* ---- the one tooltip (ui.js) ------------------------------------------------------------------ */
 .app-tip {
@@ -467,14 +467,15 @@ input[type="range"].mx-fader::-moz-range-thumb { width: 12px; height: 6px; borde
 .mx-who { gap: var(--d-s2); }
 .mx-who b { font-size: 12.5px; font-weight: 600; }
 .mx-who input[type="text"] { width: 12em; }
-.mx-adds { gap: 2px; }
-.mx-adds button { min-height: 28px; background: transparent; color: var(--d-mute); padding: 0 var(--d-s2) 0 var(--d-s1); gap: 2px; font-size: 12.5px; }
+/* + Plugin: plugins come first in a strip, above its effects (FxChain from /fx.js, the Sound tab's own panel). */
+.mx-addwam { align-self: flex-start; min-height: 28px; background: transparent; color: var(--d-mute); padding: 0 var(--d-s2) 0 var(--d-s1); gap: 2px; font-size: 12.5px; }
 @media (hover: hover) {
-  .mx-adds button:hover { color: var(--d-fg); background: var(--d-key); }
+  .mx-addwam:hover { color: var(--d-fg); background: var(--d-key); }
 }
+.mx-fxbox { min-width: 0; }
 .mx-chain { display: flex; flex-direction: column; }
 .mx-fx { display: flex; flex-direction: column; gap: var(--d-s2); padding: var(--d-s2) 0; border-top: 1px solid var(--d-line); }
-.mx-fx.off .mx-params, .mx-fx.off .mx-fold b { opacity: 0.45; }
+.mx-fx.off .mx-wam, .mx-fx.off .mx-fold b { opacity: 0.45; }
 .mx-fx.folded { gap: 0; }
 .mx-fxh { display: flex; gap: var(--d-s2); align-items: center; font-size: 12.5px; }
 .mx-fxh b { font-weight: 600; }
@@ -492,26 +493,11 @@ input[type="range"].mx-fader::-moz-range-thumb { width: 12px; height: 6px; borde
   .mx-led:hover { background: var(--d-press); }
 }
 .mx-led[aria-checked="true"] { background: var(--d-good); box-shadow: none; }
-.mx-params { display: flex; flex-wrap: wrap; gap: var(--d-s2) var(--d-s3); }
-.mx-p { min-width: 40px; font-size: var(--t-xs, 11px); }
-.mx-p .mx-knob { width: 24px; height: 24px; }
-.mx-p .mx-knob i { height: 7px; transform-origin: 50% 9px; }
-.mx-p output { font-size: var(--t-xs, 11px); }
 .mx-fx.drag { position: relative; z-index: 5; cursor: grabbing; background: var(--d-sheet); box-shadow: 0 8px 24px rgb(0 0 0 / 0.35), 0 0 0 1px var(--d-acc); border-radius: var(--d-rc); }
 .mx-fx.drop-before { box-shadow: 0 -2px 0 0 var(--d-acc); }
 .mx-fx.drop-after { box-shadow: 0 2px 0 0 var(--d-acc); }
 @media (prefers-reduced-motion: no-preference) { .mx-fx { transition: box-shadow 150ms; } .mx-fx.drag { transition: none; } }
 /* A Plugin effect (wamhost.js): its address, a status, Allow and Open; Open shows its own window. */
-.mx-bands { display: flex; flex-direction: column; gap: var(--d-s2); align-items: flex-start; min-width: 0; }
-.mx-band { display: flex; flex-wrap: wrap; align-items: center; gap: var(--d-s2) var(--d-s3); }
-.mx-eq { position: relative; align-self: stretch; border-radius: var(--r-sm, 9px); overflow: hidden; background: color-mix(in srgb, var(--d-fg) 4%, transparent); border: 1px solid var(--d-line); user-select: none; touch-action: none; }
-.mx-eqc { display: block; width: 100%; height: 120px; cursor: crosshair; touch-action: none; }
-.mx-eqc.hot { cursor: grab; }
-.mx-eqc.dragging { cursor: grabbing; }
-.mx-eqc:focus-visible { outline: 2px solid var(--d-acc); outline-offset: -2px; border-radius: var(--r-sm, 9px); }
-.mx-eqr { position: absolute; top: var(--d-s1); left: var(--d-s2); right: var(--d-s2); font-size: 11px; color: var(--d-mute); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mx-band.off .mx-p, .mx-band.off select { opacity: 0.45; }
-.mx-band select { max-width: 96px; font-size: 11px; }
 .mx-wam { display: flex; flex-direction: column; gap: var(--d-s2); min-width: 0; }
 .mx-wurl { width: 100%; font-size: 12.5px; }
 .mx-wrow { display: flex; align-items: center; gap: var(--d-s2); min-width: 0; }

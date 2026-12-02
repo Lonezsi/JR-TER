@@ -53,8 +53,33 @@ function serviceWorker(): Plugin {
   };
 }
 
+// fx.js is a script, not a page, so nothing links the styles its components need: it links
+// them itself, from the CSS files the build made for it.
+function fxStyles(): Plugin {
+  return {
+    name: "jriter-fx-styles",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const fx = Object.values(bundle).find((c) => c.type === "chunk" && c.isEntry && c.name === "fx");
+      if (!fx || fx.type !== "chunk") return;
+      const css = new Set<string>(), seen = new Set<string>();
+      const walk = (name: string) => {
+        const c = bundle[name];
+        if (!c || c.type !== "chunk" || seen.has(name)) return;
+        seen.add(name);
+        for (const f of c.viteMetadata?.importedCss || []) css.add(f);
+        c.imports.forEach(walk);
+      };
+      walk(fx.fileName);
+      fx.code = `for (const h of ${JSON.stringify([...css])}) { const u = new URL(h, import.meta.url).href;
+  if (![...document.styleSheets].some((s) => s.href === u)) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = u; document.head.append(l); } }
+` + fx.code;
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [svelte(), serviceWorker()],
+  plugins: [svelte(), serviceWorker(), fxStyles()],
   resolve: { alias },
   define,
   build: {
@@ -64,6 +89,22 @@ export default defineConfig({
     target: "es2022",
     assetsDir: "assets",
     chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      // Two more under names that do not change, for pages outside the app (the DAW): fx.js,
+      // the effects chain, and look.css, the app's type, controls and colours. They sit at
+      // the root, not in assets/, because assets/ is served as never changing.
+      input: {
+        index: fileURLToPath(new URL("./index.html", import.meta.url)),
+        fx: fileURLToPath(new URL("./src/fx-mount.svelte.ts", import.meta.url)),
+        look: fileURLToPath(new URL("./src/styles/look.css", import.meta.url)),
+      },
+      // fx.js is imported by the DAW, so it keeps its exports (an app build drops them).
+      preserveEntrySignatures: "exports-only",
+      output: {
+        entryFileNames: (c) => (c.name === "fx" ? "fx.js" : "assets/[name]-[hash].js"),
+        assetFileNames: (a) => (a.names?.includes("look.css") ? "look.css" : "assets/[name]-[hash][extname]"),
+      },
+    },
   },
   server: {
     port: 5173,

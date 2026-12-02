@@ -25,11 +25,14 @@ const EDGE = process.env.EDGE || [
 ].find((p) => fs.existsSync(p));
 if (!EDGE) { console.log("No Edge or Chrome found; set EDGE."); process.exit(2); }
 
+// The app's effects panel and look come from its build, not web/: `npm run build` in ui/ makes web-next/.
+const BUILT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "web-next");
+const fromBuild = (p) => (p === "/fx.js" || p === "/look.css" || p.startsWith("/assets/")) && !fs.existsSync(path.join(WEB, p)) ? path.join(BUILT, p) : null;
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
 const server = http.createServer((req, res) => {
   const p = decodeURIComponent(req.url.split("?")[0]);
-  const f = path.join(WEB, p === "/" ? "daw.html" : p);
-  if (!f.startsWith(WEB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+  const f = fromBuild(p) || path.join(WEB, p === "/" ? "daw.html" : p);
+  if (!(f.startsWith(WEB) || f.startsWith(BUILT)) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { "content-type": MIME[path.extname(f)] || "application/octet-stream" });
   fs.createReadStream(f).pipe(res);
 });

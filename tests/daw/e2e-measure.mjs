@@ -32,6 +32,9 @@ const loop = (() => { // 2 s, 440 Hz, 44.1 kHz mono
 let lastBounce = null;
 let proj = { text: "", rev: 0 };
 const people = new Map(); // cookie -> { id, name, hue, cursor, at }
+// The app's effects panel and look come from its build, not web/: `npm run build` in ui/ makes web-next/.
+const BUILT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "web-next");
+const fromBuild = (p) => (p === "/fx.js" || p === "/look.css" || p.startsWith("/assets/")) && !fs.existsSync(path.join(WEB, p)) ? path.join(BUILT, p) : null;
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
 const json = (res, o, code = 200) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
 const server = http.createServer((req, res) => {
@@ -60,8 +63,8 @@ const server = http.createServer((req, res) => {
     p.at = Date.now(); reply({ rev: proj.rev, people: others() });
   });
   if (url.startsWith("/api/")) return reply({ error: "not here" }, 404);
-  const f = path.join(WEB, url === "/" ? "daw.html" : decodeURIComponent(url));
-  if (!f.startsWith(WEB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+  const f = fromBuild(decodeURIComponent(url)) || path.join(WEB, url === "/" ? "daw.html" : decodeURIComponent(url));
+  if (!(f.startsWith(WEB) || f.startsWith(BUILT)) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { "content-type": MIME[path.extname(f)] || "application/octet-stream", ...headers });
   fs.createReadStream(f).pipe(res);
 });
@@ -226,12 +229,13 @@ try {
     need(fx && fx.state && fx.state.gain === 0.25, "state lost: " + JSON.stringify(fx));
   });
 
-  await scenario("an effect reorders by its grip with a finger", async () => {
+  await scenario("a plugin reorders by its grip with a finger", async () => {
     await load(EMPTY);
     await p.js(`document.activeElement && document.activeElement.blur()`);
-    await p.js(`document.querySelector('#mixerview [data-add="eq"]').click()`); await sleep(300);
-    await p.js(`document.querySelector('#mixerview [data-add="delay"]').click()`); await sleep(300);
-    const order = () => p.js(`window.jriterDaw.song().tracks[0].fx.map((f) => f.type).join()`);
+    await p.js(`document.querySelector('#mixerview [data-add="wam"]').click()`); await sleep(300);
+    await p.js(`document.querySelector('#mixerview [data-add="wam"]').click()`); await sleep(300);
+    const ids = await p.js(`window.jriterDaw.song().tracks[0].fx.map((f) => f.id)`);
+    const order = () => p.js(`window.jriterDaw.song().tracks[0].fx.map((f) => f.id === ${JSON.stringify(ids[0])} ? "eq" : "delay").join()`);
     need((await order()) === "eq,delay", "start " + (await order()));
     const rect = (sel) => p.js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
     const a = await rect('#mixerview [data-grip="0"]'), b = await rect("#mixerview .mx-chain > .mx-fx:nth-child(2)");

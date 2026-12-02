@@ -1,0 +1,4 @@
+/* The app's look for pages outside it (the DAW): built on its own as /look.css, loaded after
+ * /glass.css, so they wear the same type, controls and colours as the app without a copy. */
+@import "./base.css";
+@import "./controls.css";

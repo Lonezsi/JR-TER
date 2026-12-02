@@ -181,7 +181,11 @@ export async function run({ scenario, need, js, sleep, tapEl, tapAt, holdAt, rec
     const strips = await js(`document.querySelectorAll(".mx-strip").length`);
     need(strips === s0.tracks.length + 3, "strips " + strips + " for " + s0.tracks.length + " tracks");
     await tapEl('.mx-name[data-pick="t0"]');
-    await tapEl('[data-add="reverb"]');
+    need((await js(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (let i = 0; i < 80 && !document.querySelector("#mixerview .mx-fxbox .addfx"); i++) await w(100);
+      document.querySelector("#mixerview .mx-fxbox .addfx").click(); await w(250);
+      const it = [...document.querySelectorAll("[role=menuitem]")].find((b) => b.textContent.includes("Reverb"));
+      if (!it) return "no menu item"; it.click(); await w(350); return "ok"; })()`)) === "ok", "no Reverb in the effects menu");
     let s = await song();
     need(s.tracks[0].fx.length === 1 && s.tracks[0].fx[0].type === "reverb", "no reverb on track 1: " + JSON.stringify(s.tracks[0].fx));
     await set('.mx-fader[data-id="t0"]', "0.3", "input");
@@ -198,7 +202,9 @@ export async function run({ scenario, need, js, sleep, tapEl, tapAt, holdAt, rec
     const lv = await js("window.jriterDaw.levels()");
     need(lv && lv.tracks.length === s.tracks.length, "levels " + JSON.stringify(lv));
     await tapEl("#play");
-    await tapEl('[data-fx="del"][data-i="0"]');
+    await js(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.querySelector('#mixerview .mx-fxbox [title="Move or remove"]').click(); await w(250);
+      [...document.querySelectorAll("[role=menuitem]")].find((b) => /Remove/.test(b.textContent)).click(); await w(300); })()`);
     need((await song()).tracks[0].fx.length === 0, "effect not removed");
     await noSideways("mixer after effects");
   });

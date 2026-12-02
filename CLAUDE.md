@@ -29,7 +29,7 @@ have content-hashed names, so they can be served `immutable`.
 **The DAW.** `web/daw.html` and `web/daw/` are plain ES modules with no build step. The plan
 is in `docs/DAW.md`. `node --test tests/daw/*.test.mjs` runs its tests. The rhyme code's tests (`ui/src/lib/lyrics/`, which Node reads as TypeScript)
 run with `node --experimental-strip-types --test tests/lyrics/*.test.mjs`. `node tests/daw/e2e.mjs` drives the page with real touch events in an emulated phone
-(needs Edge or Chrome); run it before shipping anything that touches the DAW's UI, because screenshots
+(needs Edge or Chrome, and a ui build in `web-next/` from `npm run build` in `ui/`, for the mixer's effects panel `/fx.js`); run it before shipping anything that touches the DAW's UI, because screenshots
 can't tap. Screenshots missed two phone bugs that it found.
 
 Never touch `data/`. Back up what you replace.

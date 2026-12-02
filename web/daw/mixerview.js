@@ -7,7 +7,8 @@
 //                         from a bus, click makes it the bus's output (a bus feeds one place)
 //     double-click        make it the main output instead of the master
 //   A route that would go round in a loop is never offered. Beside the strips: the picked strip's output,
-//   its effects (each setting a knob; drag an effect's grip, or press the arrows on it, to reorder), + Insert (a new bus) and taking a bus out.
+//   its effects, + Insert (a new bus) and taking a bus out. The effects are FxChain, the same panel a song's Effects tab
+//   draws, loaded from /fx.js (built with the app); fxops.js is the DAW's side of it. Plugins sit above it, first in the strip.
 //
 //   mountMixer(el, api) -> { render, meters(levels | null) }
 //   A Plugin effect is a Web Audio Module (wamhost.js): type its address, press Allow once for its site,
@@ -16,14 +17,12 @@
 //        undo(), selected(), select(i)
 // Model and maths: mixer.js. The audio graph: mixgraph.js.
 import { icon } from "./icons.js";
-import { knob as knobHtml, wireKnobs } from "./knob.js";
-import { FX, FX_TYPES, newFx, moveFx, ensureMix, MAX_FX, MAX_BUSES, addBus, removeBus, loops, wamUrl, pluginOrigin, WAM_STATE_MAX } from "./mixer.js";
+import { wireKnobs } from "./knob.js";
+import { FX, newFx, moveFx, ensureMix, MAX_FX, MAX_BUSES, addBus, removeBus, loops, wamUrl, pluginOrigin, WAM_STATE_MAX } from "./mixer.js";
 import { allowed, allow } from "./wamhost.js";
-import { UNITS, BAND_TYPES, TYPE_LABEL, MAX_BANDS, newBand, addBand, freqToX, xToFreq, fmtHz, isGainless } from "./rack.js";
-import { wireEq, observeEq, readout } from "./eqview.js";
+import { chainData, chainOps } from "./fxops.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const fmt = (v) => (Math.abs(v) >= 10 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const db = (v) => (v <= 0.0005 ? "-∞" : (20 * Math.log10(v) >= 0 ? "+" : "") + (20 * Math.log10(v)).toFixed(1));
 const panWords = (p) => (Math.abs(p) < 0.01 ? "C" : Math.round(Math.abs(p) * 100) + (p < 0 ? "L" : "R"));
@@ -105,24 +104,7 @@ export function mountMixer(el, api) {
       (st.status === "on" ? `<button data-fx="open" data-i="${i}" data-tip="Open the plugin" aria-label="Open the plugin">Open</button>` : "") +
       `</div></div>`;
   }
-  // The EQ: its curve (eqview.js: press to add a band, drag, wheel for Q, double-click removes) and, under it, the knobs of the band picked.
-  const bandWords = { freq: (b) => fmtHz(b.freq) + " Hz", gain: (b) => (b.gain > 0 ? "+" : "") + b.gain.toFixed(1) + " dB", q: (b) => "Q " + b.q.toFixed(2) };
-  let eq = null;
-  function eqBody(f, i) {
-    const id = eq && eq.selected(pick + ":" + i), j = f.bands.findIndex((b) => b.id === id), b = f.bands[j];
-    const k = (field, v, lo, hi, home, step) => knobHtml({ key: `band.${i}.${j}.${field}`, label: `Band ${j + 1} ${field}`, value: v, lo, hi, home, step, words: bandWords[field](b) });
-    const row = !b ? "" : `<div class="mx-band${b.on ? "" : " off"}" data-b="${j}">` +
-      `<button role="switch" class="mx-led" aria-checked="${b.on}" data-fx="band-on" data-i="${i}" data-b="${j}" aria-label="Band ${j + 1} on or off" data-tip="On or off"></button>` +
-      `<select data-btype="${i}.${j}" aria-label="Band ${j + 1} type">${BAND_TYPES.map((t) => `<option value="${t}"${t === b.type ? " selected" : ""}>${TYPE_LABEL[t]}</option>`).join("")}</select>` +
-      `<div class="mx-p">${k("freq", freqToX(b.freq, 1000), 0, 1000, freqToX(1000, 1000), 0)}<span>Hz</span><output>${fmtHz(b.freq)}</output></div>` +
-      (isGainless(b.type) ? "" : `<div class="mx-p">${k("gain", b.gain, -30, 30, 0, 0.1)}<span>dB</span><output>${b.gain.toFixed(1)}</output></div>`) +
-      `<div class="mx-p">${k("q", b.q, 0.05, 30, 1, 0.01)}<span>Q</span><output>${b.q.toFixed(2)}</output></div>` +
-      `<button data-fx="band-del" data-i="${i}" data-b="${j}" aria-label="Remove band ${j + 1}" data-tip="Remove band">${icon("close", 14)}</button></div>`;
-    return `<div class="mx-bands"><div class="mx-eq"><canvas class="mx-eqc" data-eq="${i}" tabindex="0" aria-describedby="mx-eqr-${i}" data-tip="Press to add a band, drag it, wheel for Q, double-click removes" ` +
-      `aria-label="Equaliser. Press to add a band, Enter adds one, arrow keys move the selected band, plus and minus change its width, Delete removes it."></canvas>` +
-      `<div class="mx-eqr" id="mx-eqr-${i}" aria-live="polite">${esc(readout(b, f.bands.length))}</div></div>${row}` +
-      `<button data-fx="band-add" data-i="${i}" data-tip="Add a band" aria-label="Add a band"${f.bands.length >= MAX_BANDS ? " disabled" : ""}>${icon("plus", 14)}</button></div>`;
-  }
+  // A plugin's card. Plugins are the strip's first effects; drag the grip (or arrows on it) to reorder them.
   function fxCard(f, i, n) {
     const spec = FX[f.type];
     const open = !f.fold;
@@ -132,15 +114,14 @@ export function mountMixer(el, api) {
       `<button class="mx-fold" data-fx="fold" data-i="${i}" aria-expanded="${open}" aria-label="${spec.label}, slot ${i + 1}: ${open ? "fold" : "unfold"}" data-tip="${open ? "Fold" : "Unfold"}">` +
         `<span class="sp-car" aria-hidden="true"></span><span class="mx-slot">${i + 1}</span><b>${spec.label}</b></button><span class="mx-gap"></span>` +
       `<button data-fx="del" data-i="${i}" aria-label="Remove" data-tip="Remove">${icon("close", 14)}</button></div>` +
-      (!open ? "" : (f.type === "wam" ? wamBody(f, i) : f.type === "eq" ? eqBody(f, i) : "") +
-      `<div class="mx-params">` + Object.entries(spec.params).map(([k, [lo, hi, home, unit]]) =>
-        `<div class="mx-p">${knobHtml({ key: "fx." + i + "." + k, label: spec.label + " " + k, value: f[k], lo, hi, home, words: fmt(f[k]) + unit })}<span>${esc(((UNITS[f.type] || {}).knobs || []).find((n) => n.key === k)?.label || k)}</span><output>${fmt(f[k])}${unit}</output></div>`).join("") + `</div>`) +
+      (open ? wamBody(f, i) : "") +
       `</div>`;
   }
 
   function render() {
     const song = api.song(), w = picked(song), m = song.mixer;
     const from = { id: pick, ...w };
+    const plugins = w.fx.filter((f) => f.type === "wam");
     const nt = song.tracks.length;
     const outs = `<option value="m">Master</option>` + m.buses.map((b, i) => (canFeed(song, pick, "b" + i) ? `<option value="b${i}">${esc(b.name)}</option>` : "")).join("");
     el.innerHTML =
@@ -157,10 +138,11 @@ export function mountMixer(el, api) {
           (w.kind === "b" ? `<input id="mx-bname" type="text" value="${esc(w.label)}" aria-label="Name of this insert">` +
             `<button data-act="delbus" data-tip="Take this insert out; what went into it goes to the master"${m.buses.length <= 2 ? " disabled" : ""}>Remove</button>` : "") +
         `</div>` +
-        `<div class="cv-line mx-adds">` + FX_TYPES.map((k) => `<button data-add="${k}" data-tip="Add ${FX[k].label}" aria-label="Add ${FX[k].label}"${w.fx.length >= MAX_FX ? " disabled" : ""}>${icon("plus", 14)}${FX[k].label}</button>`).join("") + `</div>` +
-        `<div class="mx-chain">${w.fx.length ? w.fx.map((f, i) => fxCard(f, i, w.fx.length)).join("") : `<div class="sv-doc">No effects on ${esc(w.label)} yet. They run top to bottom.</div>`}</div>` +
+        `<div class="mx-chain">${plugins.map((f, i) => fxCard(f, i, plugins.length)).join("")}</div>` +
+        `<button class="mx-addwam" data-add="wam" data-tip="Add a plugin (a Web Audio Module, by its address)"${w.fx.length >= MAX_FX ? " disabled" : ""}>${icon("plus", 14)}Plugin</button>` +
+        `<div class="mx-fxslot"></div>` +
       `</div>`;
-    observeEq(el);
+    showChain(w);
     // A plugin that may still be loading (its status is not known yet, or is "loading"): look again soon, and draw it
     // when it has loaded or failed. A few tries at most, so a plugin that never settles cannot make this loop.
     const wait = w.fx.some((f) => f.type === "wam" && f.url && allowed(f.url) && (entry(f) || { status: "loading" }).status === "loading");
@@ -185,8 +167,10 @@ export function mountMixer(el, api) {
     if (k === "volume") w.obj.volume = v; else if (k === "pan") w.obj.pan = v;
   }
 
+  // The effects panel (FxChain) handles its own controls.
   el.addEventListener("input", (e) => {
     const t = e.target, song = api.song();
+    if (t.closest(".mx-fxbox")) return;
     if (!t.matches("input[type=range]")) return;
     begin();
     setValue(song, t.dataset.k, t.dataset.id, +t.value);
@@ -195,11 +179,8 @@ export function mountMixer(el, api) {
   });
   el.addEventListener("change", (e) => {
     const t = e.target, song = api.song();
+    if (t.closest(".mx-fxbox")) return;
     if (t.matches("input[type=range]")) return end();
-    if (t.dataset.btype !== undefined) {
-      const [i, j] = t.dataset.btype.split(".").map(Number);
-      return api.change(() => { const b = (picked(song).fx[i] || {}).bands?.[j]; if (b) b.type = t.value; });
-    }
     if (t.id === "mx-out") return api.change(() => { picked(song).obj.out = t.value; ensureMix(song); });
     if (t.dataset.wurl !== undefined) {
       const i = +t.dataset.wurl, u = t.value.trim(), ok = wamUrl(u);
@@ -216,45 +197,13 @@ export function mountMixer(el, api) {
     turn: (key, v, node) => {
       const song = api.song();
       let words;
-      if (key.startsWith("band.")) {
-        const [, i, j, field] = key.split(".");
-        const f = picked(song).fx[+i], b = f && f.bands[+j]; if (!b) return;
-        b[field] = field === "freq" ? Math.round(xToFreq(v, 1000) * 10) / 10 : v;
-        words = bandWords[field](b);
-        const cv = el.querySelector(`canvas[data-eq="${i}"]`), rd = el.querySelector(`#mx-eqr-${i}`);
-        if (cv) el._eqPaint?.(cv);
-        if (rd) rd.textContent = readout(b, f.bands.length);
-        const out = node.parentElement.querySelector("output"); if (out) out.textContent = field === "freq" ? fmtHz(b.freq) : field === "q" ? b.q.toFixed(2) : b.gain.toFixed(1);
-      } else if (key.startsWith("fx.")) {
-        const [, i, p] = key.split(".");
-        const f = picked(song).fx[+i]; if (!f) return;
-        f[p] = v; words = fmt(v) + (FX[f.type].params[p][3] || "");
-        const out = node.parentElement.querySelector("output"); if (out) out.textContent = words;
-      } else {
-        setValue(song, key, node.dataset.id, v);
-        words = key === "pan" ? panWords(v) : db(v) + " dB";
-      }
+      setValue(song, key, node.dataset.id, v);
+      words = key === "pan" ? panWords(v) : db(v) + " dB";
       api.sync(); api.save();
       return words;
     },
   });
 
-  // The EQ curves: one undo step per gesture, like the knobs.
-  eq = wireEq(el, {
-    fx: (i) => picked(api.song()).fx[i],
-    key: (i) => pick + ":" + i,
-    begin,
-    live: () => { api.sync(); api.save(); },
-    commit: (i) => { end(); render(); el.querySelector(`canvas[data-eq="${i}"]`)?.focus({ preventScroll: true }); },
-    remove: (i, id) => {
-      end();
-      api.change(() => { const f = picked(api.song()).fx[i]; if (f) f.bands = f.bands.filter((b) => b.id !== id); });
-      render();
-      api.toast("Band removed.", { label: "Undo", run: api.undo });
-      el.querySelector(`canvas[data-eq="${i}"]`)?.focus({ preventScroll: true });
-    },
-    toast: (t) => api.toast(t),
-  });
 
   // ---- clicks ------------------------------------------------------------------------------------
   let routeTimer = 0;
@@ -293,7 +242,7 @@ export function mountMixer(el, api) {
     const ms = e.target.closest("[data-ms]");
     if (ms) { const w = who(song, ms.dataset.id); return api.change(() => { w.obj[ms.dataset.ms] = !w.obj[ms.dataset.ms]; }); }
     const add = e.target.closest("[data-add]");
-    if (add && !add.disabled) return api.change(() => { picked(song).fx.push(newFx(add.dataset.add)); });
+    if (add && !add.disabled) return api.change(() => { const l = picked(song).fx; l.splice(l.filter((f) => f.type === "wam").length, 0, newFx("wam")); });
     const b = e.target.closest("[data-fx]");
     if (!b || b.disabled) return;
     const list = picked(song).fx, i = +b.dataset.i, a = b.dataset.fx;
@@ -302,12 +251,9 @@ export function mountMixer(el, api) {
       if (list[i].fold) delete list[i].fold; else list[i].fold = true;
       api.save(); render(); el.querySelector(`[data-fx="fold"][data-i="${i}"]`)?.focus({ preventScroll: true });
     }
-    else if (a === "band-add") api.change(() => { if (list[i].bands.length < MAX_BANDS) { const nb = newBand(); addBand(list[i].bands, nb); eq.select(pick + ":" + i, nb.id); } });
-    else if (a === "band-on") api.change(() => { const bd = list[i].bands[+b.dataset.b]; if (bd) bd.on = !bd.on; });
-    else if (a === "band-del") api.change(() => { list[i].bands.splice(+b.dataset.b, 1); });
     else if (a === "allow") { allow(list[i].url); api.sync(); render(); }
     else if (a === "open") openPlugin(list[i]);
-    else if (a === "del") { api.change(() => { list.splice(i, 1); }); api.toast("Effect removed.", { label: "Undo", run: api.undo }); }
+    else if (a === "del") { api.change(() => { list.splice(i, 1); }); api.toast("Plugin removed.", { label: "Undo", run: api.undo }); }
   });
 
   // ---- reorder effects: drag the grip (mouse or touch), or press the arrow keys on it -------------
@@ -362,10 +308,41 @@ export function mountMixer(el, api) {
     if (!dir) return;
     e.preventDefault();
     const i = +g.dataset.grip, list = picked(api.song()).fx, to = i + dir;
-    if (to < 0 || to >= list.length) return;
+    if (to < 0 || to >= list.filter((f) => f.type === "wam").length) return;
     api.change(() => { moveFx(list, i, to); });
     el.querySelector(`[data-grip="${to}"]`)?.focus();
   });
+
+  // ---- the effects: FxChain from /fx.js, kept in one node that every redraw puts back ---------------
+  // Without the app's build (a bare checkout serves no /fx.js) the panel says so instead.
+  const fxBox = document.createElement("div");
+  fxBox.className = "mx-fxbox";
+  let fxChain = null, fxGone = false;
+  const fxLib = import("/fx.js").then(async (m) => { await m.start(); return m; })
+    .catch(() => { fxGone = true; fxBox.innerHTML = `<div class="sv-doc">The effects panel comes with the app's build (/fx.js), which this server does not have.</div>`; return null; });
+  // A knob's gesture is one undo step: the first change takes the snapshot, a quiet moment ends it.
+  let fxBefore = null, fxTimer = 0;
+  function fxChange(fn, how) {
+    if (fxBefore === null) fxBefore = api.snap();
+    fn();
+    ensureMix(api.song());
+    clearTimeout(fxTimer);
+    fxTimer = setTimeout(() => { if (fxBefore !== null && api.snap() !== fxBefore) api.pushUndo(fxBefore); fxBefore = null; }, how === "shape" ? 0 : 500);
+    api.sync(); api.save();
+    if (how === "shape") render(); else fxChain?.set({ data: chainData(picked(api.song()).fx) });
+  }
+  const ops = chainOps({
+    list: () => picked(api.song()).fx,
+    change: fxChange,
+    toast: (t, undo) => api.toast(t, undo ? { label: "Undo", run: api.undo } : undefined),
+  });
+  function showChain(w) {
+    el.querySelector(".mx-fxslot")?.replaceWith(fxBox);
+    const props = { data: chainData(w.fx), ops, focusKey: "jriter.daw.fx." + pick };
+    if (fxChain) return fxChain.set(props);
+    if (fxGone) return;
+    fxLib.then((m) => { if (m && !fxChain) { fxChain = m.chain(fxBox, props); render(); } });
+  }
 
   // ---- a plugin's own window: the same kind of dialog as the sampler; Escape or a press outside closes it ----
   let win = null; // { fx, inst, scrim }

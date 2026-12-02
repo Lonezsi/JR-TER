@@ -20,11 +20,14 @@ const EDGE = process.env.EDGE || [
 ].find((p) => fs.existsSync(p));
 if (!EDGE) { console.log("No Edge or Chrome found; set EDGE."); process.exit(2); }
 
+// The app's effects panel and look come from its build, not web/: `npm run build` in ui/ makes web-next/.
+const BUILT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "web-next");
+const fromBuild = (p) => (p === "/fx.js" || p === "/look.css" || p.startsWith("/assets/")) && !fs.existsSync(path.join(WEB, p)) ? path.join(BUILT, p) : null;
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
 const server = http.createServer((req, res) => {
   const p = decodeURIComponent(req.url.split("?")[0]);
-  const f = path.join(WEB, p === "/" ? "daw.html" : p);
-  if (!f.startsWith(WEB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+  const f = fromBuild(p) || path.join(WEB, p === "/" ? "daw.html" : p);
+  if (!(f.startsWith(WEB) || f.startsWith(BUILT)) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { "content-type": MIME[path.extname(f)] || "application/octet-stream" });
   fs.createReadStream(f).pipe(res);
 });
@@ -168,77 +171,49 @@ try {
     need(await vis("#mixerview"), "mixer did not come back");
     need((await js(`document.querySelectorAll("#mixerview .mx-strip").length`)) > 0, "mixer has no strips");
   });
-  await scenario("effect settings are knobs that answer the arrow keys; Swing is a knob", async () => {
-    await js(`document.querySelector('#mixerview [data-add="eq"]').click()`); await sleep(150);
-    need((await js(`document.querySelectorAll("#mixerview .mx-fx .mx-band").length`)) === 0, "a new EQ should be flat");
-    await js(`document.querySelector('#mixerview [data-fx="band-add"]').click()`); await sleep(150);
-    need((await js(`document.querySelectorAll("#mixerview .mx-fx .mx-knob[role=slider]").length`)) === 3, "a bell band should have freq, gain and Q knobs");
-    need((await js(`document.querySelectorAll("#mixerview .mx-param").length`)) === 0, "sliders are still there");
-    const v0 = await js(`(() => { const k = document.querySelector("#mixerview .mx-fx .mx-knob"); k.focus(); return +k.getAttribute("aria-valuenow"); })()`);
-    await js(`document.querySelector("#mixerview .mx-fx .mx-knob").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }))`);
-    need((await js(`+document.querySelector("#mixerview .mx-fx .mx-knob").getAttribute("aria-valuenow")`)) > v0, "ArrowUp did not turn the knob");
+  await scenario("Swing is a knob", async () => {
     await js(`window.jriterDaw.setView("rack")`); await sleep(200);
     need((await js(`!!document.querySelector('#rackview .mx-knob[data-knob="swing"]')`)), "no Swing knob");
     await js(`window.jriterDaw.setView("song")`); await sleep(150);
   });
-  await scenario("the EQ draws its curve: press adds a band, drag moves it, wheel sets Q, double-click removes, keys work", async () => {
+  await scenario("the effects are the app's own panel (FxChain): its menu adds, a band on the curve lands in the strip, a slider is one Undo, its keys stay in it", async () => {
     await js(`document.activeElement && document.activeElement.blur()`);
     await js(`window.jriterDaw.load(${JSON.stringify(EMPTY)})`); await sleep(150);
-    await js(`document.querySelector('#mixerview [data-add="eq"]').click()`); await sleep(300);
-    const bands = () => js(`window.jriterDaw.song().tracks[0].fx.find((f) => f.type === "eq").bands`);
-    const cv = "#mixerview canvas[data-eq]";
-    need(await vis(cv), "no EQ canvas");
-    need((await js(`document.querySelectorAll("#mixerview .mx-band").length`)) === 0, "a band row shows with nothing picked");
-    let r = await rect(cv);
-    const mouse = (type, x, y, extra = {}) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, ...extra });
-    const x0 = r.l + r.w * 0.5, y0 = r.t + r.h * 0.5;
-    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x0, y: y0 });
-    await mouse("mousePressed", x0, y0);
-    for (let i = 1; i <= 6; i++) { await sleep(16); await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x0 + 20 * i, y: y0 - 4 * i, button: "left", buttons: 1 }); }
-    await mouse("mouseReleased", x0 + 120, y0 - 24); await sleep(250);
-    let b = await bands();
-    need(b.length === 1, "press made " + b.length + " bands");
-    r = await rect(cv);
-    const want = 20 * Math.pow(1100, (x0 + 120 - r.l) / r.w);
-    need(Math.abs(Math.log2(b[0].freq / want)) < 0.1, "freq " + b[0].freq + " is not near " + Math.round(want));
-    need(b[0].gain > 0, "gain " + b[0].gain + " should be a boost (dragged up)");
-    need((await js(`document.querySelectorAll("#mixerview .mx-band").length`)) === 1, "the picked band's row is missing");
-    need((await js(`document.querySelectorAll("#mixerview .mx-fx .mx-knob[role=slider]").length`)) === 3, "the picked band should show 3 knobs");
-    const q0 = b[0].q;
-    const bx = r.l + r.w * Math.log10(b[0].freq / 20) / Math.log10(1100), by = r.t + r.h / 2 - (b[0].gain / 18) * (r.h / 2 - 12);
-    await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: bx, y: by, deltaX: 0, deltaY: -200 }); await sleep(700);
-    b = await bands(); need(b[0].q > q0, "wheel up should tighten Q: " + q0 + " -> " + b[0].q);
-    // keys on the focused curve do not reach the DAW's own shortcuts
+    need((await js(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (let i = 0; i < 80 && !document.querySelector("#mixerview .mx-fxbox .addfx"); i++) await w(100);
+      document.querySelector("#mixerview .mx-fxbox .addfx").click(); await w(250);
+      const it = [...document.querySelectorAll("[role=menuitem]")].find((b) => b.textContent.includes("Equaliser"));
+      if (!it) return "no menu item"; it.click(); await w(350); return "ok"; })()`)) === "ok", "could not add an Equaliser from FxChain's menu");
+    need((await js(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (let i = 0; i < 80 && !document.querySelector("#mixerview .mx-fxbox .addfx"); i++) await w(100);
+      document.querySelector("#mixerview .mx-fxbox .addfx").click(); await w(250);
+      const it = [...document.querySelectorAll("[role=menuitem]")].find((b) => b.textContent.includes("Delay"));
+      if (!it) return "no menu item"; it.click(); await w(350); return "ok"; })()`)) === "ok", "could not add a Delay");
+    const fx = () => js(`window.jriterDaw.song().tracks[0].fx`);
+    need((await fx()).map((f) => f.type).join() === "eq,delay", "strip has " + JSON.stringify(await fx()));
+    // A press on the curve places a band, and it is the strip's.
+    await js(`[...document.querySelectorAll("#mixerview .mx-fxbox button")].find((b) => /Equaliser/.test(b.textContent)).click()`); await sleep(300);
+    const cv = "#mixerview .mx-fxbox canvas";
+    need(await vis(cv), "no EQ curve");
+    await js(`document.querySelector(${JSON.stringify(cv)}).scrollIntoView({ block: "center" })`); await sleep(100);
+    const r = await rect(cv);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.t + r.h * 0.3 });
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: r.x, y: r.t + r.h * 0.3, button: "left", buttons: 1, clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: r.x, y: r.t + r.h * 0.3, button: "left", buttons: 0, clickCount: 1 }); await sleep(300);
+    const bands = (await fx())[0].bands;
+    need(bands.length === 1 && bands[0].gain > 0, "the press did not place a boost: " + JSON.stringify(bands));
+    // Delete on the focused curve is the panel's (it removes the band), never the mixer's "empty this strip".
     await js(`document.querySelector(${JSON.stringify(cv)}).focus()`);
-    const key = async (k, code) => { await send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, ...(k === "Enter" ? { text: "\r" } : {}), windowsVirtualKeyCode: code === "ArrowRight" ? 39 : code === "ArrowLeft" ? 37 : code === "Enter" ? 13 : code === "Delete" ? 46 : 0 }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code }); await sleep(150); };
-    const f0 = (await bands())[0].freq;
-    await key("ArrowRight", "ArrowRight");
-    b = await bands(); need(b[0].freq > f0, "ArrowRight did not raise the frequency");
-    need(!(await js(`document.getElementById("helpbox") && !document.getElementById("helpbox").hidden`)), "a DAW shortcut fired");
-    await key("Enter", "Enter");
-    b = await bands(); need(b.length === 1, "Enter with a band picked should not add one (got " + b.length + ")");
-    // double-click on the node removes it; Undo brings it back
-    r = await rect(cv);
-    const nx = r.l + r.w * Math.log10(b[0].freq / 20) / Math.log10(1100), ny = r.t + r.h / 2 - (b[0].gain / 18) * (r.h / 2 - 12);
-    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: nx, y: ny });
-    for (const n of [1, 2]) { await mouse("mousePressed", nx, ny, { clickCount: n }); await mouse("mouseReleased", nx, ny, { clickCount: n }); }
-    await sleep(250);
-    need((await bands()).length === 0, "double-click did not remove the band (" + (await bands()).length + ")");
-    await click("#undo"); await sleep(200);
-    need((await bands()).length === 1, "Undo did not bring the band back");
-    // Delete on the focused curve, then Enter adds one
-    await js(`document.querySelector(${JSON.stringify(cv)}).focus()`);
-    await key("ArrowLeft", "ArrowLeft");   // nothing picked: the first arrow picks the lowest band
-    await key("Delete", "Delete");
-    need((await bands()).length === 0, "Delete did not remove the picked band");
-    await js(`document.querySelector(${JSON.stringify(cv)}).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`); await sleep(200);
-    need((await bands()).length === 1, "Enter did not add a band");
-    await js(`document.querySelector('#mixerview [data-fx="band-add"]').click()`); await sleep(200);
-    need((await bands()).length === 2, "the plus button did not add a band");
-    await shot("rack4-eq-dark.png");
-    await js(`document.documentElement.setAttribute("data-theme", "light")`); await sleep(200);
-    await shot("rack4-eq-light.png");
-    await js(`document.documentElement.removeAttribute("data-theme")`);
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Delete", code: "Delete", windowsVirtualKeyCode: 46 });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Delete", code: "Delete" }); await sleep(300);
+    need((await fx()).length === 2, "Delete on the curve reached the mixer: " + JSON.stringify(await fx()));
+    // A slider's gesture is one Undo step.
+    await js(`[...document.querySelectorAll("#mixerview .mx-fxbox button")].find((b) => /Delay/.test(b.textContent)).click()`); await sleep(300);
+    await js(`(async () => { const s = [...document.querySelectorAll("#mixerview .mx-fxbox input[type=range]")].pop(); for (const v of [0.3, 0.5, 0.7]) { s.value = +s.min + (s.max - s.min) * v; s.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((r) => setTimeout(r, 30)); } s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    await sleep(800);
+    need((await fx())[1].mix !== 20, "the Mix slider changed nothing: " + JSON.stringify((await fx())[1]));
+    await click("#undo"); await sleep(300);
+    need((await fx())[1].mix === 20, "one Undo did not take the whole gesture back: " + JSON.stringify((await fx())[1]));
   });
   await scenario("an old 3-band EQ, as bands, sounds the same as the old filters", async () => {
     const diff = await js(`(async () => {
@@ -322,12 +297,16 @@ try {
     })()`);
     need(r.peak > 0.5 && r.m < 1e-6, "master limiters differ: " + JSON.stringify(r));
   });
-  await scenario("a Limiter effect has four knobs and holds the peak down", async () => {
+  await scenario("a Limiter effect has its four numbers and holds the peak down", async () => {
     await js(`document.activeElement && document.activeElement.blur()`);
     await js(`window.jriterDaw.load(${JSON.stringify(EMPTY)})`); await sleep(150);
-    need((await js(`!!document.querySelector('#mixerview [data-add="limiter"]')`)), "no Limiter add button");
-    await js(`document.querySelector('#mixerview [data-add="limiter"]').click()`); await sleep(300);
-    const nk = await js(`[...document.querySelectorAll("#mixerview .mx-fx")].map((c) => c.querySelector("b").textContent + ":" + c.querySelectorAll(".mx-knob[role=slider]").length).join()`); need((await js(`[...document.querySelectorAll("#mixerview .mx-fx")].pop().querySelectorAll(".mx-knob[role=slider]").length`)) === 4, "Limiter should have 4 knobs: " + nk);
+    need((await js(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (let i = 0; i < 80 && !document.querySelector("#mixerview .mx-fxbox .addfx"); i++) await w(100);
+      document.querySelector("#mixerview .mx-fxbox .addfx").click(); await w(250);
+      const it = [...document.querySelectorAll("[role=menuitem]")].find((b) => b.textContent.includes("Limiter"));
+      if (!it) return "no menu item"; it.click(); await w(350); return "ok"; })()`)) === "ok", "no Limiter in the effects menu");
+    const lim = await js(`window.jriterDaw.song().tracks[0].fx.pop()`);
+    need(lim.type === "limiter" && ["threshold", "ceiling", "attack", "release"].every((k) => Number.isFinite(lim[k])), "Limiter should have its four numbers: " + JSON.stringify(lim));
     const peakDb = (ceiling) => js(`(async () => {
       const { buildUnit } = await import("/daw/rack.js");
       const N = 48000, ctx = new OfflineAudioContext(1, N, 48000);
@@ -344,12 +323,13 @@ try {
     console.log("limiter measured: ceiling -6 gives peak " + hi.toFixed(2) + " dB, ceiling -12 gives " + lo.toFixed(2) + " dB (input -0.92 dB)");
     need(Math.abs((hi - lo) - 6) < 0.5, "the ceiling should move the level 1:1: " + hi + " vs " + lo);
   });
-  await scenario("effect slots reorder by dragging the grip, by the arrow keys, and one Undo puts it back", async () => {
+  await scenario("plugins reorder by dragging the grip, by the arrow keys, and one Undo puts it back", async () => {
     await js(`document.activeElement && document.activeElement.blur()`);
     await js(`window.jriterDaw.load(${JSON.stringify(EMPTY)})`); await sleep(150);
-    await js(`document.querySelector('#mixerview [data-add="eq"]').click()`); await sleep(300);
-    await js(`document.querySelector('#mixerview [data-add="delay"]').click()`); await sleep(300);
-    const order = () => js(`window.jriterDaw.song().tracks[0].fx.map((f) => f.type).join()`);
+    await js(`document.querySelector('#mixerview [data-add="wam"]').click()`); await sleep(300);
+    await js(`document.querySelector('#mixerview [data-add="wam"]').click()`); await sleep(300);
+    const ids = await js(`window.jriterDaw.song().tracks[0].fx.map((f) => f.id)`);
+    const order = () => js(`window.jriterDaw.song().tracks[0].fx.map((f) => f.id === ${JSON.stringify(ids[0])} ? "eq" : "delay").join()`);
     need((await order()) === "eq,delay", "start order " + (await order()));
     need(!(await js(`!!document.querySelector('#mixerview [data-fx="up"]')`)), "up/down buttons are still there");
     const info = await js(`document.querySelector("#mixerview .mx-chain")?.innerHTML.slice(0, 300)`); const a = await rect(`#mixerview [data-grip="0"]`), b = await rect("#mixerview .mx-chain > .mx-fx:nth-child(2)"); need(a && b, "fx=" + (await order()) + " adds=" + (await js(`[...document.querySelectorAll("#mixerview [data-add]")].map((x) => x.dataset.add + (x.disabled ? "!" : "")).join()`)));

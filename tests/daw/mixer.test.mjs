@@ -26,7 +26,16 @@ test("cleanFx drops unknown types, clamps, and caps the chain", () => {
   assert.equal(out[0].low, undefined);
   assert.equal(out[1].on, false);
   assert.equal(out[1].ratio, 1);
-  assert.equal(cleanFx(Array.from({ length: 20 }, () => ({ type: "eq" }))).length, MAX_FX);
+  assert.equal(cleanFx(Array.from({ length: 40 }, () => ({ type: "comp" }))).length, MAX_FX);
+  // One EQ a strip: the bands of a second join the first (in series they add up, so it sounds the same).
+  const two = cleanFx([{ type: "eq", bands: [{ id: "b1", freq: 100 }] }, { type: "comp" }, { type: "eq", bands: [{ id: "b1", freq: 900 }] }]);
+  assert.deepEqual(two.map((f) => f.id), ["eq", "f2"]);
+  assert.equal(two[0].bands.length, 2);
+  assert.equal(new Set(two[0].bands.map((b) => b.id)).size, 2, "band ids stay apart");
+  // Plugins run first; ids are kept, and made up where missing or doubled.
+  const order = cleanFx([{ type: "comp", id: "c" }, { type: "wam" }, { type: "drive", id: "c" }]);
+  assert.deepEqual(order.map((f) => f.type), ["wam", "comp", "drive"]);
+  assert.equal(new Set(order.map((f) => f.id)).size, 3);
   assert.deepEqual(cleanFx("x"), []);
 });
 

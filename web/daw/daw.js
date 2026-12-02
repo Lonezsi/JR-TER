@@ -1387,7 +1387,8 @@ function spaceKey(e) {
   return true;
 }
 addEventListener("keydown", (e) => {
-  if (e.target.closest && e.target.closest("input,select,textarea")) return;
+  // The effects panel (FxChain, from the app) and its menus and dialogs have their own keys.
+  if (e.target.closest && e.target.closest("input,select,textarea,.mx-fxbox,.fx-hosts")) return;
   if (rollKey(e) || spaceKey(e)) return;
   const k = e.key;
   if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1234567]$/.test(e.code)) { e.preventDefault(); pickView(VIEWS[+e.code.slice(5) - 1]); }
