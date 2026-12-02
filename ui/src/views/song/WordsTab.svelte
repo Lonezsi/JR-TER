@@ -1,6 +1,7 @@
 <!-- The words: several sets, one of them current, each with its own history. Markdown, and
      the first line is the name, so there is no Rename: change the heading and the set is
-     called something else.
+     called something else. The first line is edited in the title bar, not in the text field:
+     the field holds the words below it (`body`), and both write the one text (`draft`).
 
      Writing autosaves, quietly, a moment after you stop typing, and again the instant focus
      leaves, the tab closes or the screen is left, so navigating away never loses text. The
@@ -26,6 +27,7 @@
   import RhymeLines from "./words/RhymeLines.svelte";
   import RhymePicker from "./words/RhymePicker.svelte";
   import RhymeThreads, { type ThreadPath } from "./words/RhymeThreads.svelte";
+  import RhymeScore, { type RhymeScoreInfo } from "./words/RhymeScore.svelte";
   import { useSong } from "./song.svelte";
   import Markdown from "./Markdown.svelte";
   import { mdBody, mdBodyStart, mdTitle } from "./helpers";
@@ -50,6 +52,24 @@
   let viewing = $state<{ id: number; text: string; created_at: number } | null>(null);
 
   const sheet = $derived(sheets[at] as Sheet | undefined);
+
+  /* The title is the text's first line, the field holds the rest. Line numbers in the field,
+     the rhyme layer and the picker all count from the body's first line. */
+  const headOf = (t: string) => { const i = t.indexOf("\n"); return i < 0 ? t : t.slice(0, i); };
+  const bodyOf = (t: string) => { const i = t.indexOf("\n"); return i < 0 ? "" : t.slice(i + 1); };
+  const HEAD_MARK = /^\s*#+\s*/;
+  const headLine = $derived(headOf(draft));
+  const body = $derived(bodyOf(draft));
+  const titleText = $derived(headLine.replace(HEAD_MARK, ""));
+  function setBody(b: string) { draft = headLine || b ? headLine + "\n" + b : ""; }
+  function setTitle(t: string) {
+    const mark = headLine.match(HEAD_MARK)?.[0] ?? "";
+    const head = t ? mark + t.replace(/\n/g, " ") : "";
+    draft = head || body ? head + "\n" + body : "";
+    typed();
+  }
+  let titleBox = $state<HTMLInputElement>();
+  let score = $state<RhymeScoreInfo | null>(null);
 
   // ── rhymes (lib/lyrics): marks under the vowels, rhyme letters, a rhyme picker ──
   /* On or off is remembered per browser. The word lists load the first time it is on;
@@ -77,7 +97,26 @@
   async function flip(key: keyof View) {
     const next = { ...look, [key]: !look[key] };
     app.settings.lyrics_view = next;              // at once; the save follows
+    if (key === "spellcheck") tick().then(recheck);
     try { await saveSettings({ lyrics_view: next }); } catch { toast("Couldn't save that setting."); }
+  }
+  /* The browser only spellchecks text as it is typed: switching spellcheck on would mark
+     nothing that's already there, and setting the same value again doesn't count. Typing the
+     same text over itself (insertText, as the keyboard would) makes it read all of it; the
+     words are unchanged, so nothing is saved. Then the cursor goes back where it was. */
+  function recheck() {
+    if (!look.spellcheck) return;
+    const back = document.activeElement as HTMLElement | null;
+    for (const el of [titleBox, box]) {
+      if (!el || !el.value) continue;
+      const s = el.selectionStart ?? 0, e = el.selectionEnd ?? 0, top = window.scrollY;
+      el.focus({ preventScroll: true });
+      el.select();
+      document.execCommand("insertText", false, el.value);
+      el.setSelectionRange(s, e);
+      window.scrollTo({ top });
+    }
+    back?.focus({ preventScroll: true });
   }
   let lexReady = $state(0);
   let lexFailed = $state("");
@@ -135,8 +174,8 @@
     const box = wrap.getBoundingClientRect(), r = el.getBoundingClientRect();
     picking = { line, word, inEditor, top: r.bottom - box.top + 6, left: Math.max(0, Math.min(r.left - box.left, box.width - 440)) };
   }
-  /** The words being edited, read as rhymes (the title line left out). */
-  const readDraft = () => analyse(draft.split("\n").map((l, i) => (i === 0 ? "" : l)).join("\n"), { forced });
+  /** The words being edited (below the title), read as rhymes. */
+  const readDraft = () => analyse(body, { forced });
 
   /** The rhyme button and Alt+R (smart): works out from the verse's structure which line
    *  the cursor's line should rhyme with, highlights that line's last word and lists its
@@ -145,16 +184,16 @@
   function rhymeAtCaret(smart = false) {
     if (!box || !wrap) return;
     const pos = box.selectionStart;
-    const before = draft.slice(0, pos);
+    const before = body.slice(0, pos);
     const lineNo = before.split("\n").length - 1;
     const col = pos - (before.lastIndexOf("\n") + 1);
     const a = readDraft();
     const here = a.byIndex.get(lineNo);
-    const blank = !(draft.split("\n")[lineNo] ?? "").trim();
+    const blank = !(body.split("\n")[lineNo] ?? "").trim();
     const k = here ? here.words.findIndex((w) => col >= w.at && col <= w.at + w.text.length) : -1;
     const into: Into = { line: lineNo, at: k >= 0 ? here!.words[k].at : col, text: k >= 0 ? here!.words[k].text : "" };
     let source: Line | undefined, word = -1;
-    if (smart && lineNo > 0) {
+    if (smart) {
       const t = rhymeTarget(a, lineNo, blank);
       source = t != null ? a.byIndex.get(t) : undefined;
       if (source) word = source.words.length - 1;
@@ -189,7 +228,7 @@
   /** A pick from the editor's picker: in place of the word at the cursor, or at the cursor. */
   function putInto(into: Into, to: string) {
     picking = null;
-    const lines = draft.split("\n");
+    const lines = body.split("\n");
     const t = lines[into.line] ?? "";
     if (into.text) {
       if (t.slice(into.at, into.at + into.text.length) !== into.text) { toast("That line changed in the meantime, so nothing went in."); return; }
@@ -198,25 +237,24 @@
       const pad = into.at > 0 && !/\s$/.test(t.slice(0, into.at)) ? " " : "";
       lines[into.line] = t.slice(0, into.at) + pad + to + t.slice(into.at);
     }
-    draft = lines.join("\n");
+    setBody(lines.join("\n"));
     typed();
   }
   /* Keep the case the word had: a capital first letter stays capital. */
   const cased = (from: string, to: string) =>
     from[0] && from[0] === from[0].toUpperCase() && from[0] !== from[0].toLowerCase() ? to[0].toUpperCase() + to.slice(1) : to;
-  /** Swap one word of one line for another. `line` counts lines of what the view was given:
-   *  the whole draft while editing, the body (below the title) while reading. */
+  /** Swap one word of one line for another. `line` counts lines of the body (below the title). */
   async function replaceWord(line: number, at: number, from: string, to: string) {
     picking = null;
     if (!sheet) return;
     const text = editing ? draft : sheet.text;
-    const offset = editing ? 0 : text.slice(0, mdBodyStart(text)).split("\n").length - 1;
+    const offset = 1;
     const lines = text.split("\n");
     const li = line + offset;
     if (lines[li]?.slice(at, at + from.length) !== from) { toast("That line changed in the meantime, so nothing was replaced."); return; }
     lines[li] = lines[li].slice(0, at) + cased(from, to) + lines[li].slice(at + from.length);
     const next = lines.join("\n");
-    if (editing) { draft = next; typed(); return; }
+    if (editing) { draft = next; typed(); return; }   // (line + 1: the title is line 0)
     const done = await attempt(() => put(`/api/lyrics/${sheet!.id}/text`, { text: next }));
     if (!done) return;
     const i = sheets.findIndex((s) => s.id === done.sheet.id);
@@ -287,7 +325,9 @@
     editId = sheet.id; draft = sheet.text; editing = true; saveState = "saved";
     await tick();
     if (!box) return;
-    grow(); box.focus();
+    grow();
+    if (!draft.trim()) { titleBox?.focus(); return; }   // a new set starts with its name
+    box.focus();
     const pos = clamp(landAt ?? box.value.length, 0, box.value.length);
     box.setSelectionRange(pos, pos);
   }
@@ -472,12 +512,13 @@
   {:else if !sheet}
     <button class="card pad empty-card" onclick={writeNew}>
       <Icon name="words" size={22} />
-      <span>Click and start writing. The first line is the title. You can keep several versions, so a rewrite never kills the old one.</span>
+      <span>Click and start writing. Name it at the top. You can keep several versions, so a rewrite never kills the old one.</span>
     </button>
   {:else}
     <!-- No long-press or right-click menu on the sheet: a press on the words is for the words
          (selecting, the phone's own copy and paste). The same menu is the … button at the bottom. -->
-    <article class="card sheet" class:reading={!!viewing} bind:this={wrap}>
+    <!-- data-drawer-swipe: a sideways swipe across the words opens the sidebar (EdgeDrawer). -->
+    <article class="card sheet" class:reading={!!viewing} bind:this={wrap} data-drawer-swipe>
       {#if picking}
         {@const w = picking.line.words[picking.word]}
         <RhymePicker word={w} before={picking.line.words.slice(0, picking.word)} top={picking.top} left={picking.left} onoutside={retarget}
@@ -487,8 +528,16 @@
       {/if}
       {#if rhymes && lexFailed}<div class="notice small">{lexFailed} Going off spelling only for now.</div>{/if}
       <div class="titlebar">
-        <h3 class="ttl">{mdTitle(viewing ? viewing.text : draft, sheet.name)}</h3>
+        {#if viewing}
+          <h3 class="ttl">{mdTitle(viewing.text, sheet.name)}</h3>
+        {:else}
+          <!-- The name is the first line of the words, edited here: Enter goes down to the words. -->
+          <input class="ttl" bind:this={titleBox} bind:value={() => titleText, (v) => setTitle(v)} placeholder="Name it" aria-label="Name of these words"
+                 spellcheck={look.spellcheck} maxlength="200" onblur={onblur}
+                 onkeydown={(e) => { if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); box?.focus(); box?.setSelectionRange(0, 0); } }} />
+        {/if}
         {#if sheet.is_current}<span class="tag">Current</span>{/if}
+        {#if score}<RhymeScore info={score} />{/if}
       </div>
 
       <div class="bodyrow">
@@ -497,16 +546,17 @@
              what is typed. The gutter at the right of that layer carries the rest. -->
         <div class="editwrap">
           <div class="under">
-            <RhymeLines text={viewing ? viewing.text : draft} mode="edit" skipFirst {forced} ready={lexReady} show={look} langs={showLangs}
+            <RhymeLines text={viewing ? bodyOf(viewing.text) : body} mode="edit" {forced} ready={lexReady} show={look} langs={showLangs}
+                        onscore={(s) => (score = s)}
                         target={picking?.inEditor ? { line: picking.line.index, word: picking.word } : null}
                         onreplace={replaceWord} onforce={force}
                         origin={section} onthreads={gotThreads} />
           </div>
           {#if viewing}
-            <textarea class="edit" readonly value={viewing.text} use:fit={viewing.text} aria-label="The words, as they were"></textarea>
+            <textarea class="edit" readonly value={bodyOf(viewing.text)} use:fit={viewing.text} aria-label="The words, as they were"></textarea>
           {:else}
-            <textarea class="edit" bind:this={box} bind:value={draft} use:fit={draft} oninput={typed} onblur={onblur} spellcheck={look.spellcheck}
-                      aria-label="The words" placeholder={"Name it on the first line\n\nThen the words."}
+            <textarea class="edit" bind:this={box} bind:value={() => body, (v) => setBody(v)} use:fit={body} oninput={typed} onblur={onblur} spellcheck={look.spellcheck}
+                      aria-label="The words" placeholder="The words."
                       ondblclick={() => rhymeAtCaret(false)}
                       onkeydown={(e) => { if (e.altKey && e.code === "KeyR") { e.preventDefault(); rhymeAtCaret(true); return; } if (e.key === "Escape") { e.preventDefault(); flush(); box?.blur(); } }}></textarea>
           {/if}
@@ -527,9 +577,10 @@
                     onpointerdown={langDown} onpointerup={langUp} onpointerleave={langUp} onpointercancel={langUp}
                     onkeydown={(e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); langDown(); } }}
                     onkeyup={(e) => { if (e.key === " " || e.key === "Enter") langUp(); }}><Icon name="globe" size={17} /></button>
-            <button class="rt" class:on={look.spellcheck} aria-pressed={look.spellcheck} onclick={() => flip("spellcheck")} title="Spellcheck"><Icon name="spell" size={17} /></button>
+            <button class="rt spell" class:on={look.spellcheck} aria-pressed={look.spellcheck} onclick={() => flip("spellcheck")}
+                    title="Spellcheck, by your browser in the languages it has">abc</button>
             <span class="rsep" aria-hidden="true"></span>
-            <button class="rt go" onclick={rhymeHere} title="Rhymes at the cursor (Alt+R, or double-click a word)"><Icon name="rhyme" size={17} /></button>
+            <button class="rt go" onclick={rhymeHere} title="Rhymes at the cursor (Alt+R, or double-click a word)"><Icon name="spell" size={17} /></button>
           </div>
         </div>
       </div>
@@ -575,6 +626,14 @@
   .sheet.reading { border-color: var(--accent-line); }
   .titlebar { display: flex; align-items: center; gap: var(--s3); }
   .ttl { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  input.ttl { font: 600 var(--t-lg)/1.12 var(--display); letter-spacing: 0.01em; color: var(--text);
+              background: transparent; border: 0; outline: 0; padding: 2px 0; border-radius: 4px; }
+  input.ttl::placeholder { color: var(--text-3); }
+  input.ttl:focus-visible { box-shadow: 0 2px 0 -1px var(--accent-line, var(--accent)); }
+  /* Spellcheck: the word "abc" with the browser's own wavy underline under it. */
+  .rt.spell { font: 600 12px/1 var(--font); text-decoration: underline wavy; text-decoration-color: color-mix(in srgb, var(--bad, #e5484d) 70%, transparent);
+              text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .rt.spell:not(.on) { text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
 
   .edit {
     width: 100%; min-height: 220px; resize: none; background: transparent; border: 0; outline: 0;

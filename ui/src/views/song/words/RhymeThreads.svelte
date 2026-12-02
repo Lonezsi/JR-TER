@@ -30,7 +30,7 @@
 <style>
   .threads { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0;
              filter: blur(9px); }
-  path { fill: none; stroke-width: 7; stroke-linecap: round; opacity: 0.7;
+  path { fill: none; stroke-width: 7; stroke-linecap: round; opacity: 0.49;
          stroke-dasharray: 1; stroke-dashoffset: 0;
          animation: thread-in 2.4s cubic-bezier(0.3, 0, 0.2, 1) both; }
   @keyframes thread-in { from { stroke-dashoffset: 1; } }

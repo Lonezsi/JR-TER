@@ -65,6 +65,10 @@
    *  tap, which the browser does by itself, and a sideways swipe across it is the drawer's. */
   function claimsSideways(node: Element | null): boolean {
     if (!node?.closest) return false;
+    // A place that asks for it (the lyric sheet) gives sideways swipes to the drawer, its text
+    // field included while it's typed in; only the things in it that drag sideways keep theirs.
+    if (node.closest("[data-drawer-swipe]"))
+      return !!node.closest("input[type='range'], canvas, .range, .track, .menu, [data-swipe], [role='slider']");
     // Things that are dragged sideways by nature (sliders, lanes, the timeline) keep the
     // swipe whatever has focus; a text field only keeps it while you're typing in it.
     if (node.closest("input[type='range'], canvas, .range, .track, .timeline, .sheet, .menu, [data-swipe], [role='slider']")) return true;

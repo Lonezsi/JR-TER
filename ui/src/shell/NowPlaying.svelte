@@ -15,7 +15,7 @@
   import { toast } from "$lib/toast.svelte";
   import { SLOTS, type Slot } from "$lib/audio/engine";
   import {
-    player, coverOf, toggle, step, previous, seek, switchTo, setVolume, cycleRepeat, setAutoplay,
+    player, coverOf, toggle, next, previous, seek, switchTo, setVolume, cycleRepeat, setAutoplay,
     canCompare, arranged, jumpTo, removeFromQueue, setSlot, REPEAT_SAYS,
   } from "$lib/player.svelte";
   import { shell } from "./state.svelte";
@@ -93,7 +93,7 @@
         <button class="play-btn lg" onclick={toggle} aria-label={player.playing ? "Pause" : "Play"}>
           <Icon name={player.playing ? "pause" : "play"} size={26} />
         </button>
-        <button class="icon-btn lg" onclick={() => step(1)} aria-label="Next"><Icon name="next" size={26} /></button>
+        <button class="icon-btn lg" onclick={next} aria-label="Next"><Icon name="next" size={26} /></button>
         <button class="icon-btn lg" class:on={player.autoplay} onclick={() => { setAutoplay(!player.autoplay); toast(player.autoplay ? "Keeps playing after the queue." : "Stops after the queue."); }} aria-label="Keep playing">
           <Icon name="autoplay" size={20} />
         </button>

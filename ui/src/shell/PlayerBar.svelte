@@ -17,7 +17,7 @@
   import { u } from "$lib/api";
   import { toast } from "$lib/toast.svelte";
   import {
-    player, coverOf, toggle, step, previous, seek, switchTo, setVolume, toggleMute,
+    player, coverOf, toggle, next, previous, seek, switchTo, setVolume, toggleMute,
     cycleRepeat, setAutoplay, canCompare, arranged, stopAndClear, REPEAT_SAYS,
   } from "$lib/player.svelte";
   import { shell } from "./state.svelte";
@@ -95,7 +95,7 @@
                   aria-label={player.playing ? "Pause" : "Play"} title="{player.playing ? 'Pause' : 'Play'} (Space)">
             <Icon name={player.playing ? "pause" : "play"} size={18} />
           </button>
-          <button class="icon-btn" onclick={() => step(1)} title="Next" aria-label="Next"><Icon name="next" size={19} /></button>
+          <button class="icon-btn" onclick={next} title="Next" aria-label="Next"><Icon name="next" size={19} /></button>
         </div>
         {#if player.preparing !== null}
           <div class="preparing" title="Loading the render to play it as arranged">
@@ -142,7 +142,7 @@
         <button class="play-btn sm" onclick={toggle} aria-label={player.playing ? "Pause" : "Play"}>
           <Icon name={player.playing ? "pause" : "play"} size={18} />
         </button>
-        <button class="icon-btn" onclick={() => step(1)} aria-label="Next"><Icon name="next" size={20} /></button>
+        <button class="icon-btn" onclick={next} aria-label="Next"><Icon name="next" size={20} /></button>
         <button class="icon-btn sm open" onclick={() => (shell.nowPlaying = true)} aria-label="Open the player"><Icon name="chev-up" size={18} /></button>
       </div>
     {/if}

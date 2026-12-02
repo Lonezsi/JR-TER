@@ -11,6 +11,7 @@ import { copyText } from "$lib/actions";
 import type { Album, Playlist, Version } from "$lib/types";
 import type { SongStore } from "./song.svelte";
 import PickSheet from "./PickSheet.svelte";
+import ImageEditor from "./ImageEditor.svelte";
 import { download, versionName } from "./helpers";
 
 const sid = (song: SongStore) => Number(song.id);
@@ -107,9 +108,17 @@ export async function takeFromInbox(song: SongStore) {
 
 // ── artwork ──────────────────────────────────────────────────────────────────
 
+/** Each picture first goes through the little editor (crop, flip, rotate); Cancel skips it. */
 export async function addArtwork(song: SongStore, files: File[]) {
   let n = 0;
-  for (const f of files) if (await attempt(() => upload(`/api/songs/${song.id}/artwork`, f))) n++;
+  for (const [i, f0] of files.entries()) {
+    const f = await sheet<File>({
+      title: files.length > 1 ? `Artwork ${i + 1} of ${files.length}` : "Artwork", sub: "Crop, turn or flip it before it goes up.",
+      confirm: "", cancel: "", wide: true, body: ImageEditor, props: { file: f0 },
+    });
+    if (!f) continue;
+    if (await attempt(() => upload(`/api/songs/${song.id}/artwork`, f))) n++;
+  }
   if (!n) return;
   toast(n === 1 ? "Artwork added" : `${n} images added`);
   await song.refresh("artwork", "song");

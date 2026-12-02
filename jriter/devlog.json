@@ -1,5 +1,23 @@
 [
  {
+  "version": "4.43.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Media keys, a score to be proud of, and a picture editor",
+  "notes": [
+   "Next on a lock screen, a headset, a keyboard's media keys or the bar now carries on past the end of the list when Keep playing is on, instead of doing nothing.",
+   "Previous goes back to the start of the song first, and to the song before only when pressed again within the first three seconds, wherever it's pressed.",
+   "A song always starts from the top. Only the player's own play button carries on from where you paused it.",
+   "Artwork opens in a small editor before it goes up: crop it, turn it or flip it, or use it as it is.",
+   "The words have a rhyme score at the top right. It has no ceiling: the better the verse rhymes, the more rays it grows.",
+   "Warnings on a line can be hidden with the cross on them, and Undo brings them back.",
+   "The title is edited in the sheet's header, so the words below start with the words.",
+   "Swiping sideways across the words opens the sidebar.",
+   "Spellcheck is the underlined abc button, and the rhyme button took its old icon. Switching spellcheck on now checks what's already written; it uses your browser's own spellchecker and languages.",
+   "The rhyme threads are fainter."
+  ]
+ },
+ {
   "version": "4.42.3",
   "date": "2026-12-02",
   "name": "JR!TER",

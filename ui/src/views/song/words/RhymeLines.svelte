@@ -21,12 +21,17 @@
   import { slide, fly } from "svelte/transition";
   import { VOWELS, type Lang } from "$lib/lyrics/phon";
   import type { ThreadPath } from "./RhymeThreads.svelte";
+  import type { RhymeScoreInfo } from "./RhymeScore.svelte";
+  import { store } from "$lib/util";
+  import { toast } from "$lib/toast.svelte";
 
   let {
     text, mode = "read", skipFirst = false, forced = {}, ready = 0,
     show = { marks: true, highlight: false, structure: true, warnings: true }, langs = false,
-    onword, onreplace, onforce, target = null, origin = null, onthreads,
+    onword, onreplace, onforce, target = null, origin = null, onthreads, onscore,
   }: {
+    /** The verse's rhyme score (RhymeScore draws it), worked out from what is drawn here. */
+    onscore?: (score: RhymeScoreInfo | null) => void;
     /** Where the threads are drawn (the box they are measured against), and who draws them. */
     origin?: HTMLElement | null;
     onthreads?: (paths: ThreadPath[]) => void;
@@ -55,7 +60,25 @@
   const source = $derived(skipFirst ? text.split("\n").map((l, i) => (i === 0 ? "" : l)).join("\n") : text);
   const result = $derived.by<Analysis>(() => { void ready; return analyse(source, { forced }); });
   const raw = $derived(text.split("\n"));
-  const findings = $derived(new Map(result.stanzas.flatMap((s) => s.findings).map((f) => [f.line, f])));
+  /* Warnings can be put away: a line's warning, once hidden, stays hidden while the line reads
+     the same (kept per browser, by the line's text and what the warning said). Undo is in the
+     toast; editing the line brings a new warning back if it still applies. */
+  const HIDDEN_KEY = "jriter.words.hidden-warnings";
+  let hidden = $state<string[]>(store.get<string[]>(HIDDEN_KEY, []) || []);
+  const hideKey = (lineText: string, says: string) => lineText.trim() + "\u0001" + says;
+  function hideWarning(index: number) {
+    const f = findings.get(index), line = result.byIndex.get(index);
+    if (!f || !line) return;
+    const key = hideKey(line.text, f.says);
+    const before = hidden;
+    hidden = [...hidden.filter((k) => k !== key), key].slice(-400);
+    store.set(HIDDEN_KEY, hidden);
+    openFinding = null;
+    toast("Warning hidden", "", { label: "Undo", run: () => { hidden = before; store.set(HIDDEN_KEY, before); } });
+  }
+  const findings = $derived(new Map(result.stanzas.flatMap((s) => s.findings)
+    .filter((f) => !hidden.includes(hideKey(result.byIndex.get(f.line)?.text ?? "", f.says)))
+    .map((f) => [f.line, f])));
   const stanzaAt = $derived(new Map(result.stanzas.map((s) => [s.lines[0].index, s])));
   const rhymed = $derived(new Set(result.lines.filter((l) => l.partners.length).map((l) => l.index)));
   /* A heading line ([Verse 1], # Chorus) whose stanza head already shows its title: the
@@ -142,8 +165,7 @@
   type End = { l: number; w: number; n: number; id: string; rim: Syl[]; fams: string[] };
   type Thread = { id: string; a: End; b: End };
   const THREAD_MIN = 9.5;
-  const threads = $derived.by<Thread[]>(() => {
-    if (!show.threads) return [];
+  const allThreads = $derived.by<Thread[]>(() => {
     const out: Thread[] = [];
     for (const st of result.stanzas) {
       const ends: End[] = [];
@@ -187,6 +209,32 @@
     }
     return out;
   });
+
+  const threads = $derived(show.threads ? allThreads : []);
+
+  /* THE SCORE. Each line of a verse (a stanza of two lines or more) earns up to 1: three
+     quarters for how its end rhymes (perfect 1, close 0.8, the vowels only 0.55, nothing 0),
+     a quarter for an inline rhyme (a thread to or from a word that isn't its last). The
+     score is the average, out of 100. It counts threads whether they're shown or not. */
+  const scoreInfo = $derived.by<RhymeScoreInfo | null>(() => {
+    const lines = result.stanzas.flatMap((s) => (s.lines.length >= 2 ? s.lines : [])).filter((l) => l.words.length);
+    if (lines.length < 2) return null;
+    const W: Record<string, number> = { perfect: 1, near: 0.8, vowels: 0.55 };
+    const inline = new Map<number, number>();
+    for (const t of allThreads) for (const e of [t.a, t.b]) if (e.w !== e.n - 1) inline.set(e.l, (inline.get(e.l) ?? 0) + 1);
+    let sum = 0, ended = 0;
+    for (const l of lines) {
+      const end = Math.max(0, ...l.partners.map((p) => W[p.kind] ?? 0));
+      if (end) ended++;
+      sum += 0.75 * end + 0.25 * Math.min(1, inline.get(l.index) ?? 0);
+    }
+    const fams = lines.flatMap((l) => l.rim.slice(-1)).map((x) => VOWELS[x.v]?.family).filter(Boolean) as string[];
+    const top = [...fams.reduce((m, f) => m.set(f, (m.get(f) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    return { value: Math.round((100 * sum) / lines.length), lines: lines.length, ended,
+             inline: allThreads.filter((t) => t.a.w !== t.a.n - 1 || t.b.w !== t.b.n - 1).length,
+             colours: top.flatMap(([f]) => famColours(f)) };
+  });
+  $effect(() => { onscore?.(scoreInfo); });
 
   /* Where each thread runs, measured off the drawn words once they are on screen: from under
      one word to under the other, as an S. */
@@ -306,7 +354,11 @@
         {#if openFinding === index && findings.has(index)}
           {@const f = findings.get(index)!}
           <div class="pop glass-2" transition:fly={{ y: -6, duration: 180 }}>
-            <span class="says">{f.says}</span>
+            <div class="pophead">
+              <span class="says">{f.says}</span>
+              <button type="button" class="icon-btn sm hide" title="Hide this warning" aria-label="Hide this warning"
+                      onclick={(e) => { e.stopPropagation(); hideWarning(index); }}><Icon name="close" size={13} /></button>
+            </div>
             {#if f.severity === "break" && line?.end}
               {@const list = fixes(index)}
               {#if list.length}
@@ -451,7 +503,9 @@
     display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) var(--s4); border-radius: var(--r-md);
     font-size: var(--t-xs); line-height: 1.5; background: rgb(20 21 25 / 0.96); color: var(--text-2);
   }
-  .pop .says { color: hsl(38 70% 70%); }
+  .pop .says { color: hsl(38 70% 70%); flex: 1 1 auto; min-width: 0; }
+  .pophead { display: flex; align-items: flex-start; gap: var(--s2); }
+  .pophead .hide { width: 24px; height: 24px; margin: -4px -8px -4px 0; flex: none; }
   /* Asides: (background vocals) quieter and slanted; <notes>, {instructions} and [tags]
      quieter still. */
   .text [data-aside] { opacity: 0.5; }

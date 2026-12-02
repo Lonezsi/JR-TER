@@ -335,6 +335,9 @@ export async function play(song: Song, version: Version, queue?: Entry[]) {
       if (mine !== token) return;
     }
     await loadVersion("A", version);
+    // A song always starts at its beginning: where it was left last time is not kept. The
+    // deck may still hold this file from before (a stop, a primed page), paused mid-way.
+    if (different) startOver();
     applyPreset("A", player.slots.A.preset || defaultPreset());
     applyGains();
     // Paused while it was loading means paused: do not start the sound under a bar that
@@ -416,7 +419,12 @@ export async function playRender(render: Render, queue?: Entry[]) {
 /** Play a song at its current version, which is what pressing a row means everywhere. */
 export async function playSong(song: Song, queue?: Entry[]) {
   const same = player.song && player.song.id === song.id && player.share === null;
-  if (same && player.slots.A.version) return toggle();
+  // Pressed while it plays, it pauses. Pressed while it's paused, it starts again from the
+  // top: only the player's own play button carries on from where it stopped.
+  if (same && player.slots.A.version) {
+    if (!player.playing) startOver();
+    return toggle();
+  }
 
   let data: { versions?: Version[]; current_version_id?: number } | null = null;
   try {
@@ -570,6 +578,15 @@ export function seek(fraction: number) {
   }
 }
 
+/* Both decks and the arrangement back to nought, without starting anything. */
+function startOver() {
+  for (const slot of SLOTS) {
+    try { if (audioOf(slot).currentTime) audioOf(slot).currentTime = 0; } catch { /* not loaded */ }
+  }
+  if (arranged() && arranger) arranger.seek(0);
+  player.position = 0;
+}
+
 export function setVolume(value: number) {
   player.volume = clamp(value, 0, 1);
   if (player.volume > 0) lastVolume = player.volume;
@@ -613,9 +630,18 @@ export async function step(delta: number) {
 /** Jump to a place in the queue. */
 export const jumpTo = (index: number) => step(index - player.index);
 
-/** Previous, as the button means it: back to the start first, then back a track. */
+/** Previous, as the button means it: back to the start first, then back a track. Read
+ *  off the audio, not the painted position: a lock screen presses it with no frames drawn. */
 export function previous() {
-  if (player.position > 3) seek(0); else step(-1);
+  if (now() > 3) { seek(0); changed(); } else step(-1);
+}
+
+/** Next, as the button means it: the next in the list, or, at the end of it, the top again
+ *  when the whole list repeats, or whatever "keep playing" picks when that is on. */
+export async function next() {
+  if (player.index >= 0 && player.index + 1 < player.queue.length) return step(1);
+  if (player.repeat === "all" && player.queue.length > 1) return step(-player.index);
+  if (player.autoplay && player.song) return keepGoing();
 }
 
 /** One step back through where you have actually been, list and all. */
@@ -708,8 +734,8 @@ export function startPlayer() {
       play: () => { if (!player.playing) toggle(); },
       pause: () => { if (player.playing) toggle(); },
       stop: () => { if (player.playing) toggle(); },
-      previoustrack: () => step(-1),
-      nexttrack: () => step(1),
+      previoustrack: () => previous(),
+      nexttrack: () => next(),
       seekbackward: (d) => seekTo(Math.max(0, now() - (d?.seekOffset || 10))),
       seekforward: (d) => seekTo(Math.min(player.duration, now() + (d?.seekOffset || 10))),
       seekto: (d) => { if (typeof d?.seekTime === "number") seekTo(d.seekTime); },

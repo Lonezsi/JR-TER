@@ -50,7 +50,7 @@
   import { newSong, newAlbum, newPlaylist, updateNow } from "$lib/actions";
   import { toast } from "$lib/toast.svelte";
   import {
-    player, toggle, swap, step, seekTo, seek, now, toggleMute, cycleRepeat, REPEAT_SAYS, stopAndClear,
+    player, toggle, swap, next, previous, seekTo, seek, now, toggleMute, cycleRepeat, REPEAT_SAYS, stopAndClear,
   } from "$lib/player.svelte";
   import { pane } from "$lib/glass/glass.svelte";
   import { shell, watchNarrow, toggleRail, openPalette, refreshWaiting, refreshAlbums, refreshSongs, refreshPlaylists } from "./state.svelte";
@@ -218,8 +218,8 @@
       has("renders") ? { id: "new.upload", group: "Create", title: "Upload renders", icon: "upload", keywords: "bounce audio file add", run: () => go(href.inbox() + "?upload=1") } : null,
 
       player.song ? { id: "p.toggle", group: "Player", title: player.playing ? "Pause" : "Play", icon: player.playing ? "pause" : "play", hint: "Space", run: toggle } : null,
-      player.song ? { id: "p.next", group: "Player", title: "Next", icon: "next", hint: "Shift →", run: () => step(1) } : null,
-      player.song ? { id: "p.prev", group: "Player", title: "Previous", icon: "prev", hint: "Shift ←", run: () => step(-1) } : null,
+      player.song ? { id: "p.next", group: "Player", title: "Next", icon: "next", hint: "Shift →", run: () => next() } : null,
+      player.song ? { id: "p.prev", group: "Player", title: "Previous", icon: "prev", hint: "Shift ←", run: () => previous() } : null,
       player.song ? { id: "p.swap", group: "Player", title: "Swap A and B", icon: "compare", hint: "X", run: swap } : null,
       player.song ? { id: "p.queue", group: "Player", title: "Show the queue", icon: "queue", hint: "Q", run: () => { shell.nowPlaying = true; } } : null,
       { id: "p.repeat", group: "Player", title: "Change repeat", sub: REPEAT_SAYS[player.repeat].toLowerCase(), icon: "repeat", hint: "R", run: () => { toast(REPEAT_SAYS[cycleRepeat()] + "."); } },
@@ -311,8 +311,8 @@
     if (k === "n" || k === "N") { e.preventDefault(); newSong(); return; }
     if (k === "[") { e.preventDefault(); toggleRail(); return; }
 
-    if (k === "ArrowRight" && e.shiftKey) { e.preventDefault(); step(1); return; }
-    if (k === "ArrowLeft" && e.shiftKey) { e.preventDefault(); step(-1); return; }
+    if (k === "ArrowRight" && e.shiftKey) { e.preventDefault(); next(); return; }
+    if (k === "ArrowLeft" && e.shiftKey) { e.preventDefault(); previous(); return; }
     // Plain arrows and digits move through the song, unless focus is somewhere that
     // uses them itself: a row in a list, a slider, a tab.
     if (pressable || !player.song) return;
