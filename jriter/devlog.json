@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.50.1",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "The DAW in the sidebar",
+  "notes": [
+   "The DAW is in the sidebar, under Inbox.",
+   "A new DAW project starts empty: one silent track to draw on, no demo tune."
+  ]
+ },
+ {
   "version": "4.50.0",
   "date": "2026-12-02",
   "name": "JR!TER",
