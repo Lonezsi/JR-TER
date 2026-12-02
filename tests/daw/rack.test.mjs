@@ -38,9 +38,11 @@ test("new units have their defaults", () => {
 });
 
 test("rackOf reads an old preset as eq, limiter and gain", () => {
-  assert.deepEqual(rackOf(null).map((u) => u.kind), ["eq"]);
-  const old = rackOf({ bands: [], limiter: { on: true, ceiling: -1 }, gain: 2 });
+  assert.deepEqual(rackOf(null), []);
+  assert.deepEqual(rackOf({ bands: [], limiter: { on: false } }), [], "nothing on: an empty rack");
+  const old = rackOf({ bands: [{ id: "b1" }], limiter: { on: true, ceiling: -1 }, gain: 2 });
   assert.deepEqual(old.map((u) => u.kind), ["eq", "limiter", "gain"]);
+  assert.equal(valueOf({ kind: "comp", ratio: 999 }, "ratio"), UNITS.comp.knobs.find((k) => k.key === "ratio").max, "out of range is clamped");
   assert.equal(old[1].on, true); assert.equal(old[1].ceiling, -1); assert.equal(old[1].threshold, -6);
   assert.equal(old[2].db, 2);
   const rack = [{ id: "eq", kind: "eq", on: true }];
