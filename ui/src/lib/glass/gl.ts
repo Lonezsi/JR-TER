@@ -32,6 +32,8 @@ export interface PaneInfo {
   r: number;
   /** 0..1: the pane's opacity, ancestors included. */
   a: number;
+  /** The lens light shows through it (big panes; not the search pill, set with data-clear). */
+  dust?: boolean;
 }
 
 /** One particle: position and radius in device px, and its brightness 0..1. */
@@ -772,10 +774,7 @@ export class GlassGL {
     for (let i = 0; i < n; i++) {
       const p = panes[i];
       rects.set([p.x, p.y, p.w, p.h], i * 4);
-      // Lens light only in panes big enough to be windows (the sidebar, the player, sheets);
-      // in a search pill or a round button a glint is just a blot passing through.
-      const small = Math.min(p.w, p.h) / this.dpr;
-      info.set([p.r, p.a, Math.max(0, Math.min(1, (small - 70) / 60)), 0], i * 4);
+      info.set([p.r, p.a, p.dust ? 1 : 0, 0], i * 4);
     }
     u = this.use("pane");
     gl.uniform2f(u.uRes, this.width, this.height);

@@ -335,7 +335,7 @@
 {#if desktop.on}<DesktopFrame />{/if}
 
 <div id="shell" class:rail-shown={railShown} class:narrow={shell.narrow} class:playing={!!player.song} class:roomy
-     class:behind={shell.palette || shell.drawer || sheets.stack.length > 0}>
+     class:behind={shell.palette || shell.drawer || sheets.stack.length > 0} class:drawer-open={shell.drawer}>
   {#if !shell.narrow}
     <aside class="rail" inert={!railShown}><Sidebar /></aside>
   {/if}
@@ -350,7 +350,7 @@
         <!-- On a phone the Search tab down in thumb reach is the search; up here it would be
              the same thing twice. -->
         {#if !shell.narrow}
-        <button use:pane class="search glass" onclick={() => openPalette()} aria-label="Search and commands">
+        <button use:pane data-clear class="search glass" onclick={() => openPalette()} aria-label="Search and commands">
           <Icon name="search" size={16} />
           <span class="grow truncate">Search, or jump to anything</span>
           <span class="combo"><kbd>Ctrl</kbd><kbd>K</kbd></span>
@@ -460,6 +460,8 @@
      something soft behind it in every blur mode. */
   .main { transition: left var(--sheet), filter 240ms var(--ease); }
   .behind :is(.main, .dock) { filter: blur(14px) brightness(0.85); }
+  /* The drawer has no dim of its own (it would cover the lens under it), so the page darker. */
+  .drawer-open :is(.main, .dock) { filter: blur(14px) brightness(0.5); }
   @media (prefers-reduced-motion: reduce) { .main { transition: left var(--sheet); } #shell .dock { transition: left var(--sheet); } }
 
   /* The bar across the top is not a bar: three pieces of glass floating over the screen,

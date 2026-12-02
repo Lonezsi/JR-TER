@@ -152,7 +152,11 @@ function collect(): { list: PaneInfo[]; key: string } {
     if (r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) continue;
     const a = opacityOf(el) * arrival(el);
     if (a <= 0.003) continue;
-    const p = { x: r.left * dpr, y: r.top * dpr, w: r.width * dpr, h: r.height * dpr, r: radiusOf(el, r.width, r.height, dpr), a };
+    // Lens light shows in panes with room for it: the sidebar, the player, the tab bar, sheets.
+    // A round button is too small for a glint to be anything but a blot, and the search pill
+    // opts out (data-clear): it is where you read what you type.
+    const dust = Math.max(r.width, r.height) >= 140 && !el.hasAttribute("data-clear");
+    const p = { x: r.left * dpr, y: r.top * dpr, w: r.width * dpr, h: r.height * dpr, r: radiusOf(el, r.width, r.height, dpr), a, dust };
     list.push(p);
     key += `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.w.toFixed(1)},${p.h.toFixed(1)},${p.a.toFixed(3)};`;
   }

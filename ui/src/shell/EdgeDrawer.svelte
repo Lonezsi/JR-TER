@@ -200,7 +200,9 @@
      scroll its list: without this the browser takes the swipe and cancels it. */
   .scrim, .drawer, .drawer :global(*) { touch-action: pan-y; }
   .scrim {
-    position: fixed; inset: 0; z-index: 400; background: rgba(0, 0, 0, 0.55);
+    /* No colour of its own: a dark film here lay over the lens glass under the drawer too
+       and dimmed it to nothing. The page and the dock dim themselves (Shell, .behind). */
+    position: fixed; inset: 0; z-index: 400; background: transparent;
     pointer-events: none; transition: opacity 300ms var(--ease);
   }
   .scrim.on { pointer-events: auto; }
@@ -213,12 +215,7 @@
   }
   .drawer.open, .drawer.dragging { transform: translateX(0); visibility: visible; transition: transform 380ms var(--spring), visibility 0s; }
   .drawer.dragging { transition: none; }
-  /* Over the page rather than the ground: the same film as the sheets. */
-  .drawer :global(.rail) {
-    background: linear-gradient(rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02)), rgb(255 255 255 / 0.09);
-    box-shadow: var(--edge-top), var(--shadow-3);
-  }
-  :global(html[data-theme="light"]) .drawer :global(.rail) { background: var(--glass); }
+  .drawer :global(.rail) { box-shadow: var(--edge-top), var(--shadow-3); }
 
   /* Out of the same edge as the drawer, and back into it. */
   .bubble {
