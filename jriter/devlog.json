@@ -1,5 +1,17 @@
 [
  {
+  "version": "4.49.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "An inbox for messages",
+  "notes": [
+   "The Inbox has a Messages tab: songs shared with you, friends who joined or changed your songs, invites that were used, and what's new in JR!TER, newest first.",
+   "A change a friend made to your song has an Undo button right in the list.",
+   "Messages you haven't opened show a dot, and the Inbox badge counts them along with new renders.",
+   "Everyone has an Inbox now, even in a library with renders turned off."
+  ]
+ },
+ {
   "version": "4.48.0",
   "date": "2026-12-02",
   "name": "JR!TER",
