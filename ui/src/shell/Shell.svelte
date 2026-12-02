@@ -460,14 +460,12 @@
      something soft behind it in every blur mode. */
   .main { transition: left var(--sheet), filter 240ms var(--ease); }
   /* The overlay's own glass does the real blurring; the page only steps back a little. */
-  .behind:not(.drawer-open) .main { filter: blur(3px) brightness(0.85); }
-  /* The phone's sidebar blurs everything under it as one picture instead (EdgeDrawer's
-     scrim, .under-glass in base.css), so the page takes no filter of its own then. */
+  /* Nothing here is filtered: the overlay's dim blurs everything under it, page, bar and the
+     still canvas, as one picture (.under-glass in base.css). */
   /* Under the sidebar's backdrop blur nothing may move, or it flickers: animations wait. */
   .behind :is(.main, .dock) :global(*) { animation-play-state: paused !important; }
   /* The bar is not filtered: a filter would blur its icons but not the glass the shader draws
-     under it. base.css lays one blur over both (#shell.behind .dock::after), or, with the
-     sidebar out, the one blur over everything. */
+     under it. The overlay's one blur covers both. */
   @media (prefers-reduced-motion: reduce) { .main { transition: left var(--sheet); } #shell .dock { transition: left var(--sheet); } }
 
   /* The bar across the top is not a bar: three pieces of glass floating over the screen,

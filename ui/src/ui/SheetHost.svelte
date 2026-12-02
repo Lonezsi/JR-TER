@@ -141,7 +141,7 @@
      can see, so the blur has nothing behind it until the fade ends and then appears at once.
      The blurred element fading ITSELF is fine. So the dim is its own layer, and the glass
      panel carries its own fade. -->
-    <div class="dim" transition:fade={{ duration: 180 }}></div>
+    <div class="dim under-glass" transition:fade={{ duration: 180 }}></div>
     <div class="sheet glass modal" use:overlay class:wide={sheet.wide} role="dialog" aria-modal="true" aria-label={sheet.title}
          tabindex="-1" use:mounted={sheet} in:arrive out:arrive={{ out: true }}>
       <LensLight />
