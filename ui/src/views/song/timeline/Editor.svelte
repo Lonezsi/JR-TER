@@ -64,9 +64,14 @@
   /* What an edge snaps to while it is trimmed: a beat, or a whole bar. */
   let snap = $state<"beat" | "bar">(store.get<string>("jriter.timeline.snap", "beat") === "bar" ? "bar" : "beat");
   const snapTo = (to: "beat" | "bar") => { snap = to; store.set("jriter.timeline.snap", to); };
-  let showBrowser = $state(store.get("jriter.timeline.browser", true));
+  // The list of sections and takes: folded away by default (the sections are on the grid
+  // already), opened from the More menu. A new key, so everyone starts with it shut.
+  let showBrowser = $state(store.get("jriter.timeline.browser.2", false));
   let showMixer = $state(store.get("jriter.timeline.mixer", false));
-  const flipBrowser = () => { showBrowser = !showBrowser; store.set("jriter.timeline.browser", showBrowser); };
+  // The tempo and grid row: folded by default, remembered per browser.
+  let gridOpen = $state(store.get("jriter.timeline.grid", false));
+  $effect(() => { store.set("jriter.timeline.grid", gridOpen); });
+  const flipBrowser = () => { showBrowser = !showBrowser; store.set("jriter.timeline.browser.2", showBrowser); };
   const flipMixer = () => { showMixer = !showMixer; store.set("jriter.timeline.mixer", showMixer); };
   const zoomTo = (z: number) => { zoom = clamp(z, 0.3, 6); store.set("jriter.timeline.zoom", zoom); };
 
@@ -578,6 +583,37 @@
       <span>{where.clock}</span>
     </div>
 
+    <!-- The tempo and the grid, folded away until asked for: what they are set to is always
+         on the chip, and the chip opens the row that changes them. -->
+    <button class="chip tempo num" class:on={gridOpen} aria-expanded={gridOpen} aria-controls="arrange-grid"
+            title="Tempo, where beat one sits, and what edges snap to" onclick={() => (gridOpen = !gridOpen)}>
+      <Icon name="grid" size={14} />{Math.round(A.bpm)} bpm · {snap === "bar" ? "bars" : "beats"}
+      {#if guessed}<span class="faint">{A.confidence < UNSURE ? "· unsure" : "· guess"}</span>{/if}
+      <Icon name={gridOpen ? "chev-up" : "chev-down"} size={13} />
+    </button>
+
+    <span class="grow spacer"></span>
+
+    <div class="group tail" role="group" aria-label="Arrangement">
+      {#if laying !== null}<span class="faint small num">Listening…</span>{/if}
+      <button class="icon-btn sm" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!history.canUndo} onclick={() => history.undo()}><Icon name="undo" size={16} /></button>
+      <button class="icon-btn sm" aria-label="More for the arrangement" title="More" aria-haspopup="menu"
+              onclick={(e) => showMenu([
+                { group: "Show" },
+                { label: "Sections and takes", icon: "sidebar", checked: showBrowser, run: flipBrowser },
+                { label: "Mixer", icon: "eq", checked: showMixer, run: flipMixer },
+                { divider: true as const },
+                { label: "Zoom in", icon: "zoom-in", run: () => zoomTo(zoom * 1.35) },
+                { label: "Zoom out", icon: "zoom-out", run: () => zoomTo(zoom / 1.35) },
+                { divider: true as const },
+                { label: "Back to as recorded", sub: "every section once, in order, untrimmed", icon: "undo", disabled: !A.parts.length, run: resetToRecorded },
+                { label: "Detect again", sub: "guess the tempo and sections again", icon: "refresh", disabled: laying !== null, run: onlay },
+              ], { anchor: e.currentTarget })}><Icon name="more" size={16} /></button>
+    </div>
+  </div>
+
+  {#if gridOpen}
+    <div class="gridrow" id="arrange-grid">
     <div class="group" role="group" aria-label="Tempo">
       <label class="bpm">
         <input class="field sm num" type="number" min="20" max="400" step="0.1" aria-label="Beats per minute"
@@ -616,23 +652,8 @@
       <button role="radio" aria-checked={snap === "bar"} class:on={snap === "bar"} title="Edges snap to whole bars" onclick={() => snapTo("bar")}>Bar</button>
     </div>
 
-    <span class="grow spacer"></span>
-
-    <!-- Panels, undo, zoom, and the two big resets behind ⋯: one tidy row on every width. -->
-    <div class="group tail" role="group" aria-label="Arrangement">
-      {#if laying !== null}<span class="faint small num">Listening…</span>{/if}
-      <button class="icon-btn sm" class:on={showBrowser} aria-pressed={showBrowser} aria-label="Browser" title="Show the browser of sections and takes" onclick={flipBrowser}><Icon name="sidebar" size={16} /></button>
-      <button class="icon-btn sm" class:on={showMixer} aria-pressed={showMixer} aria-label="Mixer" title="Show the mixer" onclick={flipMixer}><Icon name="eq" size={16} /></button>
-      <button class="icon-btn sm" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!history.canUndo} onclick={() => history.undo()}><Icon name="undo" size={16} /></button>
-      <button class="icon-btn sm" aria-label="Zoom out" title="Zoom out" onclick={() => zoomTo(zoom / 1.35)}><Icon name="zoom-out" size={16} /></button>
-      <button class="icon-btn sm" aria-label="Zoom in" title="Zoom in" onclick={() => zoomTo(zoom * 1.35)}><Icon name="zoom-in" size={16} /></button>
-      <button class="icon-btn sm" aria-label="More for the arrangement" title="More" aria-haspopup="menu"
-              onclick={(e) => showMenu([
-                { label: "Back to as recorded", sub: "every section once, in order, untrimmed", icon: "undo", disabled: !A.parts.length, run: resetToRecorded },
-                { label: "Detect again", sub: "guess the tempo and sections again", icon: "refresh", disabled: laying !== null, run: onlay },
-              ], { anchor: e.currentTarget })}><Icon name="more" size={16} /></button>
     </div>
-  </div>
+  {/if}
 
   {#if !A.clips.length}
     <div class="empty">
@@ -766,8 +787,14 @@
      settings rows, and without these it wins and stacks every toolbar button. */
   .group { display: flex; flex-direction: row; align-items: center; gap: var(--s1); flex-wrap: wrap; padding: 0; }
   .bpm { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s1); font-size: var(--t-sm); }
-  .bpm .field { width: 74px; text-align: right; font-weight: 600; }
+  .bpm .field { width: 74px; padding: 0 var(--s2); text-align: right; font-weight: 600; }
   .spacer { flex: 1 1 8px; }
+  .tempo { gap: var(--s1); }
+  .gridrow {
+    display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4);
+    margin-top: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-md);
+    background: rgb(0 0 0 / 0.22); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
+  }
   .tail { flex-wrap: nowrap; margin-left: auto; }
   .lbl { font-size: var(--t-sm); }
   :global(html[data-narrow]) .lbl { width: 44px; flex: none; }
@@ -775,19 +802,23 @@
   /* A phone: tempo and offset are a row each, lined up on the same left edge, and the
      tools sit on their own row at the right. Every control the same 40px height. */
   /* Tempo gets a row; Offset shares its row with undo, zoom and ⋯ at the right end. */
-  :global(html[data-narrow]) .head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2); }
-  :global(html[data-narrow]) .head > .group:first-child { grid-column: 1 / -1; }
+  /* A phone: one row, transport to the left, undo and ⋯ to the right; the tempo chip gives
+     way first (it truncates), and its row of controls opens underneath. */
+  :global(html[data-narrow]) .head { flex-wrap: nowrap; gap: var(--s2); }
+  :global(html[data-narrow]) .head .transport { flex-wrap: nowrap; flex: none; }
+  :global(html[data-narrow]) .head .lcd { flex: none; }
+  :global(html[data-narrow]) .tempo { min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; }
   :global(html[data-narrow]) .tail { gap: 0; }
-  :global(html[data-narrow]) .head .group :global(.icon-btn.sm) { width: 30px; }
-  :global(html[data-narrow]) .tail :global(.icon-btn.sm) { width: 28px; }
-  :global(html[data-narrow]) .bpm .field { width: 52px; }
+
+  :global(html[data-narrow]) .bpm .field { width: 60px; }
   :global(html[data-narrow]) .bpm { gap: var(--s1); }
   :global(html[data-narrow]) .snap { max-width: 100%; }
   :global(html[data-narrow]) .snap button { padding: 0 var(--s2); }
-  :global(html[data-narrow]) .head .spacer { display: none; }
   :global(html[data-narrow]) .head .group { flex-wrap: wrap; min-width: 0; }
-  :global(html[data-narrow]) .head :global(.btn.sm), :global(html[data-narrow]) .head :global(.icon-btn.sm), :global(html[data-narrow]) .head .field { height: 40px; }
-  :global(html[data-narrow]) .tail { justify-self: end; }
+  :global(html[data-narrow]) .head :global(.btn.sm), :global(html[data-narrow]) .gridrow :global(.btn.sm), :global(html[data-narrow]) .gridrow .field { height: 40px; }
+  /* Round buttons stay round: width and height together, never one without the other. */
+  :global(html[data-narrow]) .head :global(.icon-btn.sm), :global(html[data-narrow]) .gridrow :global(.icon-btn.sm) { width: 38px; height: 38px; }
+  :global(html[data-narrow]) .tail { flex: none; }
   .small { font-size: var(--t-sm); }
   .tag.guess { text-transform: none; letter-spacing: 0; display: inline-flex; align-items: center; gap: 6px; }
   .meter { width: 30px; height: 4px; border-radius: 4px; background: var(--line-2); overflow: hidden; display: inline-block; }

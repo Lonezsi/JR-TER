@@ -55,7 +55,7 @@
     // leaving it folds the timeline back. It used to be a dropdown on the timeline itself,
     // a second way of switching what the page is about, beside the tabs that already do.
     if (song.has("arrange") && song.has("versions") && song.current) out.push({ value: "arrange", label: "Arrange", icon: "timeline" });
-    if (song.has("sound")) out.push({ value: "sound", label: "Sound", icon: "eq" });
+    if (song.has("sound")) out.push({ value: "sound", label: "Effects", icon: "eq" });
     if (song.has("versions")) out.push({ value: "takes", label: "Renders", icon: "wave", badge: song.versions.length || null });
     if (!song.guest && (song.has("youtube") || song.has("sharing"))) out.push({ value: "release", label: "Release", icon: "rocket" });
     if (!song.guest) out.push({ value: "daw", label: "DAW", icon: "wave" });
@@ -210,7 +210,15 @@
      The shader's patch has no dust in it (data-clear), so it is the same still picture every
      frame, which is what keeps a blur over it from flickering. */
   .tabbar { display: flex; max-width: 100%; position: sticky; top: 14px; z-index: 6; align-self: stretch; border-radius: 18px; }
-  .tabbar > :global(.seg) { background: var(--grain, none), var(--glass-over); box-shadow: var(--edge-top), 0 6px 18px rgba(0, 0, 0, 0.35); }
+  /* Stuck, nothing shows in the gap above it: the page's top fade ends where the bar
+     begins, and what scrolls on comes back into view under the bar, not over it. */
+  :global(.scroll:has(.tabbar.stuck)) {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 14px, #000 34px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, transparent 14px, #000 34px, #000 calc(100% - 14px), transparent 100%);
+  }
+  /* Thicker film than a pane: what scrolls under it shows as colour and light, never as
+     words under words. */
+  .tabbar > :global(.seg) { background: var(--grain, none), linear-gradient(rgb(14 15 19 / 0.5), rgb(14 15 19 / 0.5)), var(--glass-over); box-shadow: var(--edge-top), 0 6px 18px rgba(0, 0, 0, 0.35); }
   :global(html[data-theme="light"]) .tabbar > :global(.seg) { background: var(--bg); box-shadow: var(--neu-out-sm); }
   .tabbar > :global(.seg.stack) { flex: 1; }
   .pane { min-width: 0; }

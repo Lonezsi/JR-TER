@@ -14,7 +14,7 @@
   import { on } from "$lib/bus";
   import { get, attempt } from "$lib/api";
   import { player, arranged } from "$lib/player.svelte";
-  import { contextMenu, type MenuItem } from "$lib/menu.svelte";
+  import { contextMenu, showMenu, type MenuItem } from "$lib/menu.svelte";
   import { anySheetOpen } from "$lib/dialog.svelte";
   import { resource } from "$lib/resource.svelte";
   import { toast } from "$lib/toast.svelte";
@@ -279,14 +279,19 @@
           <Icon name="repeat" size={13} /><span class="num">{time(loop.from)}&ndash;{time(loop.to)}</span><Icon name="close" size={12} />
         </button>
       {/if}
-      <button class="icon-btn sm" class:on={picking} aria-pressed={picking}
-              aria-label="Pick a stretch to loop" title="Pick a stretch to loop: drag on the waveform (or Alt+drag)"
-              onclick={() => (picking = !picking)}><Icon name="repeat" size={16} /></button>
-      {#if !song.guest}
-        <button class="icon-btn sm" aria-label="Export what you hear" title={exportTitle} disabled={!!sending} onclick={exportIt}>
-          {#if sending}<span class="spinner"></span>{:else}<Icon name="download" size={16} />{/if}
+      {#if picking}
+        <button class="chip on" onclick={() => (picking = false)} title="Drag on the waveform to pick the stretch">
+          <Icon name="repeat" size={13} />Drag to loop<Icon name="close" size={12} />
         </button>
       {/if}
+      <!-- Looping and exporting are there when wanted, not on show all the time. -->
+      <button class="icon-btn sm" aria-label="More for the timeline" title="Loop or export" aria-haspopup="menu"
+              onclick={(e) => showMenu([
+                { label: picking ? "Stop picking a loop" : "Loop a stretch", sub: "drag on the waveform (or Alt+drag)", icon: "repeat", checked: picking, run: () => (picking = !picking) },
+                ...(song.guest ? [] : [{ label: "Export what you hear", sub: exportTitle, icon: "download", disabled: !!sending, run: exportIt }]),
+              ], { anchor: e.currentTarget as HTMLElement })}>
+        {#if sending}<span class="spinner"></span>{:else}<Icon name="more" size={16} />{/if}
+      </button>
       {#if arrangeOn}
         <label class="onoff" title={clips.length ? "Play this song through the arrangement instead of straight through" : "Lay the song out first"}>
           <Switch checked={asArranged} disabled={!ready || !clips.length} label="Play this song as arranged" onchange={flip} />

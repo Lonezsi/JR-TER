@@ -38,10 +38,9 @@ export const MAX_BANDS = 24;
 
 const snap = <T>(value: T): T => $state.snapshot(value) as T;
 
-/** A new preset: an equaliser and a limiter, the limiter off. Both are ordinary effects. */
+/** A new preset: no effects at all. The sound goes straight through until you add one. */
 export const flatData = (): SoundData => ({
-  bands: [], limiter: { on: false }, gain: 0, bypass: false, rack_v: 2,
-  rack: [newUnit("eq"), { ...newUnit("limiter"), on: false }],
+  bands: [], limiter: { on: false }, gain: 0, bypass: false, rack_v: 2, rack: [],
 });
 
 /** A new band as the Add buttons make it. "Low cut" is a high pass filter (it passes the

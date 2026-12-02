@@ -99,15 +99,18 @@ export function newUnit(kind: UnitKind): RackUnit {
 }
 
 /** The rack. A preset written before the limiter became an effect gets its limiter (and
- *  its output gain, if it had any) appended from the old fields, as it sounded. */
+ *  its output gain, if it had any) appended from the old fields, as it sounded. Only what
+ *  changes the sound is read in: a flat equaliser and a limiter that is off are nothing, so
+ *  a song's chain starts empty. */
 export function rackOf(data: SoundData | null | undefined): RackUnit[] {
-  const base: RackUnit[] = data?.rack ? data.rack : [{ id: "eq", kind: "eq", on: true }];
-  if (!data || (data.rack_v ?? 0) >= 2) return base;
+  if (!data) return [];
+  const base: RackUnit[] = data.rack ? data.rack : data.bands?.length ? [{ id: "eq", kind: "eq", on: true }] : [];
+  if ((data.rack_v ?? 0) >= 2) return base;
   const lim = data.limiter || { on: false };
-  const out = [...base, {
+  const out = !lim.on ? [...base] : [...base, {
     id: "limiter", kind: "limiter" as const, on: !!lim.on,
     threshold: lim.threshold ?? -6, ceiling: lim.ceiling ?? -0.3, attack: lim.attack ?? 5, release: lim.release ?? 120,
-  }];
+  } as RackUnit];
   if (data.gain) out.push({ id: "gain", kind: "gain", on: true, db: data.gain });
   return out;
 }

@@ -1,5 +1,19 @@
 [
  {
+  "version": "4.50.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Effects, top to bottom",
+  "notes": [
+   "Sound is called Effects now, and a song's chain starts empty: nothing changes the sound until you add something.",
+   "Effects are a list, top to bottom, in the order the sound goes through them. Pick one to open it where it sits; drag to reorder, or use its menu.",
+   "On a touch screen an open effect is locked until you press Edit, so swiping over a curve or a slider scrolls the page.",
+   "An effect's on/off button is a small glass bead that lights in the accent.",
+   "Arrange is quieter: tempo and snapping fold into one chip, zoom and panels are in the More menu, the sections list is hidden until you ask for it, and looping and exporting are under the timeline's More button.",
+   "The buttons in Arrange are round again on the phone, not stretched ovals.",
+   "The song's tabs have a thicker glass, and nothing peeks out in the gap above them while they're stuck."
+  ]
+ }, {
   "version": "4.49.0",
   "date": "2026-12-02",
   "name": "JR!TER",

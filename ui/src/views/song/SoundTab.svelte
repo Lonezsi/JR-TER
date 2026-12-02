@@ -1,16 +1,15 @@
-<!-- Sound: what a song goes through while you listen. Never written into the file.
+<!-- Effects: what a song goes through while you listen. Never written into the file.
 
-     Three things, top to bottom. The slots: A and B, which take each one holds and which
-     preset it plays through. The preset: a named chain of effects, picked from one menu that
-     also renames, copies, bypasses and deletes. The chain: every effect in order, the
-     equaliser and the limiter included (they are effects like any other now), with the one
-     you pick opened underneath. Each effect has presets of its own: a few built in, plus any
-     you save, which follow you to every song. -->
+     The slots (A and B, which take each holds) and the preset (a named chain, picked from
+     one menu that also renames, copies, bypasses and deletes) sit on top. Under them is the
+     chain itself, empty until you add something: the sound comes in at the top, goes
+     through each effect in turn and leaves at the bottom. An effect opens where it sits.
+     On a touch screen an open effect is locked until you press Edit, so a swipe over a
+     curve or a slider scrolls the page instead of changing the sound. -->
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { deleteSoon } from "$lib/later.svelte";
   import Icon from "$ui/Icon.svelte";
-  import Switch from "$ui/Switch.svelte";
   import Slider from "$ui/Slider.svelte";
   import { on as onEvent } from "$lib/bus";
   import { useCommands } from "$lib/commands";
@@ -37,6 +36,16 @@
   const RANGE_KEY = "jriter.sound.range";
   // Which effect is open underneath the chain, kept per browser.
   let focus = $state<string>(store.get<string>(FOCUS_KEY, "") || "");
+  // Touch screens edit an effect only after asking to: the page has to scroll.
+  const coarse = typeof matchMedia === "function" ? matchMedia("(pointer: coarse)") : null;
+  let touch = $state(!!coarse?.matches);
+  $effect(() => {
+    if (!coarse) return;
+    const on = () => (touch = coarse.matches);
+    coarse.addEventListener("change", on);
+    return () => coarse.removeEventListener("change", on);
+  });
+  let editing = $state<string | null>(null);
   const keptRange = store.get<number>(RANGE_KEY, DEFAULT_RANGE);
   let range = $state(RANGES.includes(keptRange) ? keptRange : DEFAULT_RANGE);
   let selected = $state<string | number | null>(null);
@@ -48,12 +57,13 @@
   const data = $derived(preset?.data ?? null);
   const bands = $derived(data?.bands ?? []);
   const rack = $derived(rackOf(data));
-  const shown = $derived(rack.some((u) => u.id === focus) ? focus : (rack[0]?.id ?? ""));
+  const shown = $derived(rack.some((u) => u.id === focus) ? focus : "");
   const unit = $derived(rack.find((u) => u.id === shown) ?? null);
-  const unitIndex = $derived(rack.findIndex((u) => u.id === shown));
   const live = $derived(song.playing && !!song.versionOf(slot));
 
   $effect(() => { if (selected !== null && !bands.some((b) => b.id === selected)) selected = null; });
+  // Closing an effect ends its edit.
+  $effect(() => { if (editing !== null && editing !== shown) editing = null; });
 
   // A limiter's live reading, while it can be heard.
   let reduction = $state(0);
@@ -84,7 +94,7 @@
     if (!dragId) return;
     e.preventDefault();
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    dropAt = e.clientX < box.left + box.width / 2 ? i : i + 1;
+    dropAt = e.clientY < box.top + box.height / 2 ? i : i + 1;
   }
   function drop(e: DragEvent) {
     e.preventDefault();
@@ -105,8 +115,8 @@
     return [
       { group: UNITS[u.kind].name },
       { label: u.on ? "Turn off" : "Turn on", icon: "eq", run: () => editor.toggleUnit(u.id) },
-      { label: "Move left", icon: "chev-left", disabled: i === 0, run: () => editor.moveUnit(u.id, -1) },
-      { label: "Move right", icon: "chev-right", disabled: i === rack.length - 1, run: () => editor.moveUnit(u.id, 1) },
+      { label: "Move up", icon: "chev-up", disabled: i === 0, run: () => editor.moveUnit(u.id, -1) },
+      { label: "Move down", icon: "chev-down", disabled: i === rack.length - 1, run: () => editor.moveUnit(u.id, 1) },
       { divider: true },
       { label: "Remove", icon: "trash", danger: true, run: () => editor.removeUnit(u.id) },
     ];
@@ -208,13 +218,13 @@
   }
 
   useCommands(() => (preset ? [
-    { id: "sound.new", title: "New preset", sub: "Sound", group: "Sound", icon: "plus", run: () => editor.create() },
-    { id: "sound.flatten", title: "Reset the preset to flat", sub: "Sound", group: "Sound", icon: "eq", run: () => editor.flatten() },
+    { id: "sound.new", title: "New preset", sub: "Effects", group: "Effects", icon: "plus", run: () => editor.create() },
+    { id: "sound.flatten", title: "Reset the preset to flat", sub: "Effects", group: "Effects", icon: "eq", run: () => editor.flatten() },
     { id: "sound.bypass", title: data?.bypass ? "Turn the preset back on" : "Bypass the preset",
-      sub: "Sound", group: "Sound", icon: "eq", keywords: "eq bypass rack effects", run: () => editor.toggleBypass() },
-    { id: "sound.limiter", title: "Toggle the limiter", sub: "Sound", group: "Sound", icon: "eq", keywords: "limiter", run: () => editor.toggleLimiter() },
-    ...ADDABLE.map((kind) => ({ id: `sound.add.${kind}`, title: `Add ${UNITS[kind].name.toLowerCase()}`, sub: "Sound",
-      group: "Sound", icon: "plus", keywords: "effect rack", run: () => { const id = editor.addUnit(kind); if (id) pick(id); } })),
+      sub: "Effects", group: "Effects", icon: "eq", keywords: "eq bypass rack effects", run: () => editor.toggleBypass() },
+    { id: "sound.limiter", title: "Toggle the limiter", sub: "Effects", group: "Effects", icon: "eq", keywords: "limiter", run: () => editor.toggleLimiter() },
+    ...ADDABLE.map((kind) => ({ id: `sound.add.${kind}`, title: `Add ${UNITS[kind].name.toLowerCase()}`, sub: "Effects",
+      group: "Effects", icon: "plus", keywords: "effect rack", run: () => { const id = editor.addUnit(kind); if (id) pick(id); } })),
   ] : []));
 
   const saying = $derived(editor.state === "saving" ? "Saving…"
@@ -230,7 +240,7 @@
   <div class="card empty">
     <Icon name="eq" size={28} />
     <h3>No renders yet</h3>
-    <p>Add a render first. Sound is only applied while you listen, never written into the file.</p>
+    <p>Add a render first. Effects are only applied while you listen, never written into the file.</p>
   </div>
 {:else if !preset || !data}
   <div class="col" aria-busy="true">
@@ -264,98 +274,98 @@
       <span class="saying faint" aria-live="polite" class:bad={editor.state === "failed"}>{saying}</span>
     </div>
 
-    <!-- The chain, in the order the sound goes through it. -->
-    <div class="chain-strip" role="listbox" tabindex="-1" aria-label="Effects, in order" aria-orientation="horizontal"
-         ondragover={(e) => { if (dragId) e.preventDefault(); }} ondrop={drop}>
-      <span class="end">In</span>
-      {#each rack as u, i (u.id)}
-        {#if dropAt === i && dragId}<span class="drop" aria-hidden="true"></span>{/if}
-        <span class="arrow" aria-hidden="true"><Icon name="chev-right" size={12} /></span>
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="link" class:on={shown === u.id} class:off={!u.on || data.bypass} class:dragging={dragId === u.id}
-             role="option" aria-selected={shown === u.id} tabindex="0" draggable="true"
-             ondragstart={(e) => dragStart(e, u.id)} ondragend={() => { dragId = null; dropAt = null; }}
-             ondragover={(e) => dragOver(e, i)}
-             onclick={() => pick(u.id)} onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(u.id); } }}
-             use:contextMenu={() => unitMenu(u, i)}>
-          <button class="power" type="button" aria-label={u.on ? `Turn ${UNITS[u.kind].name} off` : `Turn ${UNITS[u.kind].name} on`}
-                  aria-pressed={u.on} onclick={(e) => { e.stopPropagation(); editor.toggleUnit(u.id); }}></button>
-          <span class="lw">
-            <span class="name">{UNITS[u.kind].name}</span>
-            <span class="what num">{summary(u, data)}</span>
-          </span>
-        </div>
-      {/each}
-      {#if dropAt === rack.length && dragId}<span class="drop" aria-hidden="true"></span>{/if}
-      <span class="arrow" aria-hidden="true"><Icon name="chev-right" size={12} /></span>
-      <button class="link add" type="button" onclick={addEffect} aria-haspopup="menu" title="Add an effect">
-        <Icon name="plus" size={16} /><span class="name">Add</span>
-      </button>
-      <span class="arrow" aria-hidden="true"><Icon name="chev-right" size={12} /></span>
-      <span class="end">Out</span>
-    </div>
-
-    {#if unit}
-      {@const kind = UNITS[unit.kind]}
-      <section class="glass panel" class:off={!unit.on || data.bypass} aria-label={kind.name}>
-        <div class="phead">
-          <h3>{kind.name}</h3>
-          <Switch checked={unit.on} label={`${kind.name} on`} onchange={() => editor.toggleUnit(unit.id)} />
-          <button class="fxpick" type="button" aria-haspopup="menu" onclick={fxMenu} title="{kind.name} presets">
-            <span class="truncate">{fxName ?? "Custom"}</span><Icon name="chev-down" size={13} />
-          </button>
-          <span class="grow"></span>
-          {#if unit.kind === "limiter" || unit.kind === "comp"}<span class="gr num faint" title="Gain reduction right now">gr <b>{reduction.toFixed(1)}</b> dB</span>{/if}
-          <button class="icon-btn sm" type="button" aria-label={`More for ${kind.name}`} aria-haspopup="menu"
-                  title="Move or remove" onclick={(e) => showMenu(unitMenu(unit, unitIndex), { anchor: e.currentTarget })}>
-            <Icon name="more" size={16} /></button>
-        </div>
-
-        {#if unit.kind === "eq"}
-          <EqCanvas {data} {slot} {live} {range} bind:selected onedit={editor.edit} />
-          <div class="toolbar">
-            <!-- One add button and a menu of the kinds: a row of five read as a choice
-                 already made (the first was filled), and wrapped on a phone. -->
-            <button class="btn sm" type="button" aria-haspopup="menu"
-                    onclick={(e) => showMenu(ADD.map(([type, label]) => ({ label, run: () => add(type) })), { anchor: e.currentTarget })}>
-              <Icon name="plus" size={14} />Band</button>
-            <div class="pills" role="group" aria-label="Range in decibels">
-              {#each RANGES as r (r)}
-                <button class="chip" class:on={range === r} type="button" aria-pressed={range === r} onclick={() => setRange(r)}>±{r}</button>
-              {/each}
+    <!-- The chain. In at the top, out at the bottom. -->
+    {#if rack.length}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <ol class="chain" aria-label="Effects, in the order the sound goes through them"
+          ondragover={(e) => { if (dragId) e.preventDefault(); }} ondrop={drop}>
+        {#each rack as u, i (u.id)}
+          {@const open = shown === u.id}
+          {@const kind = UNITS[u.kind]}
+          {#if dropAt === i && dragId}<li class="drop" aria-hidden="true"></li>{/if}
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <li class="glass fx" class:open class:off={!u.on || data.bypass} class:dragging={dragId === u.id}
+              ondragover={(e) => dragOver(e, i)}>
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="fxhead" draggable={!touch}
+                 ondragstart={(e) => dragStart(e, u.id)} ondragend={() => { dragId = null; dropAt = null; }}
+                 use:contextMenu={() => unitMenu(u, i)}>
+              <button class="power" type="button" aria-label={u.on ? `Turn ${kind.name} off` : `Turn ${kind.name} on`}
+                      aria-pressed={u.on} title={u.on ? "On" : "Off"} onclick={() => editor.toggleUnit(u.id)}>
+                <span class="bead"><Icon name="power" size={14} /></span></button>
+              <button class="fxname" type="button" aria-expanded={open} onclick={() => pick(open ? "" : u.id)}>
+                <span class="name">{kind.name}</span>
+                <span class="what num truncate">{summary(u, data)}</span>
+              </button>
+              <button class="icon-btn sm" type="button" aria-label={`More for ${kind.name}`} aria-haspopup="menu"
+                      title="Move or remove" onclick={(e) => showMenu(unitMenu(u, i), { anchor: e.currentTarget })}>
+                <Icon name="more" size={16} /></button>
             </div>
-          </div>
-          {#if bands.length}
-            <div class="bands">
-              {#each bands as band (band.id)}
-                <BandCard {band} selected={selected === band.id} onselect={() => (selected = band.id)}
-                          onpatch={(fn) => patchBand(band.id, fn)} onremove={() => removeBand(band.id)} />
-              {/each}
-            </div>
-          {:else}
-            <p class="faint flat">Flat. <span class="if-mouse">Click</span><span class="if-touch">Tap</span> the curve to add a band.</p>
-          {/if}
-        {:else}
-          {#if unit.kind === "limiter"}
-            <LimiterCanvas limiter={unit as unknown as LimiterSettings} {slot} {live} onedit={limiterEdit(unit.id) as never} />
-          {/if}
-          <div class="knobs">
-            {#each kind.knobs as k (k.key)}
-              {@const value = valueOf(unit, k.key)}
-              <div class="knob">
-                <div class="lab"><span>{k.label}</span><b class="num">{fmtKnob(value, k.step, k.unit)}</b></div>
-                <Slider {value} min={k.min} max={k.max} step={k.step} label={k.label} accent={unit.on && !data.bypass} reset={k.value}
-                        oninput={(n) => editor.setUnit(unit.id, k.key, n)} />
+
+            {#if open}
+              <div class="fxbody">
+                <div class="fxbar">
+                  <button class="fxpick" type="button" aria-haspopup="menu" onclick={fxMenu} title="{kind.name} presets">
+                    <span class="truncate">{fxName ?? "Custom"}</span><Icon name="chev-down" size={13} />
+                  </button>
+                  {#if u.kind === "limiter" || u.kind === "comp"}<span class="gr num faint" title="Gain reduction right now">gr <b>{reduction.toFixed(1)}</b> dB</span>{/if}
+                  <span class="grow"></span>
+                  {#if touch}
+                    <button class="chip editfx" class:on={editing === u.id} type="button" aria-pressed={editing === u.id}
+                            onclick={() => (editing = editing === u.id ? null : u.id)}>
+                      <Icon name={editing === u.id ? "check" : "edit"} size={14} />{editing === u.id ? "Done" : "Edit"}</button>
+                  {/if}
+                </div>
+
+                <div class="fxwork" class:locked={touch && editing !== u.id} inert={touch && editing !== u.id}>
+                  {#if u.kind === "eq"}
+                    <EqCanvas {data} {slot} {live} {range} bind:selected onedit={editor.edit} />
+                    <div class="toolbar">
+                      <!-- One add button and a menu of the kinds: a row of five read as a choice
+                           already made (the first was filled), and wrapped on a phone. -->
+                      <button class="btn sm" type="button" aria-haspopup="menu"
+                              onclick={(e) => showMenu(ADD.map(([type, label]) => ({ label, run: () => add(type) })), { anchor: e.currentTarget })}>
+                        <Icon name="plus" size={14} />Band</button>
+                      <button class="chip" type="button" aria-haspopup="menu" title="How far up and down the curve reaches"
+                              onclick={(e) => showMenu([{ group: "Range" }, ...RANGES.map((r) => ({ label: `±${r} dB`, checked: range === r, run: () => setRange(r) }))], { anchor: e.currentTarget })}>
+                        ±{range} dB<Icon name="chev-down" size={12} /></button>
+                    </div>
+                    {#if bands.length}
+                      <div class="bands">
+                        {#each bands as band (band.id)}
+                          <BandCard {band} selected={selected === band.id} onselect={() => (selected = band.id)}
+                                    onpatch={(fn) => patchBand(band.id, fn)} onremove={() => removeBand(band.id)} />
+                        {/each}
+                      </div>
+                    {:else}
+                      <p class="faint flat">Flat. <span class="if-mouse">Click</span><span class="if-touch">Tap</span> the curve to add a band.</p>
+                    {/if}
+                  {:else}
+                    {#if u.kind === "limiter"}
+                      <LimiterCanvas limiter={u as unknown as LimiterSettings} {slot} {live} onedit={limiterEdit(u.id) as never} />
+                    {/if}
+                    <div class="knobs">
+                      {#each kind.knobs as k (k.key)}
+                        {@const value = valueOf(u, k.key)}
+                        <div class="knob">
+                          <div class="lab"><span>{k.label}</span><b class="num">{fmtKnob(value, k.step, k.unit)}</b></div>
+                          <Slider {value} min={k.min} max={k.max} step={k.step} label={k.label} accent={u.on && !data.bypass} reset={k.value}
+                                  oninput={(n) => editor.setUnit(u.id, k.key, n)} />
+                        </div>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
               </div>
-            {/each}
-          </div>
-        {/if}
-      </section>
-    {:else}
-      <button class="glass panel emptyrack" type="button" onclick={addEffect}>
-        <Icon name="plus" size={18} /><span>No effects. Add one.</span>
-      </button>
+            {/if}
+          </li>
+        {/each}
+        {#if dropAt === rack.length && dragId}<li class="drop" aria-hidden="true"></li>{/if}
+      </ol>
     {/if}
+    <button class="addfx" class:lone={!rack.length} type="button" onclick={addEffect} aria-haspopup="menu">
+      <Icon name="plus" size={16} /><span>{rack.length ? "Add an effect" : "No effects. The sound plays as it is. Add one"}</span>
+    </button>
 
     <p class="faint foot">Playback only. Your file never changes.</p>
   </div>
@@ -394,65 +404,87 @@
   .lbl { font: 500 11px/1.2 var(--font); color: var(--text-3); }
   .name { font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
 
-  .chain-strip { display: flex; align-items: center; flex-wrap: wrap; row-gap: var(--s2); gap: var(--s1); overflow-x: auto; padding: var(--s1) 2px var(--s2); scrollbar-width: thin; }
-  
   :global(html[data-narrow]) .slots { flex: 1 1 100%; width: 100%; }
   :global(html[data-narrow]) .presetpick { width: 100%; max-width: none; }
-  .end { flex: none; font: 500 11px/1 var(--font); color: var(--text-3); padding: 0 var(--s1); }
-  .arrow { flex: none; color: var(--text-3); display: inline-grid; opacity: 0.7; }
-  .link {
-    flex: none; display: flex; align-items: center; gap: var(--s2); height: 52px; padding: 0 var(--s3) 0 var(--s2);
-    border-radius: var(--r-md); background: var(--glass); box-shadow: var(--edge-top); cursor: pointer;
-    transition: background var(--fast), box-shadow var(--fast), opacity var(--fast);
-  }
-  @media (hover: hover) {
-    .link:hover { background: var(--glass-hover); }
-  }
-  .link.on { background: var(--accent-soft); box-shadow: var(--edge-top), inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
-  .link.off .name, .link.off .what { color: var(--text-3); }
-  .link.dragging { opacity: 0.4; }
-  .link.add { color: var(--text-2); background: none; box-shadow: none; border: 1px dashed var(--line-2); padding: 0 var(--s3); }
-  @media (hover: hover) {
-    .link.add:hover { color: var(--text); border-color: var(--accent-line); background: var(--hover); }
-  }
-  .lw { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .link .name { font: 600 var(--t-sm)/1.1 var(--font); white-space: nowrap; }
-  .what { font-size: var(--t-xs); color: var(--text-2); white-space: nowrap; }
-  /* A 22px disc in a 28px (40 on touch) button: the border is clear and the film stops at its padding box. */
-  .power { position: relative; flex: none; width: var(--s6); height: var(--s6); border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.35); background-clip: padding-box; border: 3px solid transparent; box-shadow: inset 0 0 0 1px var(--line-2); }
-  @media (pointer: coarse) { .power { width: var(--s7); height: var(--s7); border-width: 9px; } }
-  .power::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); transition: background var(--fast), box-shadow var(--fast); }
-  .power[aria-pressed="true"]::after { background: var(--accent); }
-  .drop { flex: none; width: 3px; height: 40px; border-radius: 2px; background: var(--accent); }
 
-  .panel { padding: var(--s4); display: flex; flex-direction: column; gap: var(--s4); min-width: 0; border-radius: var(--r-lg); }
-  /* Off reads as off: everything under the header dims (the switch stays crisp) and the
-     sliders lose their colour. The pane itself never fades: it's glass. */
-  .panel.off > :not(.phead) { opacity: 0.5; }
-  .panel.off .knob b { color: var(--text-3); }
-  .phead { display: flex; align-items: center; gap: var(--s3); flex-wrap: nowrap; min-height: 32px; min-width: 0; }
-  .phead > :global(*) { flex-shrink: 0; }
-  .phead .fxpick { flex-shrink: 1; min-width: 0; }
-  :global(html[data-narrow]) .phead { gap: var(--s2); }
-  .phead h3 { font-size: var(--t-md); font-family: var(--font); }
+  .chain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+  .fx { border-radius: var(--r-lg); min-width: 0; transition: opacity var(--fast); }
+  .fx.dragging { opacity: 0.4; }
+  .fxhead { display: flex; align-items: center; gap: var(--s2); min-height: 52px; padding: 0 var(--s2) 0 var(--s3); }
+  .fxhead[draggable="true"] { cursor: grab; }
+  .fxname {
+    flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: var(--s3); align-self: stretch;
+    padding: 0 var(--s2); text-align: left; color: var(--text); border-radius: var(--r-md);
+  }
+  .fxname .name { font: 600 var(--t-sm)/52px var(--font); white-space: nowrap; }
+  .what { font-size: var(--t-xs); color: var(--text-2); min-width: 0; }
+  .fx.off .name, .fx.off .what { color: var(--text-3); }
+  @media (hover: hover) { .fxname:hover .name { color: var(--accent-text); } }
+  /* The power switch: a small bead of the play button's glass. Off, it is clear and the
+     mark is dim; on, the accent fills it from below and the mark lights. 40px to touch. */
+  .power { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; }
+  @media (pointer: coarse) { .power { width: 40px; height: 40px; } }
+  .bead {
+    position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+    color: var(--text-3);
+    background:
+      radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 60%),
+      rgb(0 0 0 / 0.3);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -4px 8px rgb(0 0 0 / 0.25), 0 2px 6px rgb(0 0 0 / 0.3);
+    transition: color var(--fast), background var(--fast), box-shadow var(--fast), transform var(--fast);
+  }
+  .bead::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: var(--edge-line);
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .power[aria-pressed="true"] .bead {
+    color: var(--text);
+    background:
+      radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 60%),
+      radial-gradient(90% 60% at 50% 110%, color-mix(in srgb, var(--accent) 60%, transparent), transparent 70%),
+      color-mix(in srgb, var(--accent) 34%, rgb(30 31 36 / 0.5));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 -4px 8px rgb(0 0 0 / 0.2), 0 0 14px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .power:active .bead { transform: scale(0.92); }
+  :global(html[data-theme="light"]) .bead { background: var(--bg); box-shadow: var(--neu-out-sm); }
+  :global(html[data-theme="light"]) .bead::after { display: none; }
+  :global(html[data-theme="light"]) .power[aria-pressed="true"] .bead { color: var(--accent-text); box-shadow: var(--neu-in-sm, var(--neu-out-sm)); }
+  .drop { height: 3px; border-radius: 2px; background: var(--accent); list-style: none; }
+
+  .fxbody { display: flex; flex-direction: column; gap: var(--s4); padding: 0 var(--s4) var(--s4); min-width: 0; }
+  .fx.off .fxwork { opacity: 0.5; }
+  .fx.off .knob b { color: var(--text-3); }
+  .fxbar { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+  .fxwork { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; transition: opacity var(--fast), filter var(--fast); }
+  /* Locked (touch, not editing): it reads, it scrolls, it doesn't take a touch. */
+  .fxwork.locked { pointer-events: none; touch-action: pan-y; filter: saturate(0.6); }
+  .editfx { gap: var(--s1); }
+  .addfx {
+    display: flex; align-items: center; justify-content: center; gap: var(--s2); height: 44px; border-radius: var(--r-lg);
+    border: 1px dashed var(--line-2); color: var(--text-2); font-size: var(--t-sm);
+    transition: color var(--fast), border-color var(--fast), background var(--fast);
+  }
+  .addfx.lone { height: 96px; }
+  @media (hover: hover) { .addfx:hover { color: var(--text); border-color: var(--accent-line); background: var(--hover); } }
   .fxpick {
     display: inline-flex; align-items: center; gap: var(--s1); height: 30px; padding: 0 var(--s2) 0 var(--s3); border-radius: 999px;
-    background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); font-size: var(--t-sm); font-weight: 600; color: var(--text-2); max-width: 200px;
+    background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); font-size: var(--t-sm); font-weight: 600; color: var(--text-2);
+    max-width: 200px; min-width: 0; flex-shrink: 1;
   }
   @media (hover: hover) {
     .fxpick:hover { color: var(--text); border-color: var(--line-2); }
   }
   .gr { font-size: var(--t-xs); }
   .gr b { color: var(--text-2); }
-  .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
-  .pills { display: flex; gap: var(--s1); flex-wrap: wrap; margin-left: auto; }
+  .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; }
   .bands { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--s2); }
   .flat { font-size: var(--t-sm); }
   .knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--s3) var(--s5); }
   .knob { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .lab { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--t-sm); color: var(--text-2); }
   .lab b { color: var(--text); font-weight: 600; }
-  .emptyrack { flex-direction: row; align-items: center; justify-content: center; gap: var(--s2); color: var(--text-2); min-height: 120px; }
   .foot { font-size: var(--t-sm); }
   @media (max-width: 720px) { .presetpick { flex: 1 1 auto; max-width: none; } .slot { flex: 1 1 0; max-width: none; } }
 </style>
