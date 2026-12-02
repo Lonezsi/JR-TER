@@ -116,10 +116,15 @@ function toast(text, action) {
   setTimeout(() => el.remove(), action ? 6000 : 3500);
 }
 
+// The panes are the app's own .glass (look.css), and how glass blurs is the browser's choice,
+// kept where the app keeps it (App.svelte). The DAW has no shader ground, so "gl" blurs natively.
+try { document.documentElement.dataset.blur = localStorage.getItem("jriter.blur") === "off" ? "off" : "native"; }
+catch { document.documentElement.dataset.blur = "native"; }
+
 // ---- the top bar ------------------------------------------------------------------------
-function btn(id, ic, tip, pressed, label) {
+function btn(id, ic, tip, pressed, label, cls) {
   const inner = icon(ic) + (label ? `<span class="lb">${label}</span>` : "");
-  return `<button id="${id}" data-tip="${tip}" aria-label="${tip}"${pressed === undefined ? "" : ` aria-pressed="${pressed}"`}>${inner}</button>`;
+  return `<button id="${id}"${cls ? ` class="${cls}"` : ""} data-tip="${tip}" aria-label="${tip}"${pressed === undefined ? "" : ` aria-pressed="${pressed}"`}>${inner}</button>`;
 }
 function renderBar() {
   const bar = $("bar");
@@ -143,7 +148,7 @@ function renderBar() {
   // Three groups: what plays (transport, tools), the song's settings, and the file actions,
   // which sit behind More on every screen (a sheet on a phone, a menu in the studio).
   bar.innerHTML = `<div class="transport">` + btn("home", "library", "Back to the library", undefined, "Library") +
-    btn("play", "play", "Play (Space)", undefined, "Play") + btn("loop", "repeat", "Loop (L)", looping, "Loop") +
+    btn("play", "play", "Play (Space)", undefined, "Play", "play-btn accent sm") + btn("loop", "repeat", "Loop (L)", looping, "Loop") +
     btn("mode", "timeline", "Play the whole song, not just the pattern (S)", song.mode === "song", "Song") +
     `<span class="pos num" id="pos" data-tip="Song position, bar:beat. Click the Layout ruler to move it">1:1</span>` +
     `<span class="barset" id="barset"></span>` +

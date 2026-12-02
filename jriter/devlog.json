@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.55.0",
+  "date": "2026-12-03",
+  "name": "JR!TER",
+  "title": "The DAW wears JR!TER",
+  "notes": [
+   "The DAW's mixer edits effects with the same panel as a song's Effects tab: one Add menu, the drawn EQ curve, the same knobs and presets. Under it is one engine, so an effect sounds the same in both.",
+   "Effect slots in the DAW keep an id, so moving or removing one is exact, and a second EQ on a strip joins the first instead of being lost.",
+   "The DAW's panes are JR!TER's glass, Play is the app's lit bead, and the view tabs are its capsule, in light and dark. Its colours and type come from the app's own styles instead of copies."
+  ]
+ }, {
   "version": "4.54.0",
   "date": "2026-12-02",
   "name": "JR!TER",

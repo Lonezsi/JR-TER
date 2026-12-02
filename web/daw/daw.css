@@ -1,5 +1,6 @@
-/* The DAW's one stylesheet. Loaded after /glass.css (the shared material: colours, glass,
-   radii, timings), which it reads and never copies.
+/* The DAW's one stylesheet. Loaded after /glass.css (the shared material) and /look.css (the app's
+   own type, controls and colours, built with it), so the DAW wears JR!TER's look: every colour and size
+   below reads the app's tokens and never copies them. The fallbacks only matter without a ui build.
 
    How it is meant to look: a studio desk at night. The chrome is graphite and quiet; colour
    lives in the work (lit steps, coloured clips, the notes in the roll). The accent marks only
@@ -20,27 +21,25 @@
 :root {
   --d-s1: 4px; --d-s2: 8px; --d-s3: 12px; --d-s4: 16px; --d-s5: 24px;
   --d-h: 28px; --d-rc: var(--r-sm, 9px);
+  --d-font: var(--font, "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif);
   --d-bg: var(--bg, #000); --d-fg: var(--text, #f2f3f4); --d-mute: var(--text-2, #9ea1a6); --d-faint: var(--text-3, #6b6e74);
   /* Sheets (dialog, menus, help, toasts) are solid: a blur nested in a blurred panel has nothing to bend. */
   --d-panel: var(--glass, rgba(17, 18, 21, 0.74)); --d-sheet: rgb(23 24 28 / 0.97);
   --d-line: var(--line, rgba(255, 255, 255, 0.09)); --d-line-2: var(--line-2, rgba(255, 255, 255, 0.16));
   --d-key: var(--hover, rgba(255, 255, 255, 0.06)); --d-press: var(--pressed, rgba(255, 255, 255, 0.11));
-  --d-well: rgb(0 0 0 / 0.28);
+  --d-well: var(--well-2, rgb(0 0 0 / 0.28));
   --d-acc: var(--accent, #FAA8B8); --d-acc-ink: var(--accent-ink, #16080C);
   --d-tint: var(--accent-soft, color-mix(in srgb, var(--accent, #FAA8B8) 16%, transparent));
-  --d-acc-text: color-mix(in srgb, var(--accent, #FAA8B8) 45%, #fff);
-  --d-bad: #e77b7b; --d-good: #6fcf97;
+  --d-acc-text: var(--accent-text, color-mix(in srgb, var(--accent, #FAA8B8) 45%, #fff));
+  --d-bad: var(--bad, #e77b7b); --d-good: var(--good, #6fcf97);
   /* the roll canvas reads these */
   --d-black: rgba(0, 0, 0, 0.18); --d-grid: rgba(255, 255, 255, 0.07); --d-bar: rgba(255, 255, 255, 0.2);
   --d-fast: var(--fast, 130ms ease);
   --d-tip: rgb(24 25 29 / 0.97);
 }
-/* Light: JR!TER's own light values (the page sets data-theme from Settings, Appearance). */
+/* Light: the app's light values come with /look.css (the page sets data-theme from Settings, Appearance). */
 :root[data-theme="light"] {
-  --bg: #f3f1f2; --text: #17151a; --text-2: #4a4650; --text-3: #77727d; --glass: #ffffffa8; --glass-2: #fcfbfcf2;
-  --glass-line: #1410181a; --line: #1410181a; --line-2: #14101829; --hover: #1410180d; --pressed: #14101817; --edge-top: inset 0 1px 0 #ffffffe6;
-  --d-well: rgb(255 255 255 / 0.7); --d-sheet: rgb(252 251 252 / 0.98);
-  --d-acc-text: color-mix(in srgb, var(--accent, #FAA8B8) 50%, #000);
+  --d-sheet: rgb(252 251 252 / 0.98);
   --d-black: rgba(0, 0, 0, 0.06); --d-grid: rgba(0, 0, 0, 0.08); --d-bar: rgba(0, 0, 0, 0.26);
   --d-tip: rgb(252 251 252 / 0.98);
 }
@@ -52,7 +51,7 @@ body {
   height: 100vh; height: 100dvh; /* dvh: the bottom bar stays above a phone's address bar */
   display: flex; flex-direction: column; gap: var(--d-s2); padding: var(--d-s3);
   background: var(--d-bg); color: var(--d-fg); overflow: hidden; isolation: isolate;
-  font: 500 12.5px/1.45 "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 500 var(--t-sm, 12.5px)/1.45 var(--d-font);
   -webkit-font-smoothing: antialiased;
 }
 /* One soft light in a corner, as the library's room has, so the glass has something to bend. */
@@ -62,12 +61,8 @@ body::before {
 }
 :root[data-theme="light"] body::before { opacity: 0.6; }
 
-.bar, .tracks, .roll, .chords, .scripts, .rack, .song, .mixer, .sampler {
-  position: relative; min-width: 0;
-  background: var(--d-panel); border: 1px solid var(--glass-line, var(--d-line)); border-radius: var(--r-lg, 18px);
-  box-shadow: var(--edge-top, none), var(--glass-shadow, none);
-  -webkit-backdrop-filter: var(--glass-filter-thin, none); backdrop-filter: var(--glass-filter-thin, none);
-}
+/* The panes are the app's .glass (daw.html; base.css in /look.css draws them), so only their layout is here. */
+.bar, .tracks, .roll, .chords, .scripts, .rack, .song, .mixer, .sampler { position: relative; min-width: 0; }
 .chords, .scripts, .rack, .song, .mixer, .sampler {
   flex: 1; overflow: auto; padding: var(--d-s3); display: flex; flex-direction: column; gap: var(--d-s3);
 }
@@ -227,19 +222,19 @@ input[type="range"]:where(:not(.mx-fxbox *))::-moz-range-thumb { width: 14px; he
 .bar .barset input { width: 56px; }
 .bar .barset select { max-width: 150px; }
 .bar .name {
-  font: 700 14px/1 "Jriter Display", "Orbitron", sans-serif; letter-spacing: 0.03em; white-space: nowrap;
+  font: 700 14px/1 var(--display, "Jriter Display", "Orbitron", sans-serif); letter-spacing: 0.03em; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; max-width: 240px; margin: 0 var(--d-s2);
 }
-.bar > .transport > button, .bar .grp.acts > button { background: transparent; color: var(--d-mute); }
+.bar > .transport > button:not(.play-btn), .bar .grp.acts > button { background: transparent; color: var(--d-mute); }
 @media (hover: hover) {
-  .bar > .transport > button:hover, .bar .grp.acts > button:hover { background: var(--d-key); color: var(--d-fg); }
+  .bar > .transport > button:not(.play-btn):hover, .bar .grp.acts > button:hover { background: var(--d-key); color: var(--d-fg); }
 }
-.bar > .transport > button[aria-pressed="true"] { background: var(--d-tint); color: var(--d-acc-text); }
+.bar > .transport > button:not(.play-btn)[aria-pressed="true"] { background: var(--d-tint); color: var(--d-acc-text); }
 /* Play is the one thing on this screen that carries the accent. */
-#play { color: var(--d-acc); }
-:root[data-theme="light"] #play { color: var(--d-acc-text); }
-#play[data-state="stop"] { background: var(--d-acc); color: var(--d-acc-ink); }
-.bar > .transport > button { padding: 0 var(--d-s2); }
+/* Play is the app's .play-btn (controls.css): the one round, lit bead, so no label and no box of ours. */
+.bar > .transport > #play.play-btn { padding: 0; border: 0; border-radius: 50%; min-width: 0; min-height: 0; flex: none; align-self: center; }
+#play.play-btn .lb { display: none; }
+.bar > .transport > button:not(.play-btn) { padding: 0 var(--d-s2); }
 .lb { display: none; }
 /* File actions: a menu under More. */
 .bar .grp.files { display: none; flex-direction: column; align-items: stretch; gap: 1px; position: absolute; right: var(--d-s2); top: calc(100% + var(--d-s1)); z-index: 30; min-width: 220px; padding: var(--d-s1); }
@@ -257,13 +252,20 @@ input[type="range"]:where(:not(.mx-fxbox *))::-moz-range-thumb { width: 14px; he
 .people .badge { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 600; background: hsl(var(--hue) 60% 62%); color: #111; }
 body.offline .people::after { content: "offline"; color: var(--d-mute); font-size: 11px; align-self: center; }
 
-/* ---- the view tabs: no panel of their own, a quiet row on the room ---------------------------- */
-.views { display: flex; gap: 2px; flex: none; }
-.views button { flex: 1; gap: var(--d-s2); background: transparent; color: var(--d-mute); }
+/* ---- the view tabs: the app's segmented capsule (ui/src/ui/Segmented.svelte, whose styles are its own
+   until the DAW is Svelte), the chosen tab wearing its thumb ---------------------------------------- */
+.views { display: flex; gap: 0; flex: none; padding: var(--s1, 4px); border-radius: var(--r-pill, 999px);
+  background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); }
+.views button { flex: 1; gap: var(--d-s2); height: 30px; border-radius: var(--r-pill, 999px); border: 1px solid transparent;
+  background: transparent; color: var(--text-2); font: 600 var(--t-sm, 12.5px)/1 var(--d-font);
+  transition: color var(--fast), background var(--fast), box-shadow var(--fast); }
 @media (hover: hover) {
-  .views button:hover { background: var(--d-key); color: var(--d-fg); }
+  .views button:hover { background: transparent; color: var(--text); }
 }
-.views button[aria-selected="true"] { background: var(--d-press); color: var(--d-fg); box-shadow: inset 0 0 0 1px var(--d-line); }
+.views button[aria-selected="true"] { color: var(--text); background: color-mix(in srgb, var(--text) 13%, transparent);
+  border-color: var(--line-2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.35); }
+:root[data-theme="light"] .views { background: #FAF9FB; border-color: transparent; box-shadow: var(--neu-in); }
+:root[data-theme="light"] .views button[aria-selected="true"] { background: #FFFFFF; border-color: transparent; box-shadow: var(--neu-out-sm); }
 
 /* Which panels each view shows. Mixer and Browser sit beside <main>: one at a time on a phone,
    docked in the studio. */
@@ -472,7 +474,8 @@ input[type="range"].mx-fader::-moz-range-thumb { width: 12px; height: 6px; borde
 @media (hover: hover) {
   .mx-addwam:hover { color: var(--d-fg); background: var(--d-key); }
 }
-.mx-fxbox { min-width: 0; }
+/* Laid out as the Sound tab lays the same panel out (.sound in SoundTab.svelte): a column, so its parts fill the width. */
+.mx-fxbox { min-width: 0; display: flex; flex-direction: column; gap: var(--s4, 16px); }
 .mx-chain { display: flex; flex-direction: column; }
 .mx-fx { display: flex; flex-direction: column; gap: var(--d-s2); padding: var(--d-s2) 0; border-top: 1px solid var(--d-line); }
 .mx-fx.off .mx-wam, .mx-fx.off .mx-fold b { opacity: 0.45; }
@@ -645,6 +648,7 @@ body:not(.studio) .sampler .sp-editor:has(.sp-wave) { padding-bottom: var(--d-s3
   .views::-webkit-scrollbar { display: none; }
   .views button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; font-size: var(--t-xs, 11px); min-height: 44px; padding: var(--d-s1) 0; }
   .views button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .views { border-radius: var(--r-lg, 18px); } .views button { height: auto; border-radius: var(--r-md, 13px); } /* Segmented's stack */
   .daw-main { flex-direction: column; }
   .tracks { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; flex: none; gap: var(--d-s2); }
   .track { min-width: 248px; background: var(--d-key); }
@@ -655,8 +659,8 @@ body:not(.studio) .sampler .sp-editor:has(.sp-wave) { padding-bottom: var(--d-s3
   .bar { order: 3; flex-wrap: nowrap; justify-content: space-between; padding: var(--d-s1); border-radius: var(--r-xl, 24px); }
   .bar .sep { display: none; }
   .transport { display: flex; align-items: center; gap: var(--d-s1); width: 100%; justify-content: space-between; }
-  .bar > .transport > button { flex: 1; flex-direction: column; gap: 2px; padding: var(--d-s1); min-width: 0; min-height: 52px; border-radius: var(--r-md, 13px); }
-  .bar > .transport > button .lb { display: block; font-size: var(--t-xs, 11px); line-height: 1.1; }
+  .bar > .transport > button:not(.play-btn) { flex: 1; flex-direction: column; gap: 2px; padding: var(--d-s1); min-width: 0; min-height: 52px; border-radius: var(--r-md, 13px); }
+  .bar > .transport > button:not(.play-btn) .lb { display: block; font-size: var(--t-xs, 11px); line-height: 1.1; }
   #more { display: inline-flex; }
   .more {
     display: none; position: absolute; left: 0; right: 0; bottom: calc(100% + var(--d-s2)); z-index: 10;
