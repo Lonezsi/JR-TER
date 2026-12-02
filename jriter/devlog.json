@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.44.7",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Layered lens light, and no flicker under the sidebar",
+  "notes": [
+   "The flicker under the phone's sidebar is gone: while it is out, nothing behind it is redrawn. The lens canvas draws one frame once the sidebar has landed and holds it, and the page's animations wait.",
+   "Inside the sidebar the lens light is layered: sharper discs drift above its frost and under its text, softer ones glow from behind it, and the page lies dimmed and slightly blurred under all of it."
+  ]
+ },
+ {
   "version": "4.44.6",
   "date": "2026-12-02",
   "name": "JR!TER",
