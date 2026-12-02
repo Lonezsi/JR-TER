@@ -28,7 +28,7 @@
   // library: it depends on the GPU in front of you. See the notes above `.glass` in base.css.
   const savedBlur = store.raw("jriter.blur");
   document.documentElement.setAttribute("data-blur",
-    savedBlur === "off" || savedBlur === "gl" ? savedBlur : "native");
+    savedBlur === "off" ? "off" : savedBlur === "browser" ? "native" : "gl");
 
   let retrying = $state(false);
 

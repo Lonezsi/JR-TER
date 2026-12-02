@@ -13,7 +13,7 @@
     if (!canvas) return;
     glassGL.attach(canvas);
     const m = document.documentElement.getAttribute("data-blur");
-    glassGL.mode(m === "gl" || m === "off" ? m : "native");
+    glassGL.mode(m === "native" || m === "off" ? m : "gl");
     glassGL.ground(ground.url, ground.hue);
     return () => glassGL.detach();
   });

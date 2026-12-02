@@ -41,13 +41,13 @@
   type Blur = "native" | "gl" | "off";
   const blurNow = (): Blur => {
     const v = document.documentElement.getAttribute("data-blur");
-    return v === "off" || v === "gl" ? v : "native";
+    return v === "off" || v === "native" ? v : "gl";
   };
   let blur = $state<Blur>(blurNow());
   function setBlur(next: Blur) {
     blur = next;
     document.documentElement.setAttribute("data-blur", next);
-    store.setRaw("jriter.blur", next);
+    store.setRaw("jriter.blur", next === "native" ? "browser" : next);
     glassGL.mode(next);
   }
   // Light or dark, per browser too (the script in index.html applies it before paint).
@@ -237,11 +237,11 @@
     <div class="setting stack">
       <div class="what">
         <div class="t">Backdrop blur</div>
-        <div class="s">Glass blurs whatever is behind the bars. Shader only blurs just the background. Saved in this browser.{#if blur === "gl" && !glass.active} <b>No shader here, so it's the same as Off.</b>{/if}</div>
+        <div class="s">Lens draws the glass itself: a wide blur, colour at the rims, and dust behind it out of focus. Browser leaves it to the browser's own blur, which can flicker. Saved in this browser.{#if blur === "gl" && !glass.active} <b>No shader here, so it's the same as Off.</b>{/if}</div>
       </div>
       <div class="ctl">
         <Segmented size="sm" label="Backdrop blur" value={blur} onchange={(v) => setBlur(v as Blur)}
-                   options={[{ value: "native", label: "Glass" }, { value: "gl", label: "Shader only" }, { value: "off", label: "Off" }]} />
+                   options={[{ value: "gl", label: "Lens" }, { value: "native", label: "Browser" }, { value: "off", label: "Off" }]} />
       </div>
     </div>
     {@render dial("dust", "Dust", 200,

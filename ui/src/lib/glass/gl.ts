@@ -151,39 +151,39 @@ void main() {
   outColor = vec4(vec3(f * vA), 1.0);
 }`;
 
-// ── ground + particles, halved again, ready to blur ──
-const DOWN_FS = `#version 300 es
+// ── the blur behind the panes: dual Kawase (Bjørge, "Bandwidth-efficient rendering",
+// SIGGRAPH 2015; what KWin blurs windows with). Halve the picture three times with a five tap
+// filter, then double it back with an eight tap one: a wide, smooth, near gaussian blur for a
+// handful of taps a pixel. Only the ground goes in, so it is redone only when the ground
+// changes (a new song, a cross fade); the dust is drawn on top as lens light (BOKEH_FS).
+const KDOWN_FS = `#version 300 es
 precision highp float;
-uniform vec2 uSize;
-uniform sampler2D uGround;
-uniform sampler2D uSpecks;
-out vec4 outColor;
-void main() {
-  vec2 uv = gl_FragCoord.xy / uSize;
-  vec2 t = 0.25 / uSize;
-  vec3 g = texture(uGround, uv + vec2(-t.x, -t.y)).rgb + texture(uGround, uv + vec2(t.x, -t.y)).rgb
-         + texture(uGround, uv + vec2(-t.x, t.y)).rgb + texture(uGround, uv + vec2(t.x, t.y)).rgb;
-  vec3 s = texture(uSpecks, uv + vec2(-t.x, -t.y)).rgb + texture(uSpecks, uv + vec2(t.x, -t.y)).rgb
-         + texture(uSpecks, uv + vec2(-t.x, t.y)).rgb + texture(uSpecks, uv + vec2(t.x, t.y)).rgb;
-  outColor = vec4(min((g + s) * 0.25, vec3(1.0)), 1.0);
-}`;
-
-// ── a separable gaussian, one direction per pass ──
-const BLUR_FS = `#version 300 es
-precision highp float;
-uniform vec2 uSize;
-uniform vec2 uStep;            // one tap, in uv
+uniform vec2 uSize;            // the target
+uniform float uOff;
 uniform sampler2D uSrc;
 out vec4 outColor;
-const float W[5] = float[5](0.2270270270, 0.1945945946, 0.1216216216, 0.0540540541, 0.0162162162);
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
-  vec3 c = texture(uSrc, uv).rgb * W[0];
-  for (int i = 1; i < 5; i++) {
-    c += texture(uSrc, uv + uStep * float(i)).rgb * W[i];
-    c += texture(uSrc, uv - uStep * float(i)).rgb * W[i];
-  }
-  outColor = vec4(c, 1.0);
+  vec2 h = uOff * 0.5 / uSize;
+  vec3 c = texture(uSrc, uv).rgb * 4.0
+         + texture(uSrc, uv - h).rgb + texture(uSrc, uv + h).rgb
+         + texture(uSrc, uv + vec2(h.x, -h.y)).rgb + texture(uSrc, uv - vec2(h.x, -h.y)).rgb;
+  outColor = vec4(c / 8.0, 1.0);
+}`;
+const KUP_FS = `#version 300 es
+precision highp float;
+uniform vec2 uSize;
+uniform float uOff;
+uniform sampler2D uSrc;
+out vec4 outColor;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSize;
+  vec2 h = uOff * 0.5 / uSize;
+  vec3 c = texture(uSrc, uv + vec2(-h.x * 2.0, 0.0)).rgb + texture(uSrc, uv + vec2(h.x * 2.0, 0.0)).rgb
+         + texture(uSrc, uv + vec2(0.0, h.y * 2.0)).rgb + texture(uSrc, uv + vec2(0.0, -h.y * 2.0)).rgb
+         + (texture(uSrc, uv + vec2(-h.x, h.y)).rgb + texture(uSrc, uv + vec2(h.x, h.y)).rgb
+          + texture(uSrc, uv + vec2(h.x, -h.y)).rgb + texture(uSrc, uv + vec2(-h.x, -h.y)).rgb) * 2.0;
+  outColor = vec4(c / 12.0, 1.0);
 }`;
 
 // ── the screen: the ground everywhere ──
@@ -246,7 +246,7 @@ void main() {
   // a side. Screen space has y down; the texture has y up.
   vec2 g = (q.x > 0.0 && q.y > 0.0) ? normalize(q) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
   vec2 n = g * sign(rel + 1e-4);
-  float rim = 1.0 - smoothstep(0.0, 18.0 * uDpr, -d);
+  float rim = 1.0 - smoothstep(0.0, 26.0 * uDpr, -d);
   rim *= rim;
   vec2 off = vec2(n.x, -n.y) * (uSplit * uDpr * rim) / uRes;
   vec2 uv = gl_FragCoord.xy / uRes;
@@ -264,8 +264,98 @@ void main() {
     return;
   }
 
-  vec3 col = vec3(texture(uBlur, uv + off).r, texture(uBlur, uv).g, texture(uBlur, uv - off).b);
+  // Each channel read twice along its offset, so the fringe is a soft spread, not a copy.
+  vec3 col = vec3(
+    0.5 * (texture(uBlur, uv + off).r + texture(uBlur, uv + off * 0.5).r),
+    texture(uBlur, uv).g,
+    0.5 * (texture(uBlur, uv - off).b + texture(uBlur, uv - off * 0.5).b));
+  // A wide blur of a dark picture is a smooth ramp, and eight bits band it: one level of
+  // fixed noise, a function of the pixel alone, so it never crawls.
+  vec2 fp = gl_FragCoord.xy;
+  vec3 q3 = fract(vec3(fp.xyx) * 0.1031); q3 += dot(q3, q3.yzx + 33.33);
+  col += (fract((q3.x + q3.y) * q3.z) - 0.5) / 255.0;
   outColor = vec4(col, cover * uInfo[vI].y);
+}`;
+
+// ── the dust behind glass, as an out of focus lens draws it ──
+//
+// Each speck is a disc of light, not a blurred dot: what a camera makes of a point that is
+// out of focus. The disc takes the aperture's shape (seven blades, rounded), is brighter at
+// its rim than in its middle, splits into red, green and blue a little (red outward, blue
+// inward, more toward the edges of the screen) and is clipped into a cat's eye toward the
+// screen's edges, where a real lens's barrel cuts the light off. Drawn only where a pane is,
+// added on top of the blurred ground: through the glass the dust is out of focus, and
+// outside it there is none. Each disc is a small quad, so this costs the discs' own pixels.
+const BOKEH_VS = `#version 300 es
+uniform vec2 uRes;
+uniform float uGrow;
+uniform vec4 uSpeck[${MAX_SPECKS}];   // x, y, radius in device px, brightness
+out vec2 vP;
+flat out vec4 vS;
+void main() {
+  vec4 s = uSpeck[gl_InstanceID];
+  float R = s.z * uGrow;
+  vec2 corner = vec2((gl_VertexID & 1) == 0 ? -1.0 : 1.0, (gl_VertexID & 2) == 0 ? -1.0 : 1.0);
+  vec2 p = s.xy + corner * (R * 1.5 + 3.0);
+  vP = p;
+  vS = vec4(s.xy, R, s.w);
+  gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0);
+}`;
+const BOKEH_FS = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform float uDpr;
+uniform float uSplit;          // 0..2, the Chromatic aberration dial
+uniform int uN;
+uniform vec4 uRect[${MAX_PANES}];
+uniform vec4 uInfo[${MAX_PANES}];
+in vec2 vP;
+flat in vec4 vS;
+out vec4 outColor;
+const float PI = 3.14159265;
+float paneCover(vec2 p) {
+  float c = 0.0;
+  for (int i = 0; i < ${MAX_PANES}; i++) {
+    if (i >= uN) break;
+    vec4 R = uRect[i];
+    vec2 h = R.zw * 0.5;
+    vec2 rel = p - (R.xy + h);
+    float r = min(uInfo[i].x, min(h.x, h.y));
+    vec2 q = abs(rel) - (h - vec2(r));
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    c = max(c, (1.0 - smoothstep(-0.5, 0.5, d)) * uInfo[i].y);
+  }
+  return c;
+}
+// Light inside the aperture: seven blades, rounded most of the way to a circle, a soft
+// anti-aliased edge and a brighter rim.
+float aperture(vec2 q, float R) {
+  float seg = 2.0 * PI / 7.0;
+  float a = mod(atan(q.y, q.x) + 0.35, seg) - seg * 0.5;
+  float rr = R * mix(1.0, cos(seg * 0.5) / cos(a), 0.3);
+  float d = length(q);
+  float body = 1.0 - smoothstep(rr - 2.0 * uDpr, rr + 0.6 * uDpr, d);
+  float edge = smoothstep(rr * 0.4, rr, d);
+  // A little light spills past the rim, the way a lens's own haze carries it.
+  float halo = (1.0 - smoothstep(rr, rr * 1.35, d)) * 0.14;
+  return body * (0.55 + 0.8 * edge * edge * edge) + halo;
+}
+void main() {
+  float cover = paneCover(vP);
+  if (cover <= 0.0) discard;
+  vec2 c = vS.xy;
+  float R = vS.z;
+  // Outward from the middle of the screen, 0 there and about 1 at the corners.
+  vec2 v = (c - uRes * 0.5) / (length(uRes) * 0.5);
+  float k = 0.045 * uSplit;
+  vec3 col = vec3(
+    aperture(vP - (c + v * R * k * 1.6), R * (1.0 + k)),
+    aperture(vP - c, R),
+    aperture(vP - (c - v * R * k * 1.6), R * (1.0 - k)));
+  // The cat's eye: the disc as seen through a second circle, pulled toward the middle.
+  vec2 eye = c - v * R * 0.75;
+  col *= 1.0 - smoothstep(R * 1.08 - uDpr, R * 1.08 + uDpr, length(vP - eye));
+  outColor = vec4(col * vec3(1.0, 0.96, 0.90) * vS.w * 0.17 * cover, 1.0);
 }`;
 
 interface Layer { tex: WebGLTexture; kind: 0 | 1 | 2; hue: number; w: number; h: number; key: string }
@@ -290,8 +380,14 @@ export class GlassGL {
   private native = false;
   private ground!: Target;
   private specks!: Target;
-  private blurA!: Target;
-  private blurB!: Target;
+  /** The blur chain: an eighth, a sixteenth and a thirty second, then back up. */
+  private k8!: Target;
+  private k16!: Target;
+  private k32!: Target;
+  private u16!: Target;
+  private u8!: Target;
+  private dirtySpecks = false;
+  private bokehData = new Float32Array(MAX_SPECKS * 4);
   /** Which stages need drawing again. */
   private dirtyGround = true;
   private dirtyBlur = true;
@@ -309,8 +405,9 @@ export class GlassGL {
     this.vao = gl.createVertexArray()!;
     this.program("ground", FULL_VS, GROUND_FS, ["uSize", "uRes", "uMix", "uTex0", "uTex1", "uImg", "uSc", "uLod", "uKind", "uHue"]);
     this.program("speck", SPECK_VS, SPECK_FS, ["uSize", "uSpeck"]);
-    this.program("down", FULL_VS, DOWN_FS, ["uSize", "uGround", "uSpecks"]);
-    this.program("blur", FULL_VS, BLUR_FS, ["uSize", "uStep", "uSrc"]);
+    this.program("kdown", FULL_VS, KDOWN_FS, ["uSize", "uOff", "uSrc"]);
+    this.program("kup", FULL_VS, KUP_FS, ["uSize", "uOff", "uSrc"]);
+    this.program("bokeh", BOKEH_VS, BOKEH_FS, ["uRes", "uGrow", "uSpeck", "uDpr", "uSplit", "uN", "uRect", "uInfo"]);
     this.program("final", FULL_VS, FINAL_FS, ["uRes", "uGround"]);
     this.program("pane", PANE_VS, PANE_FS, ["uRes", "uDpr", "uSplit", "uNative", "uBlur", "uGround", "uSpecks", "uRect", "uInfo"]);
     this.blank = this.texture(null);
@@ -386,11 +483,14 @@ export class GlassGL {
     this.canvas.width = this.width;
     this.canvas.height = this.height;
     const qw = Math.max(1, Math.ceil(this.width / 4)), qh = Math.max(1, Math.ceil(this.height / 4));
-    const ew = Math.max(1, Math.ceil(this.width / 8)), eh = Math.max(1, Math.ceil(this.height / 8));
+    const at = (k: number) => [Math.max(1, Math.ceil(this.width / k)), Math.max(1, Math.ceil(this.height / k))] as const;
     this.ground = this.target(qw, qh, this.ground);
     this.specks = this.target(qw, qh, this.specks);
-    this.blurA = this.target(ew, eh, this.blurA);
-    this.blurB = this.target(ew, eh, this.blurB);
+    this.k8 = this.target(...at(8), this.k8);
+    this.k16 = this.target(...at(16), this.k16);
+    this.k32 = this.target(...at(32), this.k32);
+    this.u16 = this.target(...at(16), this.u16);
+    this.u8 = this.target(...at(8), this.u8);
     this.dirtyGround = this.dirtyBlur = this.dirtyFrame = true;
   }
 
@@ -412,6 +512,7 @@ export class GlassGL {
     // than one of them: a tiny bright dot and a one texel dim one blur to the same glow.
     for (let i = 0; i < n; i++) {
       const s = list[i];
+      this.bokehData.set([s.x, s.y, s.r, s.a], i * 4);
       let r = s.r / 4, a = s.a;
       if (r < 1) { a *= r * r; r = 1; }
       this.speckData[i * 4] = s.x / 4;
@@ -419,7 +520,7 @@ export class GlassGL {
       this.speckData[i * 4 + 2] = r;
       this.speckData[i * 4 + 3] = a;
     }
-    if (n || this.speckCount) this.dirtyBlur = true;
+    if (n || this.speckCount) this.dirtySpecks = true;
     this.speckCount = n;
   }
 
@@ -511,42 +612,49 @@ export class GlassGL {
       this.dirtyBlur = true;
     }
 
-    if (this.dirtyBlur) {
-      // the particles
-      this.bind(this.specks);
-      gl.clearColor(0, 0, 0, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      if (this.speckCount) {
-        const u = this.use("speck");
-        gl.uniform2f(u.uSize, this.specks.w, this.specks.h);
-        gl.uniform4fv(u.uSpeck, this.speckData);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.speckCount);
-        gl.disable(gl.BLEND);
+    if (this.dirtySpecks) {
+      // The browser's blur needs the dust as a picture to blur; the shader draws it as lens
+      // light straight onto the screen instead, so this texture is only kept up for "native".
+      if (this.native) {
+        this.bind(this.specks);
+        gl.clearColor(0, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (this.speckCount) {
+          const u = this.use("speck");
+          gl.uniform2f(u.uSize, this.specks.w, this.specks.h);
+          gl.uniform4fv(u.uSpeck, this.speckData);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.speckCount);
+          gl.disable(gl.BLEND);
+        }
       }
-      // down to an eighth, ground and particles together
-      let u = this.use("down");
-      this.bind(this.blurA);
-      gl.uniform2f(u.uSize, this.blurA.w, this.blurA.h);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.ground.tex); gl.uniform1i(u.uGround, 0);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.specks.tex); gl.uniform1i(u.uSpecks, 1);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      // two gaussian passes. About 16 css px of blur, whatever the screen's density.
-      const sigma = (16 * this.dpr) / 8;                 // in eighth size texels
-      const step = Math.max(1, sigma / 2);
-      u = this.use("blur");
-      gl.uniform2f(u.uSize, this.blurA.w, this.blurA.h);
+      this.dirtySpecks = false;
+      this.dirtyFrame = true;
+    }
+
+    if (this.dirtyBlur) {
+      // Down three halvings and back up two. The spread grows with the screen's density, so
+      // it is about the same width in css px on any screen.
+      const off = Math.min(2.5, Math.max(1, this.dpr));
+      let u = this.use("kdown");
+      gl.uniform1f(u.uOff, off);
       gl.uniform1i(u.uSrc, 0);
       gl.activeTexture(gl.TEXTURE0);
-      this.bind(this.blurB);
-      gl.bindTexture(gl.TEXTURE_2D, this.blurA.tex);
-      gl.uniform2f(u.uStep, step / this.blurA.w, 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      this.bind(this.blurA);
-      gl.bindTexture(gl.TEXTURE_2D, this.blurB.tex);
-      gl.uniform2f(u.uStep, 0, step / this.blurA.h);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const pass = (name: string, from: Target, to: Target) => {
+        u = this.use(name);
+        gl.uniform1f(u.uOff, off);
+        gl.uniform1i(u.uSrc, 0);
+        this.bind(to);
+        gl.uniform2f(u.uSize, to.w, to.h);
+        gl.bindTexture(gl.TEXTURE_2D, from.tex);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+      pass("kdown", this.ground, this.k8);
+      pass("kdown", this.k8, this.k16);
+      pass("kdown", this.k16, this.k32);
+      pass("kup", this.k32, this.u16);
+      pass("kup", this.u16, this.u8);
       this.dirtyBlur = false;
       this.dirtyFrame = true;
     }
@@ -578,12 +686,27 @@ export class GlassGL {
     gl.uniform1f(u.uNative, this.native ? 1 : 0);
     gl.uniform4fv(u.uRect, rects);
     gl.uniform4fv(u.uInfo, info);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.blurA.tex); gl.uniform1i(u.uBlur, 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.u8.tex); gl.uniform1i(u.uBlur, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.ground.tex); gl.uniform1i(u.uGround, 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.specks.tex); gl.uniform1i(u.uSpecks, 2);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+
+    // the dust behind the glass, as lens light, added on top
+    if (!this.native && this.speckCount) {
+      u = this.use("bokeh");
+      gl.uniform2f(u.uRes, this.width, this.height);
+      gl.uniform1f(u.uGrow, 1.35);
+      gl.uniform1f(u.uDpr, this.dpr);
+      gl.uniform1f(u.uSplit, this.split / 6);
+      gl.uniform1i(u.uN, n);
+      gl.uniform4fv(u.uRect, rects);
+      gl.uniform4fv(u.uInfo, info);
+      gl.uniform4fv(u.uSpeck, this.bokehData);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.speckCount);
+    }
     gl.disable(gl.BLEND);
   }
 
@@ -596,7 +719,7 @@ export class GlassGL {
     const gl = this.gl;
     for (const L of this.layers) if (L.tex !== this.blank) gl.deleteTexture(L.tex);
     gl.deleteTexture(this.blank);
-    for (const t of [this.ground, this.specks, this.blurA, this.blurB]) {
+    for (const t of [this.ground, this.specks, this.k8, this.k16, this.k32, this.u16, this.u8]) {
       if (t) { gl.deleteFramebuffer(t.fb); gl.deleteTexture(t.tex); }
     }
     for (const prog of Object.values(this.progs)) gl.deleteProgram(prog.p);

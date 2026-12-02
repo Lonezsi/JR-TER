@@ -523,9 +523,27 @@
   .tab {
     flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     border-radius: var(--r-lg); font: 600 var(--t-xs)/1 var(--font); color: var(--text-3);
-    transition: color var(--fast), background var(--fast);
+    transition: color var(--fast), background var(--fast), box-shadow var(--fast), transform var(--fast);
   }
-  .tab.on { color: var(--accent-text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  /* Pressed in: a groove in the glass, darker at the top where its wall shades it. */
+  .tab:active, .tab.on {
+    box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.34), inset 0 -1px 0 rgb(255 255 255 / 0.07);
+  }
+  @media (hover: hover) {
+    .tab:hover { color: var(--text-2); background: rgb(0 0 0 / 0.12);
+                 box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.30), inset 0 -1px 0 rgb(255 255 255 / 0.06); }
+  }
+  .tab:active { transform: scale(0.97); background: rgb(0 0 0 / 0.16); }
+  /* The one you're on: the same groove, with the accent's light pooled at its floor. */
+  .tab.on {
+    color: var(--accent-text);
+    background:
+      radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%),
+      rgb(0 0 0 / 0.18);
+  }
+  .tab.on :global(svg) { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent)); }
+  :global(html[data-theme="light"]) .tab.on, :global(html[data-theme="light"]) .tab:active { background: var(--bg); box-shadow: var(--neu-in-sm); }
+  @media (prefers-reduced-motion: reduce) { .tab { transition: none; } .tab:active { transform: none; } }
   .tico { position: relative; }
   .tico .badge { position: absolute; top: -5px; left: 14px; min-width: 16px; height: 16px; font-size: var(--t-xs); padding: 0 var(--s1); }
 
