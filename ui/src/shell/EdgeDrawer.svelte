@@ -218,7 +218,9 @@
   }
   .drawer.open, .drawer.dragging { transform: translateX(0); visibility: visible; transition: transform 380ms var(--spring), visibility 0s; }
   .drawer.dragging { transition: none; }
-  .drawer :global(.rail) { box-shadow: var(--edge-top), var(--shadow-3); }
+  /* Its own stacking context in every blur mode, so the lens light inside it (LensLight,
+     z-index -1) stays above its background. */
+  .drawer :global(.rail) { box-shadow: var(--edge-top), var(--shadow-3); isolation: isolate; }
 
   /* Out of the same edge as the drawer, and back into it. */
   .bubble {

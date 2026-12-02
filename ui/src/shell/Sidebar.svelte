@@ -29,9 +29,10 @@
   import { songMenu } from "../views/library/songMenu";
   import { songCover } from "../views/library/kinds";
   import { pane } from "$lib/glass/glass.svelte";
+  import LensLight from "$lib/glass/LensLight.svelte";
   import type { Album, Playlist } from "$lib/types";
 
-  let { onnavigate }: { onnavigate?: () => void; drawer?: boolean } = $props();
+  let { onnavigate, drawer = false }: { onnavigate?: () => void; drawer?: boolean } = $props();
   // A pane in both places: on a phone the page steps back while it is open (Shell.svelte),
   // so what is behind it is only the ground, which the shader blurs.
   const asPane = (node: HTMLElement) => pane(node);
@@ -213,6 +214,7 @@
 </script>
 
 <nav class="rail glass" aria-label="Main" use:asPane>
+  {#if drawer}<LensLight />{/if}
   <div class="top">
     <a class="wordmark" href={href.library()} onclick={onnavigate} aria-label="Library">
       <!-- The quarter rest, drawn rather than typed: nothing in the display stack carries

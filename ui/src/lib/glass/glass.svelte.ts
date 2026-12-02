@@ -122,9 +122,15 @@ function flow(x: number, y: number, t: number, far: boolean): [number, number] {
   return [dpsiDy, -dpsiDx];
 }
 
+/** Where the dust is this frame, css px (radius, brightness), for LensLight to draw again
+ *  inside a pane. Empty when there is no dust. */
+let seen: { x: number; y: number; r: number; a: number; far: boolean }[] = [];
+export function dustNow() { return dustOn() ? seen : []; }
+
 function stepDust(t: number, dt: number): Speck[] {
   const dpr = dprNow();
   const out: Speck[] = [];
+  seen = [];
   const still = reducedMotion();
   // The mouse leans the dust a few px, near more than far: a hint of depth, eased slowly.
   const ease = 1 - Math.exp(-dt / 900);
@@ -144,6 +150,7 @@ function stepDust(t: number, dt: number): Speck[] {
     const breathe = still ? 1 : 0.55 + 0.45 * Math.sin(2 * Math.PI * (t / m.period + m.phase));
     // Brighter than the 2D dust on purpose: here a speck is spread across a 16px blur, so
     // most of its light lands on its neighbours, and at the 2D brightness it vanished.
+    seen.push({ x: px, y: py, r: m.size / 2, a: Math.min(1, m.peak * breathe * DUST_GAIN), far: !!m.far });
     out.push({ x: px * dpr, y: py * dpr, r: (m.size / 2) * dpr, a: Math.min(1, m.peak * breathe * DUST_GAIN), far: m.far });
   }
   return out;
@@ -198,13 +205,35 @@ function collect(): { list: PaneInfo[]; key: string } {
 
 // ── the loop ────────────────────────────────────────────────────────────────────────────
 
-/* Held: the dust stands still (the phone's sidebar is open and blurs it with the browser's
- * backdrop blur, which flickers over anything that moves; see base.css). */
+/* Held: the canvas is a still picture. The phone's sidebar blurs it with the browser's
+ * backdrop blur (base.css), which flickers whenever what is under it is redrawn, so while
+ * the sidebar is out nothing here is: no dust steps, no frames while the sidebar slides.
+ * Once the panes have stood still for a moment one frame is drawn (the sidebar's own lens
+ * glass in its final place), and that picture stays until the hold ends. */
 let held = false;
+let heldKey = "";
+let heldSince = 0;
+let heldDrawn = "";
+const SETTLE_MS = 160;
 
 function draw(t: number) {
   if (!gl) return;
-  if (dustOn() && !held && t - lastDust >= 1000 / DUST_FPS) {
+  if (held) {
+    // The dust goes on moving (LensLight draws it inside the pane); only the canvas waits.
+    if (dustOn() && t - lastDust >= 1000 / DUST_FPS) {
+      gl.setSpecks(stepDust(t, lastDust ? Math.min(100, t - lastDust) : 0));
+      lastDust = t;
+    }
+    const { list, key } = collect();
+    if (key !== heldKey) { heldKey = key; heldSince = t; return; }
+    if (key === heldDrawn || t - heldSince < SETTLE_MS) return;
+    heldDrawn = key;
+    gl.touch();
+    gl.render(list, t, true);
+    lastKey = key;
+    return;
+  }
+  if (dustOn() && t - lastDust >= 1000 / DUST_FPS) {
     gl.setSpecks(stepDust(t, lastDust ? Math.min(100, t - lastDust) : 0));
     lastDust = t;
   }
@@ -315,7 +344,7 @@ export const glassGL = {
   hold(on: boolean) {
     if (on === held) return;
     held = on;
-    if (!on) lastDust = 0;
+    heldKey = lastKey; heldDrawn = lastKey; heldSince = performance.now();
   },
 
   look(settings: { edge?: number; dust?: number; dither?: number }) {
