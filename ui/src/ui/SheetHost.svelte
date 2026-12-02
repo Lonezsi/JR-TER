@@ -13,21 +13,27 @@
   import { fade } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
 
-  let values = $state<Record<number, Record<string, any>>>({});
+  /* Each open sheet's field values: a plain Map of reactive objects, one per sheet. Not one
+     $state object keyed by id: valuesOf runs while the sheet is drawn, and writing a new key
+     into $state from there is a state write inside a derived, which Svelte refuses with an
+     error, so Invite, Share and Restart did not open (4.37.2 fixed this in the built bundle
+     only, and the next build from here lost it). */
+  const values = new Map<number, Record<string, any>>();
   const cameFrom = new Map<number, Element | null>();
 
   function valuesOf(sheet: OpenSheet) {
-    if (!values[sheet.id]) {
-      values[sheet.id] = Object.fromEntries((sheet.fields || []).map((f) =>
-        [f.name, f.value ?? (f.type === "checkbox" ? false : "")]));
-    }
-    return values[sheet.id];
+    const had = values.get(sheet.id);
+    if (had) return had;
+    const fresh = $state(Object.fromEntries((sheet.fields || []).map((f) =>
+      [f.name, f.value ?? (f.type === "checkbox" ? false : "")])));
+    values.set(sheet.id, fresh);
+    return fresh;
   }
 
   function close(sheet: OpenSheet, value: any) {
     const from = cameFrom.get(sheet.id);
     cameFrom.delete(sheet.id);
-    delete values[sheet.id];
+    values.delete(sheet.id);
     sheet.resolve(value);
     if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
   }

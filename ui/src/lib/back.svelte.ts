@@ -13,6 +13,10 @@ import { shell } from "../shell/state.svelte";
 let popping = 0;
 /** Whether the popstate being handled right now is a layer closing, not navigation. */
 export const layerPop = () => popping > 0;
+/* While a layer that closed by a button takes its entry back (history.back below), the
+ * popstate that causes must not close the next layer: a sheet opening right after another
+ * (Invite somebody, then Send them this) would shut the moment it opened. */
+let returning = 0;
 
 export function closesOnBack(open: () => boolean, close: () => void) {
   $effect(() => {
@@ -22,12 +26,14 @@ export function closesOnBack(open: () => boolean, close: () => void) {
     const at = location.hash;
     history.pushState({ ...(history.state || {}), jriterLayer: token }, "");
     const onpop = () => {
+      if (returning > 0) return;          // our own way back from the layer before: not a Back
       mine = false;
+      window.removeEventListener("popstate", onpop);
       popping++;
       setTimeout(() => popping--, 0);
       close();
     };
-    window.addEventListener("popstate", onpop, { once: true });
+    window.addEventListener("popstate", onpop);
     return () => {
       window.removeEventListener("popstate", onpop);
       // Closed by a button or a tap outside: take our entry back off the stack. But only
@@ -40,6 +46,7 @@ export function closesOnBack(open: () => boolean, close: () => void) {
       setTimeout(() => {
         if (location.hash !== at || history.state?.jriterLayer !== token) return;
         popping++; setTimeout(() => popping--, 50);
+        returning++; setTimeout(() => returning--, 80);
         history.back();
       }, 0);
     };

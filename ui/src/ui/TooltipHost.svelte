@@ -79,7 +79,9 @@
       const el = owner(e.target);
       if (el && (e.target as Element).matches(":focus-visible")) { hide(); show(el); }
     };
-    const away = () => hide();
+    // A moment later, not in the middle of the press: hiding mid-click changed the page under
+    // the click, and a button that opens a sheet could lose it (4.37.2, bundle only until now).
+    const away = () => queueMicrotask(hide);
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") hide(); };
     window.addEventListener("pointerover", over, true);
     window.addEventListener("focusin", focus, true);

@@ -14,9 +14,15 @@ never rename it. Put every release on both: commit on `main`, then bring the fil
 `live-4.3.0` (`git checkout main -- <paths>` or cherry-pick), push, and `git pull` in
 `C:\JR-TER`.
 
-**The built bundle.** `ui/` (Svelte source) is not in this repo. If the bundle in
-`web/assets/` has to be hand-patched, give the patched file a new name (hash of its content)
-and update `web/index.html`: assets are served `immutable` for a year.
+**The built bundle.** The Svelte source is `ui/` on `main`; `live-4.3.0` carries only what it
+builds. **Fix the UI in `ui/src`, never in `web/assets/`.** A hand patch to the bundle is lost
+at the next build from source: that is how Invite and Share broke three times (fixed in the
+bundle in 4.37.1 and 4.37.2, gone again in 4.40.0). To ship: `cd ui && npm run build` (into
+`web-next/`), copy `web-next/assets/*` and `web-next/index.html` into `web/` on `live-4.3.0`
+(remove the old `index-*.js`/`.css`), and before pushing run `node tests/ui/dialogs.e2e.mjs`
+against it (`WEB=` that folder; it needs the jar, JDK 21 and Edge, so on the host:
+`JAR=C:\JR-TER\server\run\jriter.jar JAVA=C:\Java\jdk-21\bin\java.exe`). Bundle files have
+content-hashed names, so they can be served `immutable`.
 
 **The DAW.** `web/daw.html` and `web/daw/` are plain ES modules with no build step. The plan
 is in `docs/DAW.md`. `node --test tests/daw/*.test.mjs` runs its tests. The rhyme code's tests (`ui/src/lib/lyrics/`, which Node reads as TypeScript)

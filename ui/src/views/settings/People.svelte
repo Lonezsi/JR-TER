@@ -20,7 +20,7 @@
     const said = await sheet<{ note: string; days: string }>({
       title: "Invite somebody",
       sub: "They get an account and a library of their own. They cannot see yours.",
-      confirm: "Make a code",
+      confirm: "Make a link",
       fields: [
         { name: "note", label: "Who is it for", placeholder: "Jozsef", maxlength: 80 },
         { name: "days", label: "Good for", type: "select", value: "14", options: [
@@ -40,8 +40,11 @@
       sub: "It works once and is not shown again. Only a digest of it is kept.",
       confirm: "", cancel: "Done",
       body: CodeBody,
-      props: { code: made.code, hint: "They open this library, choose \"I have an invite\", and type it in.",
-               copyHint: "Invite code copied." },
+      // One link to send (4.37.1 did this in the built bundle only): /login?invite=CODE opens
+      // the sign-up with the invite filled in (web/login.html; the server's Door lets it through).
+      props: { code: location.origin + "/login?invite=" + encodeURIComponent(made.code),
+               hint: "Send them this link. Opening it lets them make an account; it works once.",
+               copyHint: "Invite link copied." },
     });
   }
 
