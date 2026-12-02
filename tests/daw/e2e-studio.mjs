@@ -126,6 +126,7 @@ try {
   await send("Page.navigate", { url: SITE + "/daw.html" });
   // Wait for the page itself rather than a fixed time: fonts and stylesheets can hold it up.
   for (let i = 0; i < 60 && !(await js("!!window.jriterDaw").catch(() => false)); i++) await sleep(100);
+  for (let i = 0; i < 80 && (await js(`document.documentElement.dataset.look`).catch(() => "")) !== "ready"; i++) await sleep(100); // the look is on (daw.js)
   await sleep(300);
   console.log("media:", JSON.stringify(await js(`({ w: innerWidth, hover: matchMedia("(hover: hover)").matches, fine: matchMedia("(pointer: fine)").matches, coarse: matchMedia("(pointer: coarse)").matches })`)));
   await js(`document.getElementById("helpbox").hidden = true`);

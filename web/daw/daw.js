@@ -116,10 +116,17 @@ function toast(text, action) {
   setTimeout(() => el.remove(), action ? 6000 : 3500);
 }
 
-// The panes are the app's own .glass (look.css), and how glass blurs is the browser's choice,
-// kept where the app keeps it (App.svelte). The DAW has no shader ground, so "gl" blurs natively.
-try { document.documentElement.dataset.blur = localStorage.getItem("jriter.blur") === "off" ? "off" : "native"; }
-catch { document.documentElement.dataset.blur = "native"; }
+// The panes are the app's own .glass (look.css), on the app's own Ground (/fx.js: the shader, its
+// dust, the accent and the look dials), and how glass blurs is the browser's choice, read where
+// App.svelte reads it.
+{
+  let b = null;
+  try { b = localStorage.getItem("jriter.blur"); } catch { /* a private window */ }
+  document.documentElement.dataset.blur = b === "off" ? "off" : b === "browser" ? "native" : "gl";
+  // data-look="ready" once the look is on (fonts and dials can move things a little), for the tests.
+  import("/fx.js").then((m) => m.backdrop()).catch(() => { document.documentElement.dataset.blur = b === "off" ? "off" : "native"; })
+    .finally(() => { document.documentElement.dataset.look = "ready"; });
+}
 
 // ---- the top bar ------------------------------------------------------------------------
 function btn(id, ic, tip, pressed, label, cls) {

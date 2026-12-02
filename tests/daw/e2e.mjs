@@ -127,6 +127,7 @@ try {
   await send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36", platform: "Android" });
   await send("Page.navigate", { url: SITE + "/daw.html" });
   await sleep(1500);
+  for (let i = 0; i < 80 && (await js(`document.documentElement.dataset.look`).catch(() => "")) !== "ready"; i++) await sleep(100); // the look is on (daw.js)
 
   const info = await js(`({ coarse: matchMedia("(pointer: coarse)").matches, hover: matchMedia("(hover: none)").matches, api: !!window.jriterDaw, w: innerWidth })`);
   console.log("phone emulation:", JSON.stringify(info));
@@ -145,6 +146,7 @@ try {
   await fresh();
   const cv = await rect("#roll");
   const cellX = cv.l + 44 + 64 * 1.5 + 3, cellY = cv.t + 120;
+  await sleep(800); // the held glass redraws once after a layout change; in headless (software GL) that frame is slow
 
   await scenario("tap on an empty square adds a note", async () => {
     await tapAt(cellX, cellY);

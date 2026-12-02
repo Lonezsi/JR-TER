@@ -8,13 +8,21 @@
 //                                  toast and tooltip hosts the chain uses
 //   chain(target, props) -> { set(props), destroy() }
 //                                  props: { data, ops, focusKey, addable? } (FxChain's)
+//   backdrop(title?)               every .glass on the page made a pane of shader glass, and
+//                                  the app's Ground (the shader, its dust and the wash) behind
+//                                  the page, with the library's accent, look dials and font,
+//                                  as App.svelte puts them up; title gives the wash its hue
 import { mount, unmount } from "svelte";
 import FxChain, { type FxOps } from "$lib/fx/FxChain.svelte";
 import MenuHost from "$ui/MenuHost.svelte";
 import SheetHost from "$ui/SheetHost.svelte";
 import Toasts from "$ui/Toasts.svelte";
 import TooltipHost from "$ui/TooltipHost.svelte";
-import { loadState } from "$lib/app.svelte";
+import { app, loadState } from "$lib/app.svelte";
+import Ground from "./shell/Ground.svelte";
+import { accent, applyLook, wearFont, setGround } from "$lib/look.svelte";
+import { hue } from "$lib/util";
+import { pane, glassGL } from "$lib/glass/glass.svelte";
 import type { SoundData, UnitKind } from "$lib/types";
 
 let started: Promise<boolean> | null = null;
@@ -25,6 +33,31 @@ export function start(): Promise<boolean> {
   document.body.append(host);
   for (const C of [MenuHost, SheetHost, Toasts, TooltipHost]) mount(C, { target: host });
   return (started = loadState());
+}
+
+let grounded = false;
+export async function backdrop(title?: string) {
+  // The page's .glass panes are shader glass, as the app's are (use:pane): blurred ground behind them.
+  for (const el of document.querySelectorAll<HTMLElement>(".glass")) pane(el);
+  if (!grounded) {
+    grounded = true;
+    // Under everything the page draws, and never in its way.
+    const host = document.createElement("div");
+    host.className = "fx-ground";
+    host.style.cssText = "position:fixed;inset:0;z-index:-1;pointer-events:none";
+    document.body.prepend(host);
+    mount(Ground, { target: host });
+    // Held still: the DAW's panes cover nearly the whole screen, so redrawing the blur under them
+    // on every frame (as the app does under its few bars) is most of a weak GPU's time. Held, the
+    // picture is drawn once and again only when a pane moves, as it is under the app's sheets.
+    // A moment first, so the dust is in the picture it holds.
+    setTimeout(() => glassGL.hold(host, true), 1200);
+  }
+  if (!(await start())) return;
+  accent.refresh();
+  applyLook(app.settings);
+  wearFont(app.summary.appearance);
+  setGround(null, title ? hue(title) : null);
 }
 
 export interface ChainProps { data: SoundData; ops: FxOps; focusKey: string; addable?: UnitKind[] }

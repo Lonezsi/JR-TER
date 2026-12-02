@@ -36,12 +36,17 @@
   --d-black: rgba(0, 0, 0, 0.18); --d-grid: rgba(255, 255, 255, 0.07); --d-bar: rgba(255, 255, 255, 0.2);
   --d-fast: var(--fast, 130ms ease);
   --d-tip: rgb(24 25 29 / 0.97);
+  /* What is chosen (a track, a strip, a chord, a channel) looks as the sidebar's open place does
+     (Sidebar.svelte .place.on): a raised neutral fill, never an accent stripe. The accent is for what
+     is on or playing. */
+  --d-sel: color-mix(in srgb, var(--text) 11%, transparent); --d-sel-edge: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 /* Light: the app's light values come with /look.css (the page sets data-theme from Settings, Appearance). */
 :root[data-theme="light"] {
   --d-sheet: rgb(252 251 252 / 0.98);
   --d-black: rgba(0, 0, 0, 0.06); --d-grid: rgba(0, 0, 0, 0.08); --d-bar: rgba(0, 0, 0, 0.26);
   --d-tip: rgb(252 251 252 / 0.98);
+  --d-sel: var(--bg); --d-sel-edge: var(--neu-out-sm);
 }
 
 /* ---- the room --------------------------------------------------------------------------------- */
@@ -54,12 +59,10 @@ body {
   font: 500 var(--t-sm, 12.5px)/1.45 var(--d-font);
   -webkit-font-smoothing: antialiased;
 }
-/* One soft light in a corner, as the library's room has, so the glass has something to bend. */
-body::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(50% 45% at 12% 0%, rgba(var(--accent-rgb, 250, 168, 184), 0.13), transparent 70%);
-}
-:root[data-theme="light"] body::before { opacity: 0.6; }
+/* Behind the glass is the app's Ground, put there by /fx.js (backdrop() in daw.js). */
+/* Held still (fx-mount.svelte.ts), so the Ground's full-screen redraw while you work (its .wash.live,
+   there against backdrop-filter flicker) has nothing to protect here and only costs frames. */
+.fx-ground .wash { animation: none !important; }
 
 /* The panes are the app's .glass (daw.html; base.css in /look.css draws them), so only their layout is here. */
 .bar, .tracks, .roll, .chords, .scripts, .rack, .song, .mixer, .sampler { position: relative; min-width: 0; }
@@ -71,32 +74,44 @@ body::before {
 
 /* ---- controls --------------------------------------------------------------------------------- */
 button:where(:not(.mx-fxbox *)), select:where(:not(.mx-fxbox *)), input:where(:not(.mx-fxbox *)), textarea:where(:not(.mx-fxbox *)) { font: inherit; color: inherit; }
+/* The controls are the app's (ui/src/styles/controls.css, in /look.css), by its tokens, until the DAW
+   is Svelte and can wear the classes themselves: a plain button is its .btn.ghost (text, no box until
+   hovered), a choice among many (chord roots, types) its .chip, a pressed one .chip.on, an icon on its
+   own .icon-btn, a field .field.sm, a primary .btn.primary. */
 button:where(:not(.mx-fxbox *)) {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--d-s2); position: relative;
-  min-height: var(--d-h); min-width: var(--d-h); padding: 0 var(--d-s3); cursor: pointer;
-  background: var(--d-key); border: 1px solid transparent; border-radius: var(--d-rc);
-  font-weight: 500; white-space: nowrap;
-  transition: background-color var(--d-fast), border-color var(--d-fast), color var(--d-fast), transform var(--d-fast);
+  min-height: var(--d-h); min-width: var(--d-h); padding: 0 var(--s3, 12px); cursor: pointer;
+  background: transparent; border: 1px solid transparent; border-radius: var(--r-pill, 999px);
+  font: 600 var(--t-sm, 12.5px)/1 var(--d-font); color: var(--text-2); white-space: nowrap;
+  transition: background-color var(--fast), border-color var(--fast), color var(--fast), transform var(--fast);
 }
 @media (hover: hover) {
-  button:hover { background: var(--d-press); }
+  button:hover { background: var(--hover); color: var(--text); }
+}
+.cv-chips > button { background: var(--hover); border-color: var(--line); height: 28px; min-height: 28px; }
+@media (hover: hover) {
+  .cv-chips > button:hover { background: var(--pressed); }
 }
 button:active:where(:not(.mx-fxbox *)) { transform: scale(0.97); }
 button:disabled:where(:not(.mx-fxbox *)) { opacity: 0.4; pointer-events: none; }
-button:has(> .ic:only-child):where(:not(.mx-fxbox *)) { padding: 0; }
-button[aria-pressed="true"]:where(:not(.mx-fxbox *)) { background: var(--d-tint); color: var(--d-acc-text); }
-/* The one strong button in a group: off-white, dark text. */
-button.primary:where(:not(.mx-fxbox *)) { background: var(--d-fg); color: var(--d-bg); font-weight: 600; }
+button:has(> .ic:only-child):where(:not(.mx-fxbox *)) { padding: 0; border-radius: 50%; background: transparent; border-color: transparent; }
 @media (hover: hover) {
-  button.primary:hover { background: color-mix(in srgb, var(--d-fg) 86%, transparent); }
+  button:has(> .ic:only-child):hover { background: var(--hover); color: var(--text); }
+}
+button[aria-pressed="true"]:where(:not(.mx-fxbox *)) { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-line); }
+button.primary:where(:not(.mx-fxbox *)) { background: var(--accent); color: var(--accent-ink); border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 18px -6px var(--accent-line); }
+@media (hover: hover) {
+  button.primary:hover { background: var(--accent-hi); }
 }
 :focus-visible { outline: 2px solid var(--d-acc); outline-offset: 1px; }
 .ic { flex: none; display: block; }
 
 input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):where(:not(.mx-fxbox *)), textarea:where(:not(.mx-fxbox *)), .dd {
-  min-height: var(--d-h); padding: 0 var(--d-s2); color: var(--d-fg);
-  background: var(--d-well); border: 1px solid var(--d-line); border-radius: var(--d-rc);
-  transition: border-color var(--d-fast), box-shadow var(--d-fast);
+  min-height: var(--d-h); padding: 0 var(--s3, 12px); color: var(--text);
+  background: var(--well-2); border: 1px solid var(--line-2); border-radius: var(--r-sm, 9px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  transition: border-color var(--fast), box-shadow var(--fast);
 }
 textarea:where(:not(.mx-fxbox *)) { padding: var(--d-s2); }
 @media (hover: hover) {
@@ -198,6 +213,10 @@ input[type="range"]:where(:not(.mx-fxbox *))::-moz-range-thumb { width: 14px; he
 /* ---- shared bits inside the views -------------------------------------------------------------- */
 .cv-line { display: flex; flex-wrap: wrap; gap: var(--d-s2); align-items: center; }
 .cv-title { font-size: 12.5px; font-weight: 600; color: var(--d-mute); }
+/* A pane's own name is a heading, in the app's display face, as "Words" is on a song's page. */
+:is(.mx-head, .sp-head) > .cv-title, :is(.chords, .scripts) > :first-child > .cv-title:first-child, :is(.chords, .scripts) > .cv-title:first-child {
+  font: 700 var(--t-lg, 16px)/1.12 var(--display, var(--d-font)); letter-spacing: 0.01em; color: var(--text);
+}
 .sv-doc { font-size: 12.5px; color: var(--d-faint); }
 .sv-doc code { font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--d-mute); }
 .cv-err { color: var(--d-bad); min-height: 1.4em; font-size: 12.5px; }
@@ -285,7 +304,7 @@ body:not([data-view="roll"]) .transport .sep { display: none; }
 .tracks { width: 248px; flex: none; overflow: auto; padding: var(--d-s2); display: flex; flex-direction: column; gap: 2px; }
 .track { padding: var(--d-s2); border-radius: var(--d-rc); display: grid; gap: var(--d-s2); transition: background-color var(--d-fast); }
 .track + .track { box-shadow: 0 -1px 0 var(--d-line); }
-.track.sel { background: var(--d-key); box-shadow: inset 2px 0 0 var(--d-acc); }
+.track.sel { background: var(--d-sel); box-shadow: var(--d-sel-edge); }
 .track .row { display: flex; gap: var(--d-s1); align-items: center; }
 .track .row select, .track .row .dd, .track .row input[type="range"] { flex: 1; min-width: 0; }
 .track .row button { background: transparent; color: var(--d-mute); }
@@ -328,8 +347,7 @@ body.drop .roll, .midi-over { box-shadow: inset 0 0 0 2px var(--d-acc) !importan
 .cc { flex: none; min-width: 80px; flex-direction: column; gap: 0; padding: var(--d-s2) var(--d-s3); }
 .cc b { font-size: 16px; font-weight: 600; }
 .cc small { color: var(--d-faint); font-size: 11px; }
-.cc[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent-line, var(--d-acc)); }
-.cc[aria-pressed="true"] small { color: var(--d-acc-text); }
+.cc[aria-pressed="true"] { background: var(--d-sel); box-shadow: var(--d-sel-edge); border-color: transparent; color: var(--text); }
 .cc.add { min-width: 48px; background: transparent; border: 1px dashed var(--d-line-2); color: var(--d-mute); }
 .cv-chips { display: flex; flex-wrap: wrap; gap: var(--d-s1); }
 .cv-chips button { min-width: 36px; }
@@ -350,7 +368,7 @@ body.drop .roll, .midi-over { box-shadow: inset 0 0 0 2px var(--d-acc) !importan
 .rk-rows { display: flex; flex-direction: column; gap: var(--d-s1); }
 .rk-row { display: flex; gap: var(--d-s2); align-items: stretch; }
 .rk-name { flex: none; width: 96px; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; background: transparent; color: var(--d-mute); }
-.rk-name[aria-pressed="true"] { background: var(--d-key); color: var(--d-fg); box-shadow: inset 2px 0 0 var(--d-acc); }
+.rk-name[aria-pressed="true"] { border-color: transparent; background: var(--d-sel); color: var(--text); box-shadow: var(--d-sel-edge); }
 .rk-steps { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(16, 1fr); gap: var(--d-s1); touch-action: none; }
 .rk-step { min-width: 0; height: 36px; padding: 0; overflow: hidden; border-radius: var(--r-sm, 9px); background: var(--d-key); touch-action: none; }
 .rk-step.beat { background: var(--d-press); }
@@ -435,12 +453,12 @@ body.drop .roll, .midi-over { box-shadow: inset 0 0 0 2px var(--d-acc) !importan
 .mx-strip > :not(.mx-mid) { flex-shrink: 0; }
 .mx-strip:last-child { border-right: 0; }
 .mx-strip.master { border-right-color: var(--d-line-2); }
-.mx-strip.sel { background: var(--d-key); box-shadow: inset 0 2px 0 var(--d-acc); }
+.mx-strip.sel { background: var(--d-sel); box-shadow: var(--d-sel-edge); }
 .mx-name { width: 100%; min-height: 0; min-width: 0; padding: 0 2px; flex-direction: column; gap: 0; background: transparent; transform: none !important; }
 @media (hover: hover) {
   .mx-name:hover { background: transparent; }
 }
-.mx-name[aria-pressed="true"] { background: transparent; color: var(--d-fg); }
+.mx-name[aria-pressed="true"] { background: transparent; border-color: transparent; color: var(--d-fg); }
 .mx-num { font-size: var(--t-xs, 11px); line-height: 14px; color: var(--d-faint); font-variant-numeric: tabular-nums; }
 .mx-label { max-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-xs, 11px); line-height: 14px; font-weight: 600; }
 .mx-strip:not(.sel) .mx-label { color: var(--d-mute); }
@@ -653,7 +671,7 @@ body:not(.studio) .sampler .sp-editor:has(.sp-wave) { padding-bottom: var(--d-s3
   .tracks { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; flex: none; gap: var(--d-s2); }
   .track { min-width: 248px; background: var(--d-key); }
   .track + .track { box-shadow: none; }
-  .track.sel { box-shadow: inset 0 0 0 1px var(--accent-line, var(--d-acc)); }
+  .track.sel { box-shadow: var(--d-sel-edge); }
   .chords, .scripts, .rack, .song, .mixer, .sampler { padding: var(--d-s2); }
 
   .bar { order: 3; flex-wrap: nowrap; justify-content: space-between; padding: var(--d-s1); border-radius: var(--r-xl, 24px); }

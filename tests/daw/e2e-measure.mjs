@@ -119,6 +119,7 @@ async function openPage(url, ctxId) {
     return r.result.value;
   };
   for (let i = 0; i < 100 && !(await js("!!window.jriterDaw").catch(() => false)); i++) await sleep(100);
+  for (let i = 0; i < 80 && (await js(`document.documentElement.dataset.look`).catch(() => "")) !== "ready"; i++) await sleep(100); // the look is on (daw.js)
   await sleep(300);
   await js(`document.getElementById("helpbox").hidden = true`);
   return { s, js, sid, targetId: t.targetId };
