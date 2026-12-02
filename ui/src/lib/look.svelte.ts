@@ -141,7 +141,7 @@ export function applyLook(settings: Partial<Settings>) {
   const edge = clamp(Number(settings.glass_edge ?? 100), 0, 200);
   const root = document.documentElement;
   root.style.setProperty("--edge-k", String(edge / 100));
-  glassGL.look({ edge, dust: Number(settings.dust ?? 100) });
+  glassGL.look({ edge, dust: Number(settings.dust ?? 100), dither: Number(settings.dither ?? 60) });
   // Whatever an older build wrote inline would outrank the stylesheet, so it is taken off.
   root.style.removeProperty("--glass-filter-edge");
   dither.apply(Number(settings.dither ?? 60));

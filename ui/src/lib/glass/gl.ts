@@ -223,6 +223,7 @@ uniform vec2 uRes;
 uniform float uDpr;
 uniform float uSplit;          // css px of red to blue separation at the very edge
 uniform float uNative;         // 1: the browser blurs (backdrop-filter); hand it the sharp picture
+uniform float uGrain;          // grain strength, from the Dither dial
 uniform sampler2D uBlur;
 uniform sampler2D uGround;
 uniform sampler2D uSpecks;
@@ -246,7 +247,7 @@ void main() {
   // a side. Screen space has y down; the texture has y up.
   vec2 g = (q.x > 0.0 && q.y > 0.0) ? normalize(q) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
   vec2 n = g * sign(rel + 1e-4);
-  float rim = 1.0 - smoothstep(0.0, 26.0 * uDpr, -d);
+  float rim = 1.0 - smoothstep(0.0, 48.0 * uDpr, -d);
   rim *= rim;
   vec2 off = vec2(n.x, -n.y) * (uSplit * uDpr * rim) / uRes;
   vec2 uv = gl_FragCoord.xy / uRes;
@@ -264,16 +265,34 @@ void main() {
     return;
   }
 
-  // Each channel read twice along its offset, so the fringe is a soft spread, not a copy.
-  vec3 col = vec3(
-    0.5 * (texture(uBlur, uv + off).r + texture(uBlur, uv + off * 0.5).r),
-    texture(uBlur, uv).g,
-    0.5 * (texture(uBlur, uv - off).b + texture(uBlur, uv - off * 0.5).b));
-  // A wide blur of a dark picture is a smooth ramp, and eight bits band it: one level of
-  // fixed noise, a function of the pixel alone, so it never crawls.
-  vec2 fp = gl_FragCoord.xy;
+  // The split is a lens's, not only a rim's: light is bent more the further it is from the
+  // middle of the pane, and most of all at the rim. Seven taps along that line, each one
+  // weighted into red, green or blue by where it falls, so the fringe is a smeared spectrum
+  // (red, then yellow, green, cyan, blue) rather than three shifted copies.
+  vec2 fromMid = rel / max(h, vec2(1.0));
+  vec2 lens = vec2(fromMid.x, -fromMid.y) * (uSplit * uDpr * 0.55) / uRes;
+  vec2 o = lens + off * 1.6;
+  vec3 col = vec3(0.0), wsum = vec3(0.0);
+  for (int i = 0; i < 7; i++) {
+    float t = float(i) / 3.0 - 1.0;              // -1 .. 1
+    vec3 w = vec3(smoothstep(-0.35, 1.0, t), 1.0 - abs(t) * 0.8, smoothstep(-0.35, 1.0, -t));
+    col += texture(uBlur, uv + o * t).rgb * w;
+    wsum += w;
+  }
+  col /= wsum;
+  // Grain, the frost in the glass: one value per css pixel, mostly brightness with a little
+  // colour in it, triangular so it has no hard floor. Fixed to the screen, so it never crawls,
+  // and it doubles as the dither that stops the wide blur's dark ramps from banding.
+  vec2 fp = floor(gl_FragCoord.xy / max(1.0, floor(uDpr + 0.25)));
   vec3 q3 = fract(vec3(fp.xyx) * 0.1031); q3 += dot(q3, q3.yzx + 33.33);
-  col += (fract((q3.x + q3.y) * q3.z) - 0.5) / 255.0;
+  float n1 = fract((q3.x + q3.y) * q3.z);
+  vec3 q4 = fract(vec3(fp.yxy + 41.7) * 0.1031); q4 += dot(q4, q4.yzx + 19.19);
+  float n2 = fract((q4.x + q4.y) * q4.z);
+  vec3 chroma = fract(vec3(n1 * 7.13, n2 * 3.71, (n1 + n2) * 5.37)) - 0.5;
+  float lum = n1 + n2 - 1.0;
+  // Darker glass shows grain more, as film does in the shadows.
+  float shade = 1.15 - dot(col, vec3(0.3, 0.55, 0.15));
+  col += (vec3(lum) + chroma * 0.35) * uGrain * shade + (n1 - 0.5) / 255.0;
   outColor = vec4(col, cover * uInfo[vI].y);
 }`;
 
@@ -292,13 +311,23 @@ uniform float uGrow;
 uniform vec4 uSpeck[${MAX_SPECKS}];   // x, y, radius in device px, brightness
 out vec2 vP;
 flat out vec4 vS;
+flat out vec2 vD;                       // depth (0 near the focus, 1 far from it), a seed
+float h11(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
 void main() {
   vec4 s = uSpeck[gl_InstanceID];
-  float R = s.z * uGrow;
+  // Each speck sits at its own distance from the focal plane, kept for its whole life (the
+  // instance number is its identity). The further out of focus, the larger the disc and the
+  // fainter: the same light spread over more area, which is what makes real bokeh read as
+  // depth rather than as a field of equal bubbles.
+  float depth = h11(float(gl_InstanceID) + 0.5);
+  float seed = h11(float(gl_InstanceID) * 3.17 + 1.3);
+  float R = s.z * uGrow * mix(0.9, 4.2, depth * depth);
   vec2 corner = vec2((gl_VertexID & 1) == 0 ? -1.0 : 1.0, (gl_VertexID & 2) == 0 ? -1.0 : 1.0);
-  vec2 p = s.xy + corner * (R * 1.5 + 3.0);
+  vec2 p = s.xy + corner * (R * 1.45 + 3.0);
   vP = p;
-  vS = vec4(s.xy, R, s.w);
+  float energy = pow(s.z * uGrow / R, 0.9);
+  vS = vec4(s.xy, R, s.w * energy);
+  vD = vec2(depth, seed);
   gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0);
 }`;
 const BOKEH_FS = `#version 300 es
@@ -309,9 +338,16 @@ uniform float uSplit;          // 0..2, the Chromatic aberration dial
 uniform int uN;
 uniform vec4 uRect[${MAX_PANES}];
 uniform vec4 uInfo[${MAX_PANES}];
+uniform sampler2D uBlur;
 in vec2 vP;
 flat in vec4 vS;
+flat in vec2 vD;
 out vec4 outColor;
+float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y);
+}
 const float PI = 3.14159265;
 float paneCover(vec2 p) {
   float c = 0.0;
@@ -327,18 +363,25 @@ float paneCover(vec2 p) {
   }
   return c;
 }
-// Light inside the aperture: seven blades, rounded most of the way to a circle, a soft
-// anti-aliased edge and a brighter rim.
-float aperture(vec2 q, float R) {
+// Light inside the aperture: seven straight-ish blades (a real stopped-down lens shows its
+// polygon), an edge as soft as the disc is large, a bright thin rim (spherical aberration
+// piles light at the edge), faint onion rings from the aspherical element's polishing, and
+// a few soft dark spots: dust on the glass, the same on every disc because it is the lens's.
+float aperture(vec2 q, float R, float seed) {
   float seg = 2.0 * PI / 7.0;
   float a = mod(atan(q.y, q.x) + 0.35, seg) - seg * 0.5;
-  float rr = R * mix(1.0, cos(seg * 0.5) / cos(a), 0.3);
+  float rr = R * mix(1.0, cos(seg * 0.5) / cos(a), 0.32);
   float d = length(q);
-  float body = 1.0 - smoothstep(rr - 2.0 * uDpr, rr + 0.6 * uDpr, d);
-  float edge = smoothstep(rr * 0.4, rr, d);
-  // A little light spills past the rim, the way a lens's own haze carries it.
-  float halo = (1.0 - smoothstep(rr, rr * 1.35, d)) * 0.14;
-  return body * (0.55 + 0.8 * edge * edge * edge) + halo;
+  float soft = max(1.4 * uDpr, rr * 0.05);
+  float body = 1.0 - smoothstep(rr - soft, rr + soft * 0.4, d);
+  float x = d / rr;
+  float rim = smoothstep(0.78, 0.97, x) * (1.0 - smoothstep(0.97, 1.02, x));
+  float rings = 1.0 + 0.07 * sin(x * 38.0 + seed * 6.28) * smoothstep(0.15, 0.6, x);
+  vec2 u = q / rr;
+  float dust = 1.0 - 0.22 * smoothstep(0.62, 0.9, vnoise(u * 3.1 + 7.0)) - 0.12 * smoothstep(0.7, 0.95, vnoise(u * 7.3 + 2.0));
+  float fill = (0.62 + 0.25 * x * x) * rings * dust;
+  float halo = (1.0 - smoothstep(rr, rr * 1.25, d)) * 0.06;
+  return body * (fill + 0.85 * rim) + halo;
 }
 void main() {
   float cover = paneCover(vP);
@@ -347,15 +390,29 @@ void main() {
   float R = vS.z;
   // Outward from the middle of the screen, 0 there and about 1 at the corners.
   vec2 v = (c - uRes * 0.5) / (length(uRes) * 0.5);
-  float k = 0.045 * uSplit;
+  float depth = vD.x, seed = vD.y;
+  // Two kinds of colour error. Lateral: the channels land side by side, red outward, more
+  // toward the corners. Longitudinal: the channels focus at different depths, so their
+  // discs differ in size; in front of the focus the rim goes magenta, behind it green.
+  // This is the colour fringe that makes lens bokeh look like lens bokeh.
+  float k = 0.05 * uSplit;
+  float lon = 0.018 * uSplit * (depth < 0.5 ? 1.0 : -1.0);
   vec3 col = vec3(
-    aperture(vP - (c + v * R * k * 1.6), R * (1.0 + k)),
-    aperture(vP - c, R),
-    aperture(vP - (c - v * R * k * 1.6), R * (1.0 - k)));
-  // The cat's eye: the disc as seen through a second circle, pulled toward the middle.
-  vec2 eye = c - v * R * 0.75;
-  col *= 1.0 - smoothstep(R * 1.08 - uDpr, R * 1.08 + uDpr, length(vP - eye));
-  outColor = vec4(col * vec3(1.0, 0.96, 0.90) * vS.w * 0.17 * cover, 1.0);
+    aperture(vP - (c + v * R * k * 1.6), R * (1.0 + lon), seed),
+    aperture(vP - c, R * (1.0 - lon), seed),
+    aperture(vP - (c - v * R * k * 1.6), R * (1.0 + lon * 1.4), seed));
+  // The cat's eye: the disc as seen through the lens barrel, a second circle pulled toward
+  // the middle; strongest in the corners, as it is in a real lens wide open.
+  vec2 eye = c - v * R * 0.9;
+  col *= 1.0 - smoothstep(R * 1.12 - 1.5 * uDpr, R * 1.12 + 1.5 * uDpr, length(vP - eye));
+  // The light takes the colour of what is behind it: the blurred ground at the disc's middle,
+  // made bright, mixed with a warm white so a grey background still gives warm light.
+  vec3 g = texture(uBlur, vec2(c.x, uRes.y - c.y) / uRes).rgb;
+  float gm = max(g.r, max(g.g, g.b));
+  vec3 hue = g / max(gm, 1e-3);
+  // Over black there is no colour to take, only the lamp's own warm white.
+  vec3 tint = mix(vec3(1.0, 0.93, 0.82), hue, 0.6 * smoothstep(0.015, 0.12, gm));
+  outColor = vec4(col * tint * vS.w * 0.8 * cover, 1.0);
 }`;
 
 interface Layer { tex: WebGLTexture; kind: 0 | 1 | 2; hue: number; w: number; h: number; key: string }
@@ -376,7 +433,8 @@ export class GlassGL {
   private width = 1;
   private height = 1;
   private dpr = 1;
-  private split = 6;             // css px at a dial of 100
+  private split = 9;             // css px at a dial of 100
+  private grain = 0.027;         // the Dither dial at 60
   private native = false;
   private ground!: Target;
   private specks!: Target;
@@ -407,9 +465,9 @@ export class GlassGL {
     this.program("speck", SPECK_VS, SPECK_FS, ["uSize", "uSpeck"]);
     this.program("kdown", FULL_VS, KDOWN_FS, ["uSize", "uOff", "uSrc"]);
     this.program("kup", FULL_VS, KUP_FS, ["uSize", "uOff", "uSrc"]);
-    this.program("bokeh", BOKEH_VS, BOKEH_FS, ["uRes", "uGrow", "uSpeck", "uDpr", "uSplit", "uN", "uRect", "uInfo"]);
+    this.program("bokeh", BOKEH_VS, BOKEH_FS, ["uRes", "uGrow", "uSpeck", "uDpr", "uSplit", "uN", "uRect", "uInfo", "uBlur"]);
     this.program("final", FULL_VS, FINAL_FS, ["uRes", "uGround"]);
-    this.program("pane", PANE_VS, PANE_FS, ["uRes", "uDpr", "uSplit", "uNative", "uBlur", "uGround", "uSpecks", "uRect", "uInfo"]);
+    this.program("pane", PANE_VS, PANE_FS, ["uRes", "uDpr", "uSplit", "uNative", "uGrain", "uBlur", "uGround", "uSpecks", "uRect", "uInfo"]);
     this.blank = this.texture(null);
     this.layers = [this.empty(), this.empty()];
   }
@@ -496,8 +554,14 @@ export class GlassGL {
 
   /** Red to blue separation at the rim, as the Chromatic aberration dial (0..200). */
   setEdge(dial: number) {
-    const next = 6 * Math.max(0, Math.min(2, dial / 100));
+    const next = 9 * Math.max(0, Math.min(2, dial / 100));
     if (next !== this.split) { this.split = next; this.dirtyFrame = true; }
+  }
+
+  /** Grain in the glass, as the Dither dial (0..200): 60 is a fine film grain, 200 is coarse. */
+  setGrain(dial: number) {
+    const next = 0.045 * Math.max(0, Math.min(2, dial / 100));
+    if (next !== this.grain) { this.grain = next; this.dirtyFrame = true; }
   }
 
   /** Native: the browser's backdrop-filter does the blur; the shader hands it the picture. */
@@ -684,6 +748,7 @@ export class GlassGL {
     gl.uniform1f(u.uDpr, this.dpr);
     gl.uniform1f(u.uSplit, this.split);
     gl.uniform1f(u.uNative, this.native ? 1 : 0);
+    gl.uniform1f(u.uGrain, this.grain);
     gl.uniform4fv(u.uRect, rects);
     gl.uniform4fv(u.uInfo, info);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.u8.tex); gl.uniform1i(u.uBlur, 0);
@@ -704,6 +769,7 @@ export class GlassGL {
       gl.uniform4fv(u.uRect, rects);
       gl.uniform4fv(u.uInfo, info);
       gl.uniform4fv(u.uSpeck, this.bokehData);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.u8.tex); gl.uniform1i(u.uBlur, 0);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.speckCount);
     }

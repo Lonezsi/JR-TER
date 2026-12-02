@@ -59,6 +59,7 @@ let lastDust = 0;
 const DUST_FPS = 30;
 const DUST_GAIN = 5;
 
+let grainDial = 60;
 const dustOn = () => !ground.url && dustDial > 0 && !!gl;
 
 function seedDust() {
@@ -182,6 +183,7 @@ function start(): boolean {
   }
   gl.resize(innerWidth, innerHeight, dprNow());
   gl.setEdge(edgeDial);
+  gl.setGrain(grainDial);
   gl.setNative(native);
   gl.setGround(ground, performance.now());
   motes = [];
@@ -252,8 +254,9 @@ export const glassGL = {
     return true;
   },
 
-  look(settings: { edge?: number; dust?: number }) {
+  look(settings: { edge?: number; dust?: number; dither?: number }) {
     if (settings.edge !== undefined) edgeDial = settings.edge;
+    if (settings.dither !== undefined) { grainDial = settings.dither; gl?.setGrain(grainDial); }
     if (settings.dust !== undefined) {
       const changed = settings.dust !== dustDial;
       dustDial = settings.dust;
