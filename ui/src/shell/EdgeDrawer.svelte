@@ -16,6 +16,7 @@
   import { shell } from "./state.svelte";
   import { closesOnBack } from "$lib/back.svelte";
   import Sidebar from "./Sidebar.svelte";
+  import { glassGL } from "$lib/glass/glass.svelte";
 
   const LOCK = 8;          // px before a drag is sideways or not
   const SWIPE = 55;        // a mouse drag this far toggles it outright
@@ -179,13 +180,15 @@
   });
   // Shut by anything else (a link, the button) takes the offer away with it.
   $effect(() => { if (!shell.drawer && x === null) withdraw(); });
+  // While the drawer is out the dust stands still, so its second blur has nothing moving under it.
+  $effect(() => { glassGL.hold(shell.drawer || x !== null); return () => glassGL.hold(false); });
 </script>
 
 {#if shell.narrow}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" class:on={shell.drawer} class:dragging={x !== null} style:opacity={openness}
        onclick={() => (shell.drawer = false)}></div>
-  <div class="drawer" class:open={shell.drawer} class:dragging={x !== null} bind:this={drawer}
+  <div class="drawer frosted" class:open={shell.drawer} class:dragging={x !== null} bind:this={drawer}
        style:transform={x !== null ? `translateX(${x}px)` : undefined} inert={!shell.drawer && x === null}>
     <Sidebar drawer onnavigate={() => (shell.drawer = false)} />
   </div>

@@ -198,9 +198,13 @@ function collect(): { list: PaneInfo[]; key: string } {
 
 // ── the loop ────────────────────────────────────────────────────────────────────────────
 
+/* Held: the dust stands still (the phone's sidebar is open and blurs it with the browser's
+ * backdrop blur, which flickers over anything that moves; see base.css). */
+let held = false;
+
 function draw(t: number) {
   if (!gl) return;
-  if (dustOn() && t - lastDust >= 1000 / DUST_FPS) {
+  if (dustOn() && !held && t - lastDust >= 1000 / DUST_FPS) {
     gl.setSpecks(stepDust(t, lastDust ? Math.min(100, t - lastDust) : 0));
     lastDust = t;
   }
@@ -305,6 +309,13 @@ export const glassGL = {
     if (dustOn()) { if (!motes.length) seedDust(); }
     else { motes = []; gl.setSpecks([]); }
     return true;
+  },
+
+  /** Stop the dust where it is, or let it go on from there. */
+  hold(on: boolean) {
+    if (on === held) return;
+    held = on;
+    if (!on) lastDust = 0;
   },
 
   look(settings: { edge?: number; dust?: number; dither?: number }) {

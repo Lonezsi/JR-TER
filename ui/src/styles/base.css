@@ -279,6 +279,12 @@ html[data-blur="native"] .glass:not(.screen .glass) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+/* The phone's sidebar: a second blur over the lens, the page and the glints behind it. Safe
+   only because the dust stands still while the drawer is out (glassGL.hold, EdgeDrawer). */
+html[data-blur="gl"] .frosted > .glass {
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
 /* The search's own backing layer is for "gl" mode; in native the panel itself is filtered. */
 html[data-blur="native"] .backing { display: none; }
 
