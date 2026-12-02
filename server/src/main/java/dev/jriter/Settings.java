@@ -45,8 +45,9 @@ public class Settings {
         d.put("auto_update", true);
         d.put("sync_interval_minutes", 5);
         d.put("dust", 100);
-        d.put("glass_edge", 100);
-        d.put("dither", 60);
+        d.put("glass_edge", 200);
+        d.put("glass_falloff", 120);
+        d.put("dither", 15);
         d.put("ffmpeg_path", "");
         return d;
     }

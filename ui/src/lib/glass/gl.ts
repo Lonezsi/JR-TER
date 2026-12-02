@@ -34,6 +34,9 @@ export interface PaneInfo {
   a: number;
   /** The lens light shows through it (big panes; not the search pill, set with data-clear). */
   dust?: boolean;
+  /** How deep in glass it sits: 0 for the bars, 1 for a card on a page, 2 for a card in a
+   *  card. Each step blurs the lens light under it further, so glass stacks. */
+  depth?: number;
 }
 
 /** One particle: position and radius in device px, and its brightness 0..1. */
@@ -42,7 +45,7 @@ export interface Speck { x: number; y: number; r: number; a: number; far?: boole
 
 export interface GroundSpec { url: string | null; hue: number | null }
 
-export const MAX_PANES = 16;
+export const MAX_PANES = 32;
 export const MAX_SPECKS = 144;
 
 const FULL_VS = `#version 300 es
@@ -227,13 +230,26 @@ uniform float uDpr;
 uniform float uSplit;          // css px of red to blue separation at the very edge
 uniform float uNative;         // 1: the browser blurs (backdrop-filter); hand it the sharp picture
 uniform float uGrain;          // grain strength, from the Dither dial
+uniform float uFalloff;        // css px from the rim over which the split fades out
 uniform sampler2D uBlur;
 uniform sampler2D uGround;
 uniform sampler2D uSpecks;
 uniform vec4 uRect[${MAX_PANES}];
-uniform vec4 uInfo[${MAX_PANES}];   // radius, opacity, how much dust shows through
+uniform vec4 uInfo[${MAX_PANES}];   // radius, opacity, how much dust shows through, depth
 flat in int vI;
 out vec4 outColor;
+// The lens light seen through this much glass: two rings of taps around the point, as wide
+// as the glass is deep, so a card shows it softer than a bar does and a card in a card
+// softer still.
+vec3 specksThrough(vec2 uv, float px) {
+  vec2 s = vec2(px) / uRes;
+  vec3 c = texture(uSpecks, uv).rgb * 0.22;
+  for (int i = 0; i < 6; i++) {
+    float a = float(i) * 1.047198 + 0.3;
+    c += texture(uSpecks, uv + vec2(cos(a), sin(a)) * s * 0.75).rgb * 0.13;
+  }
+  return c;
+}
 void main() {
   vec4 R = uRect[vI];
   vec2 h = R.zw * 0.5;
@@ -250,7 +266,7 @@ void main() {
   // a side. Screen space has y down; the texture has y up.
   vec2 g = (q.x > 0.0 && q.y > 0.0) ? normalize(q) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
   vec2 n = g * sign(rel + 1e-4);
-  float rim = 1.0 - smoothstep(0.0, 48.0 * uDpr, -d);
+  float rim = 1.0 - smoothstep(0.0, uFalloff * uDpr, -d);
   rim *= rim;
   vec2 off = vec2(n.x, -n.y) * (uSplit * uDpr * rim) / uRes;
   vec2 uv = gl_FragCoord.xy / uRes;
@@ -279,10 +295,22 @@ void main() {
   for (int i = 0; i < 7; i++) {
     float t = float(i) / 3.0 - 1.0;              // -1 .. 1
     vec3 w = vec3(smoothstep(-0.35, 1.0, t), 1.0 - abs(t) * 0.8, smoothstep(-0.35, 1.0, -t));
-    col += (texture(uBlur, uv + o * t).rgb + texture(uSpecks, uv + o * t).rgb * uInfo[vI].z) * w;
+    col += texture(uBlur, uv + o * t).rgb * w;
     wsum += w;
   }
   col /= wsum;
+  // The lens light, through the same split (five taps, smeared into a spectrum) and as much
+  // frost as the glass is deep.
+  float depth = uInfo[vI].w;
+  float through = (7.0 + 8.0 * depth) * uDpr;
+  vec3 lit = vec3(0.0), lw = vec3(0.0);
+  for (int i = 0; i < 5; i++) {
+    float t = float(i) / 2.0 - 1.0;
+    vec3 w = vec3(smoothstep(-0.35, 1.0, t), 1.0 - abs(t) * 0.8, smoothstep(-0.35, 1.0, -t));
+    lit += specksThrough(uv + o * t, through) * w;
+    lw += w;
+  }
+  col += lit / lw * uInfo[vI].z * pow(0.8, depth);
   // Grain, the frost in the glass: one value per css pixel, mostly brightness with a little
   // colour in it, triangular so it has no hard floor. Fixed to the screen, so it never crawls,
   // and it doubles as the dither that stops the wide blur's dark ramps from banding.
@@ -447,7 +475,7 @@ export class GlassGL {
   private height = 1;
   private dpr = 1;
   private split = 9;             // css px at a dial of 100
-  private grain = 0.027;         // the Dither dial at 60
+  private grain = 0.0068;        // the Dither dial at 15
   private native = false;
   private ground!: Target;
   private specks!: Target;
@@ -480,7 +508,7 @@ export class GlassGL {
     this.program("kup", FULL_VS, KUP_FS, ["uSize", "uOff", "uSrc"]);
     this.program("bokeh", BOKEH_VS, BOKEH_FS, ["uRes", "uGrow", "uSpeck", "uDpr", "uSplit", "uN", "uRect", "uInfo", "uBlur", "uSoft"]);
     this.program("final", FULL_VS, FINAL_FS, ["uRes", "uGround"]);
-    this.program("pane", PANE_VS, PANE_FS, ["uRes", "uDpr", "uSplit", "uNative", "uGrain", "uBlur", "uGround", "uSpecks", "uRect", "uInfo"]);
+    this.program("pane", PANE_VS, PANE_FS, ["uRes", "uDpr", "uSplit", "uNative", "uGrain", "uFalloff", "uBlur", "uGround", "uSpecks", "uRect", "uInfo"]);
     this.blank = this.texture(null);
     this.layers = [this.empty(), this.empty()];
   }
@@ -567,8 +595,15 @@ export class GlassGL {
 
   /** Red to blue separation at the rim, as the Chromatic aberration dial (0..200). */
   setEdge(dial: number) {
-    const next = 9 * Math.max(0, Math.min(2, dial / 100));
+    const next = 9 * Math.max(0, Math.min(4, dial / 100));
     if (next !== this.split) { this.split = next; this.dirtyFrame = true; }
+  }
+
+  /** How far in from the rim the colour split reaches, css px (the Falloff dial). */
+  private falloff = 120;
+  setFalloff(px: number) {
+    const next = Math.max(8, Math.min(400, px));
+    if (next !== this.falloff) { this.falloff = next; this.dirtyFrame = true; }
   }
 
   /** Grain in the glass, as the Dither dial (0..200): 60 is a fine film grain, 200 is coarse. */
@@ -774,7 +809,7 @@ export class GlassGL {
     for (let i = 0; i < n; i++) {
       const p = panes[i];
       rects.set([p.x, p.y, p.w, p.h], i * 4);
-      info.set([p.r, p.a, p.dust ? 1 : 0, 0], i * 4);
+      info.set([p.r, p.a, p.dust ? 1 : 0, p.depth ?? 0], i * 4);
     }
     u = this.use("pane");
     gl.uniform2f(u.uRes, this.width, this.height);
@@ -782,6 +817,7 @@ export class GlassGL {
     gl.uniform1f(u.uSplit, this.split);
     gl.uniform1f(u.uNative, this.native ? 1 : 0);
     gl.uniform1f(u.uGrain, this.grain);
+    gl.uniform1f(u.uFalloff, this.falloff);
     gl.uniform4fv(u.uRect, rects);
     gl.uniform4fv(u.uInfo, info);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.u8.tex); gl.uniform1i(u.uBlur, 0);

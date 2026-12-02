@@ -111,7 +111,7 @@
       .sort((a, b) => b.n - a.n || order[a.t.kind] - order[b.t.kind] || a.i - b.i)
       .map((x) => x.t));
   });
-  let shown = $state(40);
+  let shown = $state(12);   // most visited: a short list, more on asking
 
   const countIn = (f: Folder): number => f.items.reduce((s, n) => s + (isFolder(n) ? countIn(n) : 1), 0);
 
@@ -229,11 +229,15 @@
     </a>
   </div>
 
-  <!-- The four kinds of list, each opening its page: albums first. -->
-  <div class="kinds" role="group" aria-label="Lists">
+  <!-- The four kinds of list, each opening its page: albums first. Rows like the places
+       under them, so each says its name. -->
+  <div class="places" role="group" aria-label="Lists">
     {#each kinds as k (k.scope)}
-      <a class="kind" class:on={scope === k.scope} href={href.library(k.scope)} onclick={onnavigate}
-         aria-label={k.label} title={k.label} aria-current={scope === k.scope ? "page" : undefined}><Icon name={k.icon} size={18} /></a>
+      <a class="place" class:on={scope === k.scope} href={href.library(k.scope)} onclick={onnavigate}
+         aria-current={scope === k.scope ? "page" : undefined}>
+        <Icon name={k.icon} size={18} />
+        <span class="grow truncate">{k.label}</span>
+      </a>
     {/each}
   </div>
 
@@ -329,7 +333,7 @@
       {#each rootFolders as f (f.folder)}{@render folderView(f, 0, null)}{/each}
       {#each loose.slice(0, shown) as row (row.key)}{@render thing(row, 0, null)}{/each}
       {#if loose.length > shown}
-        <button class="more" type="button" onclick={() => (shown += 40)}>{plural(loose.length - shown, "more")}</button>
+        <button class="more" type="button" onclick={() => (shown += 12)}>{plural(loose.length - shown, "more")}</button>
       {:else if !loose.length && !rootFolders.length}
         <p class="none">Nothing here yet. Make a song, an album or a playlist and it shows up here.</p>
       {/if}
@@ -422,14 +426,6 @@
   .heading { border-radius: var(--r-sm); transition: background var(--fast); }
   .heading.target { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 
-  /* The four lists: one row of icons, a segment each, the one you are on lit. */
-  .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 2px; padding: 2px;
-           margin-top: var(--s2); border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 5%, transparent); }
-  .kind { display: grid; place-items: center; height: 36px; border-radius: calc(var(--r-md) - 2px); color: var(--text-2);
-          transition: background var(--fast), color var(--fast); }
-  @media (hover: hover) { .kind:hover { background: var(--hover); color: var(--text); } }
-  .kind.on { background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--accent-text);
-             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
 
   /* A folder: a head you fold and unfold, with what is in it one step in. */
   .fhead { display: flex; align-items: center; gap: var(--s2); width: 100%; height: 34px; text-align: left;

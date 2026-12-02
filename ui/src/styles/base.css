@@ -297,6 +297,22 @@ html[data-blur="gl"] :is(.glass.modal, .frosted > .glass) {
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
+/* Lens: cards and a screen's own glass are shader glass (pageGlass, glass.svelte.ts), so
+   their CSS is only the film and the edge; the shader puts the blur and grain under them. */
+html[data-blur="gl"] .screen :is(.card, .glass):not(:is(.glass, .glass-2, .card, .frosted) *) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0)), var(--glass);
+}
+/* The bar under an open overlay: one blur over the bar AND the glass under it, read from a
+   canvas that is held still while the overlay is open, so it is a still picture (no flicker). */
+#shell.behind .dock::after {
+  content: ""; position: absolute; inset: -6px; z-index: 5; pointer-events: none;
+  border-radius: calc(var(--r-xl) + 6px);
+  background: rgb(0 0 0 / 0.22);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
 html[data-blur="off"] :is(.glass, .glass-2, .card) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

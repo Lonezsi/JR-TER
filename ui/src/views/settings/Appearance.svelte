@@ -23,16 +23,22 @@
   import type { FontInfo } from "./shapes";
   import type { Settings } from "$lib/types";
 
-  type Look = { accent: string; adaptive: boolean; artwork_ground: boolean; dust: number; glass_edge: number; dither: number };
-  type Dial = "dust" | "glass_edge" | "dither";
+  type Look = { accent: string; adaptive: boolean; artwork_ground: boolean; dust: number; glass_edge: number; glass_falloff: number; dither: number };
+  type Dial = "dust" | "glass_edge" | "glass_falloff" | "dither";
+  const RESET: Record<Dial, number> = { dust: 100, glass_edge: 200, glass_falloff: 120, dither: 15 };
+  // The dither slider's curve: position 0..100 to a dial of 0..100, with 50 at 15.
+  const CURVE = Math.log2(100 / 15);
+  const toPos = (v: number) => Math.round(100 * Math.pow(Math.max(0, Math.min(100, v)) / 100, 1 / CURVE));
+  const toVal = (p: number) => Math.round(100 * Math.pow(Math.max(0, Math.min(100, p)) / 100, CURVE));
 
   const read = (s: Partial<Settings>): Look => ({
     accent: String(s.accent || "#FAA8B8"),
     adaptive: s.adaptive === true,
     artwork_ground: s.artwork_ground === true,
     dust: Number(s.dust ?? 100),
-    glass_edge: Number(s.glass_edge ?? 100),
-    dither: Number(s.dither ?? 60),
+    glass_edge: Number(s.glass_edge ?? 200),
+    glass_falloff: Number(s.glass_falloff ?? 120),
+    dither: Number(s.dither ?? 15),
   });
 
   let look = $state<Look>(read(app.settings));
@@ -171,9 +177,15 @@
       <div class="s">{note}</div>
     </div>
     <div class="ctl slide">
-      <Slider bind:value={look[key]} min={0} {max} step={5} {label} accent
-              reset={key === "dither" ? 60 : 100}
-              oninput={(v) => set(key, v)} onchange={() => persist.now()} />
+      {#if key === "dither"}
+        <!-- Curved: the fine end is where the choice is, so 15 (normal) sits in the middle
+             and the top half climbs fast to the same 100. -->
+        <Slider value={toPos(look.dither)} min={0} max={100} step={1} {label} accent reset={50}
+                oninput={(p) => set("dither", toVal(p))} onchange={() => persist.now()} />
+      {:else}
+        <Slider bind:value={look[key]} min={key === "glass_falloff" ? 8 : 0} {max} step={key === "glass_falloff" ? 4 : 5} {label} accent reset={RESET[key]}
+                oninput={(v) => set(key, v)} onchange={() => persist.now()} />
+      {/if}
     </div>
   </div>
 {/snippet}
@@ -246,10 +258,12 @@
     </div>
     {@render dial("dust", "Dust", 200,
       "Specks behind pages with no artwork. 100 is normal.")}
-    {@render dial("glass_edge", "Chromatic aberration", 200,
-      "Colour split on glass edges. 0 is plain glass.")}
+    {@render dial("glass_edge", "Chromatic aberration", 400,
+      "Colour split on glass edges. 0 is plain glass, 200 is normal.")}
+    {@render dial("glass_falloff", "Falloff", 400,
+      "How far in from the edge the split reaches, in pixels. 120 is normal.")}
     {@render dial("dither", "Dither", 100,
-      "Fine grain that stops banding in gradients. Past 80 it shows.")}
+      "Grain in the glass; it also stops banding in gradients. 15 is normal.")}
   </Block>
 
   {#if has("appearance")}

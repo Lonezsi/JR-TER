@@ -261,6 +261,10 @@
 <style>
   .sheetbody { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 
+  /* The case stays shut here: the stickers sit on a layer of their own over the lid, and an
+     opening lid would leave them hanging in the air. */
+  .stage :global(.albumart .lid) { transform: none !important; }
+  .stage :global(.albumart .disc) { transform: translateX(var(--peek)) !important; --cd-a: 0deg !important; }
   .stage { position: relative; contain: inline-size; display: grid; justify-items: center; padding: var(--s3) 0 var(--s6); }
   .case { position: relative; display: inline-block; }
   .layer { position: absolute; top: 0; left: 0; z-index: 2; container-type: inline-size; touch-action: none; user-select: none; -webkit-user-select: none; }

@@ -13,9 +13,7 @@
      The layers, top to bottom: text, this, the pane's frost, the still canvas, the page. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { dustNow } from "./glass.svelte";
-
-  let { split = 9 }: { split?: number } = $props();
+  import { dustNow, splitNow, falloffNow } from "./glass.svelte";
   let cv: HTMLCanvasElement;
 
   const MAX = 64;
@@ -51,6 +49,7 @@ uniform vec2 uScreen;         // the window, device px
 uniform float uDpr;
 uniform float uRadius;        // the pane's corner radius, device px
 uniform float uSplit;         // device px of spectral smear at the pane's very edge
+uniform float uFalloff;       // device px from the rim over which it fades
 in vec2 vP;
 flat in vec4 vS;
 flat in vec2 vD;
@@ -102,7 +101,7 @@ void main() {
   if (d > 0.5) discard;
   vec2 g = (q.x > 0.0 && q.y > 0.0) ? normalize(q) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
   vec2 n = g * sign(rel + 1e-4);
-  float rimK = 1.0 - smoothstep(0.0, 48.0 * uDpr, -d);
+  float rimK = 1.0 - smoothstep(0.0, uFalloff, -d);
   rimK *= rimK;
   vec2 fromMid = rel / max(h, vec2(1.0));
   vec2 o = fromMid * uSplit * 0.55 + n * uSplit * 1.6 * rimK;
@@ -138,7 +137,7 @@ void main() {
     gl.useProgram(prog);
     const U = (n: string) => gl.getUniformLocation(prog, n);
     const uRes = U("uRes"), uOrigin = U("uOrigin"), uSpeck = U("uSpeck"), uScreen = U("uScreen");
-    const uDpr = U("uDpr"), uRadius = U("uRadius"), uSplit = U("uSplit");
+    const uDpr = U("uDpr"), uRadius = U("uRadius"), uSplit = U("uSplit"), uFalloff = U("uFalloff");
     gl.bindVertexArray(gl.createVertexArray());
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
@@ -172,7 +171,8 @@ void main() {
       gl.uniform2f(uScreen, innerWidth * dpr, innerHeight * dpr);
       gl.uniform1f(uDpr, dpr);
       gl.uniform1f(uRadius, radius * dpr);
-      gl.uniform1f(uSplit, split * dpr);
+      gl.uniform1f(uSplit, splitNow() * dpr);
+      gl.uniform1f(uFalloff, falloffNow() * dpr);
       gl.uniform4fv(uSpeck, data);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     };

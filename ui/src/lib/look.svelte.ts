@@ -3,8 +3,8 @@
  * Three things that used to be decided in three places and fought. Each has one owner
  * here and one rule for who may change it.
  */
-import { app } from "./app.svelte";
-import { clamp, hue as hueOf } from "./util";
+import { app, saveSettings } from "./app.svelte";
+import { clamp, hue as hueOf, store } from "./util";
 import { rgb, neon, hueOfImage } from "./color";
 import { dust, dither } from "./ambient";
 import { grainTile } from "./glass/grain";
@@ -138,15 +138,40 @@ export function arriving(view: string) {
  * base.css). It used to be an SVG displacement filter written into a backdrop-filter, and
  * that SVG reference is what flickered: Blink rasters it in tiles whose seams show. Nothing
  * here writes a filter. */
+/* The Dither dial's default was 60 until 4.46.0 and is 15 now. Settings save every dial at
+ * once, so a 60 is almost always the old default riding along, not a choice: it is read as
+ * 15 and saved as 15, once, and after that 60 means 60. */
+const DITHER_MOVED = "jriter.dither.15";
+function ditherOf(settings: Partial<Settings>): number {
+  const d = Number(settings.dither ?? 15);
+  if (d !== 60 || store.get<boolean>(DITHER_MOVED, false)) return d;
+  store.set(DITHER_MOVED, true);
+  void saveSettings({ dither: 15 } as never).catch(() => {});
+  return 15;
+}
+
+/* Chromatic aberration's default was 100 (of 200) until 4.46.0 and is 200 (of 400) now: an
+ * old 100 is read and saved as 200, once, the same way as the dither. */
+const EDGE_MOVED = "jriter.edge.200";
+function edgeOf(settings: Partial<Settings>): number {
+  const e = clamp(Number(settings.glass_edge ?? 200), 0, 400);
+  if (e !== 100 || store.get<boolean>(EDGE_MOVED, false)) return e;
+  store.set(EDGE_MOVED, true);
+  void saveSettings({ glass_edge: 200 } as never).catch(() => {});
+  return 200;
+}
+
 export function applyLook(settings: Partial<Settings>) {
-  const edge = clamp(Number(settings.glass_edge ?? 100), 0, 200);
+  const edge = edgeOf(settings);
   const root = document.documentElement;
-  root.style.setProperty("--edge-k", String(edge / 100));
-  glassGL.look({ edge, dust: Number(settings.dust ?? 100), dither: Number(settings.dither ?? 60) });
+  // The CSS rims (base.css) top out at 2; past that only the shader's split grows.
+  root.style.setProperty("--edge-k", String(Math.min(edge, 200) / 100));
+  const grain = ditherOf(settings);
+  glassGL.look({ edge, dust: Number(settings.dust ?? 100), dither: grain, falloff: clamp(Number(settings.glass_falloff ?? 120), 8, 400) });
   // Whatever an older build wrote inline would outrank the stylesheet, so it is taken off.
   root.style.removeProperty("--glass-filter-edge");
-  dither.apply(Number(settings.dither ?? 60));
-  root.style.setProperty("--grain", grainTile(Number(settings.dither ?? 60)));
+  dither.apply(grain);
+  root.style.setProperty("--grain", grainTile(grain));
   dust.strength(Number(settings.dust ?? 100));
 }
 

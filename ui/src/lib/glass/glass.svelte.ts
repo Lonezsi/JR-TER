@@ -26,7 +26,8 @@ let native = true;
 let raf = 0;
 let lastKey = "";
 let ground: { url: string | null; hue: number | null } = { url: null, hue: null };
-let edgeDial = 100;
+let edgeDial = 200;
+let falloffDial = 120;
 let dustDial = 100;
 const panes = new Set<HTMLElement>();
 /* A pane that asked to arrive late (`use:pane={{ delay, fade }}`): its shader light (the
@@ -59,7 +60,7 @@ let lastDust = 0;
 const DUST_FPS = 30;
 const DUST_GAIN = 5;
 
-let grainDial = 60;
+let grainDial = 15;
 const dustOn = () => !ground.url && dustDial > 0 && !!gl;
 
 function seedDust() {
@@ -126,6 +127,9 @@ function flow(x: number, y: number, t: number, far: boolean): [number, number] {
  *  inside a pane. Empty when there is no dust. */
 let seen: { x: number; y: number; r: number; a: number; far: boolean }[] = [];
 export function dustNow() { return dustOn() ? seen : []; }
+/** The Chromatic aberration and Falloff dials as css px, for the lens light drawn in overlays. */
+export function splitNow() { return 9 * Math.max(0, Math.min(4, edgeDial / 100)); }
+export function falloffNow() { return falloffDial; }
 
 function stepDust(t: number, dt: number): Speck[] {
   const dpr = dprNow();
@@ -180,14 +184,45 @@ function radiusOf(el: HTMLElement, w: number, h: number, dpr: number): number {
   return r;
 }
 
+/* Glass in the page itself: every card, and every .glass a screen holds, gets the same glass
+ * as the bars (the shader's blur, grain, colour split and lens light). Glass inside glass is
+ * glass too, one step deeper: drawn after the glass around it (document order), with the lens
+ * light under it blurred further, so the layers stack. Not inside an overlay (.glass-2,
+ * .frosted, .modal): that is the browser's blur. Found each frame, so cards that come and go
+ * need nothing of their own. Clipped to the scroller, so the glass ends where the page runs
+ * out under the bars. */
+const depthOf = new Map<HTMLElement, number>();
+function pageGlass(): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  depthOf.clear();
+  for (const el of document.querySelectorAll<HTMLElement>(".screen .card, .screen .glass")) {
+    if (panes.has(el)) continue;
+    if (el.closest(".glass-2, .frosted, .modal")) continue;
+    let depth = 1;
+    for (let up = el.parentElement?.closest<HTMLElement>(".glass, .card"); up; up = up.parentElement?.closest<HTMLElement>(".glass, .card")) {
+      if (up.closest(".screen")) depth++;
+    }
+    depthOf.set(el, depth);
+    out.push(el);
+  }
+  return out;
+}
+
 function collect(): { list: PaneInfo[]; key: string } {
   const dpr = dprNow();
   const list: PaneInfo[] = [];
   let key = "";
-  for (const el of panes) {
+  const scroller = native ? null : document.querySelector<HTMLElement>(".scroll");
+  const view = scroller?.getBoundingClientRect();
+  for (const el of native ? panes : [...panes, ...pageGlass()]) {
     // Panes behind an open search or sheet stay glass: the overlay's dim blurs over them,
     // so dropping them here would make their glass pop back on as it closes.
-    const r = el.getBoundingClientRect();
+    let r: { left: number; top: number; width: number; height: number; right: number; bottom: number } = el.getBoundingClientRect();
+    if (view && !panes.has(el)) {
+      const top = Math.max(r.top, view.top), bottom = Math.min(r.bottom, view.bottom);
+      if (bottom - top < 2) continue;
+      r = { left: r.left, right: r.right, width: r.width, top, bottom, height: bottom - top };
+    }
     if (r.width < 2 || r.height < 2) continue;
     if (r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) continue;
     const a = opacityOf(el) * arrival(el);
@@ -196,7 +231,7 @@ function collect(): { list: PaneInfo[]; key: string } {
     // A round button is too small for a glint to be anything but a blot, and the search pill
     // opts out (data-clear): it is where you read what you type.
     const dust = Math.max(r.width, r.height) >= 140 && !el.hasAttribute("data-clear");
-    const p = { x: r.left * dpr, y: r.top * dpr, w: r.width * dpr, h: r.height * dpr, r: radiusOf(el, r.width, r.height, dpr), a, dust };
+    const p = { x: r.left * dpr, y: r.top * dpr, w: r.width * dpr, h: r.height * dpr, r: radiusOf(el, r.width, r.height, dpr), a, dust, depth: depthOf.get(el) ?? 0 };
     list.push(p);
     key += `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.w.toFixed(1)},${p.h.toFixed(1)},${p.a.toFixed(3)};`;
   }
@@ -350,8 +385,9 @@ export const glassGL = {
     heldKey = lastKey; heldDrawn = lastKey; heldSince = performance.now();
   },
 
-  look(settings: { edge?: number; dust?: number; dither?: number }) {
+  look(settings: { edge?: number; dust?: number; dither?: number; falloff?: number }) {
     if (settings.edge !== undefined) edgeDial = settings.edge;
+    if (settings.falloff !== undefined) { falloffDial = settings.falloff; gl?.setFalloff(falloffDial); }
     if (settings.dither !== undefined) { grainDial = settings.dither; gl?.setGrain(grainDial); }
     if (settings.dust !== undefined) {
       const changed = settings.dust !== dustDial;

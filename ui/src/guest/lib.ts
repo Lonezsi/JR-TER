@@ -28,8 +28,9 @@ export const DEFAULTS: Row = {
   auto_update: true,
   sync_interval_minutes: 5,
   dust: 100,
-  glass_edge: 100,
-  dither: 60,
+  glass_edge: 200,
+  glass_falloff: 120,
+  dither: 15,
   ffmpeg_path: "",
 };
 

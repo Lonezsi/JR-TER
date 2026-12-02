@@ -1,5 +1,21 @@
 [
  {
+  "version": "4.46.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "All glass, and finer grain",
+  "notes": [
+   "Every card in Settings and the other pages is the same glass as the bars now: the lens blur, grain, colour split and lens light, with the lens light out of focus behind the frost.",
+   "Glass inside glass stacks: each layer deeper blurs what is behind it further.",
+   "Chromatic aberration is 200 by default and goes to 400, and a new Falloff slider sets how far in from the edge the colour split reaches (120 pixels by default, up from a fixed 48). If yours was on the old default of 100, it moves to 200 once.",
+   "Dither is 15 by default, and its slider is curved so 15 sits in the middle and the top still reaches 100. If yours was on the old default of 60, it moves to 15 once.",
+   "With the sidebar or a sheet open, the bottom bar blurs as one piece with the glass under it, held still so it does not flicker.",
+   "The four lists in the sidebar are rows under each other, each with its name.",
+   "Most visited shows 12 at first, and 12 more each time you ask.",
+   "The case stays shut in the sticker editor, so the stickers never float off the lid."
+  ]
+ },
+ {
   "version": "4.45.2",
   "date": "2026-12-02",
   "name": "JR!TER",

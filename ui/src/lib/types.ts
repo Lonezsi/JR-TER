@@ -12,6 +12,8 @@ export interface Settings {
   sync_interval_minutes: number;
   dust: number;
   glass_edge: number;
+  /** css px from a pane's rim over which its colour split fades out. */
+  glass_falloff: number;
   dither: number;
   ffmpeg_path: string;
   [key: string]: unknown;
