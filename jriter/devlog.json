@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.46.4",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "One picture under every overlay",
+  "notes": [
+   "Sheets and the search do what the phone's sidebar does: everything under them, page, bottom bar and the glass behind, is held still and blurred as one picture. A sheet opened over another sheet blurs the one under it again."
+  ]
+ },
+ {
   "version": "4.46.3",
   "date": "2026-12-02",
   "name": "JR!TER",
