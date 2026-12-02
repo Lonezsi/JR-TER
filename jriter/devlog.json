@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.41.3",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Shipping the app is one checked step",
+  "notes": [
+   "A new version of the app now goes live through one script that builds it from the source and checks it first.",
+   "It clicks Invite, Share and Restart in a real browser on a computer and a phone, and stops before anything ships if one of them fails.",
+   "So a fix made in the source can no longer be quietly lost on its way to the live site."
+  ]
+ }, {
   "version": "4.41.2",
   "date": "2026-12-02",
   "name": "JR!TER",
