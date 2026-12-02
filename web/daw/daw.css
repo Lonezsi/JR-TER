@@ -215,6 +215,17 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .bar .grp { display: flex; align-items: center; gap: var(--d-s1); }
 .bar .grp.set { gap: var(--d-s3); }
 .bar .sep { width: 1px; height: 16px; background: var(--d-line); margin: 0 var(--d-s2); }
+/* The song position, bar:beat, FL's readout: a small dark well of numbers. */
+.bar .pos { min-width: 52px; height: 32px; display: inline-grid; place-items: center; padding: 0 var(--d-s2); border-radius: 8px;
+  background: rgb(0 0 0 / 0.35); box-shadow: inset 0 0 0 1px var(--d-line); color: var(--d-acc-text);
+  font: 600 13px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+:root[data-theme="light"] .bar .pos { background: var(--d-key); }
+/* Tempo and pattern, on the bar in the studio (placeSettings moves them here). */
+.bar .barset { display: inline-flex; align-items: center; gap: var(--d-s2); }
+.bar .barset:empty { display: none; }
+.bar .barset label { display: inline-flex; align-items: center; gap: var(--d-s1); font-size: 12px; color: var(--d-mute); }
+.bar .barset input { width: 56px; }
+.bar .barset select { max-width: 150px; }
 .bar .name {
   font: 700 14px/1 "Jriter Display", "Orbitron", sans-serif; letter-spacing: 0.03em; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; max-width: 240px; margin: 0 var(--d-s2);
@@ -692,6 +703,7 @@ body.studio .bar > * , body.studio .more > * { flex: none; }
 body.studio #home { order: 1; }
 body.studio .bar .name { order: 2; flex: 0 1 auto; min-width: 0; }
 body.studio :is(#play, #loop, #mode) { order: 3; }
+body.studio :is(#pos, #barset) { order: 3; }
 body.studio .transport .sep { order: 4; }
 body.studio :is(#tool-draw, #tool-erase, #tool-select) { order: 5; }
 body.studio .bar .grp.set { order: 6; margin-left: auto; }

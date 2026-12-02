@@ -1,5 +1,29 @@
 [
  {
+  "version": "4.52.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "The DAW gets FL's hands",
+  "notes": [
+   "Right-click deletes in the DAW, as in FL: a clip on the Layout, a lit step on the Drumroll, a point on an automation lane. Holding to delete is for touch screens now.",
+   "Click the Layout's ruler to put the song position there; Play starts from it. A bar:beat readout sits next to Play.",
+   "Redo, with Ctrl+Y or Ctrl+Shift+Z.",
+   "F5 to F9 open the Layout, Drumroll, roll, Browser and Mixer, the keys FL uses.",
+   "On a wide screen the tempo and the pattern sit on the bar instead of inside More."
+  ]
+ }, {
+  "version": "4.51.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Renders inside Arrange",
+  "notes": [
+   "Renders live in Arrange now: a picker on the timeline says which render you're arranging, and holds adding one, taking one from the inbox, and each render's own actions (play, rename, download, open in the DAW, delete).",
+   "Arrange shows before the first render too, with a button to add it. Old Renders links open Arrange.",
+   "Add render moved into the song's More menu once the song has one.",
+   "Under the hood, the Effects tab's chain is now one component, ready for vocals and the DAW to use the same one."
+  ]
+ },
+ {
   "version": "4.50.1",
   "date": "2026-12-02",
   "name": "JR!TER",
