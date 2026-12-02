@@ -120,3 +120,25 @@ export function removeTrackEverywhere(song, i) {
     for (const c of song.clips) if (c.track != null && c.track > i) c.track--;
   }
 }
+
+// A copy of a channel, its steps and notes in every pattern, added at the end (the rack's Ctrl+B).
+export function cloneTrack(song, i) {
+  const t = song.tracks[i];
+  if (!t) return -1;
+  song.patterns = withPatterns(song);
+  const twin = copy(t);
+  twin.name = (t.name + " 2").slice(0, 60);
+  twin.mute = false; twin.solo = false;
+  const at = song.tracks.length;
+  for (const p of song.patterns) {
+    while (p.tracks.length < at) p.tracks.push({ notes: [], steps: emptySteps() });
+    p.tracks[at] = copy(p.tracks[i] || { notes: [], steps: emptySteps() });
+  }
+  song.tracks.push(twin);
+  return at;
+}
+/** Shift a row of steps by `by` places, round the bar (FL's step shift). */
+export function rotateSteps(steps, by) {
+  const n = steps.length, k = ((by % n) + n) % n;
+  return steps.slice(n - k).concat(steps.slice(0, n - k));
+}

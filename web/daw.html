@@ -31,24 +31,26 @@
   })();
 </script>
 <link rel="stylesheet" href="/glass.css">
+<!-- The app's own look (type, controls, colours), built with it: the DAW wears JR!TER, not just the glass. -->
+<link rel="stylesheet" href="/look.css">
 <link rel="stylesheet" href="/daw/daw.css">
 </head>
 <body>
 <nav class="views" id="views" role="tablist" aria-label="DAW views"></nav>
-<header class="bar" id="bar"></header>
+<header class="bar glass" id="bar"></header>
 <main class="daw-main" id="main" data-view="chords">
-  <aside class="tracks" id="tracks" aria-label="Tracks"></aside>
-  <section class="roll" id="rollbox">
+  <aside class="tracks glass" id="tracks" aria-label="Tracks"></aside>
+  <section class="roll glass" id="rollbox">
     <div class="rolltools" id="rolltools" role="toolbar" aria-label="Piano roll tools"></div>
     <canvas id="roll" tabindex="0" aria-label="Piano roll"></canvas>
   </section>
-  <section class="rack" id="rackview" aria-label="Channel rack"></section>
-  <section class="song" id="songview" aria-label="Song playlist"></section>
-  <section class="chords" id="chordview" aria-label="Chord editor"></section>
-  <section class="scripts" id="scriptview" aria-label="Note scripts"></section>
+  <section class="rack glass" id="rackview" aria-label="Channel rack"></section>
+  <section class="song glass" id="songview" aria-label="Song playlist"></section>
+  <section class="chords glass" id="chordview" aria-label="Chord editor"></section>
+  <section class="scripts glass" id="scriptview" aria-label="Note scripts"></section>
 </main>
-<section class="mixer" id="mixerview" aria-label="Mixer"></section>
-<section class="sampler" id="samplerview" aria-label="Sampler"></section>
+<section class="mixer glass" id="mixerview" aria-label="Mixer"></section>
+<section class="sampler glass" id="samplerview" aria-label="Sampler"></section>
 <section class="help" id="helpbox" role="dialog" aria-label="How the DAW works" hidden></section>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept=".mid,.midi,.json,audio/midi" hidden>

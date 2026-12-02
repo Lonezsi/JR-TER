@@ -12,7 +12,8 @@
 // only through `out`; a route that would make a loop (bus 1 into 2 into 1) goes to the master instead.
 // The master ends in a fixed limiter that is not saved: rack.js's limiter at MASTER_LIMITER.
 // The "limiter" type is rack.js's limiter too: { threshold, ceiling in dB, attack, release in ms }.
-// An effect is { type, on, ...settings }. Types and their settings are in FX below:
+// An effect is { id, type, on, ...settings }: the id is what the effects chain (FxChain, the same one a song's
+// Effects tab draws) knows it by; a strip has one EQ at most, so the EQ's id is "eq", and plugins come first. Types and their settings are in FX below:
 // [min, max, default, unit].  Unknown types are dropped, numbers are clamped.
 // The "eq" type is rack.js's parametric EQ: { bands: [ {id, type, freq, gain, q, on} ] }, up to 24, as a song's Sound tab.
 // An old 3-band EQ (low, mid, high) opens as a low shelf 200 Hz, a bell 1 kHz Q 0.8 and a high shelf 5 kHz.
@@ -21,9 +22,9 @@
 // their own (seconds, 0..1, "dist"); upgradeOldFx converts them when a file opens.
 // Old song files (v1-v4) have none of this and open with defaults.
 
-import { cleanBands, UNITS } from "./rack.js";
+import { cleanBands, UNITS, MAX_UNITS, newUnit } from "./rack.js";
 
-export const MAX_FX = 8;
+export const MAX_FX = MAX_UNITS;
 export const MAX_BUSES = 16;
 
 // An effect's knobs as [min, max, default, unit], read off rack.js so there is one set of numbers.
@@ -36,12 +37,14 @@ export const FX = {
   drive:  { label: "Drive",  params: fromRack("drive") },
   delay:  { label: "Delay",  params: fromRack("delay") },
   reverb: { label: "Reverb", params: fromRack("reverb") },
+  width:  { label: "Width",  params: fromRack("width") },
+  gain:   { label: "Gain",   params: fromRack("gain") },
   // rack.js's limiter; its knobs (ranges, defaults) are read off rack.js, so there is one set of numbers.
   limiter: { label: "Limiter", params: fromRack("limiter") },
   // A Web Audio Module (WAM 2) plugin loaded from an address: { url, name, state }. No knobs here; the plugin has its own window.
   wam:    { label: "Plugin", params: {} },
 };
-export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "limiter", "wam"];
+export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter", "wam"];
 // The master's fixed limiter (not saved), built by rack.js like any Limiter effect.
 export const MASTER_LIMITER = { id: "master", kind: "limiter", on: true, threshold: -1, ceiling: -1, attack: 3, release: 100 };
 export const WAM_STATE_MAX = 65536;
@@ -54,7 +57,7 @@ const num = (v, d) => (Number.isFinite(v) ? v : d);
 export function newFx(type) {
   const spec = FX[type];
   if (!spec) throw new Error("Unknown effect " + type);
-  const fx = { type, on: true };
+  const fx = { id: newUnit(type === "wam" ? "gain" : type).id, type, on: true };
   for (const [k, [, , d]] of Object.entries(spec.params)) fx[k] = d;
   if (type === "wam") Object.assign(fx, { url: "", name: "", state: null });
   if (type === "eq") fx.bands = [];
@@ -79,12 +82,25 @@ export function moveFx(list, from, to) {
   return list;
 }
 
+const ID = /^[A-Za-z0-9_-]{1,40}$/;
 export function cleanFx(list) {
   if (!Array.isArray(list)) return [];
-  const out = [];
+  const out = [], ids = new Set();
+  let eq = null;
   for (const x of list) {
     if (!x || !FX[x.type] || out.length >= MAX_FX) continue;
-    const fx = { type: x.type, on: x.on !== false };
+    // One EQ a strip: a second one's bands join the first. EQs one after another add up, so it sounds the same.
+    if (x.type === "eq" && eq) {
+      if (x.on !== false) {
+        const more = (Array.isArray(x.bands) ? cleanBands(x.bands) : oldEqBands(x)).map((b, n) => ({ ...b, id: eq.bands.some((o) => o.id === b.id) ? `m${eq.bands.length}${n}` : b.id }));
+        eq.bands = cleanBands([...eq.bands, ...more]);
+      }
+      continue;
+    }
+    let id = x.type === "eq" ? "eq" : typeof x.id === "string" && ID.test(x.id) && x.id !== "eq" ? x.id : "";
+    if (!id || ids.has(id)) { let n = out.length + 1; while (ids.has("f" + n)) n++; id = "f" + n; }
+    ids.add(id);
+    const fx = { id, type: x.type, on: x.on !== false };
     if (x.fold === true) fx.fold = true; // folded in the mixer: only its header shows
     for (const [k, [lo, hi, d]] of Object.entries(FX[x.type].params)) fx[k] = clamp(num(x[k], d), lo, hi);
     if (x.type === "eq") fx.bands = Array.isArray(x.bands) ? cleanBands(x.bands) : oldEqBands(x);
@@ -95,9 +111,11 @@ export function cleanFx(list) {
       try { st = x.state != null && JSON.stringify(x.state).length <= WAM_STATE_MAX ? JSON.parse(JSON.stringify(x.state)) : null; } catch { st = null; }
       fx.state = st;
     }
+    if (fx.type === "eq") eq = fx;
     out.push(fx);
   }
-  return out;
+  // Plugins run first, then the effects (the chain the effects panel shows).
+  return [...out.filter((f) => f.type === "wam"), ...out.filter((f) => f.type !== "wam")];
 }
 
 // Where an insert's fader goes: "m", or "b<i>" for a bus that exists.
@@ -123,8 +141,8 @@ export function defaultMixer() {
   return {
     master: { volume: 0.8, fx: [] },
     buses: [
-      newBus("Reverb", [newFx("reverb")].map((f) => ({ ...f, mix: 100 }))),
-      newBus("Delay", [newFx("delay")].map((f) => ({ ...f, mix: 100 }))),
+      newBus("Reverb", [newFx("reverb")].map((f) => ({ ...f, id: "f1", mix: 100 }))),
+      newBus("Delay", [newFx("delay")].map((f) => ({ ...f, id: "f1", mix: 100 }))),
     ],
   };
 }
