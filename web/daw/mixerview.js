@@ -407,5 +407,34 @@ export function mountMixer(el, api) {
     (song.mixer.buses || []).forEach((_, i) => bar("b" + i, levels && levels.buses ? levels.buses[i] ?? -60 : -60));
     bar("m", levels ? levels.master : -60);
   }
-  return { render, meters };
+  // FL's keys on the mixer (daw.js calls this): Left and Right step through the strips; Ctrl+C and
+  // Ctrl+V copy one strip's effects onto another; Delete empties the picked strip's effects.
+  let fxBoard = null;
+  function keys(act, k) {
+    const song = api.song(), w = picked(song);
+    if (act === "move" && k.dx) {
+      const ids = ["m", ...song.tracks.map((_, i) => "t" + i), ...(song.mixer?.buses || []).map((_, i) => "b" + i)];
+      const at = ids.indexOf(pick), next = ids[Math.max(0, Math.min(ids.length - 1, (at < 0 ? 0 : at) + k.dx))];
+      pick = next;
+      if (next[0] === "t") api.select(+next.slice(1));
+      render(); return true;
+    }
+    if (!w || !w.obj) return false;
+    if (act === "copy") { fxBoard = JSON.parse(JSON.stringify(w.fx || [])); api.toast(`${fxBoard.length} ${fxBoard.length === 1 ? "effect" : "effects"} copied from ${w.label}.`); return true; }
+    if (act === "paste") {
+      if (!fxBoard) return false;
+      api.change(() => { picked(song).obj.fx = JSON.parse(JSON.stringify(fxBoard)).slice(0, MAX_FX); ensureMix(song); });
+      render(); return true;
+    }
+    if (act === "delete" || act === "cut") {
+      if (!(w.fx || []).length) return false;
+      if (act === "cut") fxBoard = JSON.parse(JSON.stringify(w.fx));
+      // The master's limiter stays: it is what keeps the mix from clipping.
+      api.change(() => { const o = picked(song).obj; o.fx = w.kind === "m" ? (o.fx || []).filter((f) => f.id === "master") : []; ensureMix(song); });
+      render(); api.toast(`${w.label}: effects taken out.`, { label: "Undo", run: api.undo });
+      return true;
+    }
+    return false;
+  }
+  return { render, meters, keys };
 }

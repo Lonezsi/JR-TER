@@ -22,7 +22,7 @@ import { automated, addPoint as autoAdd } from "./automation.js";
 import { encodeWav, bounceSeconds } from "./bounce.js";
 import { startTogether, apiPrefix, soundUrl } from "./together.js";
 import { ROLL_STEPS, stepFor, autoStep, snapFloor, snapRound, snapOptions, loadSnap, saveSnap } from "./snap.js";
-import { emptySteps, allNotes, usePattern, addPattern, removePattern, removeTrackEverywhere } from "./pattern.js";
+import { emptySteps, allNotes, usePattern, addPattern, removePattern, removeTrackEverywhere, cloneTrack } from "./pattern.js";
 import { spanOf, transpose, nudge, duplicate, placeAt, quantize, inBox, paintStarts, stretchEnds, stretchStarts, noteName, SCALES, rowKind, inRange, NAMES as KEYNAMES } from "./rollops.js";
 
 const $ = (id) => document.getElementById(id);
@@ -217,6 +217,7 @@ const HELP = [
   ["brush", "Tools: Draw, Paint (drag to lay a run of notes), Delete (sweep), Select (drag a box; tap notes on a phone).", "P, B, D, E"],
   ["pointer", "Picked notes move, stretch and copy together, and get buttons: up, down, duplicate, quantize, delete.", "Ctrl+A, arrows, Ctrl+B, Ctrl+Q, Delete"],
   ["copy", "Copy, cut and paste notes. Paste lands where the mouse is.", "Ctrl+C, Ctrl+X, Ctrl+V"],
+  ["grid", "FL's keys work in every space, on what that space holds: clips in the Layout (Shift+click picks several), the selected channel's steps in the Drumroll (Ctrl+B clones the channel, the arrows shift the steps), a strip's effects in the Mixer (the arrows step through the strips).", "Ctrl+A, C, X, V, B, Q, Delete, arrows"],
   ["eq", "Velocity: the lane under the notes. Drag across it to set how loud each note is.", "Alt+wheel on a note"],
   ["grid", "Snap follows the zoom: zoom in and notes snap finer. Snap in the bar fixes it.", "Snap"],
   ["zoom-in", "Drag empty space to scroll. Pinch to zoom.", "wheel, Ctrl+wheel, + and -"],
@@ -1363,9 +1364,31 @@ addEventListener("drop", async (e) => {
 });
 
 // ---- keys -------------------------------------------------------------------------------
+// FL's editing keys mean the same thing in every space, done to what that space holds: the roll's
+// notes (rollKey), the playlist's clips, the rack's selected channel, the mixer's picked strip.
+// Each space's `keys(action, key)` says whether it did anything; if not, the key goes on.
+function flAction(e) {
+  const k = e.key, lk = k.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && !e.altKey && !e.shiftKey) {
+    const name = { a: "all", d: "none", c: "copy", x: "cut", v: "paste", b: "dup", q: "quantize" }[lk];
+    return name ? { name } : null;
+  }
+  if (ctrl || e.altKey) return null;
+  if (k === "Delete" || k === "Backspace") return { name: "delete" };
+  const dx = k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0, dy = k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0;
+  return dx || dy ? { name: "move", dx, dy, big: e.shiftKey } : null;
+}
+function spaceKey(e) {
+  if (e.defaultPrevented) return false;
+  const ui = { song: songUI, rack: rackUI, mixer: mixUI }[view];
+  const act = ui && ui.keys ? flAction(e) : null;
+  if (!act || !ui.keys(act.name, act)) return false;
+  e.preventDefault();
+  return true;
+}
 addEventListener("keydown", (e) => {
   if (e.target.closest && e.target.closest("input,select,textarea")) return;
-  if (rollKey(e)) return;
+  if (rollKey(e) || spaceKey(e)) return;
   const k = e.key;
   if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1234567]$/.test(e.code)) { e.preventDefault(); pickView(VIEWS[+e.code.slice(5) - 1]); }
   // FL's windows: F5 playlist, F6 channel rack, F7 piano roll, F8 browser, F9 mixer.
@@ -1541,7 +1564,8 @@ function addDrums() {
   });
 }
 const rackUI = mountRack($("rackview"), {
-  song: () => song, change: edit, snap, pushUndo, save, selected: () => sel,
+  song: () => song, change: edit, snap, pushUndo, save, selected: () => sel, toast, undo: doUndo,
+  cloneTrack: (i) => { let at = -1; edit(() => { at = cloneTrack(song, i); if (at >= 0) sel = at; picked.clear(); }); if (at >= 0) toast("Channel cloned."); },
   select: (i) => { sel = i; picked.clear(); renderTracks(); draw(); },
   addTrack, addDrums, usePattern: switchPattern, newPattern, removePattern: dropPattern,
   addSample: () => { pendingRack = true; samplerUI.show("oneshots"); setView("sampler"); toast("Pick a sound: Drum (or Inst) adds it as a channel."); },

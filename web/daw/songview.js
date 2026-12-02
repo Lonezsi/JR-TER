@@ -8,7 +8,7 @@
 // repeat it, hold it to delete it. Drag along the bar ruler to loop a range (drag its edges or
 // middle, arrows nudge, double-click or Delete clears). Model and maths: playlist.js.
 import { icon } from "./icons.js";
-import { addClip, addAudioClip, moveClip, resizeClip, trimClipStart, splitClip, removeClip, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS } from "./playlist.js";
+import { addClip, addAudioClip, moveClip, resizeClip, trimClipStart, splitClip, removeClip, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS, moveClips, pasteClips, duplicateClips, quantizeClips, removeClips } from "./playlist.js";
 
 import { clipBars } from "./sampler.js";
 import { SONG_STEPS, stepFor, snapFloor, snapRound, snapOptions, loadSnap, saveSnap } from "./snap.js";
@@ -23,6 +23,9 @@ const QB = 16;         // clips sit on sixteenths of a bar
 
 export function mountSong(el, api) {
   let ldrag = null, brush = 0, selected = -1, drag = null, hold = 0, zoomS = 1, others = [];
+  // The picked clips (Shift+click adds, Ctrl+A takes all): FL's keys work on them as a group.
+  const picks = new Set();
+  let board = [], spot = null; // copied clips; the bar the pointer was last over, where a paste lands
   const snapSet = loadSnap(localStorage);
   const barPx = () => BAR_PX * zoomS;
   // How far clips snap, in beats (0 = to the sixteenth of a bar, the grid clips live on).
@@ -38,6 +41,8 @@ export function mountSong(el, api) {
     if (typeof brush === "string" && !samplers.includes(+brush.slice(1))) brush = 0;
     if (typeof brush === "number") brush = clamp(brush, 0, Math.max(0, pats.length - 1));
     if (selected >= clips.length) selected = -1;
+    for (const c of [...picks]) if (!clips.includes(c)) picks.delete(c);
+    const on = (c, i) => i === selected || picks.has(c);
     const lanes = clamp(Math.max(4, ...clips.map((c) => c.lane + 2)), 4, MAX_LANES);
     const bars = clamp(Math.ceil(songBars(song)) + 8, 16, MAX_BARS);
     const sel = clips[selected];
@@ -51,9 +56,9 @@ export function mountSong(el, api) {
       lanesHtml += `<div class="sl-lane" data-lane="${l}">${cells}` +
         clips.map((c, i) => c.lane !== l ? "" :
           (c.track != null
-            ? `<button class="sl-clip audio${i === selected ? " sel" : ""}" data-c="${i}" style="left:${c.start * BP}px;width:${c.length * BP}px;--h:${(c.track * 67 + 200) % 360}" aria-label="${esc((song.tracks[c.track] || {}).name)}, audio, bar ${c.start + 1}, ${c.length} bars">` +
+            ? `<button class="sl-clip audio${on(c, i) ? " sel" : ""}" data-c="${i}" style="left:${c.start * BP}px;width:${c.length * BP}px;--h:${(c.track * 67 + 200) % 360}" aria-label="${esc((song.tracks[c.track] || {}).name)}, audio, bar ${c.start + 1}, ${c.length} bars">` +
               `<span class="sl-start" data-start="${i}"></span><span class="sl-lbl">${icon("wave", 12)}${esc((song.tracks[c.track] || {}).name)}</span><span class="sl-end" data-end="${i}"></span></button>`
-            : `<button class="sl-clip${i === selected ? " sel" : ""}" data-c="${i}" style="left:${c.start * BP}px;width:${c.length * BP}px;--h:${(c.pattern * 67) % 360}" aria-label="${esc((pats[c.pattern] || {}).name)}, bar ${c.start + 1}, ${c.length} bars">` +
+            : `<button class="sl-clip${on(c, i) ? " sel" : ""}" data-c="${i}" style="left:${c.start * BP}px;width:${c.length * BP}px;--h:${(c.pattern * 67) % 360}" aria-label="${esc((pats[c.pattern] || {}).name)}, bar ${c.start + 1}, ${c.length} bars">` +
               `<span class="sl-start" data-start="${i}"></span><span class="sl-lbl">${c.pattern + 1}. ${esc((pats[c.pattern] || {}).name)}</span><span class="sl-end" data-end="${i}"></span></button>`)).join("") +
         `</div>`;
     }
@@ -175,8 +180,17 @@ export function mountSong(el, api) {
     const i = +clip.dataset.c, c = api.song().clips[i], grid = el.querySelector(".sl-grid");
     const atEnd = !!e.target.closest(".sl-end"), atStart = !!e.target.closest(".sl-start");
     if (e.button === 2) { e.preventDefault(); removeSel(i); return; }   // FL: right click deletes
+    // Shift+click adds a clip to the picked group, or takes it out.
+    if (e.shiftKey && e.pointerType === "mouse") {
+      if (picks.has(c)) picks.delete(c); else { picks.add(c); if (selected >= 0 && api.song().clips[selected]) picks.add(api.song().clips[selected]); }
+      selected = i; render(); return;
+    }
+    if (!picks.has(c)) picks.clear();
     selected = i; if (c.pattern != null) brush = c.pattern;
-    drag = { i, end: atEnd, start: atStart, off0: c.offset || 0, id: e.pointerId, x0: e.clientX, y0: e.clientY, bar0: barAt(e, grid), start0: c.start, len0: c.length, moved: false, before: api.snap(), grid };
+    // A picked clip drags the whole group with it.
+    const group = picks.size > 1 && picks.has(c) ? [...picks].filter((x) => x !== c) : [];
+    drag = { i, end: atEnd, start: atStart, off0: c.offset || 0, id: e.pointerId, x0: e.clientX, y0: e.clientY, bar0: barAt(e, grid), start0: c.start, len0: c.length, lane0: c.lane, moved: false, before: api.snap(), grid,
+      group: group.map((x) => ({ c: x, lane: x.lane, start: x.start })) };
     try { clip.setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
     clearTimeout(hold);
     // A long press deletes on touch only: a mouse has its right button for that.
@@ -187,6 +201,7 @@ export function mountSong(el, api) {
   el.addEventListener("pointermove", (e) => {
     const g = e.target.closest && e.target.closest(".sl-grid");
     if (g && api.cursor) api.cursor(Math.max(0, Math.round(barAt(e, g) * 16) / 4));
+    if (g) spot = spotAt(e);
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
     drag.moved = true; clearTimeout(hold);
@@ -197,7 +212,18 @@ export function mountSong(el, api) {
       const c0 = song.clips[drag.i]; c0.start = drag.start0; c0.length = drag.len0; c0.offset = drag.off0;
       trimClipStart(song, drag.i, Math.min(snapped(drag.start0 + db) - drag.start0, drag.len0 - stepBars()));
     } else if (drag.end) resizeClip(song, drag.i, Math.max(stepBars(), snapped(drag.len0 + db)));
-    else moveClip(song, drag.i, laneAt(e, drag.grid), snapped(drag.start0 + db));
+    else {
+      moveClip(song, drag.i, laneAt(e, drag.grid), snapped(drag.start0 + db));
+      if (drag.group.length) {
+        const me = song.clips[drag.i];
+        for (const g of drag.group) { g.c.lane = g.lane; g.c.start = g.start; }
+        moveClips(drag.group.map((g) => g.c), me.lane - drag.lane0, me.start - drag.start0);
+        for (const g of drag.group) {
+          const n = el.querySelector(`.sl-clip[data-c="${song.clips.indexOf(g.c)}"]`);
+          if (n) { n.style.left = g.c.start * barPx() + "px"; const ln = el.querySelector(`.sl-lane[data-lane="${g.c.lane}"]`); if (ln && n.parentElement !== ln) ln.append(n); }
+        }
+      }
+    }
     const c = song.clips[drag.i], node = el.querySelector(`.sl-clip[data-c="${drag.i}"]`);
     if (node) {
       node.style.left = c.start * barPx() + "px"; node.style.width = c.length * barPx() + "px";
@@ -282,6 +308,28 @@ export function mountSong(el, api) {
     el.querySelector(`.sl-clip[data-c="${i}"]`)?.focus();
   });
 
+  // FL's keys on the playlist (daw.js calls this): the picked clips, or the one selected.
+  function keys(act, k) {
+    const song = api.song(), clips = song.clips || [];
+    const group = picks.size ? clips.filter((c) => picks.has(c)) : clips[selected] ? [clips[selected]] : [];
+    const pickOnly = (list) => { picks.clear(); for (const c of list) picks.add(c); selected = list.length ? clips.indexOf(list[list.length - 1]) : -1; };
+    if (act === "all") { pickOnly(clips.slice()); render(); return true; }
+    if (act === "none") { picks.clear(); selected = -1; render(); return true; }
+    if (!group.length && act !== "paste") return false;
+    if (act === "copy") { board = group.map((c) => ({ ...c })); api.toast(`${board.length} ${board.length === 1 ? "clip" : "clips"} copied.`); return true; }
+    if (act === "paste" && !board.length) return false;
+    api.change(() => {
+      if (act === "cut") { board = group.map((c) => ({ ...c })); removeClips(song, group); picks.clear(); selected = -1; }
+      else if (act === "delete") { removeClips(song, group); picks.clear(); selected = -1; }
+      else if (act === "dup") pickOnly(duplicateClips(song, group));
+      else if (act === "paste") pickOnly(pasteClips(song, board, spot ? spot.bar : Math.min(...board.map((c) => c.start)) + 1));
+      else if (act === "quantize") quantizeClips(group, stepBars());
+      else if (act === "move") moveClips(group, k.dy, k.dx * (k.big ? 1 : stepBars()));
+    });
+    if (act === "delete" || act === "cut") api.toast(`${group.length} ${group.length === 1 ? "clip" : "clips"} ${act === "cut" ? "cut" : "deleted"}.`, { label: "Undo", run: api.undo });
+    return true;
+  }
+
   function playhead(beat) {
     const head = el.querySelector(".sl-head");
     if (!head) return;
@@ -338,5 +386,5 @@ export function mountSong(el, api) {
     snapSet.song = sel.value; saveSnap(localStorage, { song: snapSet.song });
     render();
   });
-  return { render, playhead, spotAt, people: (list) => { others = list || []; drawPeople(); }, paintWith: (b) => { brush = b; render(); }, zoom: () => zoomS, setZoom: (z) => setZoomS(z), snap: () => ({ setting: snapSet.song, beats: step() }), setSnap: (v) => { snapSet.song = v; saveSnap(localStorage, { song: v }); render(); } };
+  return { render, playhead, spotAt, keys, people: (list) => { others = list || []; drawPeople(); }, paintWith: (b) => { brush = b; render(); }, zoom: () => zoomS, setZoom: (z) => setZoomS(z), snap: () => ({ setting: snapSet.song, beats: step() }), setSnap: (v) => { snapSet.song = v; saveSnap(localStorage, { song: v }); render(); } };
 }

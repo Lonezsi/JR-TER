@@ -5,7 +5,7 @@
 //        addTrack(), addDrums(), addSample(), preview(trackIndex, step), usePattern(k), newPattern(dup), removePattern()
 // Swing is a knob (knob.js). Tap a step to turn it on or off. Drag a lit step up or down: velocity (or pitch in the Pitch lane).
 import { icon } from "./icons.js";
-import { STEPS } from "./pattern.js";
+import { STEPS, rotateSteps, emptySteps } from "./pattern.js";
 import { knob, wireKnobs } from "./knob.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -16,6 +16,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export function mountRack(el, api) {
   let lane = "velocity";
   let drag = null;
+  let board = null; // a channel's copied steps
 
   function render() {
     lastStep = -1;
@@ -157,5 +158,26 @@ export function mountRack(el, api) {
     el.querySelectorAll(".rk-step.now").forEach((x) => x.classList.remove("now"));
     if (step >= 0) el.querySelectorAll(`.rk-step[data-i="${step}"]`).forEach((x) => x.classList.add("now"));
   }
-  return { render, playhead: (s) => { playhead(s); } , reset: () => { lastStep = -1; } };
+  // FL's keys on the rack (daw.js calls this): they work on the selected channel's steps.
+  // Ctrl+C, X, V copy, cut and paste its row; Delete clears it; Ctrl+B clones the channel;
+  // Left and Right shift its steps round the bar.
+  function keys(act, k) {
+    const ti = api.selected(), t = api.song().tracks[ti];
+    if (!t) return false;
+    const lit = t.steps.some(Boolean);
+    if (act === "copy") { board = JSON.parse(JSON.stringify(t.steps)); return true; }
+    if (act === "paste") { if (!board) return false; api.change(() => { t.steps = JSON.parse(JSON.stringify(board)); }); return true; }
+    if (act === "cut" || act === "delete") {
+      if (!lit) return false;
+      if (act === "cut") board = JSON.parse(JSON.stringify(t.steps));
+      api.change(() => { t.steps = emptySteps(); });
+      api.toast?.("Steps cleared.", { label: "Undo", run: api.undo });
+      return true;
+    }
+    if (act === "dup") { api.cloneTrack(ti); return true; }
+    if (act === "move" && k.dx) { api.change(() => { t.steps = rotateSteps(t.steps, k.dx); }); return true; }
+    if (act === "move" && k.dy) { api.select(Math.max(0, Math.min(api.song().tracks.length - 1, ti + k.dy))); return true; }
+    return false;
+  }
+  return { render, keys, playhead: (s) => { playhead(s); } , reset: () => { lastStep = -1; } };
 }

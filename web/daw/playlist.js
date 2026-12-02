@@ -158,3 +158,41 @@ export function fixClipsAfterRemove(song, k) {
   song.clips = song.clips.filter((c) => c.pattern !== k);
   for (const c of song.clips) if (c.pattern != null && c.pattern > k) c.pattern--;
 }
+
+// ---- groups of clips: what the playlist's keys do to the picked clips (FL's Ctrl+B, Ctrl+V,
+// Ctrl+Q, arrows). Each takes clip objects of song.clips and keeps the group's shape.
+
+/** Move clips together by lanes and bars; none leaves the playlist. */
+export function moveClips(clips, dLane, dBars) {
+  if (!clips.length) return;
+  const lo = Math.min(...clips.map((c) => c.lane)), hi = Math.max(...clips.map((c) => c.lane));
+  const from = Math.min(...clips.map((c) => c.start)), to = Math.max(...clips.map((c) => c.start + c.length));
+  const dl = clamp(dLane, -lo, MAX_LANES - 1 - hi), db = clamp(dBars, -from, MAX_BARS - to);
+  for (const c of clips) { c.lane += dl; c.start = qb(c.start + db, 0); }
+}
+/** Copies of clips placed so the earliest starts at `atBar` (paste), added to the song. */
+export function pasteClips(song, clips, atBar) {
+  if (!clips.length) return [];
+  const from = Math.min(...clips.map((c) => c.start));
+  const made = clips.map((c) => ({ ...c, start: qb(Math.max(0, c.start - from + atBar), 0) }))
+    .filter((c) => c.start + c.length <= MAX_BARS);
+  song.clips = song.clips || [];
+  song.clips.push(...made);
+  return made;
+}
+/** Duplicate clips right after themselves: their span, rounded up to whole bars (Ctrl+B). */
+export function duplicateClips(song, clips) {
+  if (!clips.length) return [];
+  const from = Math.min(...clips.map((c) => c.start)), to = Math.max(...clips.map((c) => c.start + c.length));
+  return pasteClips(song, clips, from + Math.max(1, Math.ceil(to - from - 1e-9)));
+}
+/** Snap clip starts to a grid of `stepBars` (Ctrl+Q). */
+export function quantizeClips(clips, stepBars) {
+  if (!(stepBars > 0)) return;
+  for (const c of clips) c.start = qb(Math.max(0, Math.round(c.start / stepBars) * stepBars), 0);
+}
+/** Take clips out of the song. */
+export function removeClips(song, clips) {
+  const gone = new Set(clips);
+  song.clips = (song.clips || []).filter((c) => !gone.has(c));
+}
