@@ -118,8 +118,9 @@ export async function refreshMessages() {
 const MSG_SEEN = "jriter.inbox.messages.seen";
 let msgSeenAt: number | null = store.get<number | null>(MSG_SEEN, null);
 let msgNewest = 0;
-/** What was already seen before this look, so the tab can mark the rows that are new. */
-export const messagesSeenAt = () => msgSeenAt ?? 0;
+/** What was already seen before this look, so the tab can mark the rows that are new.
+ *  A browser that never looked has no news: everything counts as seen. */
+export const messagesSeenAt = () => msgSeenAt ?? Number.MAX_SAFE_INTEGER;
 /** The Messages tab is open: everything in it now has been seen. */
 export function messagesSeen() {
   if (msgSeenAt !== null && msgSeenAt >= msgNewest) { shell.news = 0; return; }

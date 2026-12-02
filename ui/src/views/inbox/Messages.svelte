@@ -27,7 +27,7 @@
     switch (m.kind) {
       case "shared": return `${m.who} shared ${song} with you`;
       case "joined": return `${m.who} is on ${song}`;
-      case "edit": return `${m.who} changed ${m.text || "something"} on ${song}`;
+      case "edit": return `${m.who} ${m.text || "changed something"} on ${song}`;
       case "invite": return `${m.who} joined with your invite`;
       default: return m.title;
     }
