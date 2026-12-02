@@ -22,10 +22,10 @@
   import WordsTab from "./song/WordsTab.svelte";
   import SoundTab from "./song/SoundTab.svelte";
   import TakesTab from "./song/TakesTab.svelte";
+  import VocalsPanel from "./song/VocalsPanel.svelte";
   import ReleaseTab from "./song/ReleaseTab.svelte";
   import AboutTab from "./song/AboutTab.svelte";
   import PluginsTab from "./song/PluginsTab.svelte";
-  import DawTab from "./song/DawTab.svelte";
 
   let { params }: { params: Record<string, string> } = $props();
 
@@ -47,7 +47,7 @@
   });
 
   // ── tabs ──────────────────────────────────────────────────────────────────
-  type Tab = "words" | "arrange" | "sound" | "takes" | "release" | "daw" | "plugins" | "about";
+  type Tab = "words" | "arrange" | "sound" | "takes" | "vocals" | "plugins" | "about";
   const tabs = $derived.by(() => {
     const out: { value: Tab; label: string; icon: string; badge?: number | null }[] = [];
     if (song.has("lyrics")) out.push({ value: "words", label: "Words", icon: "words" });
@@ -57,8 +57,7 @@
     if (song.has("arrange") && song.has("versions") && song.current) out.push({ value: "arrange", label: "Arrange", icon: "timeline" });
     if (song.has("sound")) out.push({ value: "sound", label: "Effects", icon: "eq" });
     if (song.has("versions")) out.push({ value: "takes", label: "Renders", icon: "wave", badge: song.versions.length || null });
-    if (!song.guest && (song.has("youtube") || song.has("sharing"))) out.push({ value: "release", label: "Release", icon: "rocket" });
-    if (!song.guest) out.push({ value: "daw", label: "DAW", icon: "wave" });
+    if (song.has("vocals")) out.push({ value: "vocals", label: "Vocals", icon: "mic" });
     if (!song.guest && song.versions.some((v) => Array.isArray(v.plugins) && v.plugins.length)) out.push({ value: "plugins", label: "Plugins", icon: "eq" });
     out.push({ value: "about", label: "About", icon: "info" });
     return out;
@@ -186,10 +185,12 @@
         {:else if tab === "words"}<WordsTab />
         {:else if tab === "sound"}<SoundTab />
         {:else if tab === "takes"}<TakesTab {uploader} />
-        {:else if tab === "release"}<ReleaseTab {gw} />
+        {:else if tab === "vocals"}<VocalsPanel />
         {:else if tab === "plugins"}<PluginsTab />
-        {:else if tab === "daw"}<DawTab />
-        {:else}<AboutTab />{/if}
+        {:else}
+          <!-- Where the song goes (YouTube, sharing) lives with the facts about it. -->
+          <AboutTab>{#if !song.guest && (song.has("youtube") || song.has("sharing"))}<ReleaseTab {gw} />{/if}</AboutTab>
+        {/if}
       </div>
     {/key}
 
@@ -211,8 +212,8 @@
   /* Stuck, nothing shows in the gap above it: the page's top fade ends where the bar
      begins, and what scrolls on comes back into view under the bar, not over it. */
   :global(.scroll:has(.tabbar.stuck)) {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 14px, #000 34px, #000 calc(100% - 14px), transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0, transparent 14px, #000 34px, #000 calc(100% - 14px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 13px, #000 14px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, transparent 13px, #000 14px, #000 calc(100% - 14px), transparent 100%);
   }
   /* In its place it is glass like any pane. Stuck, the page scrolls under it, and the
      browser's backdrop blur can't be trusted there (it doesn't draw inside the masked

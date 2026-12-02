@@ -19,7 +19,6 @@
   import { player } from "$lib/player.svelte";
   import { useSong } from "./song.svelte";
   import type { Uploader } from "./uploads.svelte";
-  import VocalsPanel from "./VocalsPanel.svelte";
   import * as act from "./actions";
   import { take, troubleOf, versionName } from "./helpers";
 
@@ -43,7 +42,7 @@
       edit ? { label: "Rename the label", icon: "edit", run: () => act.renameLabel(song, v) } : null,
       { label: "Download", icon: "download", run: () => act.downloadVersion(song, v) },
       v.has_daw ? { label: "Open in the DAW", icon: "wave", run: () => location.assign(`/daw.html?song=${encodeURIComponent(String(song.id))}&version=${encodeURIComponent(String(v.id))}`) } : null,
-      online.has(v.id as number) ? { label: "On YouTube", icon: "youtube", run: () => replace(href.song(song.id, "release")) } : null,
+      online.has(v.id as number) ? { label: "On YouTube", icon: "youtube", run: () => replace(href.song(song.id, "about")) } : null,
       edit ? { divider: true } : null,
       edit ? { label: "Delete", icon: "trash", danger: true, run: () => act.deleteVersion(song, v) } : null,
     ];
@@ -104,7 +103,6 @@
     </div>
   {/if}
 
-  {#if song.has("vocals")}<VocalsPanel />{/if}
 </section>
 
 <style>

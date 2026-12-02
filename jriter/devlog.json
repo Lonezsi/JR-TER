@@ -11,7 +11,9 @@
    "An effect's on/off button is a small glass bead that lights in the accent.",
    "Arrange is quieter: tempo and snapping fold into one chip, zoom and panels are in the More menu, the sections list is hidden until you ask for it, and looping and exporting are under the timeline's More button.",
    "The buttons in Arrange are round again on the phone, not stretched ovals.",
-   "Once the song's tabs stick to the top, they go solid instead of trying to be glass, so nothing reads through them, and nothing peeks out in the gap above them."
+   "A song's tabs are Words, Arrange, Effects, Renders, Vocals and About. Vocals has a tab of its own, the DAW tab is gone, and sharing and YouTube moved into About, above the danger zone.",
+   "On Effects, which take you are shaping (A or B) and comparing are in a More menu beside the preset, instead of a row of their own.",
+   "Once the song's tabs stick to the top, they go solid instead of trying to be glass, so nothing reads through them, and nothing peeks out in the gap above them. Their top edge no longer fades."
   ]
  }, {
   "version": "4.49.0",

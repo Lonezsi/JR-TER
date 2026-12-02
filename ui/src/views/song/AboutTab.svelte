@@ -1,6 +1,7 @@
 <!-- The facts about the song and the places it sits: its pictures, albums, playlists, notes,
      dates, and the one thing that cannot be taken back. -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import Icon from "$ui/Icon.svelte";
   import { hidden } from "$lib/later.svelte";
   import { get } from "$lib/api";
@@ -13,6 +14,8 @@
   import * as act from "./actions";
   import { isImage } from "./helpers";
 
+  // Where the song goes (Song.svelte passes the Release panels): above the danger zone.
+  let { children }: { children?: Snippet } = $props();
   const song = useSong();
   const s = $derived(song.song!);
   const mine = $derived(!song.guest);
@@ -140,6 +143,8 @@
       <div class="setting"><span class="what">Renders</span><span class="ctl num">{song.versions.length}</span></div>
     </div>
   </section>
+
+  {@render children?.()}
 
   {#if mine}
     <section class="col">

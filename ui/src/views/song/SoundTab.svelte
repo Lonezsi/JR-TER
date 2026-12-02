@@ -203,7 +203,7 @@
 
   /* Which take a slot plays. A and B live here and nowhere else: this is where comparing
      happens. B starts empty; putting a take in it is what turns comparing on. */
-  function takeMenu(s: Slot, e: MouseEvent) {
+  function takeMenu(s: Slot, e: MouseEvent | HTMLElement) {
     const holding = song.versionOf(s)?.id;
     const rows = [...song.versions].sort((a, b) => (b.n ?? 0) - (a.n ?? 0));
     showMenu([
@@ -214,7 +214,28 @@
         run: async () => { await song.setVersion(s, v); if (s === "B") await song.select("B"); },
       })),
       ...(s === "B" && holding ? [{ divider: true as const }, { label: "Empty B", icon: "close", run: async () => { await song.select("A"); await song.setVersion("B", null); } }] : []),
-    ], { anchor: e.currentTarget as HTMLElement });
+    ], { anchor: e instanceof HTMLElement ? e : e.currentTarget as HTMLElement });
+  }
+
+  /* A and B, out of the way until wanted: which one you are shaping, and which take each
+     holds. Comparing starts by putting a take in B. */
+  function slotsMenu(e: MouseEvent) {
+    const at = e.currentTarget as HTMLElement;
+    const b = song.versionOf("B");
+    showMenu([
+      { group: "Shaping" },
+      ...SLOTS.map((s) => {
+        const empty = s === "B" && !b;
+        return {
+          label: `${s} · ${deckTake(s)}`, checked: slot === s,
+          sub: empty ? "put a render in B to compare" : song.presetOf(s)?.name || "no preset",
+          run: () => (empty ? takeMenu(s, at) : song.select(s)),
+        };
+      }),
+      { divider: true },
+      { label: "Change the take in A", icon: "wave", run: () => takeMenu("A", at) },
+      { label: b ? "Change the take in B" : "Compare with another take", icon: "compare", run: () => takeMenu("B", at) },
+    ], { anchor: at });
   }
 
   useCommands(() => (preset ? [
@@ -249,29 +270,19 @@
   </div>
 {:else}
   <div class="sound">
-    <!-- Slots, then the preset the chosen slot plays through. -->
+    <!-- The preset the take plays through, and (in More) which take, A or B. -->
     <div class="top">
-      <div class="slots" role="group" aria-label="Slot being shaped">
-        {#each SLOTS as s (s)}
-          {@const empty = s === "B" && !song.versionOf("B")}
-          <button class="slot" class:on={slot === s} type="button" aria-pressed={slot === s}
-                  title={empty ? "Pick a take for B to compare" : slot === s ? `Change the take in ${s}` : `Shape slot ${s}`}
-                  onclick={(e) => (empty || slot === s ? takeMenu(s, e) : song.select(s))}>
-            <span class="k">{s}</span>
-            <span class="words"><span class="t">{deckTake(s)}</span><span class="p truncate">{empty ? "pick a render" : song.presetOf(s)?.name || "no preset"}</span></span>
-            <Icon name="chev-down" size={13} />
-          </button>
-        {/each}
-      </div>
       <button class="presetpick" type="button" aria-haspopup="menu" onclick={presetMenu} use:contextMenu={() => presetItems(preset!)}>
         <span class="words">
-          <span class="lbl">Preset</span>
+          <span class="lbl">{song.versionOf("B") ? `Preset for ${slot} · ${deckTake(slot)}` : `Preset · ${deckTake("A")}`}</span>
           <span class="name truncate">{preset.name}{#if preset.is_current}<Icon name="star" size={11} />{/if}</span>
         </span>
         <Icon name="chev-down" size={15} />
       </button>
       {#if data.bypass}<button class="chip on warn" type="button" onclick={() => editor.toggleBypass()} title="Turn it back on">Bypassed</button>{/if}
       <span class="saying faint" aria-live="polite" class:bad={editor.state === "failed"}>{saying}</span>
+      <button class="icon-btn sm" type="button" aria-label="Takes and comparing" title="Which take, and comparing A with B"
+              aria-haspopup="menu" onclick={slotsMenu}><Icon name="more" size={16} /></button>
     </div>
 
     <!-- The chain. In at the top, out at the bottom. -->
@@ -377,21 +388,7 @@
   .saying { margin-left: auto; font-size: var(--t-xs); min-height: 1em; }
   .saying.bad { color: var(--bad); }
 
-  .slots { display: flex; gap: var(--s1); padding: var(--s1); border-radius: var(--r-lg); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); }
-  .slot {
-    display: flex; align-items: center; gap: var(--s2); height: 46px; padding: 0 var(--s3) 0 var(--s2); border-radius: var(--r-md);
-    color: var(--text-2); text-align: left; max-width: 200px; transition: background var(--fast), color var(--fast);
-  }
-  @media (hover: hover) {
-    .slot:hover:not(:disabled) { background: var(--hover); color: var(--text); }
-  }
-
-  .slot.on { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent); }
-  .k { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--pressed); font: 800 11px/1 var(--display); }
-  .slot.on .k { background: var(--accent); color: var(--accent-ink); }
   .words { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
-  .t { font-weight: 600; font-size: var(--t-sm); }
-  .p { font-size: var(--t-xs); color: var(--text-3); }
 
   .presetpick {
     display: flex; align-items: center; gap: var(--s3); height: 46px; padding: 0 var(--s3) 0 var(--s4); border-radius: var(--r-lg);
@@ -404,8 +401,7 @@
   .lbl { font: 500 11px/1.2 var(--font); color: var(--text-3); }
   .name { font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
 
-  :global(html[data-narrow]) .slots { flex: 1 1 100%; width: 100%; }
-  :global(html[data-narrow]) .presetpick { width: 100%; max-width: none; }
+  :global(html[data-narrow]) .presetpick { flex: 1 1 auto; max-width: none; }
 
   .chain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
   .fx { border-radius: var(--r-lg); min-width: 0; transition: opacity var(--fast); }
@@ -486,5 +482,5 @@
   .lab { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--t-sm); color: var(--text-2); }
   .lab b { color: var(--text); font-weight: 600; }
   .foot { font-size: var(--t-sm); }
-  @media (max-width: 720px) { .presetpick { flex: 1 1 auto; max-width: none; } .slot { flex: 1 1 0; max-width: none; } }
+  @media (max-width: 720px) { .presetpick { flex: 1 1 auto; max-width: none; } }
 </style>

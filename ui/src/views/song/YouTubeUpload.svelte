@@ -140,7 +140,7 @@
   {:else}
     <div class="card block">
       <h3>Audio</h3>
-      <p class="hint">Same effects as the Sound tab.</p>
+      <p class="hint">Same effects as the Effects tab.</p>
       <div class="grid2">
         <label class="label">Render
           <Dropdown bind:value={versionId} onchange={stale} label="Render" block
