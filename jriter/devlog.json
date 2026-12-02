@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.42.3",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Calmer threads",
+  "notes": [
+   "Threads are scored now, and only the best are drawn: how well the two words rhyme, and whether they sit in the same place on their lines, counted from the start or from the end.",
+   "Each word gets at most one thread in and one out, so a verse shows a few threads instead of a web.",
+   "Two words on the same line are only tied when they rhyme exactly on three syllables or more, and that thread dips under the line."
+  ]
+ },
+ {
   "version": "4.42.2",
   "date": "2026-12-02",
   "name": "JR!TER",
