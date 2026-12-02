@@ -155,7 +155,7 @@ void main() {
 // SIGGRAPH 2015; what KWin blurs windows with). Halve the picture three times with a five tap
 // filter, then double it back with an eight tap one: a wide, smooth, near gaussian blur for a
 // handful of taps a pixel. Only the ground goes in, so it is redone only when the ground
-// changes (a new song, a cross fade); the dust is drawn on top as lens light (BOKEH_FS).
+// changes (a new song, a cross fade); the dust is its own layer under the glass (BOKEH_FS).
 const KDOWN_FS = `#version 300 es
 precision highp float;
 uniform vec2 uSize;            // the target
@@ -276,7 +276,7 @@ void main() {
   for (int i = 0; i < 7; i++) {
     float t = float(i) / 3.0 - 1.0;              // -1 .. 1
     vec3 w = vec3(smoothstep(-0.35, 1.0, t), 1.0 - abs(t) * 0.8, smoothstep(-0.35, 1.0, -t));
-    col += texture(uBlur, uv + o * t).rgb * w;
+    col += (texture(uBlur, uv + o * t).rgb + texture(uSpecks, uv + o * t).rgb) * w;
     wsum += w;
   }
   col /= wsum;
@@ -321,7 +321,7 @@ void main() {
   // depth rather than as a field of equal bubbles.
   float depth = h11(float(gl_InstanceID) + 0.5);
   float seed = h11(float(gl_InstanceID) * 3.17 + 1.3);
-  float R = s.z * uGrow * mix(0.9, 4.2, depth * depth);
+  float R = s.z * uGrow * mix(0.6, 1.9, depth * depth);
   vec2 corner = vec2((gl_VertexID & 1) == 0 ? -1.0 : 1.0, (gl_VertexID & 2) == 0 ? -1.0 : 1.0);
   vec2 p = s.xy + corner * (R * 1.45 + 3.0);
   vP = p;
@@ -339,6 +339,7 @@ uniform int uN;
 uniform vec4 uRect[${MAX_PANES}];
 uniform vec4 uInfo[${MAX_PANES}];
 uniform sampler2D uBlur;
+uniform float uSoft;           // device px: the least softness an edge has (one texel of the layer)
 in vec2 vP;
 flat in vec4 vS;
 flat in vec2 vD;
@@ -372,7 +373,7 @@ float aperture(vec2 q, float R, float seed) {
   float a = mod(atan(q.y, q.x) + 0.35, seg) - seg * 0.5;
   float rr = R * mix(1.0, cos(seg * 0.5) / cos(a), 0.32);
   float d = length(q);
-  float soft = max(1.4 * uDpr, rr * 0.05);
+  float soft = max(uSoft, rr * 0.18);
   float body = 1.0 - smoothstep(rr - soft, rr + soft * 0.4, d);
   float x = d / rr;
   float rim = smoothstep(0.78, 0.97, x) * (1.0 - smoothstep(0.97, 1.02, x));
@@ -384,7 +385,9 @@ float aperture(vec2 q, float R, float seed) {
   return body * (fill + 0.85 * rim) + halo;
 }
 void main() {
-  float cover = paneCover(vP);
+  // Drawn into the dust layer, under the glass: the pane shader reads it through its own
+  // colour split and grain, so the light sits inside the frost instead of on top of it.
+  float cover = uN > 0 ? paneCover(vP) : 1.0;
   if (cover <= 0.0) discard;
   vec2 c = vS.xy;
   float R = vS.z;
@@ -465,7 +468,7 @@ export class GlassGL {
     this.program("speck", SPECK_VS, SPECK_FS, ["uSize", "uSpeck"]);
     this.program("kdown", FULL_VS, KDOWN_FS, ["uSize", "uOff", "uSrc"]);
     this.program("kup", FULL_VS, KUP_FS, ["uSize", "uOff", "uSrc"]);
-    this.program("bokeh", BOKEH_VS, BOKEH_FS, ["uRes", "uGrow", "uSpeck", "uDpr", "uSplit", "uN", "uRect", "uInfo", "uBlur"]);
+    this.program("bokeh", BOKEH_VS, BOKEH_FS, ["uRes", "uGrow", "uSpeck", "uDpr", "uSplit", "uN", "uRect", "uInfo", "uBlur", "uSoft"]);
     this.program("final", FULL_VS, FINAL_FS, ["uRes", "uGround"]);
     this.program("pane", PANE_VS, PANE_FS, ["uRes", "uDpr", "uSplit", "uNative", "uGrain", "uBlur", "uGround", "uSpecks", "uRect", "uInfo"]);
     this.blank = this.texture(null);
@@ -677,9 +680,29 @@ export class GlassGL {
     }
 
     if (this.dirtySpecks) {
-      // The browser's blur needs the dust as a picture to blur; the shader draws it as lens
-      // light straight onto the screen instead, so this texture is only kept up for "native".
-      if (this.native) {
+      // The dust as a picture under the glass. Native: soft dots the browser's blur spreads.
+      // Lens: small out of focus discs, drawn at a quarter size (which softens them again),
+      // that the pane shader reads through its split and grain.
+      if (!this.native) {
+        this.bind(this.specks);
+        gl.clearColor(0, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (this.speckCount) {
+          const u = this.use("bokeh");
+          gl.uniform2f(u.uRes, this.width, this.height);
+          gl.uniform1f(u.uGrow, 1.0);
+          gl.uniform1f(u.uDpr, this.dpr);
+          gl.uniform1f(u.uSoft, 4.0);
+          gl.uniform1f(u.uSplit, this.split / 9);
+          gl.uniform1i(u.uN, 0);
+          gl.uniform4fv(u.uSpeck, this.bokehData);
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.u8.tex); gl.uniform1i(u.uBlur, 0);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.speckCount);
+          gl.disable(gl.BLEND);
+        }
+      } else {
         this.bind(this.specks);
         gl.clearColor(0, 0, 0, 1);
         gl.clear(gl.COLOR_BUFFER_BIT);
@@ -758,21 +781,6 @@ export class GlassGL {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
 
-    // the dust behind the glass, as lens light, added on top
-    if (!this.native && this.speckCount) {
-      u = this.use("bokeh");
-      gl.uniform2f(u.uRes, this.width, this.height);
-      gl.uniform1f(u.uGrow, 1.35);
-      gl.uniform1f(u.uDpr, this.dpr);
-      gl.uniform1f(u.uSplit, this.split / 6);
-      gl.uniform1i(u.uN, n);
-      gl.uniform4fv(u.uRect, rects);
-      gl.uniform4fv(u.uInfo, info);
-      gl.uniform4fv(u.uSpeck, this.bokehData);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.u8.tex); gl.uniform1i(u.uBlur, 0);
-      gl.blendFunc(gl.ONE, gl.ONE);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.speckCount);
-    }
     gl.disable(gl.BLEND);
   }
 
