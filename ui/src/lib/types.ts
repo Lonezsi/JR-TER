@@ -112,6 +112,20 @@ export interface Preset {
   [key: string]: unknown;
 }
 
+/** One line of the Inbox's Messages tab (server: InboxController). */
+export interface Message {
+  id: string;
+  kind: "shared" | "joined" | "edit" | "invite" | "notice";
+  at: number;
+  who: string;
+  who_handle: string;
+  title: string;
+  text: string;
+  share?: number;
+  song?: number;
+  edit?: number;
+}
+
 export interface Render {
   id: number;
   name?: string;

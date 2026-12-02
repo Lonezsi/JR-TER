@@ -50,10 +50,8 @@
   ].filter((k) => (k.scope === "albums" ? has("albums") : k.scope === "playlists" ? has("playlists") : true));
 
   const places = $derived([
-    has("renders") || has("sync")
-      ? { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.fresh }
-      : null,
-  ].filter(Boolean) as { key: string; label: string; icon: string; to: string; on: boolean; badge?: number }[]);
+    { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.fresh + shell.news },
+  ] as { key: string; label: string; icon: string; to: string; on: boolean; badge?: number }[]);
 
   const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 

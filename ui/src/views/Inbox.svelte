@@ -1,4 +1,4 @@
-<!-- The Inbox: things that arrived, and where they go.
+<!-- The Inbox: things that arrived, and where they go. Audio (renders) and messages from other people (shares, joins, guest edits, notices: Messages tab).
      Renders waiting to be told which song they belong to, the watched folders that feed
      them, the desktop agent's uploads and drag and drop were once three screens. They are
      one idea: audio arrived, and it goes somewhere.
@@ -32,6 +32,7 @@
   import SortPick from "$ui/SortPick.svelte";
 
   import Sources from "./inbox/Sources.svelte";
+  import Messages from "./inbox/Messages.svelte";
   import { attachRender, attachRenders } from "./inbox/attach";
   import { renderMenu } from "./inbox/renderMenu";
   import {
@@ -42,11 +43,12 @@
 
   let { params }: { params: Record<string, string> } = $props();
   // Being here is seeing them: the notification on Inbox clears, now and as more arrive.
-  $effect(() => { void shell.renders; inboxSeen(); });
+  $effect(() => { void shell.renders; if (tab !== "messages") inboxSeen(); });
 
   // ── tabs ───────────────────────────────────────────────────────────────────
   const sourcesOk = $derived(has("sync") && ownsTheMachine());
-  const tab = $derived(params.tab === "sources" && sourcesOk ? "sources" : "waiting");
+  const rendersOk = $derived(has("renders") || has("sync"));
+  const tab = $derived(params.tab === "sources" && sourcesOk ? "sources" : params.tab === "messages" || !rendersOk ? "messages" : "waiting");
   const setTab = (next: string) => replace(next === "waiting" ? "/inbox" : `/inbox/${next}`);
 
   // ── data ───────────────────────────────────────────────────────────────────
@@ -367,6 +369,7 @@
       run: () => { go(href.inbox()); if (!selected.size && cursorAt < 0) { const r = nowOrFirst(); if (r) cursorId = r.id; } return attachTargets(); } },
     { id: "inbox.clear", title: "Clear attached renders", icon: "check", group: "Inbox", run: clearUsed },
     { id: "inbox.open", title: "Open the inbox", icon: "inbox", group: "Inbox", run: () => go(href.inbox()) },
+    { id: "inbox.messages", title: "Messages", sub: "Inbox, shares, joins and notices", icon: "people", group: "Inbox", keywords: "shared invite notice news", run: () => go(href.inbox("messages")) },
     sourcesOk ? { id: "inbox.sources", title: "Watched folders", sub: "Inbox, Sources", icon: "folder", group: "Inbox", run: () => go(href.inbox("sources")) } : null,
     { id: "inbox.refresh", title: "Look for new renders", icon: "refresh", group: "Inbox", run: () => data.reload() },
   ].filter(Boolean) as import("$lib/commands").Command[]);
@@ -388,14 +391,17 @@
     <h1>Inbox</h1>
   </div>
 
-  {#if sourcesOk}
+  {#if rendersOk}
     <Segmented size="md" label="Inbox sections" value={tab} onchange={setTab}
-               options={[{ value: "waiting", label: "Renders", icon: "inbox" },
-                         { value: "sources", label: "Folders", icon: "folder" }]} />
+               options={[{ value: "waiting", label: "Renders", icon: "inbox", badge: shell.fresh || null },
+                         { value: "messages", label: "Messages", icon: "people", badge: shell.news || null },
+                         ...(sourcesOk ? [{ value: "sources", label: "Folders", icon: "folder" }] : [])]} />
   {/if}
 
   {#if tab === "sources"}
     <Sources />
+  {:else if tab === "messages"}
+    <Messages />
   {:else}
     {#if uploads.items.length}
       <div class="card ups" aria-live="polite">

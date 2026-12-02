@@ -53,7 +53,7 @@
     player, toggle, swap, next, previous, seekTo, seek, now, toggleMute, cycleRepeat, REPEAT_SAYS, stopAndClear,
   } from "$lib/player.svelte";
   import { pane, glass } from "$lib/glass/glass.svelte";
-  import { shell, watchNarrow, toggleRail, openPalette, refreshWaiting, refreshAlbums, refreshSongs, refreshPlaylists } from "./state.svelte";
+  import { shell, watchNarrow, toggleRail, openPalette, refreshWaiting, refreshMessages, refreshAlbums, refreshSongs, refreshPlaylists } from "./state.svelte";
 
   const VIEWS: Partial<Record<View, Component<{ params: Record<string, string> }>>> = {
     library: Library, song: Song, album: Album, playlist: Playlist, inbox: Inbox,
@@ -124,9 +124,10 @@
 
   // ── what the sidebar shows ────────────────────────────────────────────────
   $effect(() => {
-    refreshWaiting(); refreshAlbums(); refreshPlaylists(); refreshSongs();
+    refreshWaiting(); refreshMessages(); refreshAlbums(); refreshPlaylists(); refreshSongs();
     const stops = [
       on("renders:changed", refreshWaiting),
+      on("songs:changed", refreshMessages),
       on("albums:changed", refreshAlbums),
       on("playlists:changed", refreshPlaylists),
       on("songs:changed", () => { refreshAlbums(); refreshSongs(); }),
@@ -134,7 +135,7 @@
     ];
     // The desktop agent adds to the inbox by itself, so look again whenever the tab
     // comes back to the front rather than only when this page changed something.
-    const onshow = () => { if (!document.hidden) refreshWaiting(); };
+    const onshow = () => { if (!document.hidden) { refreshWaiting(); refreshMessages(); } };
     document.addEventListener("visibilitychange", onshow);
     return () => { stops.forEach((stop) => stop()); document.removeEventListener("visibilitychange", onshow); };
   });
@@ -323,7 +324,7 @@
 
   const tabs = $derived([
     { key: "library", label: "Library", icon: "library", to: href.library(), on: route.view === "library" || route.view === "album" || route.view === "playlist" || route.view === "song" },
-    has("renders") || has("sync") ? { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.fresh } : null,
+    { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.fresh + shell.news },
     { key: "search", label: "Search", icon: "search", to: "", on: false },
     { key: "settings", label: "Settings", icon: "settings", to: href.settings(), on: route.view === "settings" },
   ].filter(Boolean) as { key: string; label: string; icon: string; to: string; on: boolean; badge?: number }[]);

@@ -4,7 +4,7 @@
 import { store } from "$lib/util";
 import { get } from "$lib/api";
 import { has } from "$lib/app.svelte";
-import type { Album, Playlist, Render, Song } from "$lib/types";
+import type { Album, Message, Playlist, Render, Song } from "$lib/types";
 
 const RAIL_KEY = "jriter.rail.shut";
 
@@ -22,6 +22,9 @@ export const shell = $state({
   waiting: 0,
   /** The inbox's notification: renders that arrived since you last opened the inbox. */
   fresh: 0,
+  /** Messages (shares, joins, guest edits, notices) newer than the last time the Messages tab was open. */
+  news: 0,
+  messages: [] as Message[],
   /** The newest renders still waiting, for the sidebar. From the same answer as the count. */
   renders: [] as Render[],
   /** Every song, most recently touched first, for the sidebar's Songs section and pins. */
@@ -97,6 +100,32 @@ export function inboxSeen() {
   seenAt = newest;
   store.set(SEEN, seenAt);
   shell.fresh = 0;
+}
+
+/** The Inbox's Messages: who shared, joined or changed what. Worked out by the server from
+ *  what already exists, so this is only a read. */
+export async function refreshMessages() {
+  try {
+    const list: Message[] = (await get("/api/inbox/messages")).messages || [];
+    shell.messages = list;
+    msgNewest = list.reduce((m, x) => Math.max(m, Number(x.at) || 0), 0);
+    // The first time on this browser, what is already there is not news.
+    if (msgSeenAt === null) messagesSeen();
+    shell.news = list.filter((x) => (Number(x.at) || 0) > (msgSeenAt ?? 0)).length;
+  } catch { /* keep the old number */ }
+}
+
+const MSG_SEEN = "jriter.inbox.messages.seen";
+let msgSeenAt: number | null = store.get<number | null>(MSG_SEEN, null);
+let msgNewest = 0;
+/** What was already seen before this look, so the tab can mark the rows that are new. */
+export const messagesSeenAt = () => msgSeenAt ?? 0;
+/** The Messages tab is open: everything in it now has been seen. */
+export function messagesSeen() {
+  if (msgSeenAt !== null && msgSeenAt >= msgNewest) { shell.news = 0; return; }
+  msgSeenAt = msgNewest;
+  store.set(MSG_SEEN, msgSeenAt);
+  shell.news = 0;
 }
 
 export async function refreshSongs() {
