@@ -51,6 +51,8 @@
 
   const places = $derived([
     { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.fresh + shell.news },
+    // The DAW is its own page; it sits here with the other places to go.
+    ...(isGuest() ? [] : [{ key: "daw", label: "DAW", icon: "piano", to: "/daw.html", on: false }]),
   ] as { key: string; label: string; icon: string; to: string; on: boolean; badge?: number }[]);
 
   const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
