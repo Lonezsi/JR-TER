@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.46.3",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "One picture under the sidebar",
+  "notes": [
+   "With the phone's sidebar out, everything under it (the page, the bottom bar and the glass behind them) is held still and blurred as one picture, instead of the bar getting a blur of its own on top."
+  ]
+ },
+ {
   "version": "4.46.2",
   "date": "2026-12-02",
   "name": "JR!TER",

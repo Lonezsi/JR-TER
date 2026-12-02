@@ -187,7 +187,7 @@
 
 {#if shell.narrow}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="scrim" class:on={shell.drawer} class:dragging={x !== null} style:opacity={openness}
+  <div class="scrim under-glass" class:on={shell.drawer} class:dragging={x !== null} style:opacity={openness}
        onclick={() => (shell.drawer = false)}></div>
   <div class="drawer frosted" class:open={shell.drawer} class:dragging={x !== null} bind:this={drawer}
        style:transform={x !== null ? `translateX(${x}px)` : undefined} inert={!shell.drawer && x === null}>
@@ -204,9 +204,9 @@
      scroll its list: without this the browser takes the swipe and cancels it. */
   .scrim, .drawer, .drawer :global(*) { touch-action: pan-y; }
   .scrim {
-    /* No colour of its own: a dark film here lay over the lens glass under the drawer too
-       and dimmed it to nothing. The page and the dock dim themselves (Shell, .behind). */
-    position: fixed; inset: 0; z-index: 400; background: transparent;
+    /* Everything under the drawer, page, bar and the still canvas, blurred and dimmed as one
+       picture (.under-glass, base.css), and the drawer's own glass over that. */
+    position: fixed; inset: 0; z-index: 400;
     pointer-events: none; transition: opacity 300ms var(--ease);
   }
   .scrim.on { pointer-events: auto; }
