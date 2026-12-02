@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.42.1",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Threads sit behind the glass",
+  "notes": [
+   "The threads between rhyming words are drawn behind the lyric sheet now, so its glass blurs them into a soft line of colour under the words instead of a line over them."
+  ]
+ },
+ {
   "version": "4.42.0",
   "date": "2026-12-02",
   "name": "JR!TER",

@@ -25,6 +25,7 @@
   import type { Lang } from "$lib/lyrics/phon";
   import RhymeLines from "./words/RhymeLines.svelte";
   import RhymePicker from "./words/RhymePicker.svelte";
+  import RhymeThreads, { type ThreadPath } from "./words/RhymeThreads.svelte";
   import { useSong } from "./song.svelte";
   import Markdown from "./Markdown.svelte";
   import { mdBody, mdBodyStart, mdTitle } from "./helpers";
@@ -86,6 +87,10 @@
   type Into = { line: number; at: number; text: string };
   let picking = $state<{ line: Line; word: number; top: number; left: number; inEditor: boolean; into?: Into } | null>(null);
   let wrap = $state<HTMLElement>();
+  /* The threads between rhyming words are drawn behind the card, in the section around it,
+     so the card's glass blurs them (RhymeThreads). */
+  let section = $state<HTMLElement>();
+  let threadPaths = $state<ThreadPath[]>([]);
   $effect(() => {
     if (!rhymes || lexReady) return;
     loadLexicon().then(() => {
@@ -435,7 +440,8 @@
 <svelte:window onbeforeunload={flushNow} />
 <svelte:document onvisibilitychange={() => { if (document.visibilityState === "hidden") flushNow(); }} />
 
-<section class="words col">
+<section class="words col" bind:this={section}>
+  <RhymeThreads paths={sheet && look.threads ? threadPaths : []} />
   <div class="section-head">
     <h2>Words</h2>
     {#if sheets.length > 1}
@@ -485,7 +491,8 @@
           <div class="under">
             <RhymeLines text={viewing ? viewing.text : draft} mode="edit" skipFirst {forced} ready={lexReady} show={look} langs={showLangs}
                         target={picking?.inEditor ? { line: picking.line.index, word: picking.word } : null}
-                        onreplace={replaceWord} onforce={force} />
+                        onreplace={replaceWord} onforce={force}
+                        origin={section} onthreads={(p) => (threadPaths = p)} />
           </div>
           {#if viewing}
             <textarea class="edit" readonly value={viewing.text} use:fit={viewing.text} aria-label="The words, as they were"></textarea>
@@ -606,6 +613,7 @@
   .editwrap .edit::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: transparent; }
   .editwrap .edit::placeholder { color: var(--text-3); }
   .sheet { position: relative; }
+  .words { position: relative; }
   .foot { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
   .state { min-width: 9ch; }
   .hist { padding: var(--s2); }
