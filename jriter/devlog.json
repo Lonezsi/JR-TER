@@ -1,5 +1,18 @@
 [
  {
+  "version": "4.47.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "A glass play button, and a cleaner light theme",
+  "notes": [
+   "The play button is a bead of glass tinted with the accent, with the same coloured rim as the panes, instead of a flat white disc.",
+   "On the phone, how far into the song you are is drawn along the top of the player's own rim, bending round its corners.",
+   "The light theme has no bokeh and no coloured gradient behind the app: a plain page, with the artwork if it is on.",
+   "Rhyme chips are readable in the light theme.",
+   "Notifications in the light theme are crisp white slips, and an error one is red with dark text."
+  ]
+ },
+ {
   "version": "4.46.6",
   "date": "2026-12-02",
   "name": "JR!TER",
