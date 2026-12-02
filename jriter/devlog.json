@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.42.2",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Threads are really blurred now",
+  "notes": [
+   "The rhyme threads blur themselves and only show inside the lyric sheet, so they're a soft glow of colour under the glass in every browser. In 4.42.1 Brave still drew them as sharp lines."
+  ]
+ },
+ {
   "version": "4.42.1",
   "date": "2026-12-02",
   "name": "JR!TER",

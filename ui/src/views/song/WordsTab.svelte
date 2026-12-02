@@ -91,6 +91,14 @@
      so the card's glass blurs them (RhymeThreads). */
   let section = $state<HTMLElement>();
   let threadPaths = $state<ThreadPath[]>([]);
+  /** The card's shape in the section, so the threads show only behind its glass. */
+  let threadClip = $state("");
+  function gotThreads(p: ThreadPath[]) {
+    threadPaths = p;
+    if (!section || !wrap) return;
+    const s = section.getBoundingClientRect(), c = wrap.getBoundingClientRect();
+    threadClip = `inset(${c.top - s.top}px ${s.right - c.right}px ${s.bottom - c.bottom}px ${c.left - s.left}px round ${getComputedStyle(wrap).borderRadius})`;
+  }
   $effect(() => {
     if (!rhymes || lexReady) return;
     loadLexicon().then(() => {
@@ -441,7 +449,7 @@
 <svelte:document onvisibilitychange={() => { if (document.visibilityState === "hidden") flushNow(); }} />
 
 <section class="words col" bind:this={section}>
-  <RhymeThreads paths={sheet && look.threads ? threadPaths : []} />
+  <RhymeThreads paths={sheet && look.threads ? threadPaths : []} clip={threadClip} />
   <div class="section-head">
     <h2>Words</h2>
     {#if sheets.length > 1}
@@ -492,7 +500,7 @@
             <RhymeLines text={viewing ? viewing.text : draft} mode="edit" skipFirst {forced} ready={lexReady} show={look} langs={showLangs}
                         target={picking?.inEditor ? { line: picking.line.index, word: picking.word } : null}
                         onreplace={replaceWord} onforce={force}
-                        origin={section} onthreads={(p) => (threadPaths = p)} />
+                        origin={section} onthreads={gotThreads} />
           </div>
           {#if viewing}
             <textarea class="edit" readonly value={viewing.text} use:fit={viewing.text} aria-label="The words, as they were"></textarea>
