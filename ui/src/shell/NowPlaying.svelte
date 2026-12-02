@@ -60,7 +60,7 @@
 
 {#if song}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="scrim" class:narrow={shell.narrow} onclick={close} transition:fade|global={{ duration: 160 }}></div>
+  <div class="scrim under-glass" class:narrow={shell.narrow} onclick={close} transition:fade|global={{ duration: 160 }}></div>
   <div class="panel glass-2" class:narrow={shell.narrow} role="dialog" aria-label="Now playing" use:overlay use:slideBack={{ close, dir: "down", enabled: shell.narrow }}
        in:grow|global out:grow|global>
     <LensLight />

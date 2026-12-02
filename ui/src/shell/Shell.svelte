@@ -52,7 +52,7 @@
   import {
     player, toggle, swap, next, previous, seekTo, seek, now, toggleMute, cycleRepeat, REPEAT_SAYS, stopAndClear,
   } from "$lib/player.svelte";
-  import { pane } from "$lib/glass/glass.svelte";
+  import { pane, glass } from "$lib/glass/glass.svelte";
   import { shell, watchNarrow, toggleRail, openPalette, refreshWaiting, refreshAlbums, refreshSongs, refreshPlaylists } from "./state.svelte";
 
   const VIEWS: Partial<Record<View, Component<{ params: Record<string, string> }>>> = {
@@ -335,7 +335,7 @@
 {#if desktop.on}<DesktopFrame />{/if}
 
 <div id="shell" class:rail-shown={railShown} class:narrow={shell.narrow} class:playing={!!player.song} class:roomy
-     class:behind={shell.palette || shell.drawer || sheets.stack.length > 0} class:drawer-open={shell.drawer}>
+     class:behind={shell.palette || shell.drawer || sheets.stack.length > 0 || glass.held} class:drawer-open={shell.drawer}>
   {#if !shell.narrow}
     <aside class="rail" inert={!railShown}><Sidebar /></aside>
   {/if}

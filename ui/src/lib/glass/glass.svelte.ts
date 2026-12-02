@@ -17,7 +17,7 @@ import { GlassGL, type PaneInfo, type Speck } from "./gl";
 import { dust as dust2d } from "../ambient";
 import { clamp } from "../util";
 
-export const glass = $state({ active: false });
+export const glass = $state({ active: false, held: false });
 
 let gl: GlassGL | null = null;
 let canvas: HTMLCanvasElement | null = null;
@@ -389,6 +389,7 @@ export const glassGL = {
     const next = holders.size > 0;
     if (next === held) return;
     held = next;
+    glass.held = next;           // Shell pauses the page's animations under any overlay
     const now = performance.now();
     if (held) {
       frozen = { motes: motes.map((m) => ({ ...m })), leanX, leanY, at: now };
