@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.44.4",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "The lens under the phone's sidebar and tab bar",
+  "notes": [
+   "On a phone the sidebar's dim lay over its own glass and darkened the lens light to nothing. The dim is gone; the page behind darkens and goes out of focus instead, so the glints show through the sidebar.",
+   "The tab bar at the bottom shows the lens light too: it was left out as too small. Round buttons still are, and the search bar keeps itself clear on purpose."
+  ]
+ },
+ {
   "version": "4.44.3",
   "date": "2026-12-02",
   "name": "JR!TER",
