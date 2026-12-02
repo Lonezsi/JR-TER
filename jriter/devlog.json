@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.53.0",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Arranged songs play at once",
+  "notes": [
+   "Pressing play on a song played as arranged starts the sound straight away. It used to wait for the whole render to download and decode first.",
+   "Until the render is decoded it streams, jumping to each section as the arrangement reaches it; when decoding finishes it hands over to the gapless playback by itself, without a stop.",
+   "An arranged song starts decoding quietly as soon as it is opened, and a song's audio starts loading while its presets are still being fetched."
+  ]
+ }, {
   "version": "4.52.0",
   "date": "2026-12-02",
   "name": "JR!TER",
