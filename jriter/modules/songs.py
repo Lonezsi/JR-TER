@@ -183,8 +183,39 @@ def up_next(req):
 
     scored.sort(key=lambda pair: pair[0], reverse=True)
     best = scored[0][1]
+    album = None
+    if best["id"] in mates:
+        shared = db.query(
+            "SELECT al.title FROM albums al JOIN album_songs x ON x.album_id = al.id "
+            "JOIN album_songs y ON y.album_id = al.id WHERE x.song_id = ? AND y.song_id = ? LIMIT 1",
+            (after, best["id"]))
+        album = shared[0]["title"] if shared else ""
     return {"song": decorate([dict(best)])[0],
-            "why": "from the same album" if best["id"] in mates else "from your library"}
+            "why": "from the same album" if best["id"] in mates else "from your library",
+            "reasons": reasons_for(best, album, most, now)}
+
+
+def reasons_for(row, album, most, now):
+    """What made up_next pick this song, in words, from the same signals it scored.
+
+    The same three in the jar (SongsController.reasonsFor) and the guest library
+    (guest/routes/songs.ts), so the player says the same thing whichever answers. The
+    chance in the score is not a reason anybody wants to read, so it is only named when
+    there is nothing else to say.
+    """
+    out = []
+    if album is not None:
+        out.append('on the album "%s"' % album if album else "on the same album")
+    opened = row["opened"] or 0
+    if opened >= 3 and opened / most >= 0.5:
+        out.append("one you keep going back to (opened %d times)" % opened)
+    elif opened > 0:
+        out.append("opened %d time%s" % (opened, "" if opened == 1 else "s"))
+    days = int(max(0.0, now - (row["updated_at"] or now)) // 86400)
+    if days < 60:
+        out.append("touched today" if days == 0 else "touched yesterday" if days == 1
+                   else "touched %d days ago" % days)
+    return out or ["a lucky draw from your library"]
 
 
 def get_song(req):
