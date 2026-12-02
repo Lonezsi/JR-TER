@@ -53,7 +53,7 @@ const dprNow = () => Math.min(window.devicePixelRatio || 1, 2);
 // period. Only when there is no artwork: a picture behind the app is what the dust stood
 // in for. Positions are css px.
 
-interface Mote { x: number; y: number; size: number; peak: number; vx: number; vy: number; phase: number; period: number }
+interface Mote { x: number; y: number; size: number; peak: number; vx: number; vy: number; phase: number; period: number; far?: boolean }
 let motes: Mote[] = [];
 let lastDust = 0;
 const DUST_FPS = 30;
@@ -79,6 +79,22 @@ function seedDust() {
       period: 7000 + Math.random() * 8000,
     });
   }
+  // A second layer further back: half as many, drifting at half the speed, so the two
+  // slide against each other the way near and far things do.
+  const deep = Math.round(many * 0.5);
+  for (let i = 0; i < deep; i++) {
+    motes.push({
+      x: Math.random() * innerWidth,
+      y: Math.random() * innerHeight,
+      size: 10 + Math.random() * (14 + 6 * power),
+      peak: (0.05 + Math.random() * 0.1) + 0.4 * Math.pow(power, 1.6) * (0.3 + Math.random() * 0.7),
+      vx: 0.5 + Math.random(),
+      vy: -(0.1 + Math.random() * 0.4),
+      phase: Math.random(),
+      period: 9000 + Math.random() * 9000,
+      far: true,
+    });
+  }
 }
 
 function stepDust(t: number, dt: number): Speck[] {
@@ -95,7 +111,7 @@ function stepDust(t: number, dt: number): Speck[] {
     const breathe = still ? 1 : 0.55 + 0.45 * Math.sin(2 * Math.PI * (t / m.period + m.phase));
     // Brighter than the 2D dust on purpose: here a speck is spread across a 16px blur, so
     // most of its light lands on its neighbours, and at the 2D brightness it vanished.
-    out.push({ x: m.x * dpr, y: m.y * dpr, r: (m.size / 2) * dpr, a: Math.min(1, m.peak * breathe * DUST_GAIN) });
+    out.push({ x: m.x * dpr, y: m.y * dpr, r: (m.size / 2) * dpr, a: Math.min(1, m.peak * breathe * DUST_GAIN), far: m.far });
   }
   return out;
 }

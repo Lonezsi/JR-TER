@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.44.3",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Two layers of lens light",
+  "notes": [
+   "The glints in the glass are softer, and behind them drifts a second layer, further away: larger, much more out of focus and slower, so the two slide past each other with some depth.",
+   "Only the big panes show them (the sidebar, the player, sheets). The search bar and the small round buttons stay clear."
+  ]
+ },
+ {
   "version": "4.44.2",
   "date": "2026-12-02",
   "name": "JR!TER",

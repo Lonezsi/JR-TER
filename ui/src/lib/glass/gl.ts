@@ -35,12 +35,13 @@ export interface PaneInfo {
 }
 
 /** One particle: position and radius in device px, and its brightness 0..1. */
-export interface Speck { x: number; y: number; r: number; a: number }
+/** far: the second, deeper layer of dust, larger and much softer (lens mode). */
+export interface Speck { x: number; y: number; r: number; a: number; far?: boolean }
 
 export interface GroundSpec { url: string | null; hue: number | null }
 
 export const MAX_PANES = 16;
-export const MAX_SPECKS = 96;
+export const MAX_SPECKS = 144;
 
 const FULL_VS = `#version 300 es
 void main() {
@@ -228,7 +229,7 @@ uniform sampler2D uBlur;
 uniform sampler2D uGround;
 uniform sampler2D uSpecks;
 uniform vec4 uRect[${MAX_PANES}];
-uniform vec4 uInfo[${MAX_PANES}];   // radius, opacity
+uniform vec4 uInfo[${MAX_PANES}];   // radius, opacity, how much dust shows through
 flat in int vI;
 out vec4 outColor;
 void main() {
@@ -276,7 +277,7 @@ void main() {
   for (int i = 0; i < 7; i++) {
     float t = float(i) / 3.0 - 1.0;              // -1 .. 1
     vec3 w = vec3(smoothstep(-0.35, 1.0, t), 1.0 - abs(t) * 0.8, smoothstep(-0.35, 1.0, -t));
-    col += (texture(uBlur, uv + o * t).rgb + texture(uSpecks, uv + o * t).rgb) * w;
+    col += (texture(uBlur, uv + o * t).rgb + texture(uSpecks, uv + o * t).rgb * uInfo[vI].z) * w;
     wsum += w;
   }
   col /= wsum;
@@ -308,10 +309,11 @@ void main() {
 const BOKEH_VS = `#version 300 es
 uniform vec2 uRes;
 uniform float uGrow;
-uniform vec4 uSpeck[${MAX_SPECKS}];   // x, y, radius in device px, brightness
+uniform vec4 uSpeck[${MAX_SPECKS}];   // x, y, radius in device px, brightness (negative: far layer)
 out vec2 vP;
 flat out vec4 vS;
-flat out vec2 vD;                       // depth (0 near the focus, 1 far from it), a seed
+flat out vec2 vD;
+flat out float vFar;                       // depth (0 near the focus, 1 far from it), a seed
 float h11(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
 void main() {
   vec4 s = uSpeck[gl_InstanceID];
@@ -321,9 +323,13 @@ void main() {
   // depth rather than as a field of equal bubbles.
   float depth = h11(float(gl_InstanceID) + 0.5);
   float seed = h11(float(gl_InstanceID) * 3.17 + 1.3);
-  float R = s.z * uGrow * mix(0.6, 1.9, depth * depth);
+  float far = s.w < 0.0 ? 1.0 : 0.0;
+  s.w = abs(s.w);
+  // The far layer is further out of focus: larger discs, much softer, fainter.
+  float R = s.z * uGrow * (far > 0.5 ? mix(1.8, 3.2, depth) : mix(0.9, 2.0, depth * depth));
+  vFar = far;
   vec2 corner = vec2((gl_VertexID & 1) == 0 ? -1.0 : 1.0, (gl_VertexID & 2) == 0 ? -1.0 : 1.0);
-  vec2 p = s.xy + corner * (R * 1.45 + 3.0);
+  vec2 p = s.xy + corner * (R * 1.7 + 6.0);
   vP = p;
   float energy = pow(s.z * uGrow / R, 0.9);
   vS = vec4(s.xy, R, s.w * energy);
@@ -343,6 +349,7 @@ uniform float uSoft;           // device px: the least softness an edge has (one
 in vec2 vP;
 flat in vec4 vS;
 flat in vec2 vD;
+flat in float vFar;
 out vec4 outColor;
 float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p) {
@@ -368,13 +375,13 @@ float paneCover(vec2 p) {
 // polygon), an edge as soft as the disc is large, a bright thin rim (spherical aberration
 // piles light at the edge), faint onion rings from the aspherical element's polishing, and
 // a few soft dark spots: dust on the glass, the same on every disc because it is the lens's.
-float aperture(vec2 q, float R, float seed) {
+float aperture(vec2 q, float R, float seed, float softK) {
   float seg = 2.0 * PI / 7.0;
   float a = mod(atan(q.y, q.x) + 0.35, seg) - seg * 0.5;
   float rr = R * mix(1.0, cos(seg * 0.5) / cos(a), 0.32);
   float d = length(q);
-  float soft = max(uSoft, rr * 0.18);
-  float body = 1.0 - smoothstep(rr - soft, rr + soft * 0.4, d);
+  float soft = max(uSoft, rr * softK);
+  float body = 1.0 - smoothstep(rr - soft, rr + soft * 0.6, d);
   float x = d / rr;
   float rim = smoothstep(0.78, 0.97, x) * (1.0 - smoothstep(0.97, 1.02, x));
   float rings = 1.0 + 0.07 * sin(x * 38.0 + seed * 6.28) * smoothstep(0.15, 0.6, x);
@@ -400,10 +407,11 @@ void main() {
   // This is the colour fringe that makes lens bokeh look like lens bokeh.
   float k = 0.05 * uSplit;
   float lon = 0.018 * uSplit * (depth < 0.5 ? 1.0 : -1.0);
+  float softK = vFar > 0.5 ? 0.75 : 0.34;
   vec3 col = vec3(
-    aperture(vP - (c + v * R * k * 1.6), R * (1.0 + lon), seed),
-    aperture(vP - c, R * (1.0 - lon), seed),
-    aperture(vP - (c - v * R * k * 1.6), R * (1.0 + lon * 1.4), seed));
+    aperture(vP - (c + v * R * k * 1.6), R * (1.0 + lon), seed, softK),
+    aperture(vP - c, R * (1.0 - lon), seed, softK),
+    aperture(vP - (c - v * R * k * 1.6), R * (1.0 + lon * 1.4), seed, softK));
   // The cat's eye: the disc as seen through the lens barrel, a second circle pulled toward
   // the middle; strongest in the corners, as it is in a real lens wide open.
   vec2 eye = c - v * R * 0.9;
@@ -415,7 +423,7 @@ void main() {
   vec3 hue = g / max(gm, 1e-3);
   // Over black there is no colour to take, only the lamp's own warm white.
   vec3 tint = mix(vec3(1.0, 0.93, 0.82), hue, 0.6 * smoothstep(0.015, 0.12, gm));
-  outColor = vec4(col * tint * vS.w * 0.8 * cover, 1.0);
+  outColor = vec4(col * tint * vS.w * (vFar > 0.5 ? 0.7 : 0.8) * cover, 1.0);
 }`;
 
 interface Layer { tex: WebGLTexture; kind: 0 | 1 | 2; hue: number; w: number; h: number; key: string }
@@ -579,7 +587,7 @@ export class GlassGL {
     // than one of them: a tiny bright dot and a one texel dim one blur to the same glow.
     for (let i = 0; i < n; i++) {
       const s = list[i];
-      this.bokehData.set([s.x, s.y, s.r, s.a], i * 4);
+      this.bokehData.set([s.x, s.y, s.r, s.far ? -s.a : s.a], i * 4);
       let r = s.r / 4, a = s.a;
       if (r < 1) { a *= r * r; r = 1; }
       this.speckData[i * 4] = s.x / 4;
@@ -692,7 +700,7 @@ export class GlassGL {
           gl.uniform2f(u.uRes, this.width, this.height);
           gl.uniform1f(u.uGrow, 1.0);
           gl.uniform1f(u.uDpr, this.dpr);
-          gl.uniform1f(u.uSoft, 4.0);
+          gl.uniform1f(u.uSoft, 7.0 * this.dpr);
           gl.uniform1f(u.uSplit, this.split / 9);
           gl.uniform1i(u.uN, 0);
           gl.uniform4fv(u.uSpeck, this.bokehData);
@@ -764,7 +772,10 @@ export class GlassGL {
     for (let i = 0; i < n; i++) {
       const p = panes[i];
       rects.set([p.x, p.y, p.w, p.h], i * 4);
-      info.set([p.r, p.a, 0, 0], i * 4);
+      // Lens light only in panes big enough to be windows (the sidebar, the player, sheets);
+      // in a search pill or a round button a glint is just a blot passing through.
+      const small = Math.min(p.w, p.h) / this.dpr;
+      info.set([p.r, p.a, Math.max(0, Math.min(1, (small - 70) / 60)), 0], i * 4);
     }
     u = this.use("pane");
     gl.uniform2f(u.uRes, this.width, this.height);
