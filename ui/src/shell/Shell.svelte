@@ -323,7 +323,7 @@
 
   const tabs = $derived([
     { key: "library", label: "Library", icon: "library", to: href.library(), on: route.view === "library" || route.view === "album" || route.view === "playlist" || route.view === "song" },
-    has("renders") || has("sync") ? { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.waiting } : null,
+    has("renders") || has("sync") ? { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.fresh } : null,
     { key: "search", label: "Search", icon: "search", to: "", on: false },
     { key: "settings", label: "Settings", icon: "settings", to: href.settings(), on: route.view === "settings" },
   ].filter(Boolean) as { key: string; label: string; icon: string; to: string; on: boolean; badge?: number }[]);

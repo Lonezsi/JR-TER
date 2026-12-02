@@ -12,7 +12,7 @@
   import { onMount, tick } from "svelte";
   import { hidden } from "$lib/later.svelte";
   import { fade } from "svelte/transition";
-  import { shell } from "../shell/state.svelte";
+  import { shell, inboxSeen } from "../shell/state.svelte";
   import { parseQuery, queryText, allows } from "$lib/query";
 
   import { get, post } from "$lib/api";
@@ -40,6 +40,8 @@
   import { uploads, takeFiles, pickFiles, dismissUploads, forgetUpload } from "./inbox/uploads.svelte";
 
   let { params }: { params: Record<string, string> } = $props();
+  // Being here is seeing them: the notification on Inbox clears, now and as more arrive.
+  $effect(() => { void shell.renders; inboxSeen(); });
 
   // ── tabs ───────────────────────────────────────────────────────────────────
   const sourcesOk = $derived(has("sync") && ownsTheMachine());

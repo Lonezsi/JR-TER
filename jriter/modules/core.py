@@ -68,6 +68,8 @@ def put_settings(req):
                 and isinstance(p.get("id"), int) and not isinstance(p.get("id"), bool) for p in pinned)):
             raise Error("pinned takes up to 100 {kind, id} entries")
         patch["pinned"] = [{"kind": p["kind"], "id": p["id"]} for p in pinned]
+    if "rail" in patch:
+        patch["rail"] = _rail(patch["rail"])
     if "lyrics_view" in patch:
         view = patch["lyrics_view"]
         keys = set(config.defaults()["lyrics_view"])
@@ -81,6 +83,37 @@ def put_settings(req):
         from .. import video
         video.forget()
     return saved
+
+
+KINDS = ("song", "album", "playlist", "render")
+
+
+def _rail(value):
+    """The sidebar's folders, checked and rebuilt: things are {kind, id}, folders are
+    {folder, name, pin?, items}, at most eight deep and two thousand entries in all."""
+    seen = [0]
+
+    def node(n, depth):
+        seen[0] += 1
+        if seen[0] > 2000 or not isinstance(n, dict):
+            raise Error("rail: too many entries, or one that is not an object")
+        if "folder" in n:
+            fid, name, items = n.get("folder"), n.get("name"), n.get("items", [])
+            if (not isinstance(fid, str) or not 0 < len(fid) <= 16 or not isinstance(name, str)
+                    or not 0 < len(name.strip()) <= 80 or not isinstance(items, list) or depth >= 8):
+                raise Error("rail: a folder needs an id, a name of up to 80 characters and items, at most 8 deep")
+            out = {"folder": fid, "name": name.strip(), "items": [node(i, depth + 1) for i in items]}
+            if n.get("pin") is True:
+                out["pin"] = True
+            return out
+        kid = n.get("id")
+        if n.get("kind") not in KINDS or not isinstance(kid, int) or isinstance(kid, bool):
+            raise Error("rail: a thing is {kind, id}")
+        return {"kind": n["kind"], "id": kid}
+
+    if not isinstance(value, dict) or not isinstance(value.get("tree"), list):
+        raise Error("rail takes {v: 1, tree: [...]}")
+    return {"v": 1, "tree": [node(n, 0) for n in value["tree"]]}
 
 
 EFFECT_KINDS = ("eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter")

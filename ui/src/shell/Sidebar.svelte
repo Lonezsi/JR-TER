@@ -12,7 +12,7 @@
   import Cover from "$ui/Cover.svelte";
   import { app, has, me, isGuest, FOYER } from "$lib/app.svelte";
   import { router, href, go } from "$lib/router.svelte";
-  import { contextMenu } from "$lib/menu.svelte";
+  import { contextMenu, showMenu, type MenuItem } from "$lib/menu.svelte";
   import { newSong, newAlbum, newPlaylist } from "$lib/actions";
   import { get, attempt } from "$lib/api";
   import { playSong, playRender, toggle, player } from "$lib/player.svelte";
@@ -21,7 +21,11 @@
   import { toast } from "$lib/toast.svelte";
   import { plural, store, time, when, hue } from "$lib/util";
   import { shell } from "./state.svelte";
-  import { pins, pinItem, type Pin } from "$lib/pins.svelte";
+  import { pins, pinItem, type PinKind } from "$lib/pins.svelte";
+  import { rail, folders, filed, isFolder, keyOf, move, addFolder, renameFolder, pinFolder, removeFolder,
+           isOpen, setOpen, visited, visitsOf, lastAt, type Folder, type Node, type Thing } from "$lib/rail.svelte";
+  import { prompt } from "$lib/dialog.svelte";
+  import { slide } from "svelte/transition";
   import { songMenu } from "../views/library/songMenu";
   import { songCover } from "../views/library/kinds";
   import { pane } from "$lib/glass/glass.svelte";
@@ -35,41 +39,139 @@
   const route = $derived(router.route);
   const scope = $derived(route.view === "library" ? (route.params.scope || "songs") : "");
 
+  const kinds = [
+    { scope: "albums", label: "Albums", icon: "album" },
+    { scope: "songs", label: "Songs", icon: "songs" },
+    { scope: "playlists", label: "Playlists", icon: "playlist" },
+    { scope: "shared", label: "Shared with me", icon: "people" },
+  ].filter((k) => (k.scope === "albums" ? has("albums") : k.scope === "playlists" ? has("playlists") : true));
+
   const places = $derived([
-    { key: "library", label: "Library", icon: "library", to: href.library(), on: route.view === "library" || route.view === "share" },
     has("renders") || has("sync")
-      ? { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.waiting }
+      ? { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.fresh }
       : null,
   ].filter(Boolean) as { key: string; label: string; icon: string; to: string; on: boolean; badge?: number }[]);
 
-  // Which shortcut lists are folded. A preference about looking, kept per browser.
-  let folded = $state(store.get<Record<string, boolean>>("jriter.rail.folded", {}));
-  /* Pinned things, resolved against what the sidebar already holds; a pin whose thing is
-   * gone (deleted, or not loaded yet) simply isn't drawn. */
-  type PinRow = { pin: Pin; key: string; title: string; sub: string; href?: string; cover?: string | null; render?: any; album?: any; playlist?: any; song?: any };
-  const pinned = $derived.by<PinRow[]>(() => pins().flatMap((pin): PinRow[] => {
-    const key = pin.kind + ":" + pin.id;
-    if (pin.kind === "song") {
-      const s = shell.songs.find((x) => x.id === pin.id);
-      return s ? [{ pin, key, title: s.title, sub: "Song", href: href.song(s.id), cover: songCover(s), song: s }] : [];
+  const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* A row: one song, album, playlist or render, ready to draw. A thing whose row is gone
+   * (deleted, or not loaded yet) simply isn't drawn. */
+  type Row = { node: Thing; key: string; title: string; sub: string; href?: string; cover?: string | null; render?: any; album?: any; playlist?: any; song?: any };
+  function resolve(n: Thing): Row | null {
+    const key = n.kind + ":" + n.id;
+    if (hidden(key)) return null;
+    if (n.kind === "song") {
+      const s = shell.songs.find((x) => x.id === n.id);
+      return s ? { node: n, key, title: s.title, sub: "Song", href: href.song(s.id), cover: songCover(s), song: s } : null;
     }
-    if (pin.kind === "album") {
-      const a = shell.albums.find((x) => x.id === pin.id);
-      return a ? [{ pin, key, title: a.title, sub: "Album", href: href.album(a.id), cover: a.has_cover ? `/api/albums/${a.id}/cover` : null, album: a }] : [];
+    if (n.kind === "album") {
+      const a = shell.albums.find((x) => x.id === n.id);
+      return a ? { node: n, key, title: a.title, sub: "Album · " + plural(a.song_count || 0, "song"), href: href.album(a.id), cover: a.has_cover ? `/api/albums/${a.id}/cover` : null, album: a } : null;
     }
-    if (pin.kind === "playlist") {
-      const p = shell.playlists.find((x) => x.id === pin.id);
-      return p ? [{ pin, key, title: p.title, sub: "Playlist", href: href.playlist(p.id), playlist: p }] : [];
+    if (n.kind === "playlist") {
+      const p = shell.playlists.find((x) => x.id === n.id);
+      return p ? { node: n, key, title: p.title, sub: "Playlist · " + plural(p.count || 0, "item"), href: href.playlist(p.id), playlist: p } : null;
     }
-    const r = shell.renders.find((x) => x.id === pin.id);
-    return r ? [{ pin, key, title: nameOf(r), sub: "Render", render: r }] : [];
-  }).filter((row) => !hidden(row.key)));
-  // Anything waiting out its Undo is gone from here too, and back the moment Undo is pressed.
-  const songsShown = $derived(shell.songs.filter((x) => !hidden(`song:${x.id}`)));
-  const rendersShown = $derived(shell.renders.filter((x) => !hidden(`render:${x.id}`)));
-  const albumsShown = $derived(shell.albums.filter((x) => !hidden(`album:${x.id}`)));
-  const playlistsShown = $derived(shell.playlists.filter((x) => !hidden(`playlist:${x.id}`)));
-  const fold = (key: string) => { folded = { ...folded, [key]: !folded[key] }; store.set("jriter.rail.folded", folded); };
+    const r = shell.renders.find((x) => x.id === n.id);
+    return r ? { node: n, key, title: nameOf(r), sub: "Render", render: r } : null;
+  }
+  const rows = (list: Thing[]) => list.map(resolve).filter(Boolean) as Row[];
+
+  // The page you are on, as a row key, so its row is lit wherever it shows up.
+  const here = $derived(["song", "album", "playlist"].includes(route.view) && !route.params.share ? route.view + ":" + route.params.id : "");
+  // Every visit to a song, album or playlist page counts towards Most visited.
+  $effect(() => {
+    if (!here) return;
+    const [kind, id] = here.split(":");
+    if (Number(id)) visited(kind as PinKind, Number(id));
+  });
+
+  const pinnedRows = $derived(rows(pins()));
+  const pinnedFolders = $derived(rail().tree.filter((n): n is Folder => isFolder(n) && !!n.pin));
+  const rootFolders = $derived(rail().tree.filter((n): n is Folder => isFolder(n) && !n.pin));
+  const pinnedKeys = $derived(new Set(pins().map((p) => p.kind + ":" + p.id)));
+  const everything = $derived<Thing[]>([
+    ...shell.albums.map((a) => ({ kind: "album" as const, id: a.id as number })),
+    ...shell.playlists.map((p) => ({ kind: "playlist" as const, id: p.id as number })),
+    ...shell.songs.map((s) => ({ kind: "song" as const, id: s.id as number })),
+  ]);
+  // The last three pages you opened, newest first.
+  const recent = $derived(rows(everything.filter((t) => lastAt(t.kind + ":" + t.id) > 0)
+    .sort((a, b) => lastAt(b.kind + ":" + b.id) - lastAt(a.kind + ":" + a.id)).slice(0, 3)));
+  /* Everything in no folder and not pinned, by how often you open it. Albums come first among
+   * equals, then playlists, then songs. */
+  const loose = $derived.by(() => {
+    const inFolders = filed();
+    const order = { album: 0, playlist: 1, song: 2, render: 3 };
+    return rows(everything.filter((t) => !inFolders.has(t.kind + ":" + t.id) && !pinnedKeys.has(t.kind + ":" + t.id))
+      .map((t, i) => ({ t, i, n: visitsOf(t.kind + ":" + t.id) }))
+      .sort((a, b) => b.n - a.n || order[a.t.kind] - order[b.t.kind] || a.i - b.i)
+      .map((x) => x.t));
+  });
+  let shown = $state(40);
+
+  const countIn = (f: Folder): number => f.items.reduce((s, n) => s + (isFolder(n) ? countIn(n) : 1), 0);
+
+  // ── folders, by menu ──
+  async function makeFolder(into: string | null, first?: Node) {
+    const name = await prompt({ title: into ? "A folder inside this one" : "A new folder", label: "Name", placeholder: "Live set", confirm: "Make it", maxlength: 80 });
+    if (name) addFolder(name, into, first);
+  }
+  /** "Put in a folder", on every row's menu. */
+  function folderItem(node: Node, inFolder: string | null): MenuItem {
+    const all = folders().filter(({ f }) => !isFolder(node) || f.folder !== node.folder);
+    return {
+      label: inFolder ? "Move to another folder" : "Put in a folder", icon: "folder",
+      items: [
+        ...all.map(({ f, path }) => ({ label: path, icon: "folder", checked: f.folder === inFolder, run: () => move(node, f.folder) })),
+        { label: "New folder…", icon: "plus", run: () => makeFolder(null, node) },
+        inFolder ? { label: "Take it out of the folder", icon: "close", run: () => move(node, null) } : null,
+      ],
+    };
+  }
+  const folderMenu = (f: Folder, parent: string | null): MenuItem[] => [
+    { group: f.name },
+    { label: f.pin ? "Unpin from the top" : "Pin to the top", icon: "pin", run: () => pinFolder(f.folder) },
+    { label: "Rename…", icon: "edit", run: async () => {
+        const name = await prompt({ title: "Rename the folder", label: "Name", value: f.name, maxlength: 80 });
+        if (name) renameFolder(f.folder, name);
+      } },
+    { label: "New folder inside…", icon: "plus", run: () => makeFolder(f.folder) },
+    folderItem(f, parent),
+    { label: "Remove the folder", sub: "What's in it stays in the sidebar", icon: "trash", danger: true, run: () => removeFolder(f.folder) },
+  ];
+  const newItems = (): MenuItem[] => [
+    { label: "New folder", icon: "folder", run: () => makeFolder(null) },
+    { label: "New song", icon: "songs", run: newSong },
+    has("albums") ? { label: "New album", icon: "album", run: newAlbum } : null,
+    has("playlists") ? { label: "New playlist", icon: "playlist", run: newPlaylist } : null,
+  ];
+
+  // ── folders, by dragging (a mouse; on a touch screen the menus do it) ──
+  let dragging: Node | null = null;
+  let dropKey = $state<string | null>(null);
+  function drag(e: DragEvent, node: Node) {
+    dragging = node;
+    e.dataTransfer?.setData("text/plain", keyOf(node));
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+  }
+  function dragEnd() { dragging = null; dropKey = null; }
+  /** Over a folder's head (into it), a row (before it, in its folder) or Most visited (out). */
+  function over(e: DragEvent, into: string | null, before: string | null, key?: string) {
+    if (!dragging) return;
+    if (before && before === keyOf(dragging)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dropKey = key ?? before;
+  }
+  function drop(e: DragEvent, into: string | null, before: string | null) {
+    if (!dragging) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // Dropped on a loose row: loose things are in no list, so that means "out of its folder".
+    move(dragging, into, into ? before ?? undefined : undefined);
+    dragEnd();
+  }
 
   const who = $derived(me()?.name || app.name);
   let avatar = $state<string | null>(null);
@@ -123,9 +225,17 @@
     </a>
   </div>
 
+  <!-- The four kinds of list, each opening its page: albums first. -->
+  <div class="kinds" role="group" aria-label="Lists">
+    {#each kinds as k (k.scope)}
+      <a class="kind" class:on={scope === k.scope} href={href.library(k.scope)} onclick={onnavigate}
+         aria-label={k.label} title={k.label} aria-current={scope === k.scope ? "page" : undefined}><Icon name={k.icon} size={18} /></a>
+    {/each}
+  </div>
+
   <div class="places">
     {#each places as place (place.key)}
-      <a class="place" class:on={place.on} class:docked={place.key === "library" || place.key === "inbox"} href={place.to} onclick={onnavigate} aria-current={place.on ? "page" : undefined}>
+      <a class="place" class:on={place.on} class:docked={place.key === "inbox"} href={place.to} onclick={onnavigate} aria-current={place.on ? "page" : undefined}>
         <Icon name={place.icon} size={18} />
         <span class="grow truncate">{place.label}</span>
         {#if place.badge}<span class="badge hot">{place.badge}</span>{/if}
@@ -133,147 +243,94 @@
     {/each}
   </div>
 
+  <!-- The lists. The top level is never folded away: pinned, last visited, then everything by
+       how often you open it. Folders are yours (lib/rail): make them from any row's menu or the
+       folder button, drag rows into them, fold them, pin them to the top. -->
+  {#snippet thing(row: Row, depth: number, inFolder: string | null)}
+    {#if row.render}
+      {@const sounding = player.song?.id === (`render:${row.render.id}` as unknown)}
+      <button class="short render" class:on={sounding} type="button" onclick={() => (sounding ? toggle() : playRender(row.render))}
+              style:--depth={depth} draggable="true" ondragstart={(e) => drag(e, row.node)} ondragend={dragEnd}
+              ondragover={(e) => over(e, inFolder, row.key)} ondrop={(e) => drop(e, inFolder, row.key)}
+              use:contextMenu={() => [...renderMenu(row.render), folderItem(row.node, inFolder)]}>
+        <span class="wave" class:playing={sounding && player.playing} style:--wave-hue={hue(row.title)}><Icon name={sounding && player.playing ? "pause" : "wave"} size={15} /></span>
+        <span class="truncate"><span class="t truncate">{row.title}</span><span class="s truncate">{row.sub}</span></span>
+      </button>
+    {:else}
+      <a class="short" href={row.href} onclick={onnavigate} style:--depth={depth}
+         class:on={row.key === here} class:target={dropKey === row.key}
+         ondragstart={(e) => drag(e, row.node)} ondragend={dragEnd}
+         ondragover={(e) => over(e, inFolder, row.key)} ondrop={(e) => drop(e, inFolder, row.key)}
+         use:contextMenu={() => [...(row.song ? songMenu(row.song) : row.album ? albumMenu(row.album)() : playlistMenu(row.playlist)()), folderItem(row.node, inFolder)]}>
+        {#if row.playlist}<PlaylistArt title={row.title} behind={behindOf(row.playlist)} size={30} radius="var(--r-sm)" />
+        {:else if row.album}<AlbumArt album={row.album} url={row.cover} title={row.title} size={30} small />
+        {:else}<Cover url={row.cover} title={row.title} size={30} />{/if}
+        <span class="truncate"><span class="t truncate">{row.title}</span><span class="s truncate">{row.sub}</span></span>
+      </a>
+    {/if}
+  {/snippet}
+
+  {#snippet folderView(f: Folder, depth: number, parent: string | null)}
+    {@const opened = isOpen(f.folder)}
+    <div class="folder" role="group" aria-label={f.name}>
+      <button class="fhead" type="button" style:--depth={depth} aria-expanded={opened}
+              class:target={dropKey === "folder:" + f.folder}
+              onclick={() => setOpen(f.folder, !opened)} draggable="true"
+              ondragstart={(e) => drag(e, f)} ondragend={dragEnd}
+              ondragover={(e) => over(e, f.folder, null, "folder:" + f.folder)} ondrop={(e) => drop(e, f.folder, null)}
+              use:contextMenu={() => folderMenu(f, parent)}>
+        <Icon name={opened ? "chev-down" : "chev-right"} size={12} stroke={2.4} />
+        <Icon name="folder" size={15} />
+        <span class="grow truncate">{f.name}</span>
+        {#if f.pin}<Icon name="pin" size={11} />{/if}
+        <span class="count">{countIn(f)}</span>
+      </button>
+      {#if opened}
+        <div class="inner" transition:slide={{ duration: reduce ? 0 : 180 }}>
+          {#each f.items as n (keyOf(n))}
+            {#if isFolder(n)}{@render folderView(n, depth + 1, f.folder)}
+            {:else}{@const row = resolve(n)}{#if row}{@render thing(row, depth + 1, f.folder)}{/if}{/if}
+          {:else}
+            <p class="none" style:--depth={depth + 1}>Empty. Drag something here, or use a row's menu.</p>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/snippet}
+
   <div class="lists">
   <div class="scroll">
-    {#if pinned.length}
-      <!-- Pinned: anything, mixed, in the order it was pinned. Always open. -->
+    {#if pinnedRows.length || pinnedFolders.length}
       <section>
         <div class="heading"><span class="fixed-head"><Icon name="pin" size={12} /><span>Pinned</span></span></div>
-        {#each pinned as row (row.key)}
-          {#if row.render}
-            {@const sounding = player.song?.id === (`render:${row.render.id}` as unknown)}
-            <button class="short render" class:on={sounding} type="button" onclick={() => (sounding ? toggle() : playRender(row.render))}
-                    use:contextMenu={() => renderMenu(row.render)}>
-              <span class="wave" style:--wave-hue={hue(row.title)}><Icon name={sounding && player.playing ? "pause" : "wave"} size={15} /></span>
-              <span class="truncate"><span class="t truncate">{row.title}</span><span class="s truncate">{row.sub}</span></span>
-            </button>
-          {:else}
-            <a class="short" href={row.href} onclick={onnavigate}
-               class:on={(row.song && route.view === "song" && route.params.id === String(row.song.id)) || (row.album && route.view === "album" && route.params.id === String(row.album.id)) || (row.playlist && route.view === "playlist" && route.params.id === String(row.playlist.id))}
-               use:contextMenu={row.song ? () => songMenu(row.song) : row.album ? albumMenu(row.album) : playlistMenu(row.playlist)}>
-              {#if row.playlist}<PlaylistArt title={row.title} behind={behindOf(row.playlist)} size={30} radius="var(--r-sm)" />
-              {:else if row.album}<AlbumArt album={row.album} url={row.cover} title={row.title} size={30} small />
-              {:else}<Cover url={row.cover} title={row.title} size={30} />{/if}
-              <span class="truncate"><span class="t truncate">{row.title}</span><span class="s truncate">{row.sub}</span></span>
-            </a>
-          {/if}
-        {/each}
+        {#each pinnedFolders as f (f.folder)}{@render folderView(f, 0, null)}{/each}
+        {#each pinnedRows as row (row.key)}{@render thing(row, 0, null)}{/each}
+      </section>
+    {/if}
+
+    {#if recent.length}
+      <section>
+        <div class="heading"><span class="fixed-head"><Icon name="history" size={12} /><span>Last visited</span></span></div>
+        {#each recent as row (row.key)}{@render thing(row, 0, null)}{/each}
       </section>
     {/if}
 
     <section>
-      <div class="heading">
-        <button class="fold" onclick={() => fold("songs")} aria-expanded={!folded.songs}>
-          <Icon name={folded.songs ? "chev-right" : "chev-down"} size={12} stroke={2.4} />
-          <span>Songs</span>
-        </button>
-        <a class="all" href={href.library()} onclick={onnavigate} title="All songs">All</a>
-        <button class="icon-btn sm" title="New song" aria-label="New song" onclick={newSong}><Icon name="plus" size={14} /></button>
+      <div class="heading" class:target={dropKey === "loose"}
+           ondragover={(e) => over(e, null, null, "loose")} ondrop={(e) => drop(e, null, null)} role="presentation">
+        <span class="fixed-head grow"><Icon name="star" size={12} /><span>Most visited</span></span>
+        <button class="icon-btn sm" title="New folder" aria-label="New folder" onclick={() => makeFolder(null)}><Icon name="folder" size={14} /></button>
+        <button class="icon-btn sm" title="New…" aria-label="New" onclick={(e) => showMenu(newItems(), { anchor: e.currentTarget })}><Icon name="plus" size={14} /></button>
       </div>
-      {#if !folded.songs}
-        {#each songsShown.slice(0, 40) as s (s.id)}
-          <a class="short" class:on={route.view === "song" && route.params.id === String(s.id)} href={href.song(s.id)} onclick={onnavigate}
-             use:contextMenu={() => songMenu(s)}>
-            <Cover url={songCover(s)} title={s.title} size={30} />
-            <span class="truncate">
-              <span class="t truncate">{s.title}</span>
-              <span class="s truncate">{(s as any).version_count ? plural((s as any).version_count, "render") : "no renders yet"}</span>
-            </span>
-          </a>
-        {:else}
-          <p class="none">No songs yet.</p>
-        {/each}
+      {#each rootFolders as f (f.folder)}{@render folderView(f, 0, null)}{/each}
+      {#each loose.slice(0, shown) as row (row.key)}{@render thing(row, 0, null)}{/each}
+      {#if loose.length > shown}
+        <button class="more" type="button" onclick={() => (shown += 40)}>{plural(loose.length - shown, "more")}</button>
+      {:else if !loose.length && !rootFolders.length}
+        <p class="none">Nothing here yet. Make a song, an album or a playlist and it shows up here.</p>
       {/if}
     </section>
-
-    {#if has("renders")}
-      <!-- Renders still waiting to be told which song they are: the newest few, playable
-           from here, the rest in the inbox. -->
-      <section>
-        <div class="heading">
-          <button class="fold" onclick={() => fold("renders")} aria-expanded={!folded.renders}>
-            <Icon name={folded.renders ? "chev-right" : "chev-down"} size={12} stroke={2.4} />
-            <span>Renders</span>
-          </button>
-          <a class="all" href={href.inbox()} onclick={onnavigate} title="Everything in the inbox">{shell.waiting > shell.renders.length ? `All ${shell.waiting}` : "Inbox"}</a>
-        </div>
-        {#if !folded.renders}
-          {#each rendersShown as r (r.id)}
-            {@const sounding = player.song?.id === (`render:${r.id}` as unknown)}
-            <button class="short render" class:on={sounding} type="button" title="Play {nameOf(r)}"
-                    onclick={() => (sounding ? toggle() : playRender(r, shell.renders))} use:contextMenu={() => renderMenu(r, shell.renders)}>
-              <span class="wave" class:playing={sounding && player.playing} style:--wave-hue={hue(nameOf(r))}>
-                <Icon name={sounding && player.playing ? "pause" : "wave"} size={15} />
-              </span>
-              <span class="truncate">
-                <span class="t truncate">{nameOf(r)}</span>
-                <span class="s truncate">{r.duration ? time(r.duration) + " · " : ""}{r.created_at ? when(r.created_at) : "waiting"}</span>
-              </span>
-            </button>
-          {:else}
-            <p class="none">Nothing waiting. Drop a render on the app or set up a watched folder.</p>
-          {/each}
-        {/if}
-      </section>
-    {/if}
-
-    {#if has("albums")}
-      <section>
-        <div class="heading">
-          <button class="fold" onclick={() => fold("albums")} aria-expanded={!folded.albums}>
-            <Icon name={folded.albums ? "chev-right" : "chev-down"} size={12} stroke={2.4} />
-            <span>Albums</span>
-          </button>
-          <a class="all" href={href.library("albums")} onclick={onnavigate} title="All albums">All</a>
-          <button class="icon-btn sm" title="New album" aria-label="New album" onclick={newAlbum}><Icon name="plus" size={14} /></button>
-        </div>
-        {#if !folded.albums}
-          {#each albumsShown as album (album.id)}
-            <a class="short" class:on={route.view === "album" && route.params.id === String(album.id)}
-               href={href.album(album.id)} onclick={onnavigate} use:contextMenu={albumMenu(album)}>
-              <AlbumArt {album} url={album.has_cover ? `/api/albums/${album.id}/cover` : null} title={album.title} size={30} small />
-              <span class="truncate">
-                <span class="t truncate">{album.title}</span>
-                <span class="s truncate">{plural(album.song_count || 0, "song")}</span>
-              </span>
-            </a>
-          {:else}
-            <p class="none">No albums yet.</p>
-          {/each}
-        {/if}
-      </section>
-    {/if}
-
-    {#if has("playlists")}
-      <section>
-        <div class="heading">
-          <button class="fold" onclick={() => fold("playlists")} aria-expanded={!folded.playlists}>
-            <Icon name={folded.playlists ? "chev-right" : "chev-down"} size={12} stroke={2.4} />
-            <span>Playlists</span>
-          </button>
-          <a class="all" href={href.library("playlists")} onclick={onnavigate} title="All playlists">All</a>
-          <button class="icon-btn sm" title="Start a playlist" aria-label="Start a playlist" onclick={newPlaylist}><Icon name="plus" size={14} /></button>
-        </div>
-        {#if !folded.playlists}
-          {#each playlistsShown as p (p.id)}
-            <a class="short" class:on={route.view === "playlist" && route.params.id === String(p.id)}
-               href={href.playlist(p.id)} onclick={onnavigate} use:contextMenu={playlistMenu(p)}>
-              <PlaylistArt title={p.title} behind={behindOf(p)} size={30} radius="var(--r-sm)" />
-              <span class="truncate">
-                <span class="t truncate">{p.title}</span>
-                <span class="s truncate">{plural(p.count || 0, "item")}</span>
-              </span>
-            </a>
-          {:else}
-            <p class="none">No playlists yet. They can mix songs and loose renders.</p>
-          {/each}
-        {/if}
-      </section>
-    {/if}
   </div>
-  <!-- The edges of the list blur gradually rather than stopping: three layers, each a
-       stronger blur over a shorter reach, so what scrolls under an edge goes soft before it
-       goes. Inside the rail, so what they blur is the list, not the page. -->
   </div>
 
   {#if desktop.on}<DesktopTools />{/if}
@@ -358,27 +415,30 @@
             mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 26px), transparent 100%); }
   section { margin-top: var(--s3); }
   .heading { display: flex; align-items: center; gap: 2px; height: 30px; padding-left: var(--s1); }
-  .fold {
-    display: flex; align-items: center; gap: var(--s2); flex: 1 1 auto; height: 100%;
-    font: 600 var(--t-xs)/1 var(--font);
-    color: var(--text-3); text-align: left;
-  }
-  @media (hover: hover) {
-    .fold:hover { color: var(--text-2); }
-  }
-  .all { font: 600 var(--t-xs)/1 var(--font); color: var(--text-3); padding: var(--s2); border-radius: var(--r-sm); opacity: 0; transition: opacity var(--fast); }
-  .all:focus-visible { opacity: 1; }
-  @media (hover: hover) {
-    .heading:hover .all { opacity: 1; }
-  }
-  /* A touch screen has no hover, so the link that only appears on hover would never appear. */
-  @media (hover: none) { .all { opacity: 1; } }
-  @media (hover: hover) {
-    .all:hover { color: var(--text); }
-  }
+  .heading { border-radius: var(--r-sm); transition: background var(--fast); }
+  .heading.target { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+
+  /* The four lists: one row of icons, a segment each, the one you are on lit. */
+  .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 2px; padding: 2px;
+           margin-top: var(--s2); border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .kind { display: grid; place-items: center; height: 36px; border-radius: calc(var(--r-md) - 2px); color: var(--text-2);
+          transition: background var(--fast), color var(--fast); }
+  @media (hover: hover) { .kind:hover { background: var(--hover); color: var(--text); } }
+  .kind.on { background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--accent-text);
+             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+
+  /* A folder: a head you fold and unfold, with what is in it one step in. */
+  .fhead { display: flex; align-items: center; gap: var(--s2); width: 100%; height: 34px; text-align: left;
+           padding: 0 var(--s2) 0 calc(var(--s2) + var(--depth, 0) * 14px); border-radius: var(--r-sm);
+           font-size: var(--t-sm); font-weight: 600; color: var(--text-2); transition: background var(--fast), color var(--fast); }
+  @media (hover: hover) { .fhead:hover { background: var(--hover); color: var(--text); } }
+  .fhead .count { font-size: var(--t-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .fhead.target, .short.target { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .more { width: 100%; padding: var(--s2); border-radius: var(--r-sm); font-size: var(--t-xs); font-weight: 600; color: var(--text-3); text-align: left; }
+  @media (hover: hover) { .more:hover { color: var(--text); background: var(--hover); } }
   .short {
-    display: flex; align-items: center; gap: var(--s3); padding: var(--s1) var(--s2); border-radius: var(--r-sm);
-    transition: background var(--fast);
+    display: flex; align-items: center; gap: var(--s3); padding: var(--s1) var(--s2) var(--s1) calc(var(--s2) + var(--depth, 0) * 14px);
+    border-radius: var(--r-sm); transition: background var(--fast);
   }
   @media (hover: hover) {
     .short:hover { background: var(--hover); }
@@ -395,7 +455,7 @@
   .short.on { background: color-mix(in srgb, var(--text) 11%, transparent); }
   .short .t, .account .t { display: block; font-size: var(--t-sm); font-weight: 600; }
   .short .s, .account .s { display: block; font-size: var(--t-xs); color: var(--text-3); }
-  .none { padding: var(--s1) var(--s2) var(--s2); font-size: var(--t-sm); color: var(--text-3); }
+  .none { padding: var(--s1) var(--s2) var(--s2) calc(var(--s2) + var(--depth, 0) * 14px); font-size: var(--t-sm); color: var(--text-3); }
 
   .foot { display: flex; flex-direction: column; gap: var(--s2); }
   .account {

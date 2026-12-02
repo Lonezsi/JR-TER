@@ -20,6 +20,8 @@ export const shell = $state({
   keys: false,
   narrow: false,
   waiting: 0,
+  /** The inbox's notification: renders that arrived since you last opened the inbox. */
+  fresh: 0,
   /** The newest renders still waiting, for the sidebar. From the same answer as the count. */
   renders: [] as Render[],
   /** Every song, most recently touched first, for the sidebar's Songs section and pins. */
@@ -70,12 +72,31 @@ export function openPalette(seed = "") {
 /** How many renders are still waiting to be told what they are. Read from the server
  *  rather than counted in the page, because the desktop client adds to that list too. */
 export async function refreshWaiting() {
-  if (!has("renders")) { shell.waiting = 0; shell.renders = []; return; }
+  if (!has("renders")) { shell.waiting = 0; shell.fresh = 0; shell.renders = []; return; }
   try {
     const data = await get("/api/renders");
+    const list: Render[] = data.renders || [];
     shell.waiting = data.waiting || 0;
-    shell.renders = (data.renders || []).slice(0, 6);
+    shell.renders = list.slice(0, 6);
+    newest = list.reduce((m, r) => Math.max(m, Number(r.created_at) || 0), 0);
+    // The first time on this browser, what is already waiting is not news.
+    if (seenAt === null) inboxSeen();
+    shell.fresh = list.filter((r) => (Number(r.created_at) || 0) > (seenAt ?? 0)).length;
   } catch { /* keep the old number */ }
+}
+
+/* What counts as new: arrived after the newest render you had when you last opened the
+ * inbox. Per browser; a render that's still waiting stays in the inbox, it just stops
+ * being a notification once you've seen it there. */
+const SEEN = "jriter.inbox.seen";
+let seenAt: number | null = store.get<number | null>(SEEN, null);
+let newest = 0;
+/** The inbox is open: everything in it now has been seen. */
+export function inboxSeen() {
+  if (seenAt !== null && seenAt >= newest) { shell.fresh = 0; return; }
+  seenAt = newest;
+  store.set(SEEN, seenAt);
+  shell.fresh = 0;
 }
 
 export async function refreshSongs() {
