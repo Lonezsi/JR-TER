@@ -1,5 +1,17 @@
 [
  {
+  "version": "4.46.1",
+  "date": "2026-12-02",
+  "name": "JR!TER",
+  "title": "Dust that stays",
+  "notes": [
+   "The dust no longer disappears when you open a song with a cover: it stays behind the glass over artwork too.",
+   "The dust held still behind an open sheet, search or sidebar picks up from where it stopped when that closes, instead of jumping ahead.",
+   "Falloff saves (it was turned away as an unknown setting until the server learned it).",
+   "The phone's sidebar stops drawing its lens light while it is shut."
+  ]
+ },
+ {
   "version": "4.46.0",
   "date": "2026-12-02",
   "name": "JR!TER",

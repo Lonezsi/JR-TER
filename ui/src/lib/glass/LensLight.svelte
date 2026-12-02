@@ -153,6 +153,8 @@ void main() {
       if (t - last < 1000 / 30) return;
       last = t;
       const box = cv.getBoundingClientRect();
+      // Off screen (the phone's drawer while it is shut): nothing to draw.
+      if (box.right <= 0 || box.left >= innerWidth || box.bottom <= 0 || box.top >= innerHeight) return;
       const dpr = Math.min(devicePixelRatio || 1, 2);
       const w = Math.max(1, Math.round(box.width * dpr)), h = Math.max(1, Math.round(box.height * dpr));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }

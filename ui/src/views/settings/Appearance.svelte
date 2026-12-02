@@ -257,7 +257,7 @@
       </div>
     </div>
     {@render dial("dust", "Dust", 200,
-      "Specks behind pages with no artwork. 100 is normal.")}
+      "Out of focus specks behind the glass. 100 is normal.")}
     {@render dial("glass_edge", "Chromatic aberration", 400,
       "Colour split on glass edges. 0 is plain glass, 200 is normal.")}
     {@render dial("glass_falloff", "Falloff", 400,

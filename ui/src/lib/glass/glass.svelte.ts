@@ -51,8 +51,8 @@ const dprNow = () => Math.min(window.devicePixelRatio || 1, 2);
 //
 // The same dust lib/ambient draws in 2D, here so the panes blur it. White, slow, all
 // drifting the same way (air moving, not noise), each breathing in and out on its own
-// period. Only when there is no artwork: a picture behind the app is what the dust stood
-// in for. Positions are css px.
+// period. Over artwork as well as over the dark (lens mode; the 2D dust still only shows
+// without artwork). Positions are css px.
 
 interface Mote { x: number; y: number; size: number; peak: number; vx: number; vy: number; phase: number; period: number; far?: boolean }
 let motes: Mote[] = [];
@@ -61,7 +61,9 @@ const DUST_FPS = 30;
 const DUST_GAIN = 5;
 
 let grainDial = 15;
-const dustOn = () => !ground.url && dustDial > 0 && !!gl;
+// Over artwork too: a lens shows its bokeh over a photo as much as over the dark, and dust
+// that vanished whenever a song with a cover opened read as a fault.
+const dustOn = () => dustDial > 0 && !!gl;
 
 function seedDust() {
   const power = dustDial / 100;
@@ -249,6 +251,11 @@ let held = false;
 const holders = new Set<unknown>();
 let heldKey = "";
 let heldSince = 0;
+/* The dust behind a hold is frozen, not skipped: when the hold ends it goes on from where it
+ * stood, with its clock (the breathing) moved on by only the time it was running. The dust
+ * the overlay's LensLight drew meanwhile is dropped with the overlay. */
+let frozen: { motes: Mote[]; leanX: number; leanY: number; at: number } | null = null;
+let pausedFor = 0;
 let heldDrawn = "";
 const SETTLE_MS = 160;
 
@@ -257,7 +264,7 @@ function draw(t: number) {
   if (held) {
     // The dust goes on moving (LensLight draws it inside the pane); only the canvas waits.
     if (dustOn() && t - lastDust >= 1000 / DUST_FPS) {
-      gl.setSpecks(stepDust(t, lastDust ? Math.min(100, t - lastDust) : 0));
+      stepDust(t - pausedFor, lastDust ? Math.min(100, t - lastDust) : 0);
       lastDust = t;
     }
     const { list, key } = collect();
@@ -270,7 +277,7 @@ function draw(t: number) {
     return;
   }
   if (dustOn() && t - lastDust >= 1000 / DUST_FPS) {
-    gl.setSpecks(stepDust(t, lastDust ? Math.min(100, t - lastDust) : 0));
+    gl.setSpecks(stepDust(t - pausedFor, lastDust ? Math.min(100, t - lastDust) : 0));
     lastDust = t;
   }
   const { list, key } = collect();
@@ -382,7 +389,16 @@ export const glassGL = {
     const next = holders.size > 0;
     if (next === held) return;
     held = next;
-    heldKey = lastKey; heldDrawn = lastKey; heldSince = performance.now();
+    const now = performance.now();
+    if (held) {
+      frozen = { motes: motes.map((m) => ({ ...m })), leanX, leanY, at: now };
+    } else if (frozen) {
+      if (motes.length === frozen.motes.length) { motes = frozen.motes; leanX = frozen.leanX; leanY = frozen.leanY; }
+      pausedFor += now - frozen.at;
+      frozen = null;
+      lastDust = 0;
+    }
+    heldKey = lastKey; heldDrawn = lastKey; heldSince = now;
   },
 
   look(settings: { edge?: number; dust?: number; dither?: number; falloff?: number }) {
