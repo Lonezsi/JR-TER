@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.61.0",
+  "date": "2026-12-03",
+  "name": "JR!TER",
+  "title": "The piano roll moves into the app",
+  "notes": [
+   "The DAW's piano roll now works inside JR!TER (the Roll tab of DAW in the app): draw, paint, delete and select tools, the velocity lane under the notes, and the ruler to pick a stretch of time.",
+   "Light up a scale's rows or the plain piano keys, and pick how far notes snap. Both are kept like on the DAW page.",
+   "FL's keys work: Ctrl+A, C, X, V, B, Q, the arrows, Delete, and P, B, D, E for the tools. Taking notes away gives you an Undo.",
+   "On a phone one finger works the tool, two fingers pan and zoom, and holding a note deletes it."
+  ]
+ }, {
   "version": "4.60.0",
   "date": "2026-12-03",
   "name": "JR!TER",

@@ -3,6 +3,7 @@ export interface SnapStep { id: string; beats: number; label: string; triplet?: 
 export const STEPS: SnapStep[];
 export const ROLL_STEPS: SnapStep[];
 export const SONG_STEPS: SnapStep[];
+export function autoStep(pxPerBeat: number, minPx: number, choices?: SnapStep[]): number;
 export function stepFor(setting: string, pxPerBeat: number, minPx: number, choices?: SnapStep[]): number;
 export function label(setting: string, step: number): string;
 export function snapFloor(beat: number, step: number): number;
