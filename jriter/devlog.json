@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.58.0",
+  "date": "2026-12-03",
+  "name": "JR!TER",
+  "title": "The DAW starts moving into the app",
+  "notes": [
+   "The DAW is coming into JR!TER itself, one view at a time. The first part is here: play and stop (Space works too), the tempo, where you are in bar:beat, pattern or song, loop, and a tab for each of the seven views.",
+   "It opens the same project as the DAW page and plays it with the same sound, so you can switch between the two whenever you like. A view that hasn't moved yet opens on the DAW page, right at that view.",
+   "For now you reach it from the command palette (Ctrl+K, then DAW in the app). The sidebar keeps opening the DAW page until all the views are in."
+  ]
+ }, {
   "version": "4.57.0",
   "date": "2026-12-03",
   "name": "JR!TER",
