@@ -51,8 +51,26 @@ SCHEMA = [
     "CREATE INDEX IF NOT EXISTS vocal_takes_song ON vocal_takes(song_id, id)",
 ]
 
-#: The effects a vocal edit can hold. See web/js/65-vocal-fx.js for what each one does.
-EFFECTS = ("eq", "limiter", "autotune", "sidechain")
+#: The effects a vocal edit can hold: web/daw/rack.js's units (UNITS), autotune and sidechain
+#: included. An effect is {id, type, on, ...knobs}; the EQ carries its bands. Takes saved
+#: before that ({type, on, ...} with a fixed EQ) still pass, and the page reads them
+#: (takeChainOf). Like the sound rack, the server checks the shape only: rack.js clamps.
+EFFECTS = ("eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter", "autotune", "sidechain")
+MAX_EFFECTS = 16
+MAX_BANDS = 24
+
+
+def _check_chain(chain):
+    """Raise unless `chain` is a list of at most sixteen effects of known kinds."""
+    if not isinstance(chain, list) or len(chain) > MAX_EFFECTS:
+        raise Error("chain is a list of at most sixteen effects")
+    for effect in chain:
+        if not isinstance(effect, dict) or effect.get("type") not in EFFECTS:
+            raise Error("an effect is one of: " + ", ".join(EFFECTS))
+        if "bands" in effect:
+            bands = effect["bands"]
+            if not isinstance(bands, list) or len(bands) > MAX_BANDS or not all(isinstance(b, dict) for b in bands):
+                raise Error("an equaliser's bands are a list of at most %d bands" % MAX_BANDS)
 
 
 def MIGRATE():
@@ -163,11 +181,7 @@ def change_take(req):
         fields["fx"] = 1 if body["fx"] else 0
     if "chain" in body:
         chain = body["chain"]
-        if not isinstance(chain, list) or len(chain) > 16:
-            raise Error("chain is a list of at most sixteen effects")
-        for effect in chain:
-            if not isinstance(effect, dict) or effect.get("type") not in EFFECTS:
-                raise Error("an effect is one of: " + ", ".join(EFFECTS))
+        _check_chain(chain)
         fields["chain"] = json.dumps(chain)
     if not fields:
         return {"take": _out(take)}

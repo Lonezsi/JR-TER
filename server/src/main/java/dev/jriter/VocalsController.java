@@ -19,7 +19,27 @@ import org.springframework.web.bind.annotation.RestController;
 /** Voices recorded over a song: a port of jriter/modules/vocals.py. */
 @RestController
 public class VocalsController {
-    static final List<String> EFFECTS = List.of("eq", "limiter", "autotune", "sidechain");
+    // web/daw/rack.js's units, autotune and sidechain included ({id, type, on, ...knobs}, the EQ
+    // with its bands). Older takes ({type, on, ...}, a fixed EQ) still pass; the page reads them.
+    // The shape only, as SoundController does for the rack: rack.js clamps every value.
+    static final List<String> EFFECTS = List.of("eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter",
+            "autotune", "sidechain");
+    static final int MAX_EFFECTS = 16, MAX_BANDS = 24;
+
+    /** Throws unless the chain is a list of at most sixteen effects of known kinds. */
+    static void checkChain(Object chain) {
+        if (!(chain instanceof List<?> list) || list.size() > MAX_EFFECTS)
+            throw new ApiError("chain is a list of at most sixteen effects");
+        for (Object e : list) {
+            if (!(e instanceof Map<?, ?> m) || !EFFECTS.contains(m.get("type")))
+                throw new ApiError("an effect is one of: " + String.join(", ", EFFECTS));
+            if (m.containsKey("bands")) {
+                Object bands = m.get("bands");
+                if (!(bands instanceof List<?> bl) || bl.size() > MAX_BANDS || !bl.stream().allMatch(b -> b instanceof Map<?, ?>))
+                    throw new ApiError("an equaliser's bands are a list of at most " + MAX_BANDS + " bands");
+            }
+        }
+    }
     static final List<String> EXT = List.of(".webm", ".ogg", ".opus", ".m4a", ".mp4", ".aac", ".mp3", ".wav", ".flac");
     static final Map<String, String> TYPES = Map.of(
             ".webm", "audio/webm", ".ogg", "audio/ogg", ".opus", "audio/ogg", ".m4a", "audio/mp4",
@@ -172,11 +192,7 @@ public class VocalsController {
         if (body.containsKey("fx")) f.put("fx", ArrangeController.truthy(body.get("fx")) ? 1 : 0);
         if (body.containsKey("chain")) {
             Object chain = body.get("chain");
-            if (!(chain instanceof List<?> list) || list.size() > 16)
-                throw new ApiError("chain is a list of at most sixteen effects");
-            for (Object e : list)
-                if (!(e instanceof Map<?, ?> m) || !EFFECTS.contains(m.get("type")))
-                    throw new ApiError("an effect is one of: " + String.join(", ", EFFECTS));
+            checkChain(chain);
             f.put("chain", JSON.writeValueAsString(chain));
         }
         if (f.isEmpty()) return Map.of("take", out(take, Api.actor(req)));
