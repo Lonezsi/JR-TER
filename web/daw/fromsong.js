@@ -3,8 +3,8 @@
 // What comes over:
 //   the render      one audio track ("Render v3") with the song's current Effects chain as live inserts. The
 //                   arrangement (if it is switched on) becomes audio clips back to back; if not, one clip.
-//   every vocal take its own audio track, on its own lane, where it starts in the song. Its EQ and limiter become
-//                   mixer inserts (rack.js units), its level a Gain insert; nothing is baked into the audio.
+//   every vocal take its own audio track, on its own lane, where it starts in the song. Its effects (rack.js units, the
+//                   same as a take's chain; takeChainOf reads old takes) become mixer inserts, its level a Gain insert; nothing is baked into the audio.
 //   left behind     Autotune and the multiband sidechain have no live unit in the DAW, so they stay in JR!TER;
 //                   songFromLibrary reports them in `left` so the page can say so.
 // Clips sit on the DAW's sixteenth-of-a-bar grid, so a take that starts between two grid lines starts on the next
@@ -18,7 +18,7 @@ import { cleanSample } from "./sampler.js";
 import { emptySteps } from "./pattern.js";
 import { DEFAULT_PROGRESSION } from "./chords.js";
 import { defaultScripts } from "./script.js";
-import { rackOf, newId } from "./rack.js";
+import { rackOf, takeChainOf } from "./rack.js";
 import { MAX_LANES, QB } from "./playlist.js";
 
 const BPM_DEFAULT = 120;
@@ -44,22 +44,14 @@ export function insertsOf(data) {
 export function vocalInserts(take) {
   const off = take.fx === 0 || take.fx === false;
   const out = [], left = [];
-  for (const e of Array.isArray(take.chain) ? take.chain : []) {
-    if (!e || typeof e !== "object") continue;
-    const on = !off && e.on !== false;
-    if (e.type === "eq") {
-      const bands = [];
-      const band = (type, freq, gain, q) => bands.push({ id: newId(), type, freq, gain, q, on: true });
-      if (num(+e.lowcut, 0) > 20) band("highpass", +e.lowcut, 0, 0.7);
-      if (num(+e.low, 0)) band("lowshelf", 200, +e.low, 0.7);
-      if (num(+e.mid, 0)) band("peaking", num(+e.midFreq, 2500), +e.mid, num(+e.midQ, 1));
-      if (num(+e.high, 0)) band("highshelf", 8000, +e.high, 0.7);
-      out.push({ id: "eq", type: "eq", on, bands });
-    } else if (e.type === "limiter") {
-      out.push({ id: fxId(), type: "limiter", on, threshold: num(+e.threshold, -12), ceiling: num(+e.ceiling, -1), attack: 2, release: num(+e.release, 120) });
-    } else if (e.type === "autotune" || e.type === "sidechain") {
+  for (const e of takeChainOf(take.chain)) {
+    if (e.type === "autotune" || e.type === "sidechain") {
       if (!left.includes(e.type)) left.push(e.type);
+      continue;
     }
+    const fx = { ...e, on: !off && e.on };
+    if (e.type === "eq") fx.bands = (e.bands || []).map((b) => ({ ...b }));
+    out.push(fx);
   }
   const gain = num(+take.gain, 1);
   if (gain > 0 && Math.abs(gain - 1) > 0.005) out.push({ id: fxId(), type: "gain", on: true, db: round(clamp(20 * Math.log10(gain), -24, 24)) });
