@@ -14,6 +14,8 @@ import { songNotes, songBars, addAudioClip, cleanLoop, inSpan } from "./playlist
 import { SOUND_TYPE, mySamples } from "./library.js";
 import { isPc, pcBytes, keepPcSound } from "./thispc.js";
 import { createMixer } from "./mixgraph.js";
+import { createTransport, loopLen as loopLenOf, inSong as inSongOf, playLen as playLenOf, loopSpan as loopSpanOf, runLen as runLenOf } from "./transport.js";
+import { keyFor, defaultSong, loadProject, saveProject } from "./project.js";
 import { mountSampler } from "./samplerview.js";
 import { sliceFor, playSlice, cutVoice, songAudio, sampleEnd, chop, gateFor, clipPlay, cleanSample, clipBars } from "./sampler.js";
 import { stretchBuffer } from "./stretch.js";
@@ -33,7 +35,7 @@ const shareId = new URLSearchParams(location.search).get("share"); // &share=ID:
 const API = apiPrefix(shareId);
 let versionId = new URLSearchParams(location.search).get("version"); // &version=ID: open the project that bounce was made from
 let together = null, people = [], myBeat = null;
-const KEY = songId ? "jriter-daw:song:" + songId : "jriter-daw";
+const KEY = keyFor(songId);
 const COARSE = matchMedia("(pointer: coarse)").matches;
 const snapSet = loadSnap(localStorage); // { roll, song }: "auto" follows the zoom (snap.js)
 // How far notes snap, in beats (0 = not at all). Auto: the finest step still wide enough to hit.
@@ -51,7 +53,7 @@ let lastLen = matchMedia("(pointer: coarse)").matches ? 0.5 : 0.25; // a thumb c
 let zoom = 1, scrollX = 0, scrollY = 0;
 let undo = [], redo = [];
 let cue = 0; // the song position: where Play starts (a click on the ruler moves it), in beats
-let looping = true, playing = false, tool = "draw", wakeLock = null;
+let tool = "draw", wakeLock = null;
 const VIEWS = ["chords", "rack", "roll", "script", "song", "mixer", "sampler"];
 // A wide window with a mouse is a studio: toolbar on top, the library (Sampler) docked left, the Mixer
 // docked at the bottom, the Song playlist in the middle. Phones keep one panel at a time.
@@ -59,19 +61,24 @@ const studioMq = matchMedia("(min-width: 1100px) and (not (pointer: coarse))");
 let studio = studioMq.matches;
 const DOCKED = ["mixer", "sampler"];
 let view = studio ? "song" : "chords"; // phones open on the chord editor, the studio on the playlist
-let ctx = null, synth = null, mix = null;
-let t0 = 0, scheduled = 0, timer = 0, raf = 0, songCache = null, audioCache = null, lastAudition = null;
+let raf = 0, lastAudition = null;
+// The sound and the clock (transport.js, shared with the app's #/daw): this page only draws.
+const tp = createTransport({
+  song: () => song, shareId, toast: (text) => toast(text),
+  onPlay: () => {
+    frame(); renderBar();
+    navigator.wakeLock?.request("screen").then((l) => { wakeLock = l; }).catch(() => {});
+  },
+  onStop: () => {
+    renderBar(); draw(); rackUI.playhead(-1); songUI.playhead(-1);
+    wakeLock?.release().catch(() => {}); wakeLock = null;
+    mixUI.meters(null);
+  },
+});
+const { audio, syncGains, bufferOf, bufferNow, stretchedOf, stretchedNow, stretchJobs, voiceOn, voice, curBeat } = tp;
 
-// A new project is empty: one silent piano track to draw on, nothing playing.
-function defaultSong() {
-  const notes = [];
-  return { bpm: 120, bars: 4, swing: 0, pattern: 0, mode: "pattern", clips: [], automation: [], patterns: [{ name: "Pattern 1", tracks: [] }], chords: JSON.parse(JSON.stringify(DEFAULT_PROGRESSION)), scripts: defaultScripts(),
-    tracks: [{ name: "Piano", instrument: "piano", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes }] };
-}
-function loadSaved() {
-  try { const t = localStorage.getItem(KEY); return t ? textToSong(t) : null; } catch { return null; }
-}
-function save() { try { localStorage.setItem(KEY, songToText(song)); } catch { /* storage full or off: the file buttons still work */ } if (together) together.saved(); }
+function loadSaved() { return loadProject(localStorage, KEY); }
+function save() { saveProject(localStorage, KEY, song); if (together) together.saved(); }
 
 // ---- undo: snapshots of the song text -------------------------------------------------
 const snap = () => songToText(song);
@@ -138,15 +145,15 @@ function btn(id, ic, tip, pressed, label, cls) {
 function renderBar() {
   const bar = $("bar");
   if (bar.dataset.built) {
-    const p = $("play"), state = playing ? "stop" : "play";
+    const p = $("play"), state = tp.playing ? "stop" : "play";
     if (p.dataset.state !== state) {
       p.dataset.state = state;
       p.querySelector(".ic").outerHTML = icon(state);
-      p.querySelector(".lb").textContent = playing ? "Stop" : "Play";
-      p.setAttribute("aria-label", playing ? "Stop" : "Play");
-      p.dataset.tip = playing ? "Stop (Space)" : "Play (Space)";
+      p.querySelector(".lb").textContent = tp.playing ? "Stop" : "Play";
+      p.setAttribute("aria-label", tp.playing ? "Stop" : "Play");
+      p.dataset.tip = tp.playing ? "Stop (Space)" : "Play (Space)";
     }
-    $("loop").setAttribute("aria-pressed", looping);
+    $("loop").setAttribute("aria-pressed", tp.looping);
     $("mode").setAttribute("aria-pressed", song.mode === "song");
     for (const t of ["draw", "paint", "erase", "select"]) $("tool-" + t)?.setAttribute("aria-pressed", tool === t);
     $("bpm").value = song.bpm; $("bars").value = song.bars;
@@ -157,7 +164,7 @@ function renderBar() {
   // Three groups: what plays (transport, tools), the song's settings, and the file actions,
   // which sit behind More on every screen (a sheet on a phone, a menu in the studio).
   bar.innerHTML = `<div class="transport">` + btn("home", "library", "Back to the library", undefined, "Library") +
-    btn("play", "play", "Play (Space)", undefined, "Play", "play-btn accent sm") + btn("loop", "repeat", "Loop (L)", looping, "Loop") +
+    btn("play", "play", "Play (Space)", undefined, "Play", "play-btn accent sm") + btn("loop", "repeat", "Loop (L)", tp.looping, "Loop") +
     btn("mode", "timeline", "Play the whole song, not just the pattern (S)", song.mode === "song", "Song") +
     `<span class="pos num" id="pos" data-tip="Song position, bar:beat. Click the Layout ruler to move it">1:1</span>` +
     `<span class="barset" id="barset"></span>` +
@@ -180,9 +187,9 @@ function renderBar() {
   $("help").onclick = () => setHelp($("helpbox").hidden);
   $("home").onclick = () => location.assign(songId ? "/#/song/" + songId : "/");
   $("play").onclick = () => togglePlay();
-  $("loop").onclick = () => { looping = !looping; renderBar(); };
+  $("loop").onclick = () => { tp.looping = !tp.looping; renderBar(); };
   $("mode").onclick = () => setMode(song.mode === "song" ? "pattern" : "song");
-  $("bpm").onchange = (e) => { edit(() => { song.bpm = clamp(+e.target.value || 120, 20, 300); }); if (playing) play(curBeat() % loopLen()); };
+  $("bpm").onchange = (e) => { edit(() => { song.bpm = clamp(+e.target.value || 120, 20, 300); }); if (tp.playing) play(curBeat() % loopLen()); };
   $("bars").onchange = (e) => edit(() => { song.bars = clamp(Math.round(+e.target.value) || 4, 1, 64); });
   $("pat").onchange = (e) => switchPattern(+e.target.value);
   placeSettings();
@@ -329,7 +336,7 @@ function removeTrack(i) {
 const cv = $("roll"), g = cv.getContext("2d");
 let W = 0, H = 0;
 const pxBeat = () => 64 * zoom;
-const loopLen = () => song.bars * 4;
+const loopLen = () => loopLenOf(song);
 const velH = () => (COARSE ? 56 : 64); // the velocity lane under the notes
 const RULER = 18; // the ruler over the notes: bar numbers, and a time range for Select to drag
 // What lights the rows: the plain piano keys, or a scale (its root strongest). Kept per browser.
@@ -347,12 +354,11 @@ function grow(end) {
   song.bars = need; renderBar();
   return true;
 }
-const inSong = () => song.mode === "song" && (song.clips || []).length > 0;
-const playLen = () => (inSong() ? songBars(song) * 4 : loopLen());
+const inSong = () => inSongOf(song);
+const playLen = () => playLenOf(song);
 // Song mode with a loop range: Play runs only that range (bounce still renders the whole song).
-const loopSpan = () => (inSong() ? cleanLoop(song.loop) : null);
-const runLen = () => { const l = loopSpan(); return l ? (l.to - l.from) * 4 : playLen(); };
-let loopAt = 0, playSpan = "null";
+const loopSpan = () => loopSpanOf(song);
+const runLen = () => runLenOf(song);
 function range() {
   let lo = 36, hi = 96;
   for (const t of song.tracks) for (const n of t.notes) { lo = Math.min(lo, n.pitch - 2); hi = Math.max(hi, n.pitch + 2); }
@@ -440,7 +446,7 @@ function draw() {
     g.globalAlpha = 0.9; g.strokeStyle = acc; g.lineWidth = 1; g.strokeRect(bx0 + 0.5, by0 + 0.5, bx1 - bx0 - 1, by1 - by0 - 1);
     g.globalAlpha = 1;
   }
-  if (playing) {
+  if (tp.playing) {
     const px = x(curBeat() % total);
     g.fillStyle = acc; g.fillRect(Math.round(px), 0, 2, H);
   }
@@ -453,7 +459,7 @@ function draw() {
     g.font = "11px system-ui, sans-serif"; g.textAlign = "left"; g.fillText(p.name, px + 4, 12);
   }
   const cur = song.tracks[sel];
-  if (cur && !cur.notes.length && !playing) {
+  if (cur && !cur.notes.length && !tp.playing) {
     g.globalAlpha = 0.8; g.fillStyle = mute; g.font = "13px system-ui, sans-serif"; g.textAlign = "center";
     g.fillText(COARSE ? "Tap a square to add a note" : "Click a square to add a note", GUTTER + (W - GUTTER) / 2, nh / 2);
     g.textAlign = "left"; g.globalAlpha = 1; g.font = "11px system-ui, sans-serif";
@@ -491,7 +497,7 @@ function drawRuler(x, pb, acc, mute, grid, bar) {
     g.fillStyle = bar; g.fillRect(xx, RULER - 7, 1, 7);
     if (bar0 % every === 0 && bar0 * 4 < room) { g.fillStyle = mute; g.fillText(String(bar0 + 1), xx + 4, RULER / 2); }
   }
-  if (playing) { g.fillStyle = acc; g.fillRect(Math.round(x(curBeat() % loopLen())) - 3, 0, 6, 4); }
+  if (tp.playing) { g.fillStyle = acc; g.fillRect(Math.round(x(curBeat() % loopLen())) - 3, 0, 6, 4); }
   g.restore();
 }
 // The velocity lane: a stem per note of this track, as tall as it is loud.
@@ -914,86 +920,6 @@ function rollKey(e) {
 }
 
 // ---- sound ------------------------------------------------------------------------------
-function audio() {
-  if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
-  ctx = new (window.AudioContext || window.webkitAudioContext)();
-  synth = createSynth(ctx);
-  mix = createMixer(ctx);
-}
-function syncGains() {
-  // A song with a plugin starts the audio engine early (suspended until a press) so the plugin can load and show its window.
-  if (!ctx && ((song.mixer && song.mixer.master.fx) || []).concat(...song.tracks.map((t) => t.fx || []), ...((song.mixer && song.mixer.buses) || []).map((b) => b.fx || [])).some((f) => f.type === "wam" && f.url)) audio();
-  if (!ctx) return;
-  mix.sync(song);
-
-}
-// Sounds from the library, decoded once each. bufferOf waits; bufferNow never does (it starts
-// the load and answers null, so a note that arrives early is skipped instead of late).
-const buffers = new Map();
-let toldBad = false;
-function bufferOf(src) {
-  audio();
-  let b = buffers.get(src);
-  if (!b) {
-    b = { buf: null, promise: null };
-    const url = soundUrl(src, shareId);
-    const bytes = isPc(src) ? pcBytes(src) // a sound on this PC, read through the desktop window; nothing is uploaded
-      : (url === null ? Promise.reject(new Error("That sound is not part of this share.")) : fetch(url, { credentials: "include" }))
-        .then((r) => { if (!r.ok) throw new Error("The library said " + r.status + "."); return r.arrayBuffer(); });
-    b.promise = bytes
-      .then((a) => ctx.decodeAudioData(a))
-      .then((x) => { b.buf = x; return x; })
-      .catch((e) => { buffers.delete(src); if (!toldBad) { toldBad = true; toast("Could not load a sound: " + (e.message || "unreadable audio")); setTimeout(() => { toldBad = false; }, 4000); } throw e; });
-    buffers.set(src, b);
-  }
-  return b.promise;
-}
-function bufferNow(src) {
-  const b = buffers.get(src);
-  if (b) return b.buf;
-  bufferOf(src).catch(() => {});
-  return null;
-}
-// Sounds stretched to the song tempo for audio clips, made once per sound and ratio.
-const stretched = new Map();
-const stretchKey = (src, ratio) => src + "|" + ratio.toFixed(4);
-const stretchedNow = (src, ratio) => stretched.get(stretchKey(src, ratio)) || null;
-async function stretchedOf(src, ratio) {
-  const k = stretchKey(src, ratio);
-  if (!stretched.has(k)) stretched.set(k, stretchBuffer(ctx, await bufferOf(src), ratio));
-  return stretched.get(k);
-}
-// The stretched sounds the song's audio clips need that are not ready yet.
-function stretchJobs() {
-  const jobs = [];
-  // Instruments with a stretch play the stretched copy of their sound.
-  for (const t of song.tracks) if (t.sample && (t.sample.stretch || 1) !== 1 && !stretched.has(stretchKey(t.sample.src, 1 / t.sample.stretch))) jobs.push(() => stretchedOf(t.sample.src, 1 / t.sample.stretch));
-  if (!inSong()) return jobs;
-  for (const ev of songAudio(song)) {
-    const t = song.tracks[ev.track], p = t && t.sample ? clipPlay(t.sample, ev, song.bpm) : null;
-    if (p && p.ratio !== 1 && !stretched.has(stretchKey(t.sample.src, p.ratio))) jobs.push(() => stretchedOf(t.sample.src, p.ratio));
-  }
-  return jobs;
-}
-let playToken = 0;
-// One note on one track: a sampler plays its sound (chopped pieces play to their end, pitched
-// ones are gated by the note), every other instrument goes to the synth.
-function voice(t, n, time, len, dest) { voiceOn(ctx, synth, bufferNow, t, n, time, len, dest); }
-const sounding = new WeakMap(); // track -> its last voice, for "cut itself"
-// The buffer a sampler plays: the sound itself, or its stretched copy when stretch is set.
-const sampleBuf = (getBuf, s) => ((s.stretch || 1) !== 1 ? stretchedNow(s.src, 1 / s.stretch) : getBuf(s.src));
-function voiceOn(c, syn, getBuf, t, n, time, len, dest) {
-  if (t.instrument === "sampler" && t.sample) {
-    const s = t.sample, buf = sampleBuf(getBuf, s), sl = sliceFor(s, n.pitch);
-    if (!buf || !sl) return;
-    if (s.cut) cutVoice(sounding.get(t), time);
-    const v = playSlice(c, buf, sl, time, gateFor(s, len), n.velocity, dest, { env: s.env, loop: s.loop });
-    if (v) sounding.set(t, v);
-    return;
-  }
-  if (t.instrument === "sampler") return; // no sound picked yet: nothing to play
-  syn.playNote({ instrument: t.instrument, pitch: n.pitch, time, length: len, velocity: n.velocity }, dest);
-}
 // ---- bounce: render the song offline to a .wav and keep it ---------------------------------
 let bouncing = false;
 async function bounce() {
@@ -1008,7 +934,7 @@ async function bounce() {
     const lacking = m.plugins().filter((p) => p.status !== "on");
     if (lacking.length) toast("Bouncing without " + lacking.map((p) => p.fx.name || p.fx.url || "a plugin").join(", ") + " (not allowed here, or it would not load).");
     await Promise.all(song.tracks.filter((t) => t.sample).map((t) => bufferOf(t.sample.src).catch(() => null)));
-    const getBuf = (src) => (buffers.get(src) || {}).buf || null;
+    const getBuf = tp.bufferReady;
     for (const j of stretchJobs()) await j().catch(() => null);
     const all = inSong() ? songNotes(song) : null;
     song.tracks.forEach((t, i) => {
@@ -1055,13 +981,13 @@ async function bounce() {
 function preview(t, n) {
   audio(); syncGains();
   const i = song.tracks.indexOf(t);
-  voice(t, n, ctx.currentTime, 0.3, mix.input(i));
+  voice(t, n, tp.ctx.currentTime, 0.3, tp.mix.input(i));
 }
 function hearLibrary(src) {
   audio(); syncGains();
   bufferOf(src).then((buf) => {
     try { lastAudition?.stop(); } catch { /* already over */ }
-    lastAudition = playSlice(ctx, buf, { from: 0, to: 4, rate: 1 }, ctx.currentTime + 0.02, 0, 100, mix.master());
+    lastAudition = playSlice(tp.ctx, buf, { from: 0, to: 4, rate: 1 }, tp.ctx.currentTime + 0.02, 0, 100, tp.mix.master());
   }).catch(() => {});
 }
 function audition(t, from, to) {
@@ -1069,7 +995,7 @@ function audition(t, from, to) {
   const i = song.tracks.indexOf(t);
   bufferOf(t.sample.src).then((buf) => {
     try { lastAudition?.stop(); } catch { /* already over */ }
-    lastAudition = playSlice(ctx, buf, { from, to, rate: 1 }, ctx.currentTime + 0.02, 0, 100, mix.input(i));
+    lastAudition = playSlice(tp.ctx, buf, { from, to, rate: 1 }, tp.ctx.currentTime + 0.02, 0, 100, tp.mix.input(i));
   }).catch(() => {});
 }
 const sampleOf = (sound) => cleanSample({ name: sound.name, src: sound.src, seconds: sound.seconds || 0, start: 0, end: 0, root: 60, slices: [], oneshot: sound.kind === "oneshot" });
@@ -1140,19 +1066,11 @@ function loadDuration(sound) {
 function placeOnSong(i) {
   songUI.paintWith("t" + i); setView("song");
 }
-const curBeat = () => (ctx ? ((ctx.currentTime - t0) * song.bpm) / 60 : 0);
-function togglePlay() { if (playing) stop(); else play(cueFrom()); }
-// Where Play starts within what plays: the song position in song mode (inside the loop, if there
-// is one), the top of the pattern otherwise.
-function cueFrom() {
-  if (!inSong() || !cue) return 0;
-  const span = loopSpan();
-  if (!span) return cue;
-  return cue >= span.from * 4 && cue < span.to * 4 ? cue - span.from * 4 : 0;
-}
+function togglePlay() { if (tp.playing) stop(); else play(tp.cueFrom(cue)); }
+function cueFrom() { return tp.cueFrom(cue); }
 function setCue(beat) {
   cue = Math.max(0, beat);
-  if (playing) play(cueFrom());
+  if (tp.playing) play(cueFrom());
   showPos(cue);
 }
 // The bar:beat readout on the bar, as FL's song position.
@@ -1166,76 +1084,18 @@ function showPos(beat) {
 function setMode(m) {
   edit(() => { song.mode = m; });
   if (m === "song" && !(song.clips || []).length) toast("Place a pattern on the Layout tab first.");
-  if (playing) play(0);
+  if (tp.playing) play(0);
 }
-function play(from) {
-  audio(); stop(true); syncGains();
-  const token = ++playToken, jobs = stretchJobs();
-  if (jobs.length) {
-    toast("Stretching audio to the tempo…");
-    setTimeout(() => Promise.all(jobs.map((j) => j().catch(() => null))).then(() => { if (token === playToken) play(from); }), 30);
-    return;
-  }
-  songCache = inSong() ? songNotes(song) : null;
-  audioCache = inSong() ? songAudio(song) : null;
-  const span = loopSpan();
-  loopAt = span ? span.from * 4 : 0; playSpan = JSON.stringify(span);
-  if (span) { songCache = songCache.map((x) => inSpan(x, loopAt, span.to * 4)); audioCache = inSpan(audioCache, loopAt, span.to * 4); }
-  for (const t of song.tracks) if (t.sample) bufferOf(t.sample.src).catch(() => {}); // ready by the first note
-  playing = true;
-  t0 = ctx.currentTime + 0.05 - (from * 60) / song.bpm;
-  scheduled = from;
-  tick(); timer = setInterval(tick, 25);
-  frame(); renderBar();
-  navigator.wakeLock?.request("screen").then((l) => { wakeLock = l; }).catch(() => {});
-}
-function stop(quiet) {
-  if (!quiet) playToken++;
-  clearInterval(timer); cancelAnimationFrame(raf);
-  if (!quiet) {
-    playing = false; renderBar(); draw(); rackUI.playhead(-1); songUI.playhead(-1);
-    wakeLock?.release().catch(() => {}); wakeLock = null;
-    // Cut hanging tails: every strip gets a fresh input.
-    if (mix) { mix.cut(); syncGains(); }
-    mixUI.meters(null);
-
-  }
-}
-function tick() {
-  if (JSON.stringify(loopSpan()) !== playSpan) return play(0); // the loop range changed: start on the new one
-  const spb = 60 / song.bpm, len = runLen();
-  if (mix && (song.automation || []).length) { // knobs that move: the mixer follows the lanes
-    const b = curBeat();
-    mix.sync({ ...song, ...automated(song, loopAt + (looping ? b % len : b)) });
-  }
-  const upTo = curBeat() + 0.12 / spb;
-  if (!looping && scheduled >= len) { if (curBeat() > len + 1) { playing = false; stop(); } return; }
-  const end = looping ? upTo : Math.min(upTo, len);
-  for (let k = Math.floor(scheduled / len); k * len < end; k++) {
-    song.tracks.forEach((t, i) => {
-      for (const n of songCache ? songCache[i] || [] : allNotes(t, song)) {
-        const abs = n.start + k * len;
-        if (abs < scheduled || abs >= end || n.start >= len) continue;
-        voice(t, n, t0 + abs * spb, Math.min(n.length, len - n.start) * spb, mix.input(i));
-      }
-    });
-    for (const ev of audioCache || []) {
-      const abs = ev.start + k * len, t = song.tracks[ev.track];
-      if (abs < scheduled || abs >= end || !t || !t.sample) continue;
-      const p = clipPlay(t.sample, ev, song.bpm);
-      const buf = p.ratio === 1 ? bufferNow(t.sample.src) : stretchedNow(t.sample.src, p.ratio);
-      if (buf) playSlice(ctx, buf, p, t0 + abs * spb, ev.length * spb, 100, mix.input(ev.track));
-    }
-  }
-  scheduled = Math.max(scheduled, end);
-}
+function play(from) { tp.play(from); }
+function stop(quiet) { tp.stop(quiet); }
 function frame() {
+  cancelAnimationFrame(raf);
   draw();
-  showPos(playing ? (inSong() ? loopAt + (curBeat() % runLen()) : curBeat() % loopLen()) : cue);
-  if (view === "rack") rackUI.playhead(playing ? Math.floor((curBeat() % 4) / 0.25) : -1);
-  if (view === "song") songUI.playhead(playing ? loopAt + (curBeat() % runLen()) : -1);
-  if (view === "mixer" || (studio && dockOpen("mixer"))) mixUI.meters(playing && mix ? mix.levels() : null);
-  if (playing) raf = requestAnimationFrame(frame);
+  showPos(tp.playing ? tp.position() : cue);
+  if (view === "rack") rackUI.playhead(tp.playing ? Math.floor((curBeat() % 4) / 0.25) : -1);
+  if (view === "song") songUI.playhead(tp.playing ? tp.songBeat() : -1);
+  if (view === "mixer" || (studio && dockOpen("mixer"))) mixUI.meters(tp.playing && tp.mix ? tp.mix.levels() : null);
+  if (tp.playing) raf = requestAnimationFrame(frame);
 }
 
 // ---- files ------------------------------------------------------------------------------
@@ -1423,7 +1283,7 @@ addEventListener("keydown", (e) => {
   else if (k === "b" || k === "B") setTool("paint");
   else if (k === "d" || k === "D") setTool("erase");
   else if (k === "e" || k === "E" || k === "v" || k === "V") setTool("select");
-  else if (k === "l" || k === "L") { looping = !looping; renderBar(); }
+  else if (k === "l" || k === "L") { tp.looping = !tp.looping; renderBar(); }
   else if (k === "s" || k === "S") setMode(song.mode === "song" ? "pattern" : "song");
   else if (k === "j" || k === "k") {
     sel = clamp(sel + (k === "j" ? 1 : -1), 0, song.tracks.length - 1); picked.clear(); renderTracks(); draw();
@@ -1507,15 +1367,15 @@ function refreshView() {
 const instrumentNow = () => (song.tracks[sel] ? song.tracks[sel].instrument : "piano");
 function sound(pitches) {
   audio(); syncGains();
-  pitches.forEach((pitch, i) => synth.playNote({ instrument: instrumentNow(), pitch, time: ctx.currentTime + i * 0.012, length: 0.7, velocity: 90 }, mix.master()));
+  pitches.forEach((pitch, i) => tp.synth.playNote({ instrument: instrumentNow(), pitch, time: tp.ctx.currentTime + i * 0.012, length: 0.7, velocity: 90 }, tp.mix.master()));
 }
 function hear(notes, onEnd) {
   audio();
-  const gn = ctx.createGain(); gn.connect(mix.master());
-  const spb = 60 / song.bpm, at = ctx.currentTime + 0.05;
+  const gn = tp.ctx.createGain(); gn.connect(tp.mix.master());
+  const spb = 60 / song.bpm, at = tp.ctx.currentTime + 0.05;
   let end = 0;
   for (const n of notes) {
-    synth.playNote({ instrument: instrumentNow(), pitch: n.pitch, time: at + n.start * spb, length: n.length * spb, velocity: n.velocity }, gn);
+    tp.synth.playNote({ instrument: instrumentNow(), pitch: n.pitch, time: at + n.start * spb, length: n.length * spb, velocity: n.velocity }, gn);
     end = Math.max(end, n.start + n.length);
   }
   const timer = setTimeout(() => onEnd && onEnd(), (end * spb + 0.6) * 1000);
@@ -1592,7 +1452,7 @@ const rackUI = mountRack($("rackview"), {
 const mixUI = mountMixer($("mixerview"), {
   song: () => song, change: edit, snap, pushUndo, save, toast, undo: doUndo, sync: syncGains, selected: () => sel,
   select: (i) => { sel = i; picked.clear(); renderTracks(); },
-  plugins: () => (mix ? mix.plugins() : []), pluginsReady: () => (mix ? mix.ready() : Promise.resolve()),
+  plugins: () => (tp.mix ? tp.mix.plugins() : []), pluginsReady: () => (tp.mix ? tp.mix.ready() : Promise.resolve()),
 });
 const samplerUI = mountSampler($("samplerview"), {
   song: () => song, selected: () => sel, change: edit, snap, pushUndo, save, toast, addSampler, placeOnSong,
@@ -1614,7 +1474,7 @@ const songUI = mountSong($("songview"), {
 addEventListener("error", (e) => toast("Something went wrong: " + (e.message || "unknown error")));
 addEventListener("unhandledrejection", (e) => toast("Something went wrong: " + ((e.reason && e.reason.message) || e.reason)));
 window.jriterDaw = {
-  plugins: () => (mix ? mix.plugins().map((p) => ({ url: p.fx.url, status: p.status, error: p.error })) : null),
+  plugins: () => (tp.mix ? tp.mix.plugins().map((p) => ({ url: p.fx.url, status: p.status, error: p.error })) : null),
   song: () => { const j = JSON.parse(songToText(song)); j.tracks.forEach((t, i) => { t.notes = song.tracks[i].notes.map((n) => ({ ...n })); t.steps = JSON.parse(JSON.stringify(song.tracks[i].steps)); }); return j; },
   pattern: () => song.pattern,
   mode: () => song.mode,
@@ -1626,8 +1486,8 @@ window.jriterDaw = {
   load: (text) => { song = textToSong(text); sel = 0; picked.clear(); changed(true); },
   zoom: () => zoom,
   scroll: () => ({ x: scrollX, y: scrollY }),
-  playing: () => playing,
-  levels: () => (mix ? mix.levels() : null),
+  playing: () => tp.playing,
+  levels: () => (tp.mix ? tp.mix.levels() : null),
   mixer: () => JSON.parse(JSON.stringify(song.mixer || null)),
   automation: () => JSON.parse(JSON.stringify(song.automation || [])),
   addLane: (target) => edit(() => { song.automation = song.automation || []; song.automation.push({ target, points: [] }); }),
