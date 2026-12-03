@@ -22,6 +22,7 @@ import { isPc, keepPcSound } from "../../../../web/daw/thispc.js";
 import { encodeWav } from "../../../../web/daw/bounce.js";
 import { parseMidi } from "../../../../web/daw/midi.js";
 import { addPattern } from "../../../../web/daw/pattern.js";
+import { rackStep } from "../../../../web/daw/rackops.js";
 
 /** The DAW's views, in daw.html's order, with the app's icon for each. */
 export const VIEWS = [
@@ -53,6 +54,12 @@ export class DawProject {
   pos = $state(0);
   /** The Layout's playhead, in song beats; -1 while nothing plays. */
   head = $state(-1);
+  /** The Drumroll's playing step (0-15), -1 while nothing plays. */
+  step = $state(-1);
+  /** Set by the Drumroll's Sample button: the next sound added becomes a Drumroll channel. */
+  pendingRack = false;
+  /** Set by the screen: opens a DAW view (the Browser jumps to the Drumroll after "Drum"). */
+  onview: ((view: string) => void) | null = null;
   cue = 0;
   /** The meters while the music plays (dB, -60 is silence), null when it doesn't. */
   levels = $state.raw<Levels | null>(null);
@@ -73,7 +80,7 @@ export class DawProject {
       song: () => this.song,
       toast: (text: string) => toast(text),
       onPlay: () => { this.playing = true; this.frame(); },
-      onStop: () => { this.playing = false; cancelAnimationFrame(this.raf); this.pos = this.cue; this.levels = null; this.head = -1; },
+      onStop: () => { this.playing = false; cancelAnimationFrame(this.raf); this.pos = this.cue; this.levels = null; this.head = -1; this.step = -1; },
     });
     // The same project open in daw.html (another tab) and saved there: show what it saved.
     const fromElsewhere = (e: StorageEvent) => {
@@ -91,6 +98,7 @@ export class DawProject {
     this.pos = this.tp.position();
     this.levels = this.tp.mix ? this.tp.mix.levels() : null;
     this.head = this.tp.songBeat();
+    this.step = rackStep(this.tp.curBeat());
     this.raf = requestAnimationFrame(this.frame);
   };
 
@@ -200,9 +208,12 @@ export class DawProject {
       catch (e) { toast(`Could not add ${sound.name}: ${e instanceof Error && e.message === "tray" ? "the tray app did not answer." : e instanceof Error ? e.message : "failed."}`); }
       return;
     }
+    const rack = !!opts.rack || this.pendingRack;
+    this.pendingRack = false;
     const before = this.snap(), was = this.sel;
     this.change((s) => { this.sel = addSamplerTo(s, this.sel, sound); });
-    toast(opts.rack ? `Added ${sound.name} as a sampler. The Drumroll is still in the classic DAW.` : `Added ${sound.name}. Draw notes for it, or place it on the Layout.`, "", { label: "Undo", run: () => { this.restore(before); this.sel = Math.min(was, this.song.tracks.length - 1); } });
+    if (rack) this.onview?.("rack");
+    toast(rack ? `Added ${sound.name} to the Drumroll. Tap steps to play it.` : `Added ${sound.name}. Draw notes for it, or place it on the Layout.`, "", { label: "Undo", run: () => { this.restore(before); this.sel = Math.min(was, this.song.tracks.length - 1); } });
     this.tp.bufferOf(sound.src).then((buf) => {
       const i = this.song.tracks.findIndex((x) => x.sample && (x.sample as Sample).src === sound.src);
       const s = i >= 0 ? (this.song.tracks[i].sample as Sample) : null;
@@ -261,7 +272,7 @@ export class DawProject {
       const need = Math.min(64, Math.max(1, Math.ceil(Math.max(...notes.map((n) => n.start + n.length)) / 4 - 1e-9)));
       if (need > s.bars) s.bars = need;
     });
-    toast(`New pattern ${sound.name}, on ${this.song.tracks[this.sel].name}. The Roll is still in the classic DAW.`, "", { label: "Undo", run: () => this.restore(before) });
+    toast(`New pattern ${sound.name}, on ${this.song.tracks[this.sel].name}. Open the Roll to see them.`, "", { label: "Undo", run: () => this.restore(before) });
   }
 
   /** Leaving the screen: the music stops and nothing waits to be saved. */

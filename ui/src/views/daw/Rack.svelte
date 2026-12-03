@@ -1,0 +1,242 @@
+<!-- The DAW's Drumroll (channel rack) and patterns, inside the app (#/daw?v=rack). The same rack as
+     daw.html's (web/daw/rackview.js), on the same project; the rules (what a tap, a drag and an arrow
+     key do to a step) are web/daw/rackops.js, shared with it.
+
+     One row of 16 steps per channel. Tap a step to turn it on or off; drag a lit one up or down for
+     its velocity (or its note, in the Pitch lane); the right button clears it. Above the rows: the
+     patterns (pick, New, Duplicate, Delete with Undo), the pattern's name, swing, and the buttons that
+     add a channel, a kick-snare-hat kit, or one of your one-shots.
+
+     Keys, as FL's channel rack (the picked channel): Ctrl+C, X, V copy, cut and paste its steps;
+     Delete clears them; Ctrl+B clones the channel; Left and Right shift the steps round the bar;
+     Up and Down pick another channel. On a step: Up and Down change it, Left and Right move along. -->
+<script lang="ts">
+  import Icon from "$ui/Icon.svelte";
+  import Slider from "$ui/Slider.svelte";
+  import Segmented from "$ui/Segmented.svelte";
+  import { toast } from "$lib/toast.svelte";
+  import { usePattern, addPattern, removePattern, cloneTrack, rotateSteps, STEPS } from "../../../../web/daw/pattern.js";
+  import { noteName, stepFill, toggleStep, dragStep, nudgeStep, newTrack, addDrumKit, type RackStep } from "../../../../web/daw/rackops.js";
+  import type { DawProject, DawView } from "./project.svelte";
+
+  let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
+
+  type Step = RackStep | null;
+  type Lane = "velocity" | "pitch";
+  let lane = $state<Lane>("velocity");
+  let board: Step[] | null = null; // a channel's copied steps
+  type Tr = { name: string; key: number; steps: Step[] };
+  const tracks = () => project.song.tracks as unknown as Tr[];
+
+  // A fresh view object on every change: the song is mutated in place.
+  const view = $derived.by(() => {
+    void project.rev;
+    const song = project.song as unknown as { patterns?: { name: string }[]; pattern?: number; swing?: number };
+    const pats = song.patterns?.length ? song.patterns : [{ name: "Pattern 1" }];
+    const k = song.pattern || 0;
+    return {
+      pats: pats.map((p) => p.name),
+      k,
+      name: pats[k]?.name || "Pattern 1",
+      swing: Math.round((song.swing || 0) * 100),
+      rows: tracks().map((t) => ({ name: t.name, cells: Array.from({ length: STEPS }, (_, i) => t.steps[i] ?? null) })),
+    };
+  });
+
+  const touched = () => { project.rev++; };
+
+  // ---- patterns ----
+  function pickPattern(k: number) {
+    if (k === view.k) return;
+    project.change((s) => usePattern(s, k));
+  }
+  const newPattern = (dup: boolean) => project.change((s) => addPattern(s, dup));
+  function dropPattern() {
+    if (view.pats.length < 2) { toast("A song needs at least one pattern."); return; }
+    project.removing("Pattern deleted.", (s) => { removePattern(s, s.pattern as number); });
+  }
+  function rename(e: Event) {
+    const v = (e.currentTarget as HTMLInputElement).value;
+    project.change((s) => { (s.patterns as { name: string }[])[s.pattern as number].name = v || "Pattern"; });
+  }
+  function swing(v: number) { (project.song as unknown as { swing: number }).swing = v / 100; touched(); }
+
+  // ---- adding channels ----
+  const addChannel = () => project.change((s) => { project.sel = newTrack(s); });
+  const addDrums = () => project.change((s) => { project.sel = addDrumKit(s); });
+  function addSample() {
+    project.pendingRack = true;
+    toast("Pick a sound: Drum (or Inst) adds it as a channel.");
+    onedit("sampler");
+  }
+
+  // ---- steps ----
+  type Drag = { ti: number; i: number; el: HTMLElement; y0: number; moved: boolean; before: string; v0: number; lit: boolean; id: number };
+  let drag: Drag | null = null;
+  const hit = (ti: number, i: number) => project.preview(tracks()[ti], tracks()[ti].steps[i]);
+
+  function toggle(ti: number, i: number) {
+    let now: Step = null;
+    project.change(() => { now = toggleStep(tracks()[ti], i); });
+    if (now) hit(ti, i);
+  }
+  function down(e: PointerEvent, ti: number, i: number) {
+    const s = tracks()[ti].steps[i];
+    if (e.button === 2) { e.preventDefault(); if (s) toggle(ti, i); return; }
+    if (e.button !== 0) return;
+    project.sel = ti;
+    drag = { ti, i, el: e.currentTarget as HTMLElement, y0: e.clientY, moved: false, before: project.snap(), v0: s ? (lane === "velocity" ? s.velocity : s.pitch) : 0, lit: !!s, id: e.pointerId };
+    try { drag.el.setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
+  }
+  function move(e: PointerEvent) {
+    const d = drag;
+    if (!d || e.pointerId !== d.id) return;
+    const dy = d.y0 - e.clientY;
+    if (!d.lit || (!d.moved && Math.abs(dy) < 6)) return;
+    d.moved = true;
+    const s = tracks()[d.ti].steps[d.i];
+    if (!s) return;
+    const v = dragStep(lane, d.v0, dy);
+    if (lane === "velocity") s.velocity = v;
+    else { if (v !== s.pitch) project.preview(tracks()[d.ti], { ...s, pitch: v }); s.pitch = v; }
+    touched();
+  }
+  function up(e: PointerEvent, cancelled: boolean) {
+    const d = drag;
+    if (!d || e.pointerId !== d.id) return;
+    drag = null;
+    if (d.moved) { project.change(() => {}); return; }
+    if (!cancelled) { e.preventDefault(); toggle(d.ti, d.i); }
+  }
+  function focusStep(ti: number, i: number) {
+    (document.querySelector(`.rack [data-t="${ti}"][data-i="${i}"]`) as HTMLElement | null)?.focus();
+  }
+  function stepKey(e: KeyboardEvent, ti: number, i: number) {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault(); e.stopPropagation();
+      const s = tracks()[ti].steps[i];
+      if (!s) return;
+      project.change(() => nudgeStep(s, lane, e.key === "ArrowUp" ? 1 : -1));
+      hit(ti, i);
+      focusStep(ti, i);
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault(); e.stopPropagation();
+      focusStep(ti, Math.min(STEPS - 1, Math.max(0, i + (e.key === "ArrowRight" ? 1 : -1))));
+    }
+  }
+
+  // ---- FL's keys on the picked channel ----
+  const copy = (steps: Step[]) => JSON.parse(JSON.stringify(steps)) as Step[];
+  function onkey(e: KeyboardEvent) {
+    const t = e.target as HTMLElement;
+    if (e.defaultPrevented || t.closest("input, textarea, [contenteditable], [role=dialog]")) return;
+    const tr = tracks()[project.sel];
+    if (!tr) return;
+    const k = e.key, lk = k.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+    let done = true;
+    if (ctrl && !e.altKey && !e.shiftKey) {
+      if (lk === "c") board = copy(tr.steps);
+      else if (lk === "v") { if (!board) return; const b = board; project.change(() => { tr.steps = copy(b); }); }
+      else if (lk === "x" || lk === "b") {
+        if (lk === "b") { let at = -1; project.change((s) => { at = cloneTrack(s, project.sel); }); if (at >= 0) { project.sel = at; toast("Channel cloned."); } }
+        else if (!tr.steps.some(Boolean)) return;
+        else { board = copy(tr.steps); project.removing("Steps cleared.", () => { tr.steps = Array.from({ length: STEPS }, () => null); }); }
+      } else return;
+    } else if (ctrl || e.altKey) return;
+    else if (k === "Delete" || k === "Backspace") {
+      if (!tr.steps.some(Boolean)) return;
+      project.removing("Steps cleared.", () => { tr.steps = Array.from({ length: STEPS }, () => null); });
+    } else if (k === "ArrowLeft" || k === "ArrowRight") project.change(() => { tr.steps = rotateSteps(tr.steps, k === "ArrowRight" ? 1 : -1); });
+    else if (k === "ArrowUp" || k === "ArrowDown") project.sel = Math.max(0, Math.min(tracks().length - 1, project.sel + (k === "ArrowDown" ? 1 : -1)));
+    else done = false;
+    if (done) { e.preventDefault(); e.stopPropagation(); }
+  }
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="rack" role="group" aria-label="Drumroll" data-daw="rack" onkeydown={onkey}>
+  <div class="bar" role="group" aria-label="Patterns">
+    {#each view.pats as p, i}
+      <button class="btn sm" class:on={i === view.k} aria-pressed={i === view.k} title={p} aria-label={p} data-daw="pattern" onclick={() => pickPattern(i)}>{i + 1}</button>
+    {/each}
+    <button class="btn sm" title="New pattern" aria-label="New pattern" data-daw="newpat" onclick={() => newPattern(false)}><Icon name="plus" size={14} /> New</button>
+    <button class="btn sm" title="Duplicate this pattern" aria-label="Duplicate this pattern" onclick={() => newPattern(true)}>Duplicate</button>
+    <button class="btn sm" title="Delete this pattern" aria-label="Delete this pattern" data-daw="delpat" disabled={view.pats.length < 2} onclick={dropPattern}>Delete</button>
+  </div>
+
+  <div class="bar">
+    <label class="lbl">Name <input class="field" type="text" value={view.name} onchange={rename} aria-label="Pattern name" data-daw="patname" /></label>
+    <label class="lbl">Swing
+      <span class="sw"><Slider value={view.swing} min={0} max={100} step={1} reset={0} label="Swing" oninput={swing} onchange={() => project.change(() => {})} /></span>
+      <output>{view.swing}%</output>
+    </label>
+  </div>
+
+  <div class="bar">
+    <Segmented size="sm" label="What a drag changes" value={lane} options={[
+      { value: "velocity", label: "Velocity", title: "Drag a lit step up or down to set how hard it hits" },
+      { value: "pitch", label: "Pitch", title: "Drag a lit step up or down to set its note" },
+    ]} onchange={(v) => (lane = v as Lane)} />
+    <button class="btn sm" title="New channel" aria-label="New channel" data-daw="chan" onclick={addChannel}><Icon name="plus" size={14} /> Channel</button>
+    <button class="btn sm" title="Add kick, snare and hat with a beat" aria-label="Add kick, snare and hat with a beat" data-daw="drums" onclick={addDrums}><Icon name="plus" size={14} /> Drums</button>
+    <button class="btn sm" title="Add one of your own one-shots as a channel" aria-label="Add one of your own one-shots as a channel" data-daw="sample" onclick={addSample}><Icon name="plus" size={14} /> Sample</button>
+  </div>
+
+  {#if view.rows.length}
+    <div class="rows">
+      {#each view.rows as r, ti (ti)}
+        <div class="row" class:sel={ti === project.sel}>
+          <button class="name" aria-pressed={ti === project.sel} data-daw="chname" onclick={() => (project.sel = ti)}>{r.name}</button>
+          <div class="steps">
+            {#each r.cells as s, i (i)}
+              <button class="step" class:beat={i % 4 === 0} class:now={project.step === i} data-daw="step" data-t={ti} data-i={i}
+                      aria-pressed={!!s} aria-label="{r.name} step {i + 1}" style:--fill={stepFill(s, lane).toFixed(3)}
+                      onpointerdown={(e) => down(e, ti, i)} onpointermove={move} onpointerup={(e) => up(e, false)} onpointercancel={(e) => up(e, true)}
+                      oncontextmenu={(e) => e.preventDefault()} onkeydown={(e) => stepKey(e, ti, i)}
+                      onclick={(e) => { if (e.detail === 0) toggle(ti, i); }}>
+                {#if s && lane === "pitch"}<span>{noteName(s.pitch)}</span>{/if}
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/each}
+    </div>
+  {:else}
+    <p class="none">No channels yet. Add a channel, or a drum kit with a beat.</p>
+  {/if}
+</div>
+
+<style>
+  .rack { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+  .bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+  .btn.on { background: var(--accent-soft, color-mix(in srgb, var(--accent) 18%, transparent)); color: var(--accent); }
+  .lbl { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
+  .lbl .field { width: 160px; height: 32px; padding: 0 var(--s2); }
+  .sw { display: inline-flex; width: 140px; }
+  .lbl output { min-width: 4ch; font-variant-numeric: tabular-nums; color: var(--text-2); }
+  .rows { display: flex; flex-direction: column; gap: var(--s1); overflow-x: auto; padding-bottom: var(--s1); }
+  .row { display: flex; align-items: center; gap: var(--s2); min-width: max-content; }
+  .name {
+    position: sticky; left: 0; z-index: 1; width: 110px; flex: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: var(--s1) var(--s2); border-radius: var(--r-sm, 8px); font-size: var(--t-sm); color: var(--text-2);
+    background: var(--surface, transparent); border: 1px solid transparent;
+  }
+  .row.sel .name { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .steps { display: grid; grid-template-columns: repeat(16, 30px); gap: var(--s1); }
+  .step {
+    position: relative; height: 34px; padding: 0; border-radius: var(--r-sm, 8px); overflow: hidden;
+    border: 1px solid var(--line, color-mix(in srgb, var(--text) 16%, transparent));
+    background: color-mix(in srgb, var(--text) 5%, transparent); touch-action: none;
+    font-size: 10px; color: var(--text);
+  }
+  .step.beat { background: color-mix(in srgb, var(--text) 11%, transparent); }
+  .step[aria-pressed="true"] {
+    background: linear-gradient(to top, var(--accent) calc(var(--fill) * 100%), color-mix(in srgb, var(--accent) 22%, transparent) 0);
+    border-color: var(--accent);
+  }
+  .step span { position: absolute; inset: 0; display: grid; place-items: center; mix-blend-mode: normal; text-shadow: 0 0 2px var(--bg, transparent); }
+  .step.now { outline: 2px solid var(--text); outline-offset: -2px; }
+  .none { color: var(--text-3); font-size: var(--t-sm); margin: 0; }
+  @media (pointer: coarse) { .step { height: 40px; } .steps { grid-template-columns: repeat(16, 34px); } }
+  @media (prefers-reduced-motion: no-preference) { .step { transition: background-color 0.12s; } }
+</style>

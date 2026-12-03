@@ -7,10 +7,9 @@
 import { icon } from "./icons.js";
 import { STEPS, rotateSteps, emptySteps } from "./pattern.js";
 import { knob, wireKnobs } from "./knob.js";
+import { noteName, stepFill, toggleStep, dragStep, nudgeStep } from "./rackops.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-const noteName = (p) => NAMES[p % 12] + (Math.floor(p / 12) - 1);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function mountRack(el, api) {
@@ -44,7 +43,7 @@ export function mountRack(el, api) {
         let cells = "";
         for (let i = 0; i < STEPS; i++) {
           const s = steps[i];
-          const fill = s ? (lane === "velocity" ? s.velocity / 127 : (clamp(s.pitch, 24, 96) - 24) / 72) : 0;
+          const fill = stepFill(s, lane);
           cells += `<button class="rk-step${i % 4 === 0 ? " beat" : ""}" data-t="${ti}" data-i="${i}" aria-pressed="${!!s}" aria-label="${esc(t.name)} step ${i + 1}" style="--fill:${fill.toFixed(3)}">` +
             (s && lane === "pitch" ? `<span>${noteName(s.pitch)}</span>` : "") + `</button>`;
         }
@@ -54,20 +53,18 @@ export function mountRack(el, api) {
 
   function toggle(ti, i) {
     const song = api.song(), t = song.tracks[ti];
-    api.change(() => { t.steps[i] = t.steps[i] ? null : { velocity: 100, pitch: t.key }; });
+    api.change(() => { toggleStep(t, i); });
     if (t.steps[i]) api.preview(ti, t.steps[i]);
   }
   function nudge(ti, i, dv) {
     const t = api.song().tracks[ti], s = t.steps[i];
     if (!s) return;
-    api.change(() => {
-      if (lane === "velocity") s.velocity = clamp(s.velocity + dv * 8, 1, 127); else s.pitch = clamp(s.pitch + dv, 0, 127);
-    });
+    api.change(() => { nudgeStep(s, lane, dv); });
     api.preview(ti, s);
     el.querySelector(`.rk-step[data-t="${ti}"][data-i="${i}"]`)?.focus();
   }
   function paint(btn, s) {
-    const fill = lane === "velocity" ? s.velocity / 127 : (clamp(s.pitch, 24, 96) - 24) / 72;
+    const fill = stepFill(s, lane);
     btn.style.setProperty("--fill", fill.toFixed(3));
     if (lane === "pitch") btn.innerHTML = `<span>${noteName(s.pitch)}</span>`;
   }
@@ -89,8 +86,9 @@ export function mountRack(el, api) {
     drag.moved = true;
     const s = api.song().tracks[drag.ti].steps[drag.i];
     if (!s) return;
-    if (lane === "velocity") s.velocity = clamp(Math.round(drag.v0 + dy * 0.8), 1, 127);
-    else { const p = clamp(Math.round(drag.v0 + dy / 8), 0, 127); if (p !== s.pitch) api.preview(drag.ti, { ...s, pitch: p }); s.pitch = p; }
+    const v = dragStep(lane, drag.v0, dy);
+    if (lane === "velocity") s.velocity = v;
+    else { if (v !== s.pitch) api.preview(drag.ti, { ...s, pitch: v }); s.pitch = v; }
     paint(drag.b, s);
   });
   const end = (e, cancelled) => {

@@ -9,6 +9,7 @@ import { mountScripts } from "./scriptview.js";
 import { DEFAULT_PROGRESSION } from "./chords.js";
 import { run as runScript, defaultScripts } from "./script.js";
 import { mountRack } from "./rackview.js";
+import { newTrack, addDrumKit } from "./rackops.js";
 import { mountSong } from "./songview.js";
 import { songNotes, songBars, addAudioClip, cleanLoop, inSpan } from "./playlist.js";
 import { SOUND_TYPE, mySamples } from "./library.js";
@@ -284,10 +285,7 @@ function download(name, data, type) {
 
 // ---- the track list ---------------------------------------------------------------------
 function addTrack() {
-  edit(() => {
-    song.tracks.push({ name: "Track " + (song.tracks.length + 1), instrument: "piano", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [] });
-    sel = song.tracks.length - 1; picked.clear();
-  });
+  edit(() => { sel = newTrack(song); picked.clear(); });
 }
 function renderTracks() {
   const box = $("tracks");
@@ -1419,15 +1417,7 @@ function dropPattern() {
   toast("Pattern deleted.", { label: "Undo", run: () => { song = textToSong(before); changed(true); } });
 }
 function addDrums() {
-  edit(() => {
-    const kit = [["Kick", 36, [0, 4, 8, 12]], ["Snare", 38, [4, 12]], ["Hat", 42, [0, 2, 4, 6, 8, 10, 12, 14]]];
-    for (const [name, key, on] of kit) {
-      const steps = emptySteps();
-      for (const i of on) steps[i] = { velocity: name === "Hat" && i % 4 ? 70 : 100, pitch: key };
-      song.tracks.push({ name, instrument: "drums", key, steps, volume: 0.8, mute: false, solo: false, notes: [] });
-    }
-    sel = song.tracks.length - 3;
-  });
+  edit(() => { sel = addDrumKit(song); });
 }
 const rackUI = mountRack($("rackview"), {
   song: () => song, change: edit, snap, pushUndo, save, selected: () => sel, toast, undo: doUndo,

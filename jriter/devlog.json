@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.63.0",
+  "date": "2026-12-03",
+  "name": "JR!TER",
+  "title": "The Drumroll moves into the app",
+  "notes": [
+   "The DAW's Drumroll tab now works inside JR!TER: a row of 16 steps for every channel. Tap a step to turn it on or off, drag a lit one up or down for how hard it hits (or its note, in the Pitch lane), right-click to clear it.",
+   "Patterns live above the rows: pick one, make a new one, duplicate or delete it (Delete gives you an Undo), rename it and set the swing. Add a channel, a kick-snare-hat beat, or one of your own one-shots as a channel.",
+   "FL's keys work on the picked channel: Ctrl+C, X and V copy, cut and paste its steps, Delete clears them (with an Undo), Ctrl+B clones the channel, and Left and Right shift the steps round the bar. The step that is playing lights up."
+  ]
+ }, {
   "version": "4.62.0",
   "date": "2026-12-03",
   "name": "JR!TER",

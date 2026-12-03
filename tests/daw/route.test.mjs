@@ -77,7 +77,7 @@ test("the Layout lives in #/daw: Layout.svelte on playlist.js, shown for the son
   assert.match(p, /this\.head = this\.tp\.songBeat\(\)/);
 });
 
-const TYPED = ["Layout.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "project.svelte.ts"];
+const TYPED = ["Layout.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "Rack.svelte", "project.svelte.ts"];
 test("every name the Layout, the Browser and the project take from web/daw is exported by the .js and typed in its .d.ts", () => {
   const l = TYPED.map((f) => read("ui/src/views/daw/" + f)).join("\n");
   const imports = [...l.matchAll(/import \{([^}]+)\} from "\.\.\/\.\.\/\.\.\/\.\.\/web\/daw\/(\w+)\.js"/g)];
@@ -141,4 +141,21 @@ test("daw.html and the app share samplerops.js for turning a sound into an instr
   assert.match(d, /from "\.\/samplerops\.js"/);
   assert.ok(!/const sampleOf = /.test(d) && !/const samplerTrack = /.test(d), "one copy, in samplerops.js");
   assert.match(read("ui/src/views/daw/project.svelte.ts"), /addSamplerTo\(/);
+});
+
+test("the Drumroll lives in #/daw: Rack.svelte on rackops.js, shared with daw.html's rackview.js", () => {
+  const d = read("ui/src/views/daw/Daw.svelte");
+  assert.match(d, /import Rack from "\.\/Rack\.svelte"/);
+  assert.match(d, /view === "rack"\}\s*<Rack \{project\}/);
+  const r = read("ui/src/views/daw/Rack.svelte");
+  assert.match(r, /web\/daw\/rackops\.js/);
+  for (const f of ["usePattern", "addPattern", "removePattern", "cloneTrack", "rotateSteps"]) assert.ok(r.includes(f + "("), f);
+  assert.match(r, /project\.removing\("Pattern deleted\."/, "a deleted pattern comes back with Undo");
+  assert.match(r, /project\.removing\("Steps cleared\."/, "cleared steps come back with Undo");
+  assert.ok(!/innerHTML/.test(r), "no string-built DOM");
+  for (const f of ["web/daw/rackview.js", "web/daw/daw.js"]) assert.match(read(f), /from "\.\/rackops\.js"/, f);
+  assert.ok(!/const noteName = /.test(read("web/daw/rackview.js")), "one copy of noteName");
+  const p = read("ui/src/views/daw/project.svelte.ts");
+  assert.match(p, /this\.step = rackStep\(/);
+  assert.ok(!/still in the classic DAW/.test(p), "the Drumroll and Roll are here now");
 });

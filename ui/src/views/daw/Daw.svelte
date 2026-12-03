@@ -3,7 +3,8 @@
      Being moved over from daw.html one view at a time. What is here so far: the transport
      (play, tempo, where you are, pattern or song, loop), the view tabs, the Mixer, the
      Layout (Layout.svelte: clips, the loop range, the playhead), the Roll (Roll.svelte) and the
-     Browser (Sampler.svelte: the sounds, and the sampler instrument beside them), on the same
+     Browser (Sampler.svelte: the sounds, and the sampler instrument beside them) and the
+     Drumroll (Rack.svelte: the channel rack and patterns), on the same
      project and the same sound engine as daw.html. A view that hasn't moved yet says so
      and opens in daw.html, at that view. -->
 <script lang="ts">
@@ -17,6 +18,7 @@
   import Layout from "./Layout.svelte";
   import Roll from "./Roll.svelte";
   import Sampler from "./Sampler.svelte";
+  import Rack from "./Rack.svelte";
   import { DawProject, VIEWS, isView, barBeat, type DawView } from "./project.svelte";
 
   let { params }: { params: Record<string, string> } = $props();
@@ -26,6 +28,7 @@
   const project = new DawProject(untrack(() => params.id));
   $effect(() => () => project.close());
   $effect(() => on("daw:toggle", () => project.toggle()));
+  $effect(() => { project.onview = (v) => { if (isView(v)) pickView(v); }; return () => { project.onview = null; }; });
 
   // A wide window with a mouse opens on the playlist, a phone on the chords, as daw.html does.
   const wide = matchMedia("(min-width: 1100px) and (not (pointer: coarse))").matches;
@@ -84,6 +87,8 @@
       <Roll {project} />
     {:else if view === "sampler"}
       <Sampler {project} onedit={pickView} />
+    {:else if view === "rack"}
+      <Rack {project} onedit={pickView} />
     {:else}
       <div class="empty">
         <Icon name={VIEWS.find((v) => v.value === view)?.icon ?? "piano"} size={28} />
