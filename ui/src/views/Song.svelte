@@ -7,7 +7,7 @@
   import Segmented from "$ui/Segmented.svelte";
   import { pane } from "$lib/glass/glass.svelte";
   import { shell } from "../shell/state.svelte";
-  import { replace, href } from "$lib/router.svelte";
+  import { replace, href, go } from "$lib/router.svelte";
   import { setGround, accent } from "$lib/look.svelte";
   import { useCommands } from "$lib/commands";
   import { hue } from "$lib/util";
@@ -100,7 +100,7 @@
     ...(song.has("versions") && !song.guest ? [{ id: "song.addrender", group: "This song", title: "Add a render to this song", icon: "upload", run: () => uploader.pick() }] : []),
     ...(song.guest ? [] : [
       ...(tabs.some((t) => t.value === "plugins") ? [{ id: "song.plugins", group: "This song", title: "Plugins this song used", icon: "eq", keywords: "vst plugins fl missing", run: () => choose("plugins") }] : []),
-      { id: "song.daw", group: "This song", title: "Open in the DAW", icon: "wave", keywords: "daw midi bounce", run: () => location.assign(`/daw.html?song=${encodeURIComponent(String(song.id))}`) },
+      { id: "song.daw", group: "This song", title: "Open in the DAW", icon: "wave", keywords: "daw midi bounce", run: () => go(href.daw(song.id)) },
     ]),
     ...(song.guest ? [] : [{ id: "song.rename", group: "This song", title: "Rename this song", icon: "edit", hint: "F2", run: () => hero?.startRename() }]),
     ...(song.has("sharing") ? [{ id: "song.share", group: "This song", title: "Share this song", icon: "share", run: () => shareSong(song) }] : []),

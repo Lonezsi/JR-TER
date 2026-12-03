@@ -17,3 +17,5 @@ export function resizeClip(song: DawSong, i: number, length: number): void;
 export function trimClipStart(song: DawSong, i: number, d: number): void;
 export function splitClip(song: DawSong, i: number, atBar: number): boolean;
 export function removeClip(song: DawSong, i: number): void;
+/** Every note each track plays over the whole song (Song mode), by track. */
+export function songNotes(song: DawSong): { pitch: number; start: number; length: number; velocity: number }[][];

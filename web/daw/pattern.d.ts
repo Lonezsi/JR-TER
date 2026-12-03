@@ -12,3 +12,5 @@ export function cloneTrack(song: DawSong, i: number): number;
 export function rotateSteps<T>(steps: T[], by: number): T[];
 export function emptySteps(): null[];
 export const STEPS: number;
+/** A track's notes and its steps as notes, in the current pattern. */
+export function allNotes(track: unknown, song: DawSong): { pitch: number; start: number; length: number; velocity: number }[];

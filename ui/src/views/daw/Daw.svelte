@@ -5,9 +5,10 @@
      Layout (Layout.svelte: clips, the loop range, the playhead), the Roll (Roll.svelte) and the
      Browser (Sampler.svelte: the sounds, and the sampler instrument beside them) and the
      Drumroll (Rack.svelte: the channel rack and patterns), the Chords (Chords.svelte) and the
-     Script view (Script.svelte), on the same
-     project and the same sound engine as daw.html. A view that hasn't moved yet says so
-     and opens in daw.html, at that view. -->
+     Script view (Script.svelte), on the same project and the same sound engine as daw.html.
+     Undo and Redo (Ctrl+Z, Ctrl+Y), Bounce (Ctrl+R) and More (open and save .mid and .json,
+     From the song) sit in the transport; the sounds, the song's bounces and the friends in it
+     are in the app's sidebar (DawRail.svelte). -->
 <script lang="ts">
   import { untrack } from "svelte";
   import Icon from "$ui/Icon.svelte";
@@ -15,6 +16,7 @@
   import { get } from "$lib/api";
   import { on } from "$lib/bus";
   import { href, replace } from "$lib/router.svelte";
+  import { showMenu } from "$lib/menu.svelte";
   import Mixer from "./Mixer.svelte";
   import Layout from "./Layout.svelte";
   import Roll from "./Roll.svelte";
@@ -22,7 +24,7 @@
   import Rack from "./Rack.svelte";
   import Chords from "./Chords.svelte";
   import Script from "./Script.svelte";
-  import { DawProject, VIEWS, isView, barBeat, type DawView } from "./project.svelte";
+  import { DawProject, VIEWS, isView, barBeat, dawNow, type DawView } from "./project.svelte";
 
   let { params }: { params: Record<string, string> } = $props();
 
@@ -30,6 +32,9 @@
   // Shell keys this screen by id, so a different song is a fresh screen: one project each.
   const project = new DawProject(untrack(() => params.id));
   $effect(() => () => project.close());
+  // The app's sidebar shows this project's sounds, bounces and friends while it is open.
+  $effect(() => { dawNow.project = project; return () => { if (dawNow.project === project) dawNow.project = null; }; });
+  project.start(untrack(() => ({ version: params.version, from: params.from })));
   $effect(() => on("daw:toggle", () => project.toggle()));
   $effect(() => { project.onview = (v) => { if (isView(v)) pickView(v); }; return () => { project.onview = null; }; });
 
@@ -38,6 +43,32 @@
   const view = $derived<DawView>(isView(params.v) ? params.v : wide ? "song" : "chords");
   const viewLabel = $derived(VIEWS.find((v) => v.value === view)?.label ?? "");
   function pickView(v: DawView) { replace(`${href.daw(songId)}?v=${v}`); }
+  $effect(() => { project.view = view; });
+
+  let fileInput: HTMLInputElement | undefined = $state();
+  async function opened(e: Event) {
+    const input = e.currentTarget as HTMLInputElement, f = input.files?.[0];
+    input.value = "";
+    if (f) project.openFile(f.name, new Uint8Array(await f.arrayBuffer()));
+  }
+  function more(e: MouseEvent) {
+    showMenu([
+      { label: "Open a song file", sub: ".mid or .json", icon: "upload", run: () => fileInput?.click() },
+      { label: "Save as .mid", icon: "download", run: () => project.saveMid() },
+      { label: "Save as .json", sub: "the whole project, as text", icon: "doc", run: () => project.saveJson() },
+      songId ? { divider: true } : null,
+      songId ? { label: "From the song", sub: "its arrangement as clips, each vocal take a track", icon: "songs", run: () => project.fromSong() } : null,
+    ], { anchor: e.currentTarget as Element });
+  }
+  // FL's keys for the whole project. Not while typing; the views keep their own keys.
+  function onkey(e: KeyboardEvent) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if ((e.target as HTMLElement).closest?.("input, textarea, select, [contenteditable]")) return;
+    const k = e.key.toLowerCase();
+    if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); project.redo(); }
+    else if (k === "z") { e.preventDefault(); project.undo(); }
+    else if (k === "r" && !e.shiftKey) { e.preventDefault(); project.bounce(); }
+  }
 
   let title = $state("");
   $effect(() => {
@@ -52,6 +83,8 @@
   $effect(() => { bpmText = String(project.bpm); });
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 </script>
+
+<svelte:window onkeydown={onkey} />
 
 <div class="page daw">
   <a class="btn ghost sm uplink" href={songId ? href.song(songId) : href.library()} data-up>
@@ -74,6 +107,14 @@
                onchange={(m) => project.setMode(m)} />
     <button class="icon-btn" class:on={project.looping} aria-pressed={project.looping} onclick={() => project.setLooping(!project.looping)}
             title="Loop" aria-label="Loop"><Icon name="repeat" size={18} /></button>
+    <span class="grow"></span>
+    <div class="acts" role="group" aria-label="Project">
+      <button class="icon-btn" onclick={() => project.undo()} disabled={!project.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo" data-daw="undo"><Icon name="undo" size={18} /></button>
+      <button class="icon-btn" onclick={() => project.redo()} disabled={!project.canRedo} title="Redo (Ctrl+Y)" aria-label="Redo" data-daw="redo"><Icon name="redo" size={18} /></button>
+      <button class="icon-btn" onclick={() => project.bounce()} disabled={project.bouncing} title={songId ? "Bounce: render to audio as a new version of the song (Ctrl+R)" : "Bounce: render to audio, into the Inbox (Ctrl+R)"} aria-label="Bounce" data-daw="bounce"><Icon name="album" size={18} /></button>
+      <button class="icon-btn" onclick={more} title="More: open and save files" aria-label="More" data-daw="more"><Icon name="more" size={18} /></button>
+    </div>
+    <input bind:this={fileInput} type="file" accept=".mid,.midi,.json,.txt" hidden onchange={opened} data-daw="file" />
   </section>
 
   <nav class="views" aria-label="DAW views">
@@ -118,6 +159,8 @@
     min-width: 4.5ch; font-variant-numeric: tabular-nums; font-size: var(--t-lg); font-weight: 600;
     color: var(--text);
   }
+  .grow { flex: 1 1 auto; }
+  .acts { display: inline-flex; align-items: center; gap: var(--s1); }
   .bpm { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
   .bpm .field { width: 72px; height: 32px; padding: 0 var(--s2); text-align: center; font-variant-numeric: tabular-nums; }
   .views { min-width: 0; overflow-x: auto; }

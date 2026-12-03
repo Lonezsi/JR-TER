@@ -20,12 +20,20 @@ import { addSamplerTo, resampledSample } from "../../../../web/daw/samplerops.js
 import { mySamples, type LibSound } from "../../../../web/daw/library.js";
 import { isPc, keepPcSound } from "../../../../web/daw/thispc.js";
 import { encodeWav } from "../../../../web/daw/bounce.js";
-import { parseMidi } from "../../../../web/daw/midi.js";
-import { addPattern } from "../../../../web/daw/pattern.js";
+import { parseMidi, writeMidi, songToText, textToSong, midiToSong } from "../../../../web/daw/midi.js";
+import { addPattern, allNotes } from "../../../../web/daw/pattern.js";
 import { rackStep } from "../../../../web/daw/rackops.js";
 import { chordsToTrack } from "../../../../web/daw/chordops.js";
 import { runOnTrack, type DawScript } from "../../../../web/daw/scriptops.js";
 import type { ChordNote } from "../../../../web/daw/chords.js";
+import { createHistory } from "../../../../web/daw/history.js";
+import { renderBounce, keepBounce } from "../../../../web/daw/bouncer.js";
+import { startTogether, type Together, type Person } from "../../../../web/daw/together.js";
+import { songFromLibrary, fetchSongParts } from "../../../../web/daw/fromsong.js";
+import { instrumentFor } from "../../../../web/daw/synth.js";
+import { songNotes } from "../../../../web/daw/playlist.js";
+import { emit } from "$lib/bus";
+import { go, href } from "$lib/router.svelte";
 
 /** The DAW's views, in daw.html's order, with the app's icon for each. */
 export const VIEWS = [
@@ -46,8 +54,35 @@ export const barBeat = (beat: number) => {
   return `${Math.floor(b / 4) + 1}:${Math.floor(b % 4) + 1}`;
 };
 
+/** The project open on the #/daw screen, for the app's sidebar (DawRail.svelte); null elsewhere. */
+export const dawNow = $state<{ project: DawProject | null }>({ project: null });
+
+/** Save a file the browser offers as a download. */
+function download(name: string, data: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export class DawProject {
   readonly key: string;
+  /** The library song this is the project of, or undefined for the loose project. */
+  readonly songId: string | undefined;
+  /** Undo and Redo are there to press. */
+  canUndo = $state(false);
+  canRedo = $state(false);
+  /** Who else is in this song's project right now (with a songId: together.js). */
+  people = $state.raw<Person[]>([]);
+  offline = $state(false);
+  bouncing = $state(false);
+  /** The view on screen, told to friends ("X is on the mixer"). Set by the screen. */
+  view = "song";
+  private history = createHistory();
+  private together: Together | null = null;
+  private started = false;
+  private ready = false;
+  private asked: { version?: string; from?: string } | null = null;
   song: DawSong = $state.raw(defaultSong());
   /** Moves on with every change to the song, so the screen knows to read it again. */
   rev = $state(0);
@@ -79,7 +114,9 @@ export class DawProject {
 
   constructor(songId?: string) {
     this.key = keyFor(songId);
+    this.songId = songId || undefined;
     this.song = loadProject(localStorage, this.key) ?? defaultSong();
+    this.history.reset(this.snap());
     this.tp = createTransport({
       song: () => this.song,
       toast: (text: string) => toast(text),
@@ -90,10 +127,22 @@ export class DawProject {
     const fromElsewhere = (e: StorageEvent) => {
       if (e.key !== this.key || !e.newValue || this.playing) return;
       const s = loadProject(localStorage, this.key);
-      if (s) { this.song = s; this.rev++; }
+      if (s) { this.replace(s, false); this.history.reset(this.snap()); this.told(); }
     };
     addEventListener("storage", fromElsewhere);
     this.unlisten = () => removeEventListener("storage", fromElsewhere);
+    // A library song's project is kept on the server too, and friends can be in it with you.
+    if (this.songId) {
+      this.together = startTogether({
+        songId: this.songId,
+        getText: () => songToText(this.song),
+        applyText: (text) => { this.replace(textToSong(text), false); this.history.reset(this.snap()); this.told(); },
+        getCursor: () => ({ tab: this.view, track: this.sel, beat: null }),
+        onPeople: (list) => { this.people = list; },
+        onStatus: (s) => { this.offline = s === "offline"; },
+        onReady: () => { this.ready = true; this.openAsked(); },
+      });
+    }
   }
 
   private frame = () => {
@@ -111,15 +160,38 @@ export class DawProject {
     fn(this.song);
     this.rev++;
     this.tp.syncGains();
+    this.history.record(this.snap(), performance.now());
+    this.told();
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.save(), 300);
   }
   save() {
     clearTimeout(this.saveTimer); this.saveTimer = 0;
     if (!saveProject(localStorage, this.key, this.song)) toast("Could not keep the project in this browser.", "bad");
+    this.together?.saved();
   }
-  /** The song as it is now, to put back with restore(). (Full undo and redo come with the
-   *  rest of daw.html's keys; this is what a toast's Undo uses until then.) */
+  /** Put another song in place without it being an edit of its own (Undo, Redo, a friend's save). */
+  private replace(s: DawSong, keep = true) {
+    this.song = s;
+    this.sel = Math.max(0, Math.min(this.sel, s.tracks.length - 1));
+    this.rev++;
+    this.tp.syncGains();
+    if (keep) { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.save(), 300); }
+  }
+  private told() { this.canUndo = this.history.canUndo; this.canRedo = this.history.canRedo; }
+  /** Undo the last edit (Ctrl+Z). Edits less than half a second apart go back together. */
+  undo() {
+    const text = this.history.undo(this.snap());
+    if (text === null) { toast("Nothing to undo."); return; }
+    this.replace(JSON.parse(text) as DawSong); this.told();
+  }
+  /** Redo what Undo took back (Ctrl+Y, Ctrl+Shift+Z), until the next new edit. */
+  redo() {
+    const text = this.history.redo(this.snap());
+    if (text === null) { toast("Nothing to redo."); return; }
+    this.replace(JSON.parse(text) as DawSong); this.told();
+  }
+  /** The song as it is now, to put back with restore() (a toast's Undo) or with undo(). */
   snap() { return JSON.stringify(this.song); }
   restore(snap: string) {
     const s = JSON.parse(snap) as DawSong;
@@ -326,8 +398,100 @@ export class DawProject {
     return { ok: true };
   }
 
+  // ---- the project as a whole: opening, files, the song, Bounce ----------------------------------
+  /** What the address asked for (#/daw/ID?version=VID, ?from=song), done once the project is
+   *  in step with the server (at once for the loose project). */
+  start(asked: { version?: string; from?: string }) {
+    if (this.started) return;
+    this.started = true; this.asked = asked;
+    if (!this.together || this.ready) this.openAsked();
+  }
+  private openAsked() {
+    const a = this.asked;
+    if (!a) return;
+    this.asked = null;
+    if (a.version) this.openVersion(a.version);
+    else if (a.from === "song") this.fromSong();
+    else if (this.songId && this.isEmpty()) toast("Start from the song?", "", { label: "Bring it in", run: () => this.fromSong() });
+  }
+  private isEmpty() {
+    const t = this.song.tracks;
+    return t.length === 1 && !((t[0].notes as unknown[]) || []).length && !((this.song.clips as unknown[]) || []).length && !t[0].sample;
+  }
+  /** Put a whole other song in, as one edit: Undo (the toast's, or Ctrl+Z) brings yours back. */
+  private takeSong(s: DawSong, said: string) {
+    this.stop();
+    const before = this.snap();
+    this.change(() => { this.song = s; });
+    this.sel = 0;
+    toast(said, "", { label: "Undo", run: () => this.restore(before) });
+  }
+  /** The library song as a project: its arrangement as clips, each vocal take its own track (fromsong.js). */
+  async fromSong() {
+    if (!this.songId) return;
+    try {
+      const { text, left } = songFromLibrary(await fetchSongParts("/api", this.songId));
+      const s = textToSong(text);
+      const n = s.tracks.filter((t) => t.sample && String((t.sample as Sample).src).startsWith("/api/vocals/")).length;
+      const lost = left.map((l) => `${l.take} (${l.kinds.join(", ")})`);
+      this.takeSong(s, `Brought in the song${n ? ` and ${n} vocal take${n === 1 ? "" : "s"}` : ""}.${lost.length ? ` Stays in JR!TER: ${lost.join("; ")}.` : ""}`);
+      for (const t of this.song.tracks) {
+        const smp = t.sample as Sample | undefined;
+        if (smp && !smp.seconds) this.tp.bufferOf(smp.src).then((b) => { if (!smp.seconds) this.change(() => { smp.seconds = b.duration; }); }).catch(() => {});
+      }
+      this.onview?.("song");
+    } catch (e) { toast(e instanceof Error && e.message === "signin" ? "Sign in to JR!TER first." : e instanceof Error && e.message ? e.message : "Could not read the song."); }
+  }
+  /** A bounce keeps the project it was made from: open it. */
+  async openVersion(id: string | number) {
+    try {
+      const r = await fetch(`/api/versions/${encodeURIComponent(String(id))}/daw`, { credentials: "include" });
+      if (!r.ok) throw new Error("That version has no DAW project.");
+      const j = await r.json() as { n: number; text: string };
+      this.openFile(`v${j.n}.json`, new TextEncoder().encode(j.text));
+    } catch (e) { toast(e instanceof Error && e.message ? e.message : "Could not open that project."); }
+  }
+  /** Open a .json (or .txt) project or a .mid file. A MIDI file keeps your chords and scripts. */
+  openFile(name: string, bytes: Uint8Array) {
+    try {
+      let s: DawSong;
+      if (/\.(json|txt)$/i.test(name)) s = textToSong(new TextDecoder().decode(bytes));
+      else {
+        s = midiToSong(parseMidi(bytes), instrumentFor);
+        s.chords = this.song.chords; s.scripts = this.song.scripts;
+        if (!s.tracks.length) throw new Error("That MIDI file has no notes.");
+      }
+      this.takeSong(s, `Opened ${name}.`);
+    } catch (e) { toast(e instanceof Error && e.message ? e.message : "Could not open that file."); }
+  }
+  /** The notes as a .mid: the whole song in Song mode with clips, else the pattern. */
+  saveMid() {
+    const s = this.song, all = s.mode === "song" && ((s.clips as unknown[]) || []).length ? songNotes(s) : null;
+    download("song.mid", writeMidi({ ...s, tracks: s.tracks.map((t, i) => ({ ...t, notes: all ? all[i] : allNotes(t, s) })) }) as BlobPart, "audio/midi");
+  }
+  /** The whole project as its text file, which opens again here or in daw.html. */
+  saveJson() { download("song.json", songToText(this.song), "application/json"); }
+  /** Render the song to audio: a new version of the library song (with this project kept beside
+   *  it), or a render waiting in the Inbox for the loose project. Not saved: it downloads. */
+  async bounce() {
+    if (this.bouncing) return;
+    this.bouncing = true; this.stop(); toast("Bouncing…");
+    try {
+      const { bytes, secs } = await renderBounce(this.song, this.tp, (text) => toast(text));
+      const id = this.songId;
+      const j = await keepBounce({ bytes, secs, songId: id, api: "/api", text: id ? songToText(this.song) : "" });
+      if (!j.saved) { download("daw-bounce.wav", bytes as BlobPart, "audio/wav"); toast("Could not save it to the library, so it downloaded instead."); }
+      else if (id) {
+        emit("versions:changed", { songId: id });
+        toast(j.duplicate ? (j.message || "Nothing new to add.") : `Saved as v${j.version ? j.version.n : "?"} of the song.`, "", { label: "Open", run: () => go(href.song(id)) });
+      } else { emit("renders:changed", undefined); toast("Bounced. It waits in the Inbox for a song."); }
+    } catch (e) { toast(e instanceof Error && e.message ? e.message : "Could not bounce."); }
+    this.bouncing = false;
+  }
+
   /** Leaving the screen: the music stops and nothing waits to be saved. */
   close() {
+    this.together?.stop();
     this.tp.stop();
     cancelAnimationFrame(this.raf);
     this.head = -1;

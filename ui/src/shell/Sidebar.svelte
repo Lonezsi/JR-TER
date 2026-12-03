@@ -31,6 +31,8 @@
   import { pane } from "$lib/glass/glass.svelte";
   import LensLight from "$lib/glass/LensLight.svelte";
   import type { Album, Playlist } from "$lib/types";
+  import DawRail from "../views/daw/DawRail.svelte";
+  import { dawNow } from "../views/daw/project.svelte";
 
   let { onnavigate, drawer = false }: { onnavigate?: () => void; drawer?: boolean } = $props();
   // A pane in both places: on a phone the page steps back while it is open (Shell.svelte),
@@ -51,8 +53,8 @@
 
   const places = $derived([
     { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.fresh + shell.news },
-    // The DAW is its own page; it sits here with the other places to go.
-    ...(isGuest() ? [] : [{ key: "daw", label: "DAW", icon: "piano", to: "/daw.html", on: false }]),
+    // The DAW, inside the app; while it is open, its sounds take the lists' place below.
+    ...(isGuest() ? [] : [{ key: "daw", label: "DAW", icon: "piano", to: href.daw(), on: route.view === "daw" }]),
   ] as { key: string; label: string; icon: string; to: string; on: boolean; badge?: number }[]);
 
   const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -308,6 +310,9 @@
 
   <div class="lists">
   <div class="scroll">
+    {#if route.view === "daw" && dawNow.project}
+      <section><DawRail project={dawNow.project} /></section>
+    {:else}
     {#if pinnedRows.length || pinnedFolders.length}
       <section>
         <div class="heading"><span class="fixed-head"><Icon name="pin" size={12} /><span>Pinned</span></span></div>
@@ -338,6 +343,7 @@
         <p class="none">Nothing here yet. Make a song, an album or a playlist and it shows up here.</p>
       {/if}
     </section>
+    {/if}
   </div>
   </div>
 

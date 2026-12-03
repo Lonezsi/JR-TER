@@ -2,6 +2,7 @@
  * it arranges from this menu, and everything the old list did (play, make current, rename,
  * download, open in the DAW, delete, add one) is in here, each render with its own submenu. */
 import type { MenuItem } from "$lib/menu.svelte";
+import { go, href } from "$lib/router.svelte";
 import { hidden } from "$lib/later.svelte";
 import { has } from "$lib/app.svelte";
 import { time, ymd } from "$lib/util";
@@ -27,7 +28,7 @@ export function renderItems(song: SongStore, v: Version): MenuItem[] {
     edit ? { label: current ? "Arranging this one" : "Arrange this one", icon: "star", disabled: current, run: () => act.makeCurrent(song, v) } : null,
     edit ? { label: "Rename the label", icon: "edit", run: () => act.renameLabel(song, v) } : null,
     { label: "Download", icon: "download", run: () => act.downloadVersion(song, v) },
-    v.has_daw ? { label: "Open in the DAW", icon: "wave", run: () => location.assign(`/daw.html?song=${encodeURIComponent(String(song.id))}&version=${encodeURIComponent(String(v.id))}`) } : null,
+    v.has_daw ? { label: "Open in the DAW", icon: "wave", run: () => go(`${href.daw(song.id)}?version=${encodeURIComponent(String(v.id))}`) } : null,
     edit ? { divider: true } : null,
     edit ? { label: "Delete", icon: "trash", danger: true, run: () => act.deleteVersion(song, v) } : null,
   ] as MenuItem[];

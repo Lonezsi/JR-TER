@@ -77,7 +77,7 @@ test("the Layout lives in #/daw: Layout.svelte on playlist.js, shown for the son
   assert.match(p, /this\.head = this\.tp\.songBeat\(\)/);
 });
 
-const TYPED = ["Layout.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "Rack.svelte", "Chords.svelte", "Script.svelte", "project.svelte.ts"];
+const TYPED = ["Layout.svelte", "DawRail.svelte", "Daw.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "Rack.svelte", "Chords.svelte", "Script.svelte", "project.svelte.ts"];
 test("every name the Layout, the Browser and the project take from web/daw is exported by the .js and typed in its .d.ts", () => {
   const l = TYPED.map((f) => read("ui/src/views/daw/" + f)).join("\n");
   const imports = [...l.matchAll(/import \{([^}]+)\} from "\.\.\/\.\.\/\.\.\/\.\.\/web\/daw\/(\w+)\.js"/g)];
@@ -183,4 +183,45 @@ test("Chords and Script live in #/daw: Svelte views on chordops.js and scriptops
   assert.ok(!/const ALT_TOKENS/.test(read("web/daw/chordview.js")), "one copy of the symbol rules");
   const p = read("ui/src/views/daw/project.svelte.ts");
   for (const f of ["sound(", "hearNotes(", "chordsToMidi(", "runScript("]) assert.ok(p.includes(f), f);
+});
+
+test("8/9: the DAW's sounds, bounces and friends are in the app's sidebar while #/daw is open", () => {
+  const s = read("ui/src/shell/Sidebar.svelte");
+  assert.match(s, /import DawRail from "..\/views\/daw\/DawRail.svelte"/);
+  assert.match(s, /route\.view === "daw" && dawNow\.project/);
+  assert.match(s, /<DawRail project=\{dawNow\.project\} \/>/);
+  const r = read("ui/src/views/daw/DawRail.svelte");
+  assert.match(r, /<SoundBrowser \{project\} \/>/, "the same SoundBrowser the Browser view shows");
+  assert.match(r, /project\.fromSong\(\)/);
+  assert.match(r, /project\.openVersion\(/);
+  assert.match(r, /project\.people/);
+  assert.match(r, /has_daw/);
+  assert.ok(!/innerHTML/.test(r), "no string-built DOM");
+  const d = read("ui/src/views/daw/Daw.svelte");
+  assert.match(d, /dawNow\.project = project/);
+});
+
+test("8/9: every way into the DAW from the app opens #/daw", () => {
+  for (const f of ["ui/src/shell/Sidebar.svelte", "ui/src/shell/Shell.svelte", "ui/src/views/Song.svelte", "ui/src/views/song/renders.ts"]) {
+    const t = read(f);
+    assert.ok(!t.includes("/daw.html"), f + " still opens daw.html");
+    assert.match(t, /href\.daw\(/, f);
+  }
+  assert.ok(!read("ui/src/shell/Shell.svelte").includes("go.daw-next"), "one palette entry for the DAW");
+});
+
+test("8/9: undo and redo, files and bounce in #/daw, bounce code shared with daw.html", () => {
+  const p = read("ui/src/views/daw/project.svelte.ts");
+  for (const f of ["undo()", "redo()", "openFile(", "saveMid()", "saveJson()", "bounce()", "fromSong()", "openVersion(", "startTogether("]) assert.ok(p.includes(f), f);
+  assert.match(p, /this\.history\.record\(this\.snap\(\)/, "every change is an undo step");
+  assert.match(p, /from "..\/..\/..\/..\/web\/daw\/bouncer\.js"/);
+  assert.match(p, /from "..\/..\/..\/..\/web\/daw\/history\.js"/);
+  const d = read("ui/src/views/daw/Daw.svelte");
+  assert.match(d, /project\.undo\(\)/);
+  assert.match(d, /project\.redo\(\)/);
+  assert.match(d, /project\.bounce\(\)/);
+  assert.match(d, /accept="\.mid,\.midi,\.json,\.txt"/);
+  const js = read("web/daw/daw.js");
+  assert.match(js, /from "\.\/bouncer\.js"/);
+  assert.ok(!js.includes("new OfflineAudioContext(2, Math.ceil(secs * 44100)"), "one copy of the bounce render, in bouncer.js");
 });
