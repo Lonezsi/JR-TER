@@ -77,8 +77,9 @@ test("the Layout lives in #/daw: Layout.svelte on playlist.js, shown for the son
   assert.match(p, /this\.head = this\.tp\.songBeat\(\)/);
 });
 
-test("every name the Layout takes from web/daw is exported by the .js and typed in its .d.ts", () => {
-  const l = read("ui/src/views/daw/Layout.svelte");
+const TYPED = ["Layout.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "project.svelte.ts"];
+test("every name the Layout, the Browser and the project take from web/daw is exported by the .js and typed in its .d.ts", () => {
+  const l = TYPED.map((f) => read("ui/src/views/daw/" + f)).join("\n");
   const imports = [...l.matchAll(/import \{([^}]+)\} from "\.\.\/\.\.\/\.\.\/\.\.\/web\/daw\/(\w+)\.js"/g)];
   assert.ok(imports.length >= 4);
   for (const [, names, mod] of imports) {
@@ -86,7 +87,7 @@ test("every name the Layout takes from web/daw is exported by the .js and typed 
     for (const raw of names.split(",").map((s) => s.trim()).filter(Boolean)) {
       if (raw.startsWith("type ")) { assert.ok(dts.includes(`interface ${raw.slice(5)} `), `${mod}.d.ts has ${raw}`); continue; }
       const n = raw.split(" as ")[0].trim();
-      const exported = (text) => text.includes(`export const ${n} `) || text.includes(`export const ${n}:`) || text.includes(`export function ${n}(`);
+      const exported = (text) => text.includes(`export const ${n} `) || text.includes(`export const ${n}:`) || text.includes(`export function ${n}(`) || text.includes(`export async function ${n}(`) || text.includes(`export function ${n}<`);
       assert.ok(exported(js), `${mod}.js exports ${n}`);
       assert.ok(exported(dts), `${mod}.d.ts types ${n}`);
     }
@@ -112,4 +113,32 @@ test("the Roll keeps daw.html's highlight and snap storage keys", () => {
   assert.ok(r.includes('"jriter-daw-highlight"'));
   assert.ok(read("web/daw/daw.js").includes('"jriter-daw-highlight"'));
   assert.match(r, /saveSnap\(localStorage, \{ roll:/);
+});
+
+test("the Browser lives in #/daw: sounds and the sampler instrument, on the one project", () => {
+  const d = read("ui/src/views/daw/Daw.svelte");
+  assert.match(d, /import Sampler from "\.\/Sampler\.svelte"/);
+  assert.match(d, /view === "sampler"\}\s*<Sampler \{project\}/);
+  const s = read("ui/src/views/daw/Sampler.svelte");
+  assert.match(s, /<SoundBrowser \{project\} \/>/);
+  assert.match(s, /<Instrument \{project\}/);
+  const b = read("ui/src/views/daw/SoundBrowser.svelte");
+  for (const f of ["mySamples", "soundsOf", "waitingRenders", "uploadSamples", "changeSample", "removeSample", "restoreSample", "soundTree"]) assert.ok(b.includes(f + "("), f);
+  assert.match(b, /jriter-daw-open/, "open folders are kept under daw.html's key");
+  assert.match(b, /toast\(`Deleted \$\{x\.name\}\.`, "", \{ label: "Undo"/, "a deleted sound comes back with Undo");
+  const i = read("ui/src/views/daw/Instrument.svelte");
+  for (const f of ["chop", "addSlice", "removeSliceNear", "guessBpm"]) assert.ok(i.includes(f + "("), f);
+  assert.match(i, /project\.change\(/, "edits go through the project (saved, synced to the sound)");
+  assert.match(i, /project\.paintWith = /, "Place on the Layout hands the sound to the Layout");
+  assert.match(read("ui/src/views/daw/Layout.svelte"), /project\.takePaint\(\)/);
+  for (const f of ["Sampler", "SoundBrowser", "Instrument"]) assert.ok(!/innerHTML/.test(read(`ui/src/views/daw/${f}.svelte`)), f + ": no string-built DOM");
+  const p = read("ui/src/views/daw/project.svelte.ts");
+  for (const f of ["hear(", "audition(", "addSampler(", "resample(", "midiToPattern("]) assert.ok(p.includes(f), f);
+});
+
+test("daw.html and the app share samplerops.js for turning a sound into an instrument", () => {
+  const d = read("web/daw/daw.js");
+  assert.match(d, /from "\.\/samplerops\.js"/);
+  assert.ok(!/const sampleOf = /.test(d) && !/const samplerTrack = /.test(d), "one copy, in samplerops.js");
+  assert.match(read("ui/src/views/daw/project.svelte.ts"), /addSamplerTo\(/);
 });

@@ -17,7 +17,8 @@ import { createMixer } from "./mixgraph.js";
 import { createTransport, loopLen as loopLenOf, inSong as inSongOf, playLen as playLenOf, loopSpan as loopSpanOf, runLen as runLenOf } from "./transport.js";
 import { keyFor, defaultSong, loadProject, saveProject } from "./project.js";
 import { mountSampler } from "./samplerview.js";
-import { sliceFor, playSlice, cutVoice, songAudio, sampleEnd, chop, gateFor, clipPlay, cleanSample, clipBars } from "./sampler.js";
+import { sampleOf, samplerTrack, addSamplerTo, resampledSample } from "./samplerops.js";
+import { sliceFor, playSlice, cutVoice, songAudio, sampleEnd, chop, gateFor, clipPlay, clipBars } from "./sampler.js";
 import { stretchBuffer } from "./stretch.js";
 import { mountMixer } from "./mixerview.js";
 import { automated, addPoint as autoAdd } from "./automation.js";
@@ -998,8 +999,6 @@ function audition(t, from, to) {
     lastAudition = playSlice(tp.ctx, buf, { from, to, rate: 1 }, tp.ctx.currentTime + 0.02, 0, 100, tp.mix.input(i));
   }).catch(() => {});
 }
-const sampleOf = (sound) => cleanSample({ name: sound.name, src: sound.src, seconds: sound.seconds || 0, start: 0, end: 0, root: 60, slices: [], oneshot: sound.kind === "oneshot" });
-const samplerTrack = (sound) => ({ name: sound.name, instrument: "sampler", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [], sample: sampleOf(sound) });
 // A sound from This PC never goes into a song as it is (the song would not play anywhere else): that one
 // sound is kept in My one-shots first, and the song uses the kept copy.
 async function kept(sound) {
@@ -1011,14 +1010,8 @@ let pendingRack = false; // set by + Sample in the rack: the next sound added be
 function addSampler(sound, opts = {}) {
   if (isPc(sound.src)) return kept(sound).then((s) => s && addSampler(s, opts));
   const rack = !!opts.rack || pendingRack;
-  const sample = sampleOf(sound);
-  const empty = song.tracks[sel] && song.tracks[sel].instrument === "sampler" && !song.tracks[sel].sample;
   pendingRack = false;
-  edit(() => {
-    if (empty) { const t = song.tracks[sel]; t.sample = sample; t.name = sound.name; picked.clear(); return; }
-    song.tracks.push({ name: sound.name, instrument: "sampler", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [], sample });
-    sel = song.tracks.length - 1; picked.clear();
-  });
+  edit(() => { sel = addSamplerTo(song, sel, sound); picked.clear(); });
   if (rack) { setView("rack"); toast("Added " + sound.name + " to the Drumroll. Tap steps to play it.", { label: "Undo", run: doUndo }); return loadDuration(sound); }
   loadDuration(sound);
   samplerUI.edit();
@@ -1048,11 +1041,7 @@ async function resample(i) {
     if (!r.ok) throw new Error("The library would not take the resampled sound.");
     const j = await r.json();
     edit(() => {
-      t.sample = cleanSample({
-        ...s, name, src: `/api/samples/${j.sample.id}/audio`, seconds: out.duration, start: 0, end: 0,
-        slices: s.slices.map((c) => ((c - s.start) * st) / rate).filter((c) => c > 0 && c < len),
-        pitch: 0, stretch: 1, env: null, bpm: s.bpm ? Math.round(((s.bpm * rate) / st) * 100) / 100 : 0,
-      });
+      t.sample = resampledSample(s, `/api/samples/${j.sample.id}/audio`, out.duration, len, st, rate);
     });
     toast("Resampled into " + name + ", in One-shots under Resampled.", { label: "Undo", run: doUndo });
   } catch (e) { toast(e.message || "Could not resample."); }

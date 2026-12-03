@@ -15,6 +15,13 @@ import { ensureMix } from "../../../../web/daw/mixer.js";
 import { loopLen } from "../../../../web/daw/transport.js";
 import type { Levels, PluginStatus } from "../../../../web/daw/transport.js";
 import { toast } from "$lib/toast.svelte";
+import { playSlice, sampleEnd, type Sample } from "../../../../web/daw/sampler.js";
+import { addSamplerTo, resampledSample } from "../../../../web/daw/samplerops.js";
+import { mySamples, type LibSound } from "../../../../web/daw/library.js";
+import { isPc, keepPcSound } from "../../../../web/daw/thispc.js";
+import { encodeWav } from "../../../../web/daw/bounce.js";
+import { parseMidi } from "../../../../web/daw/midi.js";
+import { addPattern } from "../../../../web/daw/pattern.js";
 
 /** The DAW's views, in daw.html's order, with the app's icon for each. */
 export const VIEWS = [
@@ -51,7 +58,10 @@ export class DawProject {
   levels = $state.raw<Levels | null>(null);
   /** The picked track, shared by the views (the mixer's strip, the roll's track). */
   sel = $state(0);
+  /** What the Layout paints with next ("t3": an audio clip of track 3's sound), set by the Browser's "Place on the Layout". */
+  paintWith: string | null = null;
   readonly tp: Transport;
+  private lastHear: { stop(): void } | null = null;
   private raf = 0;
   private saveTimer: ReturnType<typeof setTimeout> | 0 = 0;
   private unlisten: () => void;
@@ -156,11 +166,109 @@ export class DawProject {
     if (this.tp.playing) this.tp.play(0);
   }
 
+  // ---- the sampler (the Browser view) --------------------------------------------------------
+  /** The sampler sound on track i, or null. */
+  sampleOf(i: number): Sample | null { void this.rev; const t = this.song.tracks[i]; return t && t.sample ? (t.sample as Sample) : null; }
+  /** The Layout takes the brush the Browser left for it, once. */
+  takePaint() { const p = this.paintWith; this.paintWith = null; return p; }
+  private stopHear() { try { this.lastHear?.stop(); } catch { /* already over */ } }
+  /** Hear a library sound (its first four seconds) on the master. */
+  hear(src: string) {
+    const tp = this.tp;
+    tp.audio(); tp.syncGains();
+    tp.bufferOf(src).then((buf) => {
+      this.stopHear();
+      if (tp.ctx && tp.mix) this.lastHear = playSlice(tp.ctx, buf, { from: 0, to: 4, rate: 1 }, tp.ctx.currentTime + 0.02, 0, 100, tp.mix.master());
+    }).catch(() => {});
+  }
+  /** Hear track i's sound from `from` to `to` (seconds) through its own mixer strip. */
+  audition(i: number, from: number, to: number) {
+    const tp = this.tp, s = this.sampleOf(i);
+    if (!s) return;
+    tp.audio(); tp.syncGains();
+    tp.bufferOf(s.src).then((buf) => {
+      this.stopHear();
+      if (tp.ctx && tp.mix) this.lastHear = playSlice(tp.ctx, buf, { from, to, rate: 1 }, tp.ctx.currentTime + 0.02, 0, 100, tp.mix.input(i));
+    }).catch(() => {});
+  }
+  /** A library sound becomes a sampler instrument (on the picked empty one, or a new track). */
+  async addSampler(sound: LibSound, opts: { rack?: boolean } = {}): Promise<void> {
+    if (isPc(sound.src)) { // a sound on this PC is kept in one-shots first: the song must play anywhere
+      toast(`Adding ${sound.name} to your one-shots…`);
+      try { const kept = await keepPcSound(sound, await mySamples()); if (kept) await this.addSampler(kept, opts); }
+      catch (e) { toast(`Could not add ${sound.name}: ${e instanceof Error && e.message === "tray" ? "the tray app did not answer." : e instanceof Error ? e.message : "failed."}`); }
+      return;
+    }
+    const before = this.snap();
+    this.change((s) => { this.sel = addSamplerTo(s, this.sel, sound); });
+    toast(opts.rack ? `Added ${sound.name} as a sampler. The Drumroll is still in the classic DAW.` : `Added ${sound.name}. Draw notes for it, or place it on the Layout.`, "", { label: "Undo", run: () => this.restore(before) });
+    this.tp.bufferOf(sound.src).then((buf) => {
+      const i = this.song.tracks.findIndex((x) => x.sample && (x.sample as Sample).src === sound.src);
+      const s = i >= 0 ? (this.song.tracks[i].sample as Sample) : null;
+      if (s && !s.seconds) this.change(() => { s.seconds = buf.duration; });
+    }).catch(() => {});
+  }
+  /** Make the stretched copy now, so Play doesn't wait for it. */
+  prepare(i: number) {
+    const s = this.sampleOf(i);
+    if (s && (s.stretch || 1) !== 1) this.tp.stretchedOf(s.src, 1 / s.stretch).catch(() => null);
+  }
+  /** Render the instrument as it is set into a new one-shot, and play that. Undo puts the old one back. */
+  async resample(i: number) {
+    const tp = this.tp, t = this.song.tracks[i], s = this.sampleOf(i);
+    if (!t || !s) return;
+    const st = s.stretch || 1, rate = Math.pow(2, (s.pitch || 0) / 12);
+    try {
+      await tp.bufferOf(s.src);
+      const buf = st !== 1 ? await tp.stretchedOf(s.src, 1 / st) : tp.bufferNow(s.src);
+      if (!buf) throw new Error("Could not read the sound.");
+      const from = s.start * st, to = (sampleEnd(s) || buf.duration / st) * st, len = (to - from) / rate;
+      const sr = 44100, secs = len + (s.env ? s.env.r : 0.01) + 0.05;
+      const off = new OfflineAudioContext(2, Math.ceil(secs * sr), sr);
+      playSlice(off, buf, { from, to, rate }, 0, len, 127, off.destination, { env: s.env });
+      const out = await off.startRendering();
+      const bytes = encodeWav([out.getChannelData(0), out.getChannelData(1)], sr);
+      const name = (s.name + " resampled").slice(0, 80);
+      const r = await fetch("/api/samples", { method: "POST", credentials: "include", body: bytes as BodyInit, headers: {
+        "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(name + ".wav"), "X-Folder": "Resampled", "X-Duration": String(out.duration) } });
+      if (r.status === 401 || r.status === 403) throw new Error("Sign in to JR!TER to keep a resampled sound.");
+      if (!r.ok) throw new Error("The library would not take the resampled sound.");
+      const j = await r.json() as { sample: { id: number } };
+      const before = this.snap();
+      this.change(() => { t.sample = resampledSample(s, `/api/samples/${j.sample.id}/audio`, out.duration, len, st, rate); });
+      toast(`Resampled into ${name}, in One-shots under Resampled.`, "", { label: "Undo", run: () => this.restore(before) });
+    } catch (e) { toast(e instanceof Error && e.message ? e.message : "Could not resample."); }
+  }
+  /** A MIDI file from the library becomes a new pattern with its notes, on the picked track. */
+  async midiToPattern(sound: LibSound) {
+    let notes: { pitch: number; start: number; length: number; velocity: number }[];
+    try {
+      const r = await fetch(sound.src, { credentials: "include" });
+      if (!r.ok) throw new Error("Could not fetch that MIDI file.");
+      notes = parseMidi(new Uint8Array(await r.arrayBuffer())).tracks.flatMap((x) => x.notes).sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+    } catch (e) { return toast(e instanceof Error ? e.message : "Could not read that MIDI file."); }
+    if (!notes.length) return toast("That MIDI file has no notes.");
+    const before = this.snap();
+    this.change((s) => {
+      addPattern(s, false);
+      const pats = s.patterns as { name?: string }[];
+      pats[s.pattern as number].name = String(sound.name).slice(0, 40);
+      if (!s.tracks[this.sel]) { s.tracks.push({ name: `Track ${s.tracks.length + 1}`, instrument: "piano", key: 60, steps: Array(16).fill(null), volume: 0.8, mute: false, solo: false, notes: [] }); this.sel = s.tracks.length - 1; }
+      const track = s.tracks[this.sel] as unknown as { notes: typeof notes };
+      track.notes.push(...notes);
+      track.notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+      const need = Math.min(64, Math.max(1, Math.ceil(Math.max(...notes.map((n) => n.start + n.length)) / 4 - 1e-9)));
+      if (need > s.bars) s.bars = need;
+    });
+    toast(`New pattern ${sound.name}, on ${this.song.tracks[this.sel].name}. The Roll is still in the classic DAW.`, "", { label: "Undo", run: () => this.restore(before) });
+  }
+
   /** Leaving the screen: the music stops and nothing waits to be saved. */
   close() {
     this.tp.stop();
     cancelAnimationFrame(this.raf);
     this.head = -1;
+    this.stopHear();
     if (this.saveTimer) this.save();
     this.unlisten();
     this.tp.ctx?.close?.().catch(() => {});

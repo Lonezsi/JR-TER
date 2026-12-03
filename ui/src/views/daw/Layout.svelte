@@ -10,7 +10,7 @@
      Not here yet (later slices): picking several clips, copy and paste, automation lanes,
      friends' pointers, pinch zoom. -->
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import Icon from "$ui/Icon.svelte";
   import Dropdown from "$ui/Dropdown.svelte";
   import { addClip, addAudioClip, moveClip, resizeClip, trimClipStart, splitClip, removeClip, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS, QB, type Clip } from "../../../../web/daw/playlist.js";
@@ -29,7 +29,7 @@
 
   let zoom = $state(1);
   let snapSetting = $state(loadSnap(localStorage).song);
-  let brush = $state<number | string>(0);
+  let brush = $state<number | string>(untrack(() => project.takePaint()) ?? 0); // the Browser's "Place on the Layout" leaves one
   let selected = $state(-1);
   let scroller: HTMLDivElement | undefined = $state();
   let grid: HTMLDivElement | undefined = $state();

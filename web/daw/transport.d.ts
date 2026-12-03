@@ -33,6 +33,9 @@ export interface Transport {
   looping: boolean;
   readonly ctx: AudioContext | null;
   voice(t: unknown, n: unknown, time: number, len: number, dest: unknown): void;
-  readonly mix: { input(i: number): unknown; levels(): Levels; plugins(): PluginStatus[]; ready(): Promise<unknown> } | null;
+  readonly mix: { levels(): Levels; plugins(): PluginStatus[]; ready(): Promise<unknown>; input(i: number): AudioNode; master(): AudioNode } | null;
+  bufferOf(src: string): Promise<AudioBuffer>;
+  bufferNow(src: string): AudioBuffer | null;
+  stretchedOf(src: string, ratio: number): Promise<AudioBuffer>;
 }
 export function createTransport(deps: TransportDeps): Transport;
