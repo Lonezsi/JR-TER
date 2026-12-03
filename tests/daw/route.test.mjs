@@ -42,3 +42,25 @@ test("the views keep daw.html's order and names", () => {
   const labels = Object.fromEntries([...d.matchAll(/(\w+): \["[\w-]+", "([^"]+)"\]/g)].map((m) => [m[1], m[2]]));
   assert.deepEqual(ours, order.map((v) => v + ":" + labels[v]));
 });
+
+test("the Mixer is in #/daw: the app's own FxChain on fxops.js, on the one project", () => {
+  const d = read("ui/src/views/daw/Daw.svelte");
+  assert.match(d, /import Mixer from "\.\/Mixer\.svelte"/);
+  assert.match(d, /view === "mixer"\}\s*<Mixer \{project\} \/>/);
+  const m = read("ui/src/views/daw/Mixer.svelte");
+  assert.match(m, /import FxChain from "\$lib\/fx\/FxChain\.svelte"/);
+  assert.match(m, /import \{ chainData, chainOps \} from "..\/..\/..\/..\/web\/daw\/fxops\.js"/);
+  assert.match(m, /from "..\/..\/..\/..\/web\/daw\/mixer\.js"/);
+  assert.match(m, /project\.levels/, "meters come from the project's levels");
+  assert.match(m, /project\.change\(/, "edits go through the project (saved, synced to the sound)");
+  assert.ok(!/innerHTML/.test(m), "no string-built DOM");
+  const p = read("ui/src/views/daw/project.svelte.ts");
+  assert.match(p, /this\.levels = this\.tp\.mix \? this\.tp\.mix\.levels\(\) : null/);
+});
+
+test("the Mixer keeps mixerview.js's routing rule: never itself, never a track, never a loop", () => {
+  const m = read("ui/src/views/daw/Mixer.svelte");
+  const v = read("web/daw/mixerview.js");
+  const rule = (s) => /function canFeed\([^)]*\)[^{]*\{([\s\S]*?)\n  \}/.exec(s)[1].replace(/\s+/g, " ").trim();
+  assert.equal(rule(m), rule(v));
+});

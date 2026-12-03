@@ -1,0 +1,503 @@
+<!-- The DAW's Mixer, inside the app (#/daw?v=mixer). The same mixer as daw.html's
+     (web/daw/mixerview.js), on the same project and the same sound graph.
+
+     Master first, then a strip per track (1, 2, 3...), then the buses ("inserts", as many as you
+     add). Each strip: its number and name, pan, a meter beside its fader, mute (and solo for a
+     track), and at its foot the routing arrow. Pick a strip and every strip it can feed shows
+     its arrow: click to send there (a track to a bus; the send's amount is the slider under the
+     arrow; from a bus, click makes it the bus's output), double-click to make it the main output.
+     A route that would go round in a loop is never offered.
+
+     Beside the strips, the picked strip: where it goes, its plugins (Web Audio Modules, by their
+     address) and its effects. The effects are FxChain, the one effects editor the whole app uses;
+     web/daw/fxops.js is the DAW's side of it. Model and maths: web/daw/mixer.js.
+
+     Keys, as FL's mixer: Left and Right (or h and l) step through the strips; Ctrl+C and Ctrl+V
+     copy one strip's effects onto another; Delete empties the picked strip's effects. -->
+<script lang="ts">
+  import Icon from "$ui/Icon.svelte";
+  import Slider from "$ui/Slider.svelte";
+  import Switch from "$ui/Switch.svelte";
+  import Dropdown from "$ui/Dropdown.svelte";
+  import FxChain from "$lib/fx/FxChain.svelte";
+  import type { SoundData } from "$lib/types";
+  import { toast } from "$lib/toast.svelte";
+  import { chainData, chainOps } from "../../../../web/daw/fxops.js";
+  import { FX, MAX_FX, MAX_BUSES, WAM_STATE_MAX, newFx, moveFx, ensureMix, addBus, removeBus, loops, wamUrl, pluginOrigin,
+           type MixFx, type Mixer as MixModel, type MixTrack } from "../../../../web/daw/mixer.js";
+  import { allowed, allow } from "../../../../web/daw/wamhost.js";
+  import type { PluginStatus } from "../../../../web/daw/transport.js";
+  import type { DawSong } from "../../../../web/daw/preview";
+  import type { DawProject } from "./project.svelte";
+
+  let { project }: { project: DawProject } = $props();
+
+  type Song = DawSong & { mixer: MixModel; tracks: MixTrack[] };
+  type Kind = "m" | "t" | "b";
+  interface Who { id: string; kind: Kind; i: number; obj: { volume?: number; pan?: number; mute?: boolean; solo?: boolean; out?: string; name?: string; sends?: number[]; fx: MixFx[] }; label: string }
+
+  const db = (v: number) => (v <= 0.0005 ? "-∞" : (20 * Math.log10(v) >= 0 ? "+" : "") + (20 * Math.log10(v)).toFixed(1));
+  const panWords = (p: number) => (Math.abs(p) < 0.01 ? "C" : Math.round(Math.abs(p) * 100) + (p < 0 ? "L" : "R"));
+  const mixed = (): Song => ensureMix(project.song) as Song;
+
+  // What an id points at: "m" the master, "t<i>" a track, "b<i>" a bus.
+  function who(song: Song, id: string): Who | null {
+    if (id === "m") return { id, kind: "m", i: -1, obj: song.mixer.master, label: "Master" };
+    const i = +id.slice(1);
+    if (id[0] === "b" && song.mixer.buses[i]) return { id, kind: "b", i, obj: song.mixer.buses[i], label: song.mixer.buses[i].name };
+    if (id[0] === "t" && song.tracks[i]) return { id, kind: "t", i, obj: song.tracks[i], label: song.tracks[i].name };
+    return null;
+  }
+  // Can `from` feed `to`? Never itself, never into a track, never round a loop.
+  function canFeed(song: Song, from: string, to: string) {
+    if (to === from || to[0] === "t" || from === "m") return false;
+    if (to === "m") return true;
+    if (from[0] === "t") return true;
+    return !loops(song.mixer.buses, +from.slice(1), +to.slice(1));
+  }
+
+  // The picked strip. A pick that's gone (a track deleted elsewhere) falls back to the picked track.
+  let pick = $state("t0");
+  const cur = $derived.by(() => {
+    void project.rev;
+    const song = mixed();
+    if (who(song, pick)) return pick;
+    return song.tracks.length ? "t" + Math.min(project.sel, song.tracks.length - 1) : "m";
+  });
+  function pickStrip(id: string) {
+    pick = id;
+    if (id[0] === "t") project.sel = +id.slice(1);
+  }
+
+  // A plugin's status is the sound graph's; it changes without an edit, so look again now and then.
+  let tick = $state(0);
+  const stateWords: Record<string, string> = { loading: "Loading…", on: "Loaded", blocked: "Not allowed here yet", failed: "Would not load" };
+  function statusOf(f: MixFx): { status: string; error: string; entry: PluginStatus | null } {
+    const l = project.plugins();
+    const x = l.find((p) => p.fx === f) || l.find((p) => p.fx.url === f.url) || null;
+    if (x) return { status: x.status, error: x.error, entry: x };
+    return { status: !f.url ? "empty" : allowed(f.url) ? "loading" : "blocked", error: "", entry: null };
+  }
+
+  // Everything on screen, read again on every edit.
+  const view = $derived.by(() => {
+    void project.rev; void tick; void project.playing;
+    const song = mixed();
+    const from = who(song, cur)!;
+    const strip = (id: string, num: string | number) => {
+      const w = who(song, id)!;
+      const o = w.obj;
+      const feeds = id !== "m" && (o.out || "m") !== "m" ? who(song, o.out!) : null;
+      let route = null;
+      if (canFeed(song, from.id, id)) {
+        const main = (from.obj.out || "m") === id;
+        const j = id[0] === "b" ? +id.slice(1) : -1;
+        const send = from.kind === "t" && j >= 0 ? from.obj.sends?.[j] || 0 : 0;
+        const tip = main ? "Main output of " + from.label
+          : send > 0 ? "Sending from " + from.label + ". Click to stop, double-click to make it the main output"
+          : from.kind === "t" && j >= 0 ? "Click to send " + from.label + " here, double-click to make it the main output"
+          : "Click to make this the output of " + from.label;
+        route = { on: main || send > 0, main, send, tip };
+      }
+      return { id, num, kind: w.kind, label: w.label, volume: o.volume ?? 0.8, pan: o.pan ?? 0, mute: !!o.mute, solo: !!o.solo,
+               feeds: feeds ? feeds.label : "", route };
+    };
+    const strips = [strip("m", "M"), ...song.tracks.map((_, i) => strip("t" + i, i + 1)),
+                    ...song.mixer.buses.map((_, i) => strip("b" + i, song.tracks.length + i + 1))];
+    const outs = [{ value: "m", label: "Master" },
+                  ...song.mixer.buses.map((b, i) => ({ value: "b" + i, label: b.name })).filter((o) => canFeed(song, from.id, o.value))];
+    const plugins = from.obj.fx.map((f, i) => ({ f, i })).filter(({ f }) => f.type === "wam").map(({ f, i }) => {
+      const st = statusOf(f);
+      return { f, i, url: f.url || "", on: f.on, status: st.status, entry: st.entry,
+               words: (f.name && st.status === "on" ? f.name : st.status === "empty" ? "No address yet" : stateWords[st.status] || "") + (st.error ? ": " + st.error : ""),
+               blocked: !!f.url && !allowed(f.url), host: pluginOrigin(f.url).replace("https://", "") };
+    });
+    return { strips, from, outs, plugins, buses: song.mixer.buses.length, full: from.obj.fx.length >= MAX_FX,
+             data: chainData(from.obj.fx) as unknown as SoundData };
+  });
+
+  // A plugin that may still be loading: look again soon (a few tries at most, so one that never settles can't loop).
+  let tries = 0;
+  $effect(() => {
+    if (!view.plugins.some((p) => p.url && allowed(p.url) && p.status === "loading")) { tries = 0; return; }
+    if (tries++ >= 40) return;
+    let gone = false;
+    Promise.race([project.pluginsReady(), new Promise((r) => setTimeout(r, 250))]).then(() => { if (!gone) tick++; });
+    return () => { gone = true; };
+  });
+
+  // The meters: -60 dB is an empty bar.
+  const meter = (id: string) => {
+    const l = project.levels;
+    const d = !l ? -60 : id === "m" ? l.master : id[0] === "t" ? l.tracks[+id.slice(1)] ?? -60 : l.buses?.[+id.slice(1)] ?? -60;
+    return Math.round(Math.max(0, Math.min(1, (d + 60) / 60)) * 100);
+  };
+
+  // ---- edits ---------------------------------------------------------------------------------------
+  const edit = (id: string, fn: (w: Who, song: Song) => void) =>
+    project.change(() => { const song = mixed(), w = who(song, id); if (w) fn(w, song); ensureMix(song); });
+  const setVolume = (id: string, v: number) => edit(id, (w) => { w.obj.volume = v; });
+  const setPan = (id: string, v: number) => edit(id, (w) => { w.obj.pan = v; });
+  const setSend = (to: string, v: number) => edit(cur, (w) => { if (w.kind === "t" && w.obj.sends) w.obj.sends[+to.slice(1)] = v; });
+  const flip = (id: string, k: "mute" | "solo") => edit(id, (w) => { w.obj[k] = !w.obj[k]; });
+
+  // A route arrow: wait a moment, since a second click makes it a double-click ("main output").
+  let routeTimer: ReturnType<typeof setTimeout> | undefined;
+  function routeClick(to: string) {
+    clearTimeout(routeTimer);
+    routeTimer = setTimeout(() => edit(cur, (w) => {
+      if (w.kind === "t" && to[0] === "b") {
+        const j = +to.slice(1);
+        if ((w.obj.out || "m") === to) { w.obj.out = "m"; return; }
+        w.obj.sends![j] = w.obj.sends![j] > 0 ? 0 : 0.8;
+        return;
+      }
+      w.obj.out = (w.obj.out || "m") === to && to !== "m" ? "m" : to;
+    }), 220);
+  }
+  function routeMain(to: string) {
+    clearTimeout(routeTimer);
+    const before = project.snap();
+    let said = "";
+    edit(cur, (w, song) => {
+      w.obj.out = to;
+      if (w.kind === "t" && to[0] === "b") w.obj.sends![+to.slice(1)] = 0;
+      said = w.label + " goes to " + (who(song, to)?.label ?? "the master") + ".";
+    });
+    toast(said, "", { label: "Undo", run: () => project.restore(before) });
+  }
+  const setOut = (to: string) => edit(cur, (w) => { w.obj.out = to; });
+
+  function newBus() {
+    let made: number | null = null;
+    project.change((s) => { made = addBus(s, "Insert " + (s.tracks.length + mixed().mixer.buses.length + 1)); });
+    if (made !== null) pick = "b" + made;
+  }
+  function dropBus() {
+    const w = view.from;
+    if (w.kind !== "b") return;
+    project.removing(w.label + " taken out.", (s) => { removeBus(s, w.i); });
+    pick = "m";
+  }
+  function renameBus(name: string) {
+    const n = name.trim().slice(0, 40);
+    if (n) edit(cur, (w) => { if (w.kind === "b") w.obj.name = n; });
+  }
+
+  // ---- plugins ------------------------------------------------------------------------------------
+  const fxAt = (i: number, fn: (f: MixFx, list: MixFx[]) => void) => edit(cur, (w) => { const f = w.obj.fx[i]; if (f) fn(f, w.obj.fx); });
+  function addPlugin() {
+    edit(cur, (w) => { const l = w.obj.fx; if (l.length < MAX_FX) l.splice(l.filter((f) => f.type === "wam").length, 0, newFx("wam")); });
+  }
+  function setUrl(i: number, el: HTMLInputElement) {
+    const u = el.value.trim(), ok = wamUrl(u);
+    if (u && !ok) { toast("A plugin address starts with https:// (or is a path on this server)."); el.value = view.from.obj.fx[i]?.url || ""; return; }
+    fxAt(i, (f) => { if (f.url !== ok) { f.url = ok; f.name = ""; f.state = null; } });
+  }
+  function movePlugin(i: number, by: -1 | 1) {
+    const n = view.plugins.length;
+    if (i + by < 0 || i + by >= n) return;
+    edit(cur, (w) => { moveFx(w.obj.fx, i, i + by); });
+  }
+  const dropPlugin = (i: number) =>
+    project.removing("Plugin removed.", () => { const w = who(mixed(), cur); w?.obj.fx.splice(i, 1); ensureMix(mixed()); });
+  function allowSite(url: string) { allow(url); project.tp.syncGains(); tick++; }
+
+  // A plugin's own window. Escape or a press outside closes it; its settings are kept in the song then.
+  let win = $state<{ f: MixFx; inst: NonNullable<PluginStatus["inst"]> } | null>(null);
+  let winBody = $state<HTMLElement | null>(null);
+  let winClose = $state<HTMLButtonElement | null>(null);
+  let winNote = $state("");
+  function openPlugin(p: { f: MixFx; entry: PluginStatus | null }) {
+    if (!p.entry?.inst || win) return;
+    win = { f: p.f, inst: p.entry.inst };
+    winNote = "";
+  }
+  $effect(() => {
+    const w = win, host = winBody;
+    if (!w || !host) return;
+    winClose?.focus();
+    w.inst.gui().then((gui) => { if (gui) host.append(gui); else winNote = "This plugin has no window of its own."; })
+      .catch((e: Error) => { winNote = "The plugin's window would not open: " + (e?.message || "unknown error"); });
+  });
+  async function closePlugin() {
+    if (!win) return;
+    const { f, inst } = win;
+    win = null;
+    let state: unknown = null;
+    try { state = await inst.getState(); } catch { /* keeps the old settings */ }
+    if (state == null) return;
+    if (JSON.stringify(state).length > WAM_STATE_MAX) { toast("This plugin's settings are too big to keep in the song."); return; }
+    project.change(() => { f.state = JSON.parse(JSON.stringify(state)); });
+  }
+
+  // ---- the effects: FxChain on the picked strip's list ---------------------------------------------
+  let lastShape = "";
+  const ops = chainOps({
+    list: () => who(mixed(), cur)?.obj.fx ?? [],
+    change: (fn, how) => {
+      if (how === "shape") lastShape = project.snap();
+      project.change((s) => { fn(); ensureMix(s); });
+    },
+    toast: (text, undo) => {
+      const before = lastShape;
+      toast(text, "", undo && before ? { label: "Undo", run: () => project.restore(before) } : undefined);
+    },
+  });
+
+  // ---- keys ------------------------------------------------------------------------------------------
+  let board: MixFx[] | null = null;
+  function onkey(e: KeyboardEvent) {
+    const t = e.target as HTMLElement;
+    if (e.defaultPrevented || t.closest("input, textarea, [contenteditable], .chain, [role=dialog]")) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const step = !mod && !e.altKey ? (e.key === "ArrowLeft" || e.key === "h" ? -1 : e.key === "ArrowRight" || e.key === "l" ? 1 : 0) : 0;
+    if (step) {
+      const ids = view.strips.map((s) => s.id), at = Math.max(0, ids.indexOf(cur));
+      pickStrip(ids[Math.max(0, Math.min(ids.length - 1, at + step))]);
+      e.preventDefault();
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-strip="${cur}"] .mx-name`)?.focus());
+      return;
+    }
+    const w = view.from;
+    const key = e.key.toLowerCase();
+    if (mod && key === "c" && !getSelection()?.toString()) {
+      board = JSON.parse(JSON.stringify(w.obj.fx));
+      toast(`${board!.length} ${board!.length === 1 ? "effect" : "effects"} copied from ${w.label}.`);
+      e.preventDefault();
+    } else if (mod && key === "v" && board) {
+      const copy = JSON.parse(JSON.stringify(board)).slice(0, MAX_FX);
+      edit(cur, (x) => { x.obj.fx = copy; });
+      e.preventDefault();
+    } else if (!mod && (e.key === "Delete" || e.key === "Backspace") && w.obj.fx.some((f) => w.kind !== "m" || f.id !== "master")) {
+      // The master's limiter stays: it is what keeps the mix from clipping.
+      project.removing(`${w.label}: effects taken out.`, () => {
+        const x = who(mixed(), cur);
+        if (x) x.obj.fx = x.kind === "m" ? x.obj.fx.filter((f) => f.id === "master") : [];
+        ensureMix(mixed());
+      });
+      e.preventDefault();
+    }
+  }
+</script>
+
+<svelte:window onkeydown={(e) => { if (e.key === "Escape" && win) { e.preventDefault(); closePlugin(); } }} />
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="mixer" role="group" aria-label="Mixer" onkeydown={onkey} data-daw="mixer">
+  <div class="strips" role="listbox" aria-label="Strips" aria-orientation="horizontal">
+    {#each view.strips as s (s.id)}
+      <div class="strip" class:sel={s.id === cur} class:master={s.kind === "m"} class:bus={s.kind === "b"} class:dest={!!s.route}
+           data-strip={s.id}>
+        <button class="mx-name" role="option" aria-selected={s.id === cur} onclick={() => pickStrip(s.id)}
+                title={s.label + (s.feeds ? " → " + s.feeds : "")}>
+          <span class="num">{s.num}</span><span class="label">{s.label}</span>
+        </button>
+        {#if s.kind === "m"}
+          <div class="pan blank" aria-hidden="true"></div>
+        {:else}
+          <div class="pan" title="Pan: {panWords(s.pan)}">
+            <Slider value={s.pan} min={-1} max={1} step={0.01} reset={0} label="{s.label} pan" oninput={(v) => setPan(s.id, v)} />
+          </div>
+        {/if}
+        <div class="mid">
+          <div class="meter" aria-hidden="true"><i style:height="{meter(s.id)}%"></i></div>
+          <input class="range fader" type="range" min="0" max="1" step="0.01" value={s.volume}
+                 style:--fill="{s.volume * 100}%" aria-label="{s.label} volume" aria-valuetext="{db(s.volume)} dB"
+                 title="{s.label}: {db(s.volume)} dB"
+                 oninput={(e) => setVolume(s.id, +e.currentTarget.value)}
+                 ondblclick={() => setVolume(s.id, 0.8)} />
+        </div>
+        <span class="db">{db(s.volume)}</span>
+        <div class="ms">
+          {#if s.kind === "m"}
+            <span class="lim" title="A limiter ends the master, so the sum never clips">Limiter</span>
+          {:else}
+            <button class="msb" class:on={s.mute} aria-pressed={s.mute} aria-label="Mute {s.label}" title="Mute" onclick={() => flip(s.id, "mute")}>M</button>
+            {#if s.kind === "t"}
+              <button class="msb solo" class:on={s.solo} aria-pressed={s.solo} aria-label="Solo {s.label}" title="Solo" onclick={() => flip(s.id, "solo")}>S</button>
+            {/if}
+          {/if}
+        </div>
+        <span class="out" aria-hidden="true">{s.feeds ? "→ " + s.feeds : ""}</span>
+        <div class="foot">
+          {#if s.route}
+            <button class="route" class:on={s.route.on} class:main={s.route.main} aria-pressed={s.route.on}
+                    aria-label={s.route.tip} title={s.route.tip} data-route={s.id}
+                    onclick={() => routeClick(s.id)} ondblclick={() => routeMain(s.id)}>
+              <Icon name="arrow-up" size={14} />
+            </button>
+            {#if s.route.send > 0 && !s.route.main}
+              <div class="send" title="Send from {view.from.label}: {db(s.route.send)} dB">
+                <Slider value={s.route.send} min={0} max={1} step={0.01} reset={0.8} accent label="Send from {view.from.label}"
+                        oninput={(v) => setSend(s.id, v)} />
+              </div>
+            {/if}
+          {/if}
+        </div>
+      </div>
+    {/each}
+  </div>
+
+  <aside class="side" aria-label="{view.from.label}: routing and effects">
+    <header class="who">
+      <b>{view.from.label}</b>
+      <span class="gap"></span>
+      <button class="btn sm ghost" onclick={newBus} disabled={view.buses >= MAX_BUSES}
+              title="Add an insert (a bus) to group tracks or send to"><Icon name="plus" size={14} /> Insert</button>
+    </header>
+    {#if view.from.kind !== "m"}
+      <div class="row">
+        <span class="lbl">Out</span>
+        <Dropdown size="sm" label="Where {view.from.label} goes" value={view.from.obj.out || "m"} options={view.outs} onchange={setOut} />
+      </div>
+    {/if}
+    {#if view.from.kind === "b"}
+      <div class="row">
+        <input class="field sm" type="text" value={view.from.label} maxlength="40" aria-label="Name of this insert"
+               onchange={(e) => renameBus(e.currentTarget.value)} />
+        <button class="icon-btn sm" onclick={dropBus} disabled={view.buses <= 2} aria-label="Take this insert out"
+                title="Take this insert out; what went into it goes to the master"><Icon name="trash" size={16} /></button>
+      </div>
+    {/if}
+
+    {#if view.plugins.length}
+      <ul class="plugins" aria-label="Plugins">
+        {#each view.plugins as p, n (p.f.id)}
+          <li class="plugin" class:off={!p.on}>
+            <div class="prow">
+              <Switch checked={p.on} label="Plugin {n + 1} on or off" onchange={() => fxAt(p.i, (f) => { f.on = !f.on; })} />
+              <input class="field sm url" type="text" value={p.url} placeholder="https://… plugin address" spellcheck="false"
+                     aria-label="Plugin address, slot {n + 1}" onchange={(e) => setUrl(p.i, e.currentTarget)} />
+            </div>
+            <div class="prow">
+              <span class="pst" data-st={p.status}>{p.words}</span>
+              <span class="gap"></span>
+              {#if p.blocked}
+                <button class="btn sm tint" onclick={() => allowSite(p.url)} title="Let this browser load plugins from {p.host}">Allow {p.host}</button>
+              {/if}
+              {#if p.status === "on"}
+                <button class="icon-btn sm" onclick={() => openPlugin(p)} aria-label="Open the plugin" title="Open the plugin"><Icon name="external" size={15} /></button>
+              {/if}
+              <button class="icon-btn sm" onclick={() => movePlugin(p.i, -1)} disabled={n === 0} aria-label="Move up" title="Move up"><Icon name="chev-up" size={15} /></button>
+              <button class="icon-btn sm" onclick={() => movePlugin(p.i, 1)} disabled={n === view.plugins.length - 1} aria-label="Move down" title="Move down"><Icon name="chev-down" size={15} /></button>
+              <button class="icon-btn sm" onclick={() => dropPlugin(p.i)} aria-label="Remove the plugin" title="Remove"><Icon name="close" size={15} /></button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    <button class="btn sm ghost addwam" onclick={addPlugin} disabled={view.full}
+            title="Add a plugin (a Web Audio Module, by its address)"><Icon name="plug" size={14} /> Plugin</button>
+
+    <div class="chain">
+      {#key cur}
+        <FxChain data={view.data} {ops} slot="A" focusKey={"jriter.daw.fx." + cur} />
+      {/key}
+    </div>
+  </aside>
+</div>
+
+{#if win}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="scrim" onpointerdown={(e) => { if (e.target === e.currentTarget) closePlugin(); }}>
+    <div class="card plugwin" role="dialog" aria-modal="true" aria-label="Plugin: {win.inst.name}" tabindex="-1">
+      <header class="who"><span class="kind">Plugin</span><b>{win.inst.name}</b><span class="gap"></span>
+        <button class="icon-btn sm" bind:this={winClose} onclick={closePlugin} aria-label="Close" title="Close (Escape)"><Icon name="close" size={16} /></button>
+      </header>
+      <div class="gui" bind:this={winBody}>{winNote}</div>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .mixer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--s4); align-items: start; }
+  .strips {
+    display: flex; gap: var(--s2); overflow-x: auto; padding: var(--s1) var(--s1) var(--s3);
+    scroll-snap-type: x proximity; overscroll-behavior-x: contain;
+  }
+  .strip {
+    flex: 0 0 72px; display: flex; flex-direction: column; align-items: center; gap: var(--s2);
+    padding: var(--s2) var(--s1); border-radius: var(--r-md, 12px); scroll-snap-align: start;
+    background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid transparent;
+    transition: background var(--fast), border-color var(--fast);
+  }
+  .strip.master { background: color-mix(in srgb, var(--text) 7%, transparent); }
+  .strip.bus { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .strip.sel { border-color: var(--accent-line); background: var(--accent-soft); }
+  .strip.dest:not(.sel) { border-color: var(--line-2); border-style: dashed; }
+
+  .mx-name {
+    width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: none; border: 0; color: var(--text-2); cursor: pointer; padding: var(--s1) 0; border-radius: 8px;
+    font: inherit;
+  }
+  .mx-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .num { font-size: var(--t-xs, 11px); color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .label { font-size: var(--t-sm); font-weight: 600; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sel .label { color: var(--accent-text); }
+
+  .pan { width: 60px; height: 22px; }
+  .mid { display: flex; align-items: stretch; gap: 6px; height: 150px; }
+  .meter { width: 6px; border-radius: 3px; background: var(--line-2); position: relative; overflow: hidden; }
+  .meter i {
+    position: absolute; left: 0; right: 0; bottom: 0; border-radius: 3px;
+    background: linear-gradient(to top, var(--good, #3c9) 0 70%, var(--warn, #e9b23b) 85%, var(--bad) 100%);
+    transition: height 60ms linear;
+  }
+  .fader {
+    writing-mode: vertical-lr; direction: rtl; width: 22px; height: 100%;
+  }
+  .fader::-webkit-slider-runnable-track {
+    width: 5px; height: 100%;
+    background: linear-gradient(to top, var(--text) var(--fill), var(--line-2) var(--fill));
+  }
+  .fader::-webkit-slider-thumb { margin-top: 0; margin-left: -5.5px; border-radius: 5px; height: 12px; width: 16px; }
+  .db { font-size: var(--t-xs, 11px); color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .ms { display: flex; gap: var(--s1); min-height: 26px; align-items: center; }
+  .msb {
+    width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line-2); background: transparent;
+    color: var(--text-2); font: inherit; font-size: var(--t-xs, 11px); font-weight: 700; cursor: pointer;
+  }
+  .msb.on { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+  .msb.solo.on { background: var(--accent-soft); color: var(--accent-text); }
+  .lim { font-size: var(--t-xs, 11px); color: var(--text-3); }
+  .out { font-size: var(--t-xs, 11px); color: var(--text-3); min-height: 1.2em; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .foot { min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
+  .route {
+    width: 28px; height: 28px; border-radius: 50%; border: 1px dashed var(--line-2); background: transparent;
+    color: var(--text-3); cursor: pointer; display: grid; place-items: center; transition: background var(--fast), color var(--fast);
+  }
+  .route.on { border-style: solid; color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent-line); }
+  .route.main { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
+  .send { width: 60px; }
+
+  .side { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+  .who { display: flex; align-items: center; gap: var(--s2); }
+  .who b { font-size: var(--t-md, 14px); }
+  .gap { flex: 1; }
+  .row { display: flex; align-items: center; gap: var(--s2); }
+  .row .field { flex: 1; min-width: 0; height: 30px; }
+  .lbl { color: var(--text-3); font-size: var(--t-sm); }
+  .plugins { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+  .plugin { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2); border-radius: 10px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .plugin.off { opacity: 0.6; }
+  .prow { display: flex; align-items: center; gap: var(--s2); }
+  .url { flex: 1; min-width: 0; height: 30px; }
+  .pst { font-size: var(--t-sm); color: var(--text-3); }
+  .pst[data-st="on"] { color: var(--text-2); }
+  .pst[data-st="failed"] { color: var(--bad); }
+  .addwam { align-self: flex-start; }
+
+  .scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0, 0, 0, 0.35); }
+  .plugwin { max-width: min(92vw, 900px); max-height: 86vh; overflow: auto; padding: var(--s3) var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
+  .kind { font-size: var(--t-xs, 11px); color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+  .gui { color: var(--text-3); font-size: var(--t-sm); }
+
+  @media (max-width: 900px) {
+    .mixer { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .strip, .route, .meter i { transition: none; }
+  }
+</style>

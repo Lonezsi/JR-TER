@@ -11,6 +11,8 @@
 import { createTransport, type Transport } from "../../../../web/daw/transport.js";
 import { keyFor, defaultSong, loadProject, saveProject } from "../../../../web/daw/project.js";
 import type { DawSong } from "../../../../web/daw/preview";
+import { ensureMix } from "../../../../web/daw/mixer.js";
+import type { Levels, PluginStatus } from "../../../../web/daw/transport.js";
 import { toast } from "$lib/toast.svelte";
 
 /** The DAW's views, in daw.html's order, with the app's icon for each. */
@@ -42,6 +44,10 @@ export class DawProject {
   /** The beat the readout shows: where Play starts, or where the music is. */
   pos = $state(0);
   cue = 0;
+  /** The meters while the music plays (dB, -60 is silence), null when it doesn't. */
+  levels = $state.raw<Levels | null>(null);
+  /** The picked track, shared by the views (the mixer's strip, the roll's track). */
+  sel = $state(0);
   readonly tp: Transport;
   private raf = 0;
   private saveTimer: ReturnType<typeof setTimeout> | 0 = 0;
@@ -54,7 +60,7 @@ export class DawProject {
       song: () => this.song,
       toast: (text: string) => toast(text),
       onPlay: () => { this.playing = true; this.frame(); },
-      onStop: () => { this.playing = false; cancelAnimationFrame(this.raf); this.pos = this.cue; },
+      onStop: () => { this.playing = false; cancelAnimationFrame(this.raf); this.pos = this.cue; this.levels = null; },
     });
     // The same project open in daw.html (another tab) and saved there: show what it saved.
     const fromElsewhere = (e: StorageEvent) => {
@@ -70,6 +76,7 @@ export class DawProject {
     cancelAnimationFrame(this.raf);
     if (!this.tp.playing) return;
     this.pos = this.tp.position();
+    this.levels = this.tp.mix ? this.tp.mix.levels() : null;
     this.raf = requestAnimationFrame(this.frame);
   };
 
@@ -85,6 +92,24 @@ export class DawProject {
     clearTimeout(this.saveTimer); this.saveTimer = 0;
     if (!saveProject(localStorage, this.key, this.song)) toast("Could not keep the project in this browser.", "bad");
   }
+  /** The song as it is now, to put back with restore(). (Full undo and redo come with the
+   *  rest of daw.html's keys; this is what a toast's Undo uses until then.) */
+  snap() { return JSON.stringify(this.song); }
+  restore(snap: string) {
+    const s = JSON.parse(snap) as DawSong;
+    this.change(() => { this.song = s; });
+  }
+  /** Do an edit that takes something away, and say so with an Undo that puts it back. */
+  removing(text: string, fn: (song: DawSong) => void) {
+    const before = this.snap();
+    this.change(fn);
+    toast(text, "", { label: "Undo", run: () => this.restore(before) });
+  }
+  /** The song with its mixer filled in (ensureMix only fills in what's missing). */
+  get mixed() { void this.rev; return ensureMix(this.song); }
+  /** The plugins in the sound graph (empty before the first sound), and when they've settled. */
+  plugins(): PluginStatus[] { return this.tp.mix ? this.tp.mix.plugins() : []; }
+  pluginsReady(): Promise<unknown> { return this.tp.mix ? this.tp.mix.ready() : Promise.resolve(); }
 
   get bpm() { void this.rev; return this.song.bpm; }
   get bars() { void this.rev; return this.song.bars; }

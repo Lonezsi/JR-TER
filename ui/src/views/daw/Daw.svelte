@@ -1,7 +1,7 @@
 <!-- The DAW, inside the app (#/daw, #/daw/ID for a library song's own project).
 
      Being moved over from daw.html one view at a time. What is here so far: the transport
-     (play, tempo, where you are, pattern or song, loop) and the view tabs, on the same
+     (play, tempo, where you are, pattern or song, loop), the view tabs and the Mixer, on the same
      project and the same sound engine as daw.html. A view that hasn't moved yet says so
      and opens in daw.html, at that view. -->
 <script lang="ts">
@@ -11,6 +11,7 @@
   import { get } from "$lib/api";
   import { on } from "$lib/bus";
   import { href, replace } from "$lib/router.svelte";
+  import Mixer from "./Mixer.svelte";
   import { DawProject, VIEWS, isView, barBeat, type DawView } from "./project.svelte";
 
   let { params }: { params: Record<string, string> } = $props();
@@ -70,12 +71,16 @@
 
   <section class="card pane" aria-label={viewLabel} data-daw-view={view}>
     <p class="facts" data-daw="facts">{plural(project.tracks, "track")} · {plural(project.bars, "bar")} · {project.bpm} BPM{project.clips ? ` · ${plural(project.clips, "clip")} on the layout` : ""}</p>
+    {#if view === "mixer"}
+      <Mixer {project} />
+    {:else}
     <div class="empty">
       <Icon name={VIEWS.find((v) => v.value === view)?.icon ?? "piano"} size={28} />
       <h3>{viewLabel} is still in the classic DAW</h3>
       <p>It's moving into the app one view at a time. The project is the same in both, so what you do there shows here.</p>
       <a class="btn sm tint" href={classic}><Icon name="external" size={14} /> Open {viewLabel}</a>
     </div>
+    {/if}
   </section>
 </div>
 
