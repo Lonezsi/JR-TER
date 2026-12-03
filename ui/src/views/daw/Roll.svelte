@@ -1,0 +1,473 @@
+<!-- The piano roll, in #/daw. Ported from daw.html's roll: a canvas with the keys on the left, a
+     ruler on top and the velocity lane underneath. Draw (P), Paint (B), Delete (D) and Select (E)
+     work as FL's do; the right mouse button deletes in every tool; Alt lets go of the snap. A phone
+     gets the same: one finger works the tool, two pan and zoom, a long press deletes.
+
+     What a note edit does lives in web/daw/rolledit.js (no screen in it, tested in Node); this
+     file draws, turns pointer events into cells, and every edit goes through project.change(). -->
+<script lang="ts">
+  import Icon from "$ui/Icon.svelte";
+  import Segmented from "$ui/Segmented.svelte";
+  import Dropdown from "$ui/Dropdown.svelte";
+  import { toast } from "$lib/toast.svelte";
+  import { createRollEdit } from "../../../../web/daw/rolledit.js";
+  import { SCALES, rowKind, noteName, NAMES } from "../../../../web/daw/rollops.js";
+  import { ROLL_STEPS, stepFor, autoStep, label as snapLabel, loadSnap, saveSnap } from "../../../../web/daw/snap.js";
+  import { classify, type Sample } from "../../../../web/daw/gestures.js";
+  import { loopLen } from "../../../../web/daw/transport.js";
+  import type { DawProject } from "./project.svelte";
+
+  let { project }: { project: DawProject } = $props();
+
+  const COARSE = matchMedia("(pointer: coarse)").matches;
+  const GUTTER = 44, RULER = 18, ROW = COARSE ? 24 : 14, VEL_H = COARSE ? 56 : 64;
+  const HL_KEY = "jriter-daw-highlight";
+
+  type Tool = "draw" | "paint" | "erase" | "select";
+  const TOOLS = [
+    { value: "draw", label: "Draw", icon: "edit", title: "Draw: click to place a note, drag to move it (P)" },
+    { value: "paint", label: "Paint", icon: "palette", title: "Paint: drag to lay a run of notes (B)" },
+    { value: "erase", label: "Delete", icon: "scissors", title: "Delete: click or sweep over notes (D). The right button deletes in every tool" },
+    { value: "select", label: "Select", icon: "crop", title: "Select: drag a box, Shift adds (E). Ctrl+drag selects in any tool" },
+  ] as const;
+  const TOOL_TIPS: Record<Tool, string> = {
+    draw: "Draw: tap a square to add a note, drag one to move it.",
+    paint: "Paint: drag along a row to lay a run of notes.",
+    erase: "Delete: tap a note, or sweep over several.",
+    select: "Select: tap notes to pick them, or drag a box. Picked notes get their own buttons.",
+  };
+
+  let tool = $state<Tool>("draw");
+  const told = new Set<Tool>();
+  function setTool(t: Tool) {
+    tool = t;
+    if (!told.has(t)) { told.add(t); toast(TOOL_TIPS[t]); }
+  }
+
+  const snapSet = loadSnap(localStorage);
+  let snapSetting = $state(snapSet.roll);
+  let zoom = 1, scrollX = 0, scrollY = 0;
+  let autoNow = $state("Auto");
+  const pxBeat = () => 64 * zoom;
+  const step = () => stepFor(snapSetting, pxBeat(), COARSE ? 22 : 14, ROLL_STEPS);
+  const minLen = () => step() || 1 / 16;
+  const snapOptions = $derived([
+    { value: "auto", label: autoNow },
+    ...ROLL_STEPS.map((s) => ({ value: s.id, label: s.label })),
+    { value: "none", label: "None" },
+  ]);
+  const showSnap = () => { autoNow = snapLabel("auto", step()); };
+
+  // What lights the rows: the plain piano keys, or a scale. Kept per browser, as daw.html does.
+  let hl = $state<{ type: string; root: number }>((() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(HL_KEY) || "null");
+      return v && (v.type === "keys" || SCALES[v.type]) ? { type: v.type, root: Number(v.root) || 0 } : { type: "keys", root: 0 };
+    } catch { return { type: "keys", root: 0 }; }
+  })());
+  function setHl(next: { type: string; root: number }) {
+    hl = next;
+    try { localStorage.setItem(HL_KEY, JSON.stringify(hl)); } catch { /* storage off: it lasts until reload */ }
+  }
+  const hlOptions = [{ value: "keys", label: "Piano keys" }, ...Object.keys(SCALES).map((k) => ({ value: k, label: k[0].toUpperCase() + k.slice(1) }))];
+  const rootOptions = NAMES.map((n, i) => ({ value: i, label: n }));
+
+  const edit = createRollEdit({
+    song: () => project.song as never,
+    sel: () => project.sel,
+    step, minLen, pxBeat, coarse: COARSE,
+    change: (fn) => project.change(fn),
+    preview: (t, n) => project.preview(t, n),
+    snap: () => project.snap(),
+    undoToast: (text, before) => project.undoToast(text, before),
+  });
+
+  let cv = $state<HTMLCanvasElement>();
+  let stage = $state<HTMLDivElement>();
+  let W = 0, H = 0;
+  let pickedCount = $state(0);
+  let redraw = $state(0); // bumped when only the screen changed (picks, box, scroll)
+  let hover: { beat: number; pitch: number } | null = null;
+
+  const tracks = $derived.by(() => { void project.rev; return project.song.tracks.map((t, i) => ({ value: i, label: `${i + 1}. ${t.name || "Track"}` })); });
+  const track = () => project.song.tracks[project.sel];
+  const roomLen = () => edit.roomLen();
+  const NH = () => Math.max(ROW * 4, H - VEL_H);
+  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+  function range(): [number, number] {
+    let lo = 36, hi = 96;
+    for (const t of project.song.tracks) for (const n of (t.notes as { pitch: number }[]) || []) { lo = Math.min(lo, n.pitch - 2); hi = Math.max(hi, n.pitch + 2); }
+    return [clamp(lo, 0, 127), clamp(hi, 0, 127)];
+  }
+  function clampScroll() {
+    const [lo, hi] = range();
+    scrollX = clamp(scrollX, 0, Math.max(0, roomLen() * pxBeat() - (W - GUTTER)));
+    scrollY = clamp(scrollY, 0, Math.max(0, (hi - lo + 1) * ROW - (NH() - RULER)));
+  }
+  const refresh = () => { pickedCount = edit.pickedNotes().length; redraw++; };
+
+  // ---- drawing ----
+  function draw() {
+    if (!cv || !W) return;
+    const g = cv.getContext("2d")!;
+    clampScroll();
+    const cs = getComputedStyle(cv), css = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
+    const fg = css("--text", "#fff"), acc = css("--accent", "#FAA8B8"), grid = css("--line", "#333"), bar = css("--line-2", "#666");
+    const mute = css("--text-3", "#888"), well = css("--well", "rgba(0,0,0,.3)"), ink = "#16080C", blk = /^#[0-4]/i.test(fg) ? "rgba(0,0,0,0.07)" : "rgba(0,0,0,0.2)"; // a light page needs a lighter shade
+    const [lo, hi] = range(), pb = pxBeat(), nh = NH(), song = project.song;
+    const y = (p: number) => RULER + (hi - p) * ROW - scrollY, x = (b: number) => GUTTER + b * pb - scrollX;
+    g.clearRect(0, 0, W, H);
+    g.save(); g.beginPath(); g.rect(0, RULER, W, nh - RULER); g.clip();
+    g.font = "11px system-ui, sans-serif"; g.textBaseline = "middle";
+    for (let p = hi; p >= lo; p--) {
+      const yy = y(p);
+      if (yy > nh || yy + ROW < RULER) continue;
+      const kind = rowKind(p, hl);
+      if (kind === "black" || kind === "out") { g.fillStyle = blk; g.fillRect(GUTTER, yy, W - GUTTER, ROW); if (kind === "out") g.fillRect(GUTTER, yy, W - GUTTER, ROW); }
+      if (kind === "root") { g.fillStyle = acc; g.globalAlpha = 0.09; g.fillRect(GUTTER, yy, W - GUTTER, ROW); g.globalAlpha = 1; }
+      const marked = hl.type === "keys" ? p % 12 === 0 : kind === "root";
+      g.fillStyle = marked ? bar : grid; g.fillRect(GUTTER, yy + ROW - 1, W - GUTTER, 1);
+    }
+    const total = loopLen(song as never), room = roomLen();
+    let ls = step() || autoStep(pb, 14, ROLL_STEPS);
+    while (ls * pb < 6) ls *= 2;
+    for (let i = 0; i * ls <= room + 1e-9; i++) {
+      const b = i * ls, xx = x(b);
+      if (xx < GUTTER - 1 || xx > W) continue;
+      g.fillStyle = Math.abs(b / 4 - Math.round(b / 4)) < 1e-6 ? bar : grid;
+      g.fillRect(Math.round(xx), RULER, 1, nh - RULER);
+    }
+    const pale = /^#[0-4]/i.test(fg);
+    g.fillStyle = pale ? "rgba(0,0,0,0.06)" : "rgba(0,0,0,0.25)"; g.fillRect(x(total), 0, W, nh);
+    if (total < room && x(total) < W) {
+      g.fillStyle = acc; g.globalAlpha = 0.5; g.fillRect(Math.round(x(total)) - 1, 0, 2, nh); g.globalAlpha = 1;
+      g.fillStyle = mute; g.fillText("+ place a note to grow the pattern", x(total) + 8, nh - 10);
+    }
+    g.fillStyle = pale ? "rgba(0,0,0,0.12)" : "rgba(0,0,0,0.45)"; g.fillRect(x(room), 0, W, nh);
+    const any = edit.picked.size > 0;
+    song.tracks.forEach((t, ti) => {
+      const here = ti === project.sel;
+      for (const n of t.notes as { pitch: number; start: number; length: number; velocity: number }[]) {
+        const xx = x(n.start), ww = Math.max(3, n.length * pb), yy = y(n.pitch);
+        if (xx + ww < GUTTER || xx > W || yy + ROW < RULER || yy > nh) continue;
+        const on = here && edit.picked.has(n as never);
+        const x0 = Math.max(xx, GUTTER), w0 = ww - (x0 - xx) - 1;
+        g.globalAlpha = here ? (any && !on ? 0.3 : 0.45 + 0.55 * (n.velocity / 127)) : 0.16;
+        g.fillStyle = here ? acc : fg;
+        g.fillRect(x0, yy + 1, w0, ROW - 2);
+        if (on) { g.globalAlpha = 1; g.strokeStyle = fg; g.lineWidth = 1.5; g.strokeRect(x0 + 0.75, yy + 1.75, w0 - 1.5, ROW - 3.5); }
+        if (here && w0 > 26 && ROW >= 14) {
+          g.globalAlpha = 0.85; g.fillStyle = ink; g.font = "600 9.5px system-ui, sans-serif";
+          g.fillText(noteName(n.pitch), x0 + 4, yy + ROW / 2);
+          g.font = "11px system-ui, sans-serif";
+        }
+      }
+    });
+    g.globalAlpha = 1;
+    const box = edit.box;
+    if (box) {
+      const bx0 = x(Math.min(box.b0, box.b1)), bx1 = x(Math.max(box.b0, box.b1));
+      const by0 = y(Math.max(box.p0, box.p1)), by1 = y(Math.min(box.p0, box.p1)) + ROW;
+      g.fillStyle = acc; g.globalAlpha = 0.12; g.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
+      g.globalAlpha = 0.9; g.strokeStyle = acc; g.lineWidth = 1; g.strokeRect(bx0 + 0.5, by0 + 0.5, bx1 - bx0 - 1, by1 - by0 - 1);
+      g.globalAlpha = 1;
+    }
+    const head = project.beat;
+    if (head >= 0) { g.fillStyle = acc; g.fillRect(Math.round(x(head)), 0, 2, H); }
+    const cur = song.tracks[project.sel];
+    if (cur && !(cur.notes as unknown[]).length && !project.playing) {
+      g.globalAlpha = 0.8; g.fillStyle = mute; g.font = "13px system-ui, sans-serif"; g.textAlign = "center";
+      g.fillText(COARSE ? "Tap a square to add a note" : "Click a square to add a note", GUTTER + (W - GUTTER) / 2, nh / 2);
+      g.textAlign = "left"; g.globalAlpha = 1; g.font = "11px system-ui, sans-serif";
+    }
+    // The keyboard on the left: always the real keys; with a scale, its notes are named.
+    g.clearRect(0, RULER, GUTTER, nh - RULER);
+    for (let p = hi; p >= lo; p--) {
+      const yy = y(p);
+      if (yy > nh || yy + ROW < RULER) continue;
+      const black = [1, 3, 6, 8, 10].includes(p % 12), kind = rowKind(p, hl);
+      g.fillStyle = black ? (/^#[0-4]/i.test(fg) ? "rgba(0,0,0,0.16)" : "rgba(0,0,0,0.35)") : grid; g.fillRect(0, yy, GUTTER, ROW - 1);
+      if (kind === "root") { g.fillStyle = acc; g.globalAlpha = 0.35; g.fillRect(GUTTER - 3, yy, 3, ROW - 1); g.globalAlpha = 1; }
+      const named = hl.type === "keys" ? p % 12 === 0 || p % 12 === 7 : kind === "root";
+      if (named) { g.fillStyle = kind === "root" ? acc : mute; g.fillText(noteName(p), 6, yy + ROW / 2); }
+    }
+    g.restore();
+    // The ruler: bar numbers, and the range Select is dragging on it.
+    g.clearRect(0, 0, W, RULER);
+    g.fillStyle = well; g.fillRect(GUTTER, 0, W - GUTTER, RULER);
+    g.fillStyle = grid; g.fillRect(GUTTER, RULER - 1, W - GUTTER, 1);
+    g.save(); g.beginPath(); g.rect(GUTTER, 0, W - GUTTER, RULER); g.clip();
+    const span = edit.span;
+    if (span) {
+      const a = x(Math.min(span.b0, span.b1)), b = x(Math.max(span.b0, span.b1));
+      g.fillStyle = acc; g.globalAlpha = 0.35; g.fillRect(a, 0, b - a, RULER); g.globalAlpha = 1;
+    }
+    g.font = "10.5px system-ui, sans-serif"; g.textBaseline = "middle";
+    const every = pb * 4 < 28 ? 4 : 1;
+    for (let b0 = 0; b0 * 4 <= room; b0++) {
+      const xx = Math.round(x(b0 * 4));
+      if (xx > W) break;
+      g.fillStyle = bar; g.fillRect(xx, RULER - 7, 1, 7);
+      if (b0 % every === 0 && b0 * 4 < room) { g.fillStyle = mute; g.fillText(String(b0 + 1), xx + 4, RULER / 2); }
+    }
+    if (head >= 0) { g.fillStyle = acc; g.fillRect(Math.round(x(head)) - 3, 0, 6, 4); }
+    g.restore();
+    // The velocity lane: a stem per note of this track, as tall as it is loud.
+    const top = nh, h = H - top;
+    g.clearRect(0, top, W, h);
+    g.fillStyle = well; g.fillRect(0, top + 2, W, h - 2);
+    g.fillStyle = grid; g.fillRect(0, top + 1, W, 1);
+    g.fillStyle = mute; g.font = "10px system-ui, sans-serif"; g.fillText("Vel", 8, top + h / 2);
+    if (cur) {
+      const lane = h - 12;
+      g.save(); g.beginPath(); g.rect(GUTTER, top, W - GUTTER, h); g.clip();
+      for (const n of cur.notes as { start: number; velocity: number }[]) {
+        const xx = Math.round(x(n.start));
+        if (xx < GUTTER - 4 || xx > W) continue;
+        const vh = Math.max(2, (n.velocity / 127) * lane), on = edit.picked.has(n as never);
+        g.globalAlpha = any && !on ? 0.35 : 1;
+        g.fillStyle = any && !on ? fg : acc;
+        g.fillRect(xx, top + h - 4 - vh, 2, vh);
+        g.fillRect(xx - 2, top + h - 4 - vh - 2, 6, 4);
+      }
+      g.restore(); g.globalAlpha = 1;
+    }
+  }
+
+  function resize() {
+    if (!cv) return;
+    const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+    W = r.width; H = r.height;
+    cv.width = Math.max(1, Math.round(W * d)); cv.height = Math.max(1, Math.round(H * d));
+    cv.getContext("2d")!.setTransform(d, 0, 0, d, 0, 0);
+    draw();
+  }
+  $effect(() => {
+    if (!stage) return;
+    const watch = new ResizeObserver(resize);
+    watch.observe(stage);
+    return () => watch.disconnect();
+  });
+  // Anything that changed the song, the playhead, the picks or the look: draw again.
+  $effect(() => {
+    void project.rev; void project.pos; void project.sel; void project.playing; void redraw; void hl.type; void hl.root; void snapSetting;
+    draw();
+  });
+  // Another track means other notes: nothing stays picked.
+  let lastSel = -1;
+  $effect(() => { if (project.sel !== lastSel) { lastSel = project.sel; edit.unpick(); refresh(); } });
+  $effect(() => { if (project.sel >= project.song.tracks.length) project.sel = Math.max(0, project.song.tracks.length - 1); });
+  // Notes that are gone (an Undo, another tab) aren't picked any more.
+  $effect(() => { void project.rev; const k = edit.pickedNotes().length; if (k !== pickedCount) pickedCount = k; });
+
+  // ---- pointer: pixels to cells ----
+  function cell(e: { clientX: number; clientY: number }) {
+    const r = cv!.getBoundingClientRect(), [lo, hi] = range();
+    const beat = (e.clientX - r.left - GUTTER + scrollX) / pxBeat();
+    const pitch = hi - Math.floor((e.clientY - r.top - RULER + scrollY) / ROW);
+    return { beat, pitch: clamp(pitch, lo, hi) };
+  }
+  const rel = (e: { clientX: number; clientY: number }) => { const r = cv!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const inGutter = (e: PointerEvent) => rel(e).x < GUTTER;
+  const inLane = (e: PointerEvent) => rel(e).y > NH();
+  const inRuler = (e: PointerEvent) => rel(e).y < RULER;
+  function keyPreview(e: PointerEvent) { const t = track(); if (t) project.preview(t, { pitch: cell(e).pitch, velocity: 90 }); }
+  const velOf = (e: PointerEvent) => { const top = NH(), h = H - top; return ((top + h - 4 - rel(e).y) / (h - 12)) * 127; };
+  const beatX = (e: PointerEvent) => (rel(e).x - GUTTER + scrollX) / pxBeat();
+  const tol = () => 4 / pxBeat();
+  function laneDown(e: PointerEvent) { edit.velDown(beatX(e), velOf(e), tol()); refresh(); }
+  function laneMove(e: PointerEvent) { edit.velMove(beatX(e), velOf(e), tol()); refresh(); }
+
+  function mouseDown(e: PointerEvent) {
+    if (!track() || (e.button !== 0 && e.button !== 2)) return;
+    if (inGutter(e)) return keyPreview(e);
+    cv!.setPointerCapture(e.pointerId);
+    if (inLane(e)) { if (e.button === 0) laneDown(e); return; }
+    const c = cell(e), mod = e.ctrlKey || e.metaKey;
+    if (inRuler(e)) {
+      if (e.button === 0 && (tool === "select" || mod)) { edit.rulerDown(c, e.shiftKey || mod); refresh(); }
+      return;
+    }
+    edit.down(c, { tool, button: e.button, shift: e.shiftKey, ctrl: mod, alt: e.altKey });
+    refresh();
+  }
+  function endDrag() { edit.up(); refresh(); }
+
+  // Touch: tap, drag, long press and pinch, told apart by gestures.js.
+  const fingers = new Set<number>();
+  let gs: Sample[] = [], touch: { c?: { beat: number; pitch: number }; hit?: unknown; ruler?: boolean; lane?: boolean; x0?: number; y0?: number; started?: boolean; done?: boolean } | null = null;
+  let pinch: { zoom0: number; sx0: number; sy0: number; beat0: number | null } | null = null;
+  let longTimer: ReturnType<typeof setTimeout> | 0 = 0;
+  const sample = (e: PointerEvent, type: Sample["type"]) => gs.push({ id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, type });
+  function touchEnd() { clearTimeout(longTimer); touch = null; pinch = null; gs = []; }
+  function touchDown(e: PointerEvent) {
+    if (!track()) return;
+    if (!fingers.size) gs = [];
+    fingers.add(e.pointerId); sample(e, "down");
+    cv!.setPointerCapture(e.pointerId);
+    if (fingers.size >= 2) {
+      clearTimeout(longTimer);
+      const m = edit.dragMode;
+      if (m && m !== "box" && m !== "paint") return; // already moving notes: leave it be
+      edit.cancel();
+      touch = null; pinch = { zoom0: zoom, sx0: scrollX, sy0: scrollY, beat0: null };
+      refresh();
+      return;
+    }
+    if (inGutter(e)) { keyPreview(e); touch = null; return; }
+    if (inLane(e)) { touch = { lane: true }; laneDown(e); return; }
+    const c = cell(e), ruler = inRuler(e);
+    touch = { c, hit: ruler ? null : edit.hit(c), ruler, x0: scrollX, y0: scrollY, started: false, done: false };
+    longTimer = setTimeout(() => {
+      if (!touch || touch.started || !touch.hit || tool === "select" || classify(gs, performance.now()).kind !== "long") return;
+      touch.done = true;
+      navigator.vibrate?.(12);
+      edit.longPress(touch.c!);
+      refresh();
+    }, 460);
+  }
+  function touchMove(e: PointerEvent) {
+    if (!fingers.has(e.pointerId)) return;
+    sample(e, "move");
+    if (pinch) {
+      const k = classify(gs);
+      if (k.kind !== "pinch") return;
+      const r = cv!.getBoundingClientRect();
+      if (pinch.beat0 === null) pinch.beat0 = (k.x - k.dx - r.left - GUTTER + pinch.sx0) / pxBeat();
+      zoom = clamp(pinch.zoom0 * k.scale, 0.25, 4);
+      scrollX = pinch.beat0 * pxBeat() - (k.x - r.left - GUTTER);
+      scrollY = pinch.sy0 - k.dy;
+      showSnap(); redraw++; return;
+    }
+    if (!touch || touch.done) return;
+    if (touch.lane) { if (edit.dragging) laneMove(e); return; }
+    const k = classify(gs);
+    if (k.kind !== "drag") return;
+    if (!touch.started) {
+      touch.started = true; clearTimeout(longTimer);
+      const c = touch.c!;
+      if (touch.ruler && tool === "select") edit.rulerDown(c, false);
+      else if (touch.ruler) { /* the ruler pans like empty space */ }
+      else if (tool === "erase") edit.down(c, { tool, button: 0 });
+      else if (touch.hit) edit.down(c, { tool: tool === "select" ? "select" : "draw", button: 0, fat: true });
+      else if (tool === "select") edit.down(c, { tool, button: 0 });
+      else if (tool === "paint") edit.down(c, { tool, button: 0 });
+      refresh();
+    }
+    if (edit.dragging) { edit.move(cell(e), { alt: false }); refresh(); }
+    else { scrollX = touch.x0! - k.dx; scrollY = touch.y0! - k.dy; redraw++; }
+  }
+  function touchUp(e: PointerEvent, cancelled: boolean) {
+    if (!fingers.delete(e.pointerId)) return;
+    sample(e, cancelled ? "cancel" : "up");
+    if (pinch) { if (!fingers.size) touchEnd(); return; }
+    const t = touch;
+    edit.up();
+    if (t && t.ruler && !t.started && tool === "select" && classify(gs).kind === "tap") edit.unpick();
+    else if (t && !t.lane && !t.ruler && !t.done && !t.started && classify(gs).kind === "tap") edit.tap(t.c!, tool);
+    refresh();
+    touchEnd();
+  }
+
+  $effect(() => {
+    if (!cv) return;
+    const el = cv;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.altKey) { edit.wheelVel(cell(e), e.deltaY); refresh(); return; }
+      if (e.ctrlKey) { setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); return; }
+      if (e.shiftKey) scrollX += e.deltaY; else { scrollY += e.deltaY; scrollX += e.deltaX; }
+      redraw++;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  });
+  function setZoom(z: number) { zoom = clamp(z, 0.25, 4); showSnap(); redraw++; }
+
+  // ---- FL's keys, only while the roll has the focus ----
+  const rollStep = () => step() || 0.25;
+  function onkey(e: KeyboardEvent) {
+    const t = e.target as HTMLElement;
+    if (e.defaultPrevented || t.closest("input, textarea, [contenteditable], [role=dialog]") || !track()) return;
+    const k = e.key, lk = k.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+    let done = true;
+    if (ctrl && !e.altKey) {
+      const map: Record<string, () => void> = {
+        a: () => edit.pickAll(), d: () => edit.unpick(), c: () => toastCount(edit.act("copy"), "copied"),
+        x: () => edit.act("cut"), v: () => edit.act("paste", 0, hover ? hover.beat : null), b: () => edit.act("dup"), q: () => edit.act("quantize"),
+      };
+      if (!map[lk] || e.shiftKey) return;
+      map[lk]();
+    } else if (e.altKey) return;
+    else if (k === "Delete" || k === "Backspace") edit.act("delete");
+    else if (!ctrl && lk === "p") setTool("draw");
+    else if (!ctrl && lk === "b") setTool("paint");
+    else if (!ctrl && lk === "d") setTool("erase");
+    else if (!ctrl && lk === "e") setTool("select");
+    else if (k === "+" || k === "=") setZoom(zoom * 1.25);
+    else if (k === "-") setZoom(zoom / 1.25);
+    else if (edit.picked.size && (k === "ArrowUp" || k === "ArrowDown")) edit.act("up", (k === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 12 : 1));
+    else if (edit.picked.size && (k === "ArrowLeft" || k === "ArrowRight")) edit.act("left", (k === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 4 : rollStep()));
+    else if (edit.picked.size && k === "Escape") edit.unpick();
+    else done = false;
+    if (done) { e.preventDefault(); e.stopPropagation(); refresh(); }
+  }
+  const toastCount = (n: number, what: string) => { if (n) toast(`${n} ${n === 1 ? "note" : "notes"} ${what}.`); };
+  const act = (what: string, arg = 0) => { edit.act(what, arg); refresh(); };
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="roll" role="group" aria-label="Piano roll" data-daw="roll" onkeydown={onkey}>
+  <div class="bar">
+    {#if tracks.length}
+      <span class="trk"><Dropdown size="sm" label="Track" value={project.sel} options={tracks} onchange={(v) => (project.sel = Number(v))} /></span>
+    {/if}
+    <Segmented size="sm" label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} />
+    <span class="grp" title="Where notes snap">
+      <span class="cap">Snap</span>
+      <Dropdown size="sm" label="Snap" value={snapSetting} options={snapOptions}
+                onchange={(v) => { snapSetting = String(v); saveSnap(localStorage, { roll: snapSetting }); showSnap(); }} />
+    </span>
+    <span class="grp" title="Which rows light up: the piano keys, or a scale">
+      <span class="cap">Highlight</span>
+      <Dropdown size="sm" label="Highlight" value={hl.type} options={hlOptions} onchange={(v) => setHl({ ...hl, type: String(v) })} />
+      {#if hl.type !== "keys"}
+        <Dropdown size="sm" label="Root note" value={hl.root} options={rootOptions} onchange={(v) => setHl({ ...hl, root: Number(v) })} />
+      {/if}
+    </span>
+    {#if pickedCount}
+      <span class="grp picked" role="group" aria-label="Picked notes" data-daw="picked">
+        <span class="count">{pickedCount} {pickedCount === 1 ? "note" : "notes"}</span>
+        <button class="icon-btn" title="Up a semitone (Up, Shift+Up an octave)" aria-label="Up a semitone" onclick={() => act("up", 1)}><Icon name="arrow-up" size={16} /></button>
+        <button class="icon-btn" title="Down a semitone (Down, Shift+Down an octave)" aria-label="Down a semitone" onclick={() => act("up", -1)}><Icon name="arrow-down" size={16} /></button>
+        <button class="icon-btn" title="Duplicate after them (Ctrl+B)" aria-label="Duplicate" onclick={() => act("dup")}><Icon name="copy" size={16} /></button>
+        <button class="icon-btn" title="Quantize the starts to the snap (Ctrl+Q)" aria-label="Quantize" onclick={() => act("quantize")}><Icon name="grid" size={16} /></button>
+        <button class="icon-btn" title="Delete them (Delete)" aria-label="Delete" onclick={() => act("delete")}><Icon name="trash" size={16} /></button>
+        <button class="icon-btn" title="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
+      </span>
+    {/if}
+  </div>
+  <div class="stage" bind:this={stage}>
+    <canvas bind:this={cv} tabindex="0" aria-label="Notes: click a square to add one" data-daw="roll-canvas"
+            onpointerdown={(e) => { cv?.focus({ preventScroll: true }); if (e.pointerType === "mouse") mouseDown(e); else touchDown(e); }}
+            onpointermove={(e) => { hover = cell(e); if (e.pointerType !== "mouse") touchMove(e); else if (edit.dragging) {
+              if (edit.dragMode === "vel") laneMove(e); else { edit.move(cell(e), { alt: e.altKey }); refresh(); } } }}
+            onpointerleave={() => { hover = null; }}
+            onpointerup={(e) => { if (e.pointerType === "mouse") endDrag(); else touchUp(e, false); }}
+            onpointercancel={(e) => { if (e.pointerType === "mouse") endDrag(); else touchUp(e, true); }}
+            oncontextmenu={(e) => e.preventDefault()}></canvas>
+  </div>
+</div>
+
+<style>
+  .roll { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; flex: 1; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
+  .grp { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; }
+  .trk { display: inline-flex; min-width: 0; max-width: 220px; }
+  .cap { color: var(--text-3); font-size: var(--t-sm); }
+  .count { color: var(--text-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+  .picked { gap: var(--s1); }
+  .stage { position: relative; height: clamp(320px, 56vh, 640px); min-width: 0; border-radius: var(--r-md); overflow: hidden; background: var(--well-2); border: 1px solid var(--line); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+  canvas:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+</style>

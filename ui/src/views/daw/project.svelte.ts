@@ -12,6 +12,7 @@ import { createTransport, type Transport } from "../../../../web/daw/transport.j
 import { keyFor, defaultSong, loadProject, saveProject } from "../../../../web/daw/project.js";
 import type { DawSong } from "../../../../web/daw/preview";
 import { ensureMix } from "../../../../web/daw/mixer.js";
+import { loopLen } from "../../../../web/daw/transport.js";
 import type { Levels, PluginStatus } from "../../../../web/daw/transport.js";
 import { toast } from "$lib/toast.svelte";
 
@@ -119,6 +120,18 @@ export class DawProject {
   get tracks() { void this.rev; return this.song.tracks.length; }
   get mode(): "pattern" | "song" { void this.rev; return this.song.mode === "song" ? "song" : "pattern"; }
   get clips() { void this.rev; return ((this.song.clips as unknown[]) || []).length; }
+
+  /** Hear a note of a track (a click on a key, a note just placed). */
+  preview(track: unknown, note: unknown) {
+    const i = this.song.tracks.indexOf(track as never);
+    if (i < 0) return;
+    this.tp.audio(); this.tp.syncGains();
+    if (this.tp.ctx && this.tp.mix) this.tp.voice(track, note, this.tp.ctx.currentTime, 0.3, this.tp.mix.input(i));
+  }
+  /** Where the playhead is inside the pattern, in beats (only while playing). */
+  get beat() { return this.tp.playing ? this.tp.curBeat() % loopLen(this.song) : -1; }
+  /** Put the song back as it was before a removal: its Undo toast. */
+  undoToast(text: string, before: string) { toast(text, "", { label: "Undo", run: () => this.restore(before) }); }
 
   play() { this.tp.play(this.tp.cueFrom(this.cue)); }
   stop() { this.tp.stop(); }

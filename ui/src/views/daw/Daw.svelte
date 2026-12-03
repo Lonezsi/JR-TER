@@ -1,8 +1,8 @@
 <!-- The DAW, inside the app (#/daw, #/daw/ID for a library song's own project).
 
      Being moved over from daw.html one view at a time. What is here so far: the transport
-     (play, tempo, where you are, pattern or song, loop), the view tabs, the Mixer and the
-     Layout (Layout.svelte: clips, the loop range, the playhead), on the same
+     (play, tempo, where you are, pattern or song, loop), the view tabs, the Mixer, the
+     Layout (Layout.svelte: clips, the loop range, the playhead) and the Roll (Roll.svelte), on the same
      project and the same sound engine as daw.html. A view that hasn't moved yet says so
      and opens in daw.html, at that view. -->
 <script lang="ts">
@@ -14,6 +14,7 @@
   import { href, replace } from "$lib/router.svelte";
   import Mixer from "./Mixer.svelte";
   import Layout from "./Layout.svelte";
+  import Roll from "./Roll.svelte";
   import { DawProject, VIEWS, isView, barBeat, type DawView } from "./project.svelte";
 
   let { params }: { params: Record<string, string> } = $props();
@@ -77,6 +78,8 @@
       <Mixer {project} />
     {:else if view === "song"}
       <Layout {project} onedit={pickView} />
+    {:else if view === "roll"}
+      <Roll {project} />
     {:else}
       <div class="empty">
         <Icon name={VIEWS.find((v) => v.value === view)?.icon ?? "piano"} size={28} />

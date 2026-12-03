@@ -92,3 +92,24 @@ test("every name the Layout takes from web/daw is exported by the .js and typed 
     }
   }
 });
+
+test("the Roll is in #/daw: the app's own controls on rolledit.js, edits through the project", () => {
+  const d = read("ui/src/views/daw/Daw.svelte");
+  assert.match(d, /import Roll from "\.\/Roll\.svelte"/);
+  assert.match(d, /view === "roll"\}\s*<Roll \{project\} \/>/);
+  const r = read("ui/src/views/daw/Roll.svelte");
+  for (const m of ["rolledit.js", "rollops.js", "snap.js", "gestures.js"]) assert.ok(r.includes(`web/daw/${m}`), "uses " + m);
+  assert.match(r, /project\.change\(/, "edits go through the project (saved, synced to the sound)");
+  assert.match(r, /project\.undoToast\(/);
+  assert.ok(!/innerHTML/.test(r), "no string-built DOM");
+  assert.ok(!/<select/.test(r), "the app's Dropdown, not a native select");
+  const e = read("web/daw/rolledit.js");
+  assert.ok(!/document\.|getElementById|innerHTML/.test(e), "rolledit.js has no screen in it");
+});
+
+test("the Roll keeps daw.html's highlight and snap storage keys", () => {
+  const r = read("ui/src/views/daw/Roll.svelte");
+  assert.ok(r.includes('"jriter-daw-highlight"'));
+  assert.ok(read("web/daw/daw.js").includes('"jriter-daw-highlight"'));
+  assert.match(r, /saveSnap\(localStorage, \{ roll:/);
+});

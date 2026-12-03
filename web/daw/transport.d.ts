@@ -32,6 +32,7 @@ export interface Transport {
   readonly playing: boolean;
   looping: boolean;
   readonly ctx: AudioContext | null;
-  readonly mix: { levels(): Levels; plugins(): PluginStatus[]; ready(): Promise<unknown> } | null;
+  voice(t: unknown, n: unknown, time: number, len: number, dest: unknown): void;
+  readonly mix: { input(i: number): unknown; levels(): Levels; plugins(): PluginStatus[]; ready(): Promise<unknown> } | null;
 }
 export function createTransport(deps: TransportDeps): Transport;

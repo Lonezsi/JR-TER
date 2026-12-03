@@ -1,0 +1,166 @@
+// rolledit.js: what the piano roll does with notes (the screen only turns pixels into cells).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRollEdit } from "../../web/daw/rolledit.js";
+
+function setup(notes = [], opts = {}) {
+  const song = { bars: 4, tracks: [{ name: "T", notes }, { name: "U", notes: [] }] };
+  const log = { changes: 0, toasts: [], heard: 0 };
+  const edit = createRollEdit({
+    song: () => song, sel: () => 0, step: () => opts.step ?? 0.25, minLen: () => 0.25, pxBeat: () => 64,
+    change: (fn) => { log.changes++; fn(song); },
+    preview: () => { log.heard++; },
+    snap: () => JSON.stringify(song),
+    undoToast: (text, before) => log.toasts.push({ text, before }),
+  });
+  return { song, edit, log, notes: () => song.tracks[0].notes };
+}
+const press = (o = {}) => ({ tool: "draw", button: 0, ...o });
+
+test("Draw on empty space adds a snapped note with the last length and loudness", () => {
+  const { edit, notes, log } = setup();
+  edit.down({ beat: 1.3, pitch: 60 }, press()); edit.up();
+  assert.deepEqual(notes(), [{ pitch: 60, start: 1.25, length: 0.25, velocity: 90 }]);
+  assert.ok(log.changes > 0 && log.heard > 0, "goes through change() and is heard");
+});
+
+test("Alt places a note off the grid", () => {
+  const { edit, notes } = setup();
+  edit.down({ beat: 1.3, pitch: 60 }, press({ alt: true })); edit.up();
+  assert.equal(notes()[0].start, 1.3);
+});
+
+test("dragging a note moves it (snapped) in time and pitch", () => {
+  const { edit, notes } = setup([{ pitch: 60, start: 1, length: 1, velocity: 100 }]);
+  edit.down({ beat: 1.5, pitch: 60 }, press());
+  edit.move({ beat: 2.5, pitch: 62 });
+  edit.up();
+  assert.equal(notes()[0].start, 2);
+  assert.equal(notes()[0].pitch, 62);
+});
+
+test("the right end of a note stretches it", () => {
+  const { edit, notes } = setup([{ pitch: 60, start: 0, length: 1, velocity: 100 }]);
+  edit.down({ beat: 0.99, pitch: 60 }, press());
+  edit.move({ beat: 2, pitch: 60 });
+  edit.up();
+  assert.equal(notes()[0].length, 2);
+  assert.equal(notes()[0].start, 0);
+});
+
+test("Shift-drag copies the note and drags the copy", () => {
+  const { edit, notes } = setup([{ pitch: 60, start: 0, length: 1, velocity: 100 }]);
+  edit.down({ beat: 0.5, pitch: 60 }, press({ shift: true }));
+  edit.move({ beat: 2.5, pitch: 60 });
+  edit.up();
+  assert.equal(notes().length, 2);
+  assert.deepEqual(notes().map((n) => n.start).sort(), [0, 2]);
+});
+
+test("Paint lays a run of notes and takes them back when you drag back", () => {
+  const { edit, notes } = setup();
+  edit.down({ beat: 0, pitch: 64 }, press({ tool: "paint" }));
+  edit.move({ beat: 1, pitch: 64 });
+  assert.equal(notes().length, 5); // 0, .25, .5, .75, 1
+  edit.move({ beat: 0.5, pitch: 64 });
+  assert.equal(notes().length, 3);
+  edit.up();
+});
+
+test("Delete sweeps over notes, and says Undo once when it took more than one", () => {
+  const { edit, notes, log } = setup([
+    { pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 60, start: 2, length: 1, velocity: 90 },
+    { pitch: 62, start: 0, length: 1, velocity: 90 },
+  ]);
+  edit.down({ beat: 0.5, pitch: 60 }, press({ tool: "erase" }));
+  edit.move({ beat: 2.5, pitch: 60 });
+  edit.up();
+  assert.equal(notes().length, 1);
+  assert.equal(log.toasts.length, 1);
+  assert.equal(JSON.parse(log.toasts[0].before).tracks[0].notes.length, 3, "the Undo puts back the song as it was");
+});
+
+test("the right button deletes in every tool", () => {
+  const { edit, notes } = setup([{ pitch: 60, start: 0, length: 1, velocity: 90 }]);
+  edit.down({ beat: 0.5, pitch: 60 }, press({ button: 2 })); edit.up();
+  assert.equal(notes().length, 0);
+});
+
+test("a Select box picks the notes it touches; Shift adds to them", () => {
+  const { edit } = setup([
+    { pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 64, start: 2, length: 1, velocity: 90 }, { pitch: 70, start: 8, length: 1, velocity: 90 },
+  ]);
+  edit.down({ beat: -0.5, pitch: 58 }, press({ tool: "select" }));
+  edit.move({ beat: 3.5, pitch: 66 });
+  assert.equal(edit.box !== null, true);
+  edit.up();
+  assert.equal(edit.box, null);
+  assert.equal(edit.pickedNotes().length, 2);
+  edit.down({ beat: 7.5, pitch: 69 }, press({ tool: "select", shift: true }));
+  edit.move({ beat: 9.5, pitch: 71 });
+  edit.up();
+  assert.equal(edit.pickedNotes().length, 3);
+});
+
+test("the ruler picks a time range", () => {
+  const { edit } = setup([{ pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 60, start: 4, length: 1, velocity: 90 }]);
+  edit.rulerDown({ beat: 3.9, pitch: 60 }, false);
+  edit.move({ beat: 5, pitch: 60 });
+  assert.ok(edit.span);
+  edit.up();
+  assert.equal(edit.span, null);
+  assert.deepEqual(edit.pickedNotes().map((n) => n.start), [4]);
+});
+
+test("the velocity lane sets the notes you pass over, only the picked ones when some are", () => {
+  const { edit, notes } = setup([{ pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 62, start: 1, length: 1, velocity: 90 }, { pitch: 64, start: 2, length: 1, velocity: 90 }]);
+  edit.velDown(-0.05, 40, 0.06); edit.velMove(1.05, 40, 0.06); edit.up();
+  assert.deepEqual(notes().map((n) => n.velocity), [40, 40, 90]);
+  edit.picked.add(notes()[2]);
+  edit.velDown(-0.05, 100, 0.06); edit.velMove(2.05, 100, 0.06); edit.up();
+  assert.deepEqual(notes().map((n) => n.velocity), [40, 40, 100]);
+  assert.equal(edit.lastVel, 100);
+});
+
+test("keys: up, nudge, quantize, duplicate, copy and paste, cut and delete", () => {
+  const { edit, notes, log } = setup([{ pitch: 60, start: 0.1, length: 1, velocity: 90 }]);
+  edit.pickAll();
+  edit.act("up", 12); assert.equal(notes()[0].pitch, 72);
+  edit.act("left", 1); assert.equal(notes()[0].start, 1.1);
+  edit.act("quantize"); assert.equal(notes()[0].start, 1);
+  edit.act("dup"); assert.equal(notes().length, 2); assert.equal(notes()[1].start, 2, "shorter than a bar: one beat later");
+  assert.equal(edit.pickedNotes().length, 1, "the copy is the pick");
+  assert.equal(edit.act("copy"), 1);
+  edit.act("paste", 0, 2.1); assert.equal(notes().length, 3); assert.equal(notes()[2].start, 2);
+  assert.equal(edit.act("cut"), 1); assert.equal(notes().length, 2);
+  assert.equal(log.toasts.at(-1).text, "1 note cut.");
+  edit.pickAll(); assert.equal(edit.act("delete"), 2); assert.equal(notes().length, 0);
+});
+
+test("a note placed past the pattern's end grows it, to 64 bars at most", () => {
+  const { edit, song } = setup();
+  edit.down({ beat: 17, pitch: 60 }, press()); edit.up();
+  assert.equal(song.bars, 5);
+  song.bars = 64;
+  edit.down({ beat: 256 + 8, pitch: 60 }, press()); edit.up();
+  assert.equal(song.bars, 64);
+  assert.equal(song.tracks[0].notes.length, 1, "the runway is only two bars");
+});
+
+test("a long press deletes a note, a tap in Select picks, Alt+wheel changes loudness", () => {
+  const { edit, notes, log } = setup([{ pitch: 60, start: 0, length: 1, velocity: 90 }]);
+  assert.equal(edit.tap({ beat: 0.5, pitch: 60 }, "select")?.pitch, 60);
+  assert.equal(edit.picked.size, 1);
+  assert.equal(edit.wheelVel({ beat: 0.5, pitch: 60 }, -1), true);
+  assert.equal(notes()[0].velocity, 94);
+  assert.equal(edit.longPress({ beat: 0.5, pitch: 60 }), true);
+  assert.equal(notes().length, 0);
+  assert.equal(log.toasts.at(-1).text, "Note deleted.");
+});
+
+test("every edit goes through change() so it is saved and heard", () => {
+  const { edit, log } = setup([{ pitch: 60, start: 0, length: 1, velocity: 90 }]);
+  const before = log.changes;
+  edit.pickAll(); edit.act("up", 1);
+  assert.ok(log.changes > before);
+});
