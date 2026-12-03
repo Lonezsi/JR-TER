@@ -24,6 +24,8 @@ export interface Events {
   "arrange:lyrics": undefined;
   "vocals:fx": { id: number; state: string };
   "vocals:rendered": { id?: number };
+  /** Space on the DAW screen: its transport plays or stops, not the library player. */
+  "daw:toggle": undefined;
 }
 
 type Handler<K extends keyof Events> = (detail: Events[K]) => void;

@@ -14,7 +14,7 @@ import { changeScreen, startMorph } from "./morph";
 
 export type View =
   | "library" | "song" | "album" | "playlist" | "inbox" | "settings"
-  | "share" | "join" | "orarend" | "own" | "grave" | "missing";
+  | "share" | "join" | "orarend" | "own" | "grave" | "daw" | "missing";
 
 export interface Route {
   view: View;
@@ -72,6 +72,8 @@ export function parse(hash: string): Route {
   if (head === "orarend") return route("orarend");
   // How to run JR!TER on a machine of your own (the guest's way out of being a guest).
   if (head === "own" || head === "self-host") return route("own");
+  // The DAW, inside the app: #/daw is the loose project, #/daw/ID a library song's own.
+  if (head === "daw") return a === undefined ? route("daw") : id(a) && !b ? route("daw", { id: a }) : missing();
   if (head === "bin" || head === "grave" || head === "trash" || head === "deleted") return route("grave");
 
   return route("missing", { path: pathPart });
@@ -131,4 +133,5 @@ export const href = {
   settings: (section?: string) => `#/settings${section ? "/" + section : ""}`,
   own: () => "#/own",
   grave: () => "#/bin",
+  daw: (id?: number | string) => (id ? `#/daw/${id}` : "#/daw"),
 };

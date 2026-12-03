@@ -37,11 +37,12 @@
   import Orarend from "../views/Orarend.svelte";
   import OwnServer from "../views/OwnServer.svelte";
   import Grave from "../views/Grave.svelte";
+  import Daw from "../views/daw/Daw.svelte";
 
   import { app, has, ownsTheMachine } from "$lib/app.svelte";
   import { router, go, href, type View } from "$lib/router.svelte";
   import { arriving } from "$lib/look.svelte";
-  import { on } from "$lib/bus";
+  import { on, emit } from "$lib/bus";
   import { layerPop } from "$lib/back.svelte";
   import { get } from "$lib/api";
   import { sheet, sheets, anySheetOpen } from "$lib/dialog.svelte";
@@ -57,7 +58,7 @@
 
   const VIEWS: Partial<Record<View, Component<{ params: Record<string, string> }>>> = {
     library: Library, song: Song, album: Album, playlist: Playlist, inbox: Inbox,
-    settings: Settings, share: Share, join: Join, orarend: Orarend, own: OwnServer, grave: Grave,
+    settings: Settings, share: Share, join: Join, orarend: Orarend, own: OwnServer, grave: Grave, daw: Daw,
   };
   // Screens that want the whole width and nothing beside them.
   const ROOMY: View[] = ["orarend", "join"];
@@ -216,6 +217,7 @@
       has("albums") ? { id: "new.album", group: "Create", title: "New album", icon: "plus", run: newAlbum } : null,
       has("playlists") ? { id: "new.playlist", group: "Create", title: "New playlist", icon: "plus", run: newPlaylist } : null,
       { id: "new.daw", group: "Create", title: "Open the DAW", icon: "wave", keywords: "midi bounce sequencer", run: () => location.assign("/daw.html") },
+      { id: "go.daw-next", group: "Go to", title: "DAW in the app (being built)", sub: "the transport and tabs so far; the views open in the DAW", icon: "piano", keywords: "midi daw sequencer new", run: () => go(href.daw()) },
       has("renders") ? { id: "new.upload", group: "Create", title: "Upload renders", icon: "upload", keywords: "bounce audio file add", run: () => go(href.inbox() + "?upload=1") } : null,
 
       player.song ? { id: "p.toggle", group: "Player", title: player.playing ? "Pause" : "Play", icon: player.playing ? "pause" : "play", hint: "Space", run: toggle } : null,
@@ -303,7 +305,9 @@
     const pressable = !!target.closest?.("button, a, [role=button], [role=slider], [role=option], [role=radio], [role=switch], [tabindex]:not([tabindex='-1'])");
     if (k === " ") {
       if (pressable) return;
-      e.preventDefault(); toggle(); return;
+      e.preventDefault();
+      if (route.view === "daw") emit("daw:toggle"); else toggle();
+      return;
     }
     if (k === "x" || k === "X") { e.preventDefault(); swap(); return; }
     if (k === "m" || k === "M") { e.preventDefault(); toggleMute(); return; }
