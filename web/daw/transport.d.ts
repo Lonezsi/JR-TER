@@ -32,6 +32,7 @@ export interface Transport {
   readonly playing: boolean;
   looping: boolean;
   readonly ctx: AudioContext | null;
+  readonly synth: { playNote(n: { instrument: string; pitch: number; time: number; length: number; velocity: number }, dest: AudioNode): unknown } | null;
   voice(t: unknown, n: unknown, time: number, len: number, dest: unknown): void;
   readonly mix: { levels(): Levels; plugins(): PluginStatus[]; ready(): Promise<unknown>; input(i: number): AudioNode; master(): AudioNode } | null;
   bufferOf(src: string): Promise<AudioBuffer>;

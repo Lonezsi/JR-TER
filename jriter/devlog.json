@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.64.0",
+  "date": "2026-12-03",
+  "name": "JR!TER",
+  "title": "Chords and Script move into the app",
+  "notes": [
+   "The DAW's Chords tab now works inside JR!TER: build a progression by tapping a root and a type, or type it as text. Voice it with inversion, octave, drops and a strum, see the notes on a little keyboard, and hear it.",
+   "To MIDI writes the chords into the song as plain notes (in a new Chords track or the one you picked) and opens the Roll. Undo takes them back. Hold a chord, or press Delete, to remove it; Undo brings it back.",
+   "The Script tab moves in too: pick a note script, move its sliders, and run it on the picked track with one Undo. A mistake in the code shows as you type. New, Duplicate and Delete (with Undo) work on the list of scripts."
+  ]
+ }, {
   "version": "4.63.0",
   "date": "2026-12-03",
   "name": "JR!TER",

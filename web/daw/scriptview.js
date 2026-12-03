@@ -3,7 +3,7 @@
 //   mountScripts(el, api)
 //   api: song(), change(fn), undo(), runOn(code, values) -> { ok, message }, trackName()
 import { icon } from "./icons.js";
-import { parseScript, ScriptError } from "./script.js";
+import { paramsOf, newScript, copyScript } from "./scriptops.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -11,11 +11,6 @@ export function mountScripts(el, api) {
   let at = 0;
   const list = () => api.song().scripts;
   const cur = () => list()[Math.min(at, list().length - 1)];
-
-  function paramsOf(code) {
-    try { return { params: parseScript(code).params, error: "" }; }
-    catch (e) { return { params: [], error: e instanceof ScriptError ? e.message : String(e.message || e) }; }
-  }
 
   function render(message = "") {
     const s = cur();
@@ -46,8 +41,8 @@ export function mountScripts(el, api) {
       const r = api.runOn(s.code, s.values, s.name);
       if (!r.ok) render(r.message);
     }
-    else if (act === "new") { api.change(() => { list().push({ name: "Script " + (list().length + 1), values: {}, code: "# What it does\neach note:\n  pitch += 0\n" }); at = list().length - 1; }); }
-    else if (act === "dup") { api.change(() => { list().splice(at + 1, 0, { name: s.name + " copy", code: s.code, values: { ...s.values } }); at++; }); }
+    else if (act === "new") { api.change(() => { at = newScript(list()); }); }
+    else if (act === "dup") { api.change(() => { at = copyScript(list(), at); }); }
     else if (act === "del") { api.change(() => { list().splice(at, 1); at = Math.max(0, Math.min(at, list().length - 1)); }); }
   });
   el.addEventListener("change", (e) => {

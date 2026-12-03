@@ -5,9 +5,11 @@ import { parseMidi, writeMidi, songToText, textToSong, midiToSong } from "./midi
 import { classify } from "./gestures.js";
 import { createSynth, instrumentFor, INSTRUMENTS } from "./synth.js";
 import { mountChords } from "./chordview.js";
+import { chordsToTrack } from "./chordops.js";
+import { runOnTrack } from "./scriptops.js";
 import { mountScripts } from "./scriptview.js";
 import { DEFAULT_PROGRESSION } from "./chords.js";
-import { run as runScript, defaultScripts } from "./script.js";
+import { defaultScripts } from "./script.js";
 import { mountRack } from "./rackview.js";
 import { newTrack, addDrumKit } from "./rackops.js";
 import { mountSong } from "./songview.js";
@@ -1371,18 +1373,7 @@ function hear(notes, onEnd) {
 // One way: chords become notes in a track, and that is the last the song hears of chords.
 function toMidi(notes, target) {
   if (!notes.length) return toast("There is nothing to write yet.");
-  edit(() => {
-    let t = target === "selected" ? song.tracks[sel] : null;
-    if (!t) {
-      t = { name: "Chords", instrument: "piano", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [] };
-      song.tracks.push(t); sel = song.tracks.length - 1;
-    }
-    t.notes.push(...notes.map((n) => ({ ...n })));
-    t.notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
-    const end = Math.max(...notes.map((n) => n.start + n.length));
-    song.bars = clamp(Math.max(song.bars, Math.ceil(end / 4)), 1, 64);
-    picked.clear();
-  });
+  edit(() => { sel = chordsToTrack(song, sel, notes, target); picked.clear(); });
   scrollX = 0;
   setView("roll");
   const [lo, hi] = range(), top = Math.max(...notes.map((n) => n.pitch));
@@ -1390,14 +1381,12 @@ function toMidi(notes, target) {
   toast("Chords are notes now. Edit them in the roll.");
 }
 function runOn(code, values, name) {
-  const t = song.tracks[sel];
-  if (!t) return { ok: false, message: "There is no track to run it on." };
-  try {
-    const out = runScript(code, t.notes, { values, tracks: Object.fromEntries(song.tracks.map((x) => [x.name, allNotes(x, song)])) });
-    edit(() => { t.notes = out; picked.clear(); });
-    toast((name || "Script") + " ran on " + t.name + ": " + out.length + " notes.", { label: "Undo", run: doUndo });
-    return { ok: true };
-  } catch (e) { return { ok: false, message: e.message }; }
+  const r = runOnTrack(song, sel, { code, values });
+  if (!r.ok) return r;
+  const t = song.tracks[sel], out = r.notes;
+  edit(() => { t.notes = out; picked.clear(); });
+  toast((name || "Script") + " ran on " + t.name + ": " + out.length + " notes.", { label: "Undo", run: doUndo });
+  return { ok: true };
 }
 const chordUI = mountChords($("chordview"), { song: () => song, change: edit, undo: doUndo, sound, hear, toMidi, toast });
 const scriptUI = mountScripts($("scriptview"), { song: () => song, change: edit, undo: doUndo, save, trackName: () => (song.tracks[sel] ? song.tracks[sel].name : "no track"),
