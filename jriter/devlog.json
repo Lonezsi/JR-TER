@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.57.0",
+  "date": "2026-12-03",
+  "name": "JR!TER",
+  "title": "Vocal takes get the full effects chain",
+  "notes": [
+   "A vocal take's effects are now the same list as the Effects tab: add a compressor, reverb, delay, saturation, stereo width or gain to a take, turn each on and off, and drag them into order.",
+   "A take's EQ is the drawn curve now, with up to 24 bands you place and drag.",
+   "Takes you already edited switch over by themselves and sound the same: their EQ knobs become bands, and their limiter keeps its settings.",
+   "Autotune and the multiband sidechain are still there, in the same Add an effect menu."
+  ]
+ }, {
   "version": "4.56.1",
   "date": "2026-12-03",
   "name": "JR!TER",
