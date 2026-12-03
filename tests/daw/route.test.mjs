@@ -77,7 +77,7 @@ test("the Layout lives in #/daw: Layout.svelte on playlist.js, shown for the son
   assert.match(p, /this\.head = this\.tp\.songBeat\(\)/);
 });
 
-const TYPED = ["Layout.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "Rack.svelte", "project.svelte.ts"];
+const TYPED = ["Layout.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "Rack.svelte", "Chords.svelte", "Script.svelte", "project.svelte.ts"];
 test("every name the Layout, the Browser and the project take from web/daw is exported by the .js and typed in its .d.ts", () => {
   const l = TYPED.map((f) => read("ui/src/views/daw/" + f)).join("\n");
   const imports = [...l.matchAll(/import \{([^}]+)\} from "\.\.\/\.\.\/\.\.\/\.\.\/web\/daw\/(\w+)\.js"/g)];
@@ -158,4 +158,29 @@ test("the Drumroll lives in #/daw: Rack.svelte on rackops.js, shared with daw.ht
   const p = read("ui/src/views/daw/project.svelte.ts");
   assert.match(p, /this\.step = rackStep\(/);
   assert.ok(!/still in the classic DAW/.test(p), "the Drumroll and Roll are here now");
+});
+
+test("Chords and Script live in #/daw: Svelte views on chordops.js and scriptops.js, shared with daw.html", () => {
+  const d = read("ui/src/views/daw/Daw.svelte");
+  assert.match(d, /import Chords from "\.\/Chords\.svelte"/);
+  assert.match(d, /import Script from "\.\/Script\.svelte"/);
+  assert.match(d, /view === "chords"\}\s*<Chords \{project\} \/>/);
+  assert.match(d, /view === "script"\}\s*<Script \{project\} \/>/);
+  const c = read("ui/src/views/daw/Chords.svelte");
+  for (const m of ["chordops.js", "chords.js"]) assert.ok(c.includes("web/daw/" + m), "uses " + m);
+  assert.match(c, /project\.change\(/);
+  assert.match(c, /project\.chordsToMidi\(/);
+  assert.match(c, /project\.removing\("Chord deleted\."/, "a deleted chord comes back with Undo");
+  const s = read("ui/src/views/daw/Script.svelte");
+  assert.ok(s.includes("web/daw/scriptops.js"));
+  assert.match(s, /project\.runScript\(/);
+  assert.match(s, /project\.removing\("Script deleted\."/, "a deleted script comes back with Undo");
+  for (const [n, x] of [["Chords", c], ["Script", s]]) { assert.ok(!/innerHTML/.test(x), n + ": no string-built DOM"); assert.ok(!/<select/.test(x), n + ": the app's Dropdown"); }
+  assert.match(read("web/daw/chordview.js"), /from "\.\/chordops\.js"/);
+  assert.match(read("web/daw/scriptview.js"), /from "\.\/scriptops\.js"/);
+  assert.match(read("web/daw/daw.js"), /from "\.\/chordops\.js"/);
+  assert.match(read("web/daw/daw.js"), /from "\.\/scriptops\.js"/);
+  assert.ok(!/const ALT_TOKENS/.test(read("web/daw/chordview.js")), "one copy of the symbol rules");
+  const p = read("ui/src/views/daw/project.svelte.ts");
+  for (const f of ["sound(", "hearNotes(", "chordsToMidi(", "runScript("]) assert.ok(p.includes(f), f);
 });

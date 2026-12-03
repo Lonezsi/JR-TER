@@ -5,33 +5,11 @@
 //   api: song(), change(fn) (an undoable edit), undo(), sound(pitches), hear(notes) -> stop(),
 //        toMidi(notes, target), toast(text, action)
 import { icon } from "./icons.js";
+import { splitSymbol, joinSymbol, flatName as flat, chordsToTrack, moveChord, addChordAfter, QUALITY, ALTER, DROPS } from "./chordops.js";
 import { parseChord, voiceProgression, progressionToNotes, progressionFromText, progressionToText, ROOT_NAMES } from "./chords.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const QUALITY = [["maj", ""], ["m", "m"], ["7", "7"], ["maj7", "maj7"], ["m7", "m7"], ["9", "9"], ["maj9", "maj9"], ["m9", "m9"],
-  ["11", "11"], ["13", "13"], ["6", "6"], ["m6", "m6"], ["6/9", "6/9"], ["dim", "dim"], ["dim7", "dim7"], ["ø", "ø"], ["aug", "aug"],
-  ["sus2", "sus2"], ["sus4", "sus4"], ["5", "5"]];
-const ALTER = ["b9", "#9", "#11", "b13", "b5", "#5", "add9", "add11", "add13", "no3", "no5"];
-const ALT_TOKENS = ["add13", "add11", "add9", "add4", "add2", "no3", "no5", "b13", "#11", "#9", "b9", "#5", "b5"];
-const DROPS = [[0, "none"], [2, "drop 2"], [3, "drop 3"], [24, "2+4"]];
-
-// A symbol as parts, and back. The symbol stays the truth; the chips only rewrite it.
-export function splitSymbol(sym) {
-  const m = /^([A-Ga-g][#b]?)(.*)$/.exec(sym) || ["", "C", ""];
-  let rest = m[2], bass = "";
-  const sl = /\/([A-Ga-g][#b]?)$/.exec(rest);
-  if (sl) { bass = sl[1]; rest = rest.slice(0, sl.index); }
-  rest = rest.replace(/[(), ]/g, "");
-  const alts = [];
-  let base = "";
-  for (let i = 0; i < rest.length;) {
-    const a = ALT_TOKENS.find((t) => rest.startsWith(t, i));
-    if (a) { alts.push(a); i += a.length; } else { base += rest[i]; i++; }
-  }
-  return { root: m[1], base, alts, bass };
-}
-export const joinSymbol = ({ root, base, alts, bass }) => root + base + alts.join("") + (bass ? "/" + bass : "");
-const flat = (name) => ({ "C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab", "A#": "Bb" }[name] || name);
+export { splitSymbol, joinSymbol };
 
 export function mountChords(el, api) {
   let si = 0, stopHear = null;
@@ -151,10 +129,9 @@ export function mountChords(el, api) {
     const p = prog(), c = cur(), act = b.dataset.act, v = b.dataset.v;
     const parts = splitSymbol(c.symbol);
     if (act === "pick") { si = +b.dataset.i; render(); sounds(); }
-    else if (act === "add") { run(() => { p.chords.splice(si + 1, 0, { ...JSON.parse(JSON.stringify(c)) }); si++; }); sounds(); }
+    else if (act === "add") { run(() => { si = addChordAfter(p, si); }); sounds(); }
     else if (act === "left" || act === "right") {
-      const j = si + (act === "left" ? -1 : 1);
-      if (j >= 0 && j < p.chords.length) run(() => { [p.chords[si], p.chords[j]] = [p.chords[j], p.chords[si]]; si = j; });
+      run(() => { si = moveChord(p, si, act === "left" ? -1 : 1); });
     }
     else if (act === "root") setSymbol(joinSymbol({ ...parts, root: v }));
     else if (act === "quality") setSymbol(joinSymbol({ ...parts, base: v }));

@@ -23,6 +23,9 @@ import { encodeWav } from "../../../../web/daw/bounce.js";
 import { parseMidi } from "../../../../web/daw/midi.js";
 import { addPattern } from "../../../../web/daw/pattern.js";
 import { rackStep } from "../../../../web/daw/rackops.js";
+import { chordsToTrack } from "../../../../web/daw/chordops.js";
+import { runOnTrack, type DawScript } from "../../../../web/daw/scriptops.js";
+import type { ChordNote } from "../../../../web/daw/chords.js";
 
 /** The DAW's views, in daw.html's order, with the app's icon for each. */
 export const VIEWS = [
@@ -69,6 +72,7 @@ export class DawProject {
   paintWith: string | null = null;
   readonly tp: Transport;
   private lastHear: { stop(): void } | null = null;
+  private chordHear: (() => void) | null = null;
   private raf = 0;
   private saveTimer: ReturnType<typeof setTimeout> | 0 = 0;
   private unlisten: () => void;
@@ -275,12 +279,60 @@ export class DawProject {
     toast(`New pattern ${sound.name}, on ${this.song.tracks[this.sel].name}. Open the Roll to see them.`, "", { label: "Undo", run: () => this.restore(before) });
   }
 
+  // ---- chords and scripts --------------------------------------------------------------------
+  private get instrument() { const t = this.song.tracks[this.sel]; return t ? t.instrument : "piano"; }
+  /** Sound some pitches at once (a chord, a key), on the picked track's instrument. */
+  sound(pitches: number[]) {
+    const tp = this.tp;
+    tp.audio(); tp.syncGains();
+    if (!tp.ctx || !tp.synth || !tp.mix) return;
+    const at = tp.ctx.currentTime;
+    pitches.forEach((pitch, i) => tp.synth!.playNote({ instrument: this.instrument, pitch, time: at + i * 0.012, length: 0.7, velocity: 90 }, tp.mix!.master()));
+  }
+  /** Hear notes (beats from 0) once; onEnd runs when they're over. Returns a stop. */
+  hearNotes(notes: ChordNote[], onEnd?: () => void): () => void {
+    const tp = this.tp;
+    tp.audio(); tp.syncGains();
+    this.stopNotes();
+    if (!tp.ctx || !tp.synth || !tp.mix) return () => {};
+    const gn = tp.ctx.createGain(); gn.connect(tp.mix.master());
+    const spb = 60 / this.song.bpm, at = tp.ctx.currentTime + 0.05;
+    let end = 0;
+    for (const n of notes) {
+      tp.synth.playNote({ instrument: this.instrument, pitch: n.pitch, time: at + n.start * spb, length: n.length * spb, velocity: n.velocity }, gn);
+      end = Math.max(end, n.start + n.length);
+    }
+    const timer = setTimeout(() => { this.chordHear = null; onEnd?.(); }, (end * spb + 0.6) * 1000);
+    const stop = () => { clearTimeout(timer); try { gn.disconnect(); } catch { /* gone */ } if (this.chordHear === stop) this.chordHear = null; };
+    this.chordHear = stop;
+    return stop;
+  }
+  stopNotes() { this.chordHear?.(); this.chordHear = null; }
+  /** Chords become notes in a track, and that is the last the song hears of chords. */
+  chordsToMidi(notes: ChordNote[], target: string) {
+    if (!notes.length) { toast("There is nothing to write yet."); return; }
+    const before = this.snap();
+    this.change((s) => { this.sel = chordsToTrack(s, this.sel, notes, target); });
+    this.onview?.("roll");
+    this.undoToast("Chords are notes now. Edit them in the roll.", before);
+  }
+  /** Run a note script on the picked track. One Undo takes it back. */
+  runScript(script: DawScript): { ok: boolean; message?: string } {
+    const r = runOnTrack(this.song, this.sel, script);
+    if (!r.ok) return r;
+    const before = this.snap(), t = this.song.tracks[this.sel];
+    this.change(() => { t.notes = r.notes; });
+    this.undoToast(`${script.name || "Script"} ran on ${t.name}: ${r.notes.length} notes.`, before);
+    return { ok: true };
+  }
+
   /** Leaving the screen: the music stops and nothing waits to be saved. */
   close() {
     this.tp.stop();
     cancelAnimationFrame(this.raf);
     this.head = -1;
     this.stopHear();
+    this.stopNotes();
     if (this.saveTimer) this.save();
     this.unlisten();
     this.tp.ctx?.close?.().catch(() => {});
