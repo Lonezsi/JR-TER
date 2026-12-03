@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.56.0",
+  "date": "2026-12-03",
+  "name": "JR!TER",
+  "title": "A song opens in the DAW as a project",
+  "notes": [
+   "In the DAW, From the song (under More) builds a project from the song: the arrangement as clips of the render, and every vocal take as its own track on its own lane, where it starts in the song.",
+   "Effects stay live in the mixer: the song's Effects chain sits on the render track, and a take's EQ, limiter and level become inserts you can edit, switch off or reorder. Nothing is baked into the audio.",
+   "Autotune and the multiband sidechain have no live version in the DAW yet, so they stay in JR!TER and the message names the takes that have them. A take that starts between two grid lines loses at most a sixteenth of a bar of its first moment.",
+   "A new empty project for a song offers Start from the song, and Undo brings the old project back."
+  ]
+ }, {
   "version": "4.55.0",
   "date": "2026-12-03",
   "name": "JR!TER",

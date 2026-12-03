@@ -25,6 +25,8 @@ import { ROLL_STEPS, stepFor, autoStep, snapFloor, snapRound, snapOptions, loadS
 import { emptySteps, allNotes, usePattern, addPattern, removePattern, removeTrackEverywhere, cloneTrack } from "./pattern.js";
 import { spanOf, transpose, nudge, duplicate, placeAt, quantize, inBox, paintStarts, stretchEnds, stretchStarts, noteName, SCALES, rowKind, inRange, NAMES as KEYNAMES } from "./rollops.js";
 
+import { songFromLibrary, fetchSongParts } from "./fromsong.js";
+
 const $ = (id) => document.getElementById(id);
 const songId = new URLSearchParams(location.search).get("song"); // /daw.html?song=ID: this library song's own project
 const shareId = new URLSearchParams(location.search).get("share"); // &share=ID: a friend working on the owner's song through that share
@@ -171,6 +173,7 @@ function renderBar() {
     `<div class="grp files">` + btn("open", "upload", "Open a .mid or .json song", undefined, "Open a song file") +
     btn("savemid", "download", "Save as .mid", undefined, "Save as .mid") +
     btn("savejson", "doc", "Save as .json text", undefined, "Save as .json") +
+    (songId ? btn("fromsong", "songs", "Build this project from the song: its arrangement as clips and every vocal take as its own track, effects live in the mixer", undefined, "From the song") : "") +
     (songId && !shareId ? `<span class="friends" id="friends"></span><span class="friends" id="bounces"></span>` : "") + `</div></div>`;
   if (songId && !shareId) { loadFriends(); loadBounces(); }
   $("more").onclick = () => setMore(!bar.classList.contains("open"));
@@ -191,6 +194,7 @@ function renderBar() {
   $("open").onclick = () => $("file").click();
   $("savemid").onclick = () => { const all = song.mode === "song" && (song.clips || []).length ? songNotes(song) : null; download("song.mid", writeMidi({ ...song, tracks: song.tracks.map((t, i) => ({ ...t, notes: all ? all[i] : allNotes(t, song) })) }), "audio/midi"); };
   $("bounce").onclick = bounce;
+  if ($("fromsong")) $("fromsong").onclick = () => { setMore(false); fromSong(); };
   $("savejson").onclick = () => download("song.json", songToText(song), "application/json");
   renderBar();
 }
@@ -1618,6 +1622,7 @@ window.jriterDaw = {
   clips: () => JSON.parse(JSON.stringify(song.clips || [])),
   loop: () => (song.loop ? { ...song.loop } : null),
   usePattern: switchPattern,
+  fromSong,
   load: (text) => { song = textToSong(text); sel = 0; picked.clear(); changed(true); },
   zoom: () => zoom,
   scroll: () => ({ x: scrollX, y: scrollY }),
@@ -1681,6 +1686,22 @@ async function openVersion(id) {
     await openBytes("v" + j.n + ".json", new TextEncoder().encode(j.text));
   } catch (err) { toast(err.message || "Could not open that project."); }
 }
+// The library song as a project: its arrangement as clips, each vocal take its own track, effects live (fromsong.js).
+async function fromSong() {
+  if (!songId) return;
+  try {
+    stop();
+    const { text, left } = songFromLibrary(await fetchSongParts(API, songId));
+    const s = textToSong(text);
+    const before = snap();
+    song = s; sel = 0; picked.clear(); scrollX = 0;
+    pushUndo(before); changed(); setView("song");
+    for (const t of song.tracks) if (t.sample && !t.sample.seconds) loadDuration(t.sample);
+    const n = song.tracks.filter((t) => t.sample && t.sample.src.startsWith("/api/vocals/")).length;
+    const lost = left.map((l) => l.take + " (" + l.kinds.join(", ") + ")");
+    toast("Brought in the song" + (n ? " and " + n + " vocal take" + (n === 1 ? "" : "s") : "") + "." + (lost.length ? " Stays in JR!TER: " + lost.join("; ") + "." : ""), { label: "Undo", run: doUndo });
+  } catch (e) { toast(e.message === "signin" ? "Sign in to JR!TER first." : e.message || "Could not read the song."); }
+}
 async function loadBounces() {
   const el = $("bounces");
   if (!el) return;
@@ -1695,7 +1716,12 @@ async function loadBounces() {
     };
   } catch { /* the list is a convenience */ }
 }
-const openAsked = () => { if (versionId) { const id = versionId; versionId = null; openVersion(id); } };
+const emptyProject = () => song.tracks.length === 1 && !song.tracks[0].notes.length && !(song.clips || []).length && !song.tracks[0].sample;
+const openAsked = () => {
+  if (versionId) { const id = versionId; versionId = null; openVersion(id); }
+  else if (new URLSearchParams(location.search).get("from") === "song") fromSong();
+  else if (songId && !shareId && emptyProject()) toast("Start from the song?", { label: "Bring it in", run: fromSong });
+};
 if (songId) {
   together = startTogether({
     onReady: openAsked,
@@ -1722,7 +1748,7 @@ try {
 }
 fetch("/api/state").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.version) $("verstamp").textContent = "JR!TER " + j.version; }).catch(() => {});
 if (songId) fetch(API + "/songs/" + encodeURIComponent(songId), { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((j) => { const n = document.querySelector("#morebox .name"); if (j && j.song && n) { n.textContent = j.song.title; n.dataset.tip = "DAW: " + j.song.title; } }).catch(() => {});
-if (songId && versionId && !together) openAsked();
+if (songId && !together) openAsked();
 const src = new URLSearchParams(location.search).get("src");
 if (src) {
   fetch(src, { credentials: "include" })
