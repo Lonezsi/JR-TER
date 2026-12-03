@@ -112,6 +112,7 @@ export class DawProject {
   restore(snap: string) {
     const s = JSON.parse(snap) as DawSong;
     this.change(() => { this.song = s; });
+    this.sel = Math.max(0, Math.min(this.sel, s.tracks.length - 1)); // the picked track may be gone
   }
   /** Do an edit that takes something away, and say so with an Undo that puts it back. */
   removing(text: string, fn: (song: DawSong) => void) {
@@ -199,9 +200,9 @@ export class DawProject {
       catch (e) { toast(`Could not add ${sound.name}: ${e instanceof Error && e.message === "tray" ? "the tray app did not answer." : e instanceof Error ? e.message : "failed."}`); }
       return;
     }
-    const before = this.snap();
+    const before = this.snap(), was = this.sel;
     this.change((s) => { this.sel = addSamplerTo(s, this.sel, sound); });
-    toast(opts.rack ? `Added ${sound.name} as a sampler. The Drumroll is still in the classic DAW.` : `Added ${sound.name}. Draw notes for it, or place it on the Layout.`, "", { label: "Undo", run: () => this.restore(before) });
+    toast(opts.rack ? `Added ${sound.name} as a sampler. The Drumroll is still in the classic DAW.` : `Added ${sound.name}. Draw notes for it, or place it on the Layout.`, "", { label: "Undo", run: () => { this.restore(before); this.sel = Math.min(was, this.song.tracks.length - 1); } });
     this.tp.bufferOf(sound.src).then((buf) => {
       const i = this.song.tracks.findIndex((x) => x.sample && (x.sample as Sample).src === sound.src);
       const s = i >= 0 ? (this.song.tracks[i].sample as Sample) : null;

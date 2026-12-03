@@ -32,6 +32,8 @@
   });
   const track = $derived.by(() => { void project.rev; return project.song.tracks[project.sel]; });
   const samplers = $derived.by(() => { void project.rev; return project.song.tracks.map((t, i) => ({ value: i, label: String(t.name), sampler: !!t.sample })).filter((t) => t.sampler); });
+  // The picked track has no sampler sound but the song has some: show the first.
+  $effect(() => { if (!s && samplers.length) project.sel = samplers[0].value; });
   const live = () => project.song.tracks[project.sel]?.sample as Sample | undefined;
 
   /** Edit the sample and keep it (a press, a key). */
