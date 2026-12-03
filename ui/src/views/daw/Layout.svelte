@@ -13,7 +13,6 @@
   import { tick } from "svelte";
   import Icon from "$ui/Icon.svelte";
   import Dropdown from "$ui/Dropdown.svelte";
-  import { toast } from "$lib/toast.svelte";
   import { addClip, addAudioClip, moveClip, resizeClip, trimClipStart, splitClip, removeClip, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS, QB, type Clip } from "../../../../web/daw/playlist.js";
   import { SONG_STEPS, stepFor, snapFloor, snapRound, loadSnap, saveSnap, label as snapLabel } from "../../../../web/daw/snap.js";
   import { clipBars } from "../../../../web/daw/sampler.js";
@@ -98,10 +97,9 @@
     });
   }
 
-  function remove(i: number, before = project.snapshot()) {
-    project.change((s) => removeClip(s, i));
+  function remove(i: number) {
+    project.removing("Clip deleted.", (s) => removeClip(s, i));
     selected = -1;
-    toast("Clip deleted.", "", { label: "Undo", run: () => project.restore(before) });
   }
 
   function edit(i: number) {
@@ -131,12 +129,12 @@
     if (c.pattern != null) brush = c.pattern;
     const t = e.target as Element;
     const kind = t.closest(".end") ? "end" : t.closest(".start") ? "start" : "move";
-    drag = { i, kind, id: e.pointerId, x0: e.clientX, y0: e.clientY, bar0: where(e).bar, start0: c.start, len0: c.length, off0: c.offset || 0, moved: false, before: project.snapshot() };
+    drag = { i, kind, id: e.pointerId, x0: e.clientX, y0: e.clientY, bar0: where(e).bar, start0: c.start, len0: c.length, off0: c.offset || 0, moved: false, before: project.snap() };
     try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
     clearTimeout(hold);
     // A long press deletes on touch only: a mouse has its right button for that.
     if (kind === "move" && e.pointerType !== "mouse") hold = setTimeout(() => {
-      if (drag && !drag.moved) { const d = drag; drag = null; navigator.vibrate?.(12); remove(d.i, d.before); }
+      if (drag && !drag.moved) { const d = drag; drag = null; navigator.vibrate?.(12); remove(d.i); }
     }, 460);
   }
   function clipMove(e: PointerEvent) {
@@ -158,7 +156,7 @@
     const d = drag;
     if (!d || e.pointerId !== d.id) return;
     clearTimeout(hold); drag = null;
-    if (d.moved && project.snapshot() !== d.before) project.change(() => {});
+    if (d.moved && project.snap() !== d.before) project.change(() => {});
   }
 
   async function clipKey(e: KeyboardEvent, i: number) {
@@ -183,16 +181,12 @@
   type LDrag = { kind: string; id: number; x0: number; bar0: number; from0: number; to0: number; moved: boolean; before: string };
   let ldrag: LDrag | null = null;
 
-  function clearLoop() {
-    const before = project.snapshot();
-    project.change((s) => { delete s.loop; });
-    toast("Loop cleared.", "", { label: "Undo", run: () => project.restore(before) });
-  }
+  function clearLoop() { project.removing("Loop cleared.", (s) => { delete s.loop; }); }
   function rulerDown(e: PointerEvent) {
     if (e.button !== 0) return;
     const l = view.loop, bar0 = where(e).bar;
     const kind = (e.target as HTMLElement).closest<HTMLElement>("[data-loop]")?.dataset.loop || "draw";
-    ldrag = { kind, id: e.pointerId, x0: e.clientX, bar0, from0: l ? l.from : bar0, to0: l ? l.to : bar0, moved: false, before: project.snapshot() };
+    ldrag = { kind, id: e.pointerId, x0: e.clientX, bar0, from0: l ? l.from : bar0, to0: l ? l.to : bar0, moved: false, before: project.snap() };
     try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
   }
   function rulerMove(e: PointerEvent) {
@@ -214,7 +208,7 @@
     ldrag = null;
     // A click on the ruler (no drag) puts the song position there, as in FL.
     if (!d.moved) { if (d.kind === "draw") project.setCue(Math.max(0, d.bar0) * 4); return; }
-    if (project.snapshot() !== d.before) project.change(() => {});
+    if (project.snap() !== d.before) project.change(() => {});
   }
   async function loopKey(e: KeyboardEvent, kind: string) {
     const l = view.loop, k = e.key, sm = stepBars;

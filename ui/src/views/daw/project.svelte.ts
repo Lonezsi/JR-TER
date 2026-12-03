@@ -10,7 +10,7 @@
  */
 import { createTransport, type Transport } from "../../../../web/daw/transport.js";
 import { keyFor, defaultSong, loadProject, saveProject } from "../../../../web/daw/project.js";
-import { songToText, textToSong, type DawSong } from "../../../../web/daw/preview.js";
+import type { DawSong } from "../../../../web/daw/preview";
 import { ensureMix } from "../../../../web/daw/mixer.js";
 import type { Levels, PluginStatus } from "../../../../web/daw/transport.js";
 import { toast } from "$lib/toast.svelte";
@@ -90,12 +90,6 @@ export class DawProject {
     this.tp.syncGains();
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.save(), 300);
-  }
-  /** The song as text, to put back with restore(): what an Undo toast keeps. */
-  snapshot() { return songToText(this.song); }
-  restore(text: string) {
-    this.song = textToSong(text);
-    this.change(() => {});
   }
   save() {
     clearTimeout(this.saveTimer); this.saveTimer = 0;

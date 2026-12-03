@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.60.0",
+  "date": "2026-12-03",
+  "name": "JR!TER",
+  "title": "The Layout moves into the app",
+  "notes": [
+   "The DAW's Layout now works inside JR!TER (the Layout tab of DAW in the app): your patterns and audio clips on lanes along the bars.",
+   "Click an empty spot to place the pattern you paint with. Drag a clip to move it, drag its right end to repeat it and its left end to trim it. Right click (or hold, on a phone) deletes it, with an Undo.",
+   "Drag along the bar numbers to loop a range, and drag its edges or middle to change it. Double-click or Delete clears it. A click on the bar numbers starts playback there.",
+   "In Song mode a line follows the music across the Layout. Arrow keys move the clip you're on, and Snap and zoom work as on the DAW page."
+  ]
+ }, {
   "version": "4.59.0",
   "date": "2026-12-03",
   "name": "JR!TER",

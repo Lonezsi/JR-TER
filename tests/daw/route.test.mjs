@@ -72,7 +72,7 @@ test("the Layout lives in #/daw: Layout.svelte on playlist.js, shown for the son
   const l = read("ui/src/views/daw/Layout.svelte");
   for (const f of ["addClip", "moveClip", "resizeClip", "trimClipStart", "removeClip", "setLoop", "moveLoop", "cleanLoop"]) assert.ok(l.includes(f + "("), f);
   assert.match(l, /project\.head/, "the playhead follows the project");
-  assert.match(l, /label: "Undo"/, "a deleted clip comes back with Undo");
+  assert.match(l, /project\.removing\("Clip deleted\."/, "a deleted clip comes back with Undo");
   const p = read("ui/src/views/daw/project.svelte.ts");
   assert.match(p, /this\.head = this\.tp\.songBeat\(\)/);
 });
