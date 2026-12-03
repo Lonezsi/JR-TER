@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.62.0",
+  "date": "2026-12-03",
+  "name": "JR!TER",
+  "title": "The Browser moves into the app",
+  "notes": [
+   "The DAW's Browser tab now works inside JR!TER: your one-shots by folder, This PC in the desktop window, and the takes, vocals and waiting renders of your songs. Search, hear a sound, and add it as an instrument (Inst) or a Drumroll channel (Drum).",
+   "Add sound files or a whole folder, or drop them on the Browser. Arrange lets you rename and delete sounds and folders (a / in a folder name nests it), and Undo brings a delete back.",
+   "The sampler instrument sits beside the Browser instead of opening over it: drag the ends of the waveform to trim, hold to add or take away a cut, Chop, root key and tempo, One-shot, Loop and Cut itself, Pitch, Stretch, the envelope (sliders or the drawn curve) and Resample.",
+   "Place on the Layout opens the Layout with that sound ready to paint as an audio clip. Dragging a sound onto another tab and hearing MIDI files are still on the DAW page."
+  ]
+ }, {
   "version": "4.61.0",
   "date": "2026-12-03",
   "name": "JR!TER",
