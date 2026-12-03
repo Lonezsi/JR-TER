@@ -10,7 +10,7 @@
  */
 import { createTransport, type Transport } from "../../../../web/daw/transport.js";
 import { keyFor, defaultSong, loadProject, saveProject } from "../../../../web/daw/project.js";
-import type { DawSong } from "../../../../web/daw/preview";
+import { songToText, textToSong, type DawSong } from "../../../../web/daw/preview.js";
 import { ensureMix } from "../../../../web/daw/mixer.js";
 import type { Levels, PluginStatus } from "../../../../web/daw/transport.js";
 import { toast } from "$lib/toast.svelte";
@@ -43,6 +43,8 @@ export class DawProject {
   looping = $state(true);
   /** The beat the readout shows: where Play starts, or where the music is. */
   pos = $state(0);
+  /** The Layout's playhead, in song beats; -1 while nothing plays. */
+  head = $state(-1);
   cue = 0;
   /** The meters while the music plays (dB, -60 is silence), null when it doesn't. */
   levels = $state.raw<Levels | null>(null);
@@ -60,7 +62,7 @@ export class DawProject {
       song: () => this.song,
       toast: (text: string) => toast(text),
       onPlay: () => { this.playing = true; this.frame(); },
-      onStop: () => { this.playing = false; cancelAnimationFrame(this.raf); this.pos = this.cue; this.levels = null; },
+      onStop: () => { this.playing = false; cancelAnimationFrame(this.raf); this.pos = this.cue; this.levels = null; this.head = -1; },
     });
     // The same project open in daw.html (another tab) and saved there: show what it saved.
     const fromElsewhere = (e: StorageEvent) => {
@@ -77,6 +79,7 @@ export class DawProject {
     if (!this.tp.playing) return;
     this.pos = this.tp.position();
     this.levels = this.tp.mix ? this.tp.mix.levels() : null;
+    this.head = this.tp.songBeat();
     this.raf = requestAnimationFrame(this.frame);
   };
 
@@ -87,6 +90,12 @@ export class DawProject {
     this.tp.syncGains();
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.save(), 300);
+  }
+  /** The song as text, to put back with restore(): what an Undo toast keeps. */
+  snapshot() { return songToText(this.song); }
+  restore(text: string) {
+    this.song = textToSong(text);
+    this.change(() => {});
   }
   save() {
     clearTimeout(this.saveTimer); this.saveTimer = 0;
@@ -120,6 +129,12 @@ export class DawProject {
   play() { this.tp.play(this.tp.cueFrom(this.cue)); }
   stop() { this.tp.stop(); }
   toggle() { if (this.tp.playing) this.stop(); else this.play(); }
+  /** Where Play starts, in beats (a click on the Layout's ruler); playing, it jumps there. */
+  setCue(beat: number) {
+    this.cue = Math.max(0, beat);
+    if (this.tp.playing) this.tp.play(this.tp.cueFrom(this.cue));
+    else this.pos = this.cue;
+  }
   setLooping(on: boolean) { this.tp.looping = on; this.looping = on; }
   setBpm(value: number) {
     const bpm = Math.min(300, Math.max(20, Math.round(value) || 120));
@@ -138,6 +153,7 @@ export class DawProject {
   close() {
     this.tp.stop();
     cancelAnimationFrame(this.raf);
+    this.head = -1;
     if (this.saveTimer) this.save();
     this.unlisten();
     this.tp.ctx?.close?.().catch(() => {});

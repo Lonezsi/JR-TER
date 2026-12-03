@@ -1,0 +1,396 @@
+<!-- The Layout in #/daw: the song's playlist. Lanes along a bar timeline, clips on them.
+
+     The same view as daw.html's Layout (web/daw/songview.js), on the same maths
+     (web/daw/playlist.js, snap.js). Tap an empty spot to place the pattern you paint with, or an
+     audio clip of a sampler track. Drag a clip to move it, its right end to repeat it, its left
+     end to trim it; right click (or hold, on touch) deletes it, with Undo. Drag along the ruler to
+     loop a range: drag its edges or middle, arrows nudge it, double-click or Delete clears it. A
+     click on the ruler puts the song position there. The playhead is project.tp.songBeat().
+
+     Not here yet (later slices): picking several clips, copy and paste, automation lanes,
+     friends' pointers, pinch zoom. -->
+<script lang="ts">
+  import { tick } from "svelte";
+  import Icon from "$ui/Icon.svelte";
+  import Dropdown from "$ui/Dropdown.svelte";
+  import { toast } from "$lib/toast.svelte";
+  import { addClip, addAudioClip, moveClip, resizeClip, trimClipStart, splitClip, removeClip, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS, QB, type Clip } from "../../../../web/daw/playlist.js";
+  import { SONG_STEPS, stepFor, snapFloor, snapRound, loadSnap, saveSnap, label as snapLabel } from "../../../../web/daw/snap.js";
+  import { clipBars } from "../../../../web/daw/sampler.js";
+  import { usePattern } from "../../../../web/daw/pattern.js";
+  import type { DawProject, DawView } from "./project.svelte";
+
+  let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
+
+  const BAR_PX = 36;   // one bar at zoom 1
+  const MIN_PX = 16;   // auto snap: the finest step still this wide on screen
+  const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
+  const LANE_PX = matchMedia("(pointer: coarse)").matches ? 48 : 40;
+  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+  let zoom = $state(1);
+  let snapSetting = $state(loadSnap(localStorage).song);
+  let brush = $state<number | string>(0);
+  let selected = $state(-1);
+  let scroller: HTMLDivElement | undefined = $state();
+  let grid: HTMLDivElement | undefined = $state();
+  let lanesEl: HTMLDivElement | undefined = $state();
+
+  const BP = $derived(BAR_PX * zoom);
+  /** How far clips snap, in beats (0 = to the sixteenth of a bar, the grid clips live on). */
+  const step = $derived(stepFor(snapSetting, BP / 4, MIN_PX, SONG_STEPS));
+  const stepBars = $derived(Math.max(1 / QB, (step || 0.25) / 4));
+
+  type Shown = Clip & { i: number; name: string; hue: number };
+  // The song, read again after every change (project.rev). Clips are copied so the list redraws.
+  const view = $derived.by(() => {
+    void project.rev;
+    const song = project.song;
+    const raw = (song.clips as Clip[] | undefined) || [];
+    const pats = (song.patterns as { name?: string }[] | undefined) || [];
+    const patName = (k: number) => pats[k]?.name || `Pattern ${k + 1}`;
+    const clips: Shown[] = raw.map((c, i) => ({
+      ...c, i,
+      name: c.track != null ? String(song.tracks[c.track]?.name ?? "Audio") : `${(c.pattern ?? 0) + 1}. ${patName(c.pattern ?? 0)}`,
+      hue: c.track != null ? (c.track * 67 + 200) % 360 : ((c.pattern ?? 0) * 67) % 360,
+    }));
+    return {
+      clips,
+      paint: Array.from({ length: Math.max(1, pats.length) }, (_, k) => patName(k)),
+      samplers: song.tracks.map((t, i) => (t.sample ? { i, name: String(t.name) } : null)).filter((x) => x !== null),
+      lanes: clamp(Math.max(4, ...raw.map((c) => c.lane + 2)), 4, MAX_LANES),
+      bars: clamp(Math.ceil(songBars(song)) + 8, 16, MAX_BARS),
+      loop: cleanLoop(song.loop),
+    };
+  });
+  const paint = $derived.by(() => {
+    if (typeof brush === "string") return view.samplers.some((s) => `t${s.i}` === brush) ? brush : 0;
+    return clamp(brush, 0, view.paint.length - 1);
+  });
+  const sel = $derived(view.clips[selected]);
+  const every = $derived(BP >= 60 ? 1 : BP >= 24 ? 4 : 16);
+  const snapChoices = $derived([
+    { value: "auto", label: snapLabel("auto", step) },
+    ...SONG_STEPS.map((s) => ({ value: s.id, label: s.label })),
+    { value: "none", label: "None" },
+  ]);
+  const showHead = $derived(project.head >= 0 && project.mode === "song");
+
+  // Where a pointer is on the timeline: bars (fractional) and the lane under it.
+  function where(e: { clientX: number; clientY: number }) {
+    const g = grid!.getBoundingClientRect(), l = lanesEl!.getBoundingClientRect();
+    return { bar: (e.clientX - g.left) / BP, lane: clamp(Math.floor((e.clientY - l.top) / LANE_PX), 0, MAX_LANES - 1) };
+  }
+  const clipsOf = () => (project.song.clips as Clip[] | undefined) || [];
+  /** A drag moves the song in place; the screen follows, and it is saved once at the end. */
+  const moved = () => { project.rev++; };
+
+  // ---- clips ---------------------------------------------------------------------------
+  function place(e: MouseEvent) {
+    if ((e.target as Element).closest(".clip")) return;
+    const { bar, lane } = where(e), sb = step / 4;
+    const at = Math.max(0, sb > 0 ? snapFloor(bar, sb) : Math.floor(bar * QB) / QB);
+    const b = paint;
+    project.change((s) => {
+      if (typeof b === "string") { const t = +b.slice(1); selected = addAudioClip(s, t, lane, at, clipBars(s.tracks[t].sample, s.bpm)); return; }
+      if (!((s.patterns as unknown[] | undefined) || []).length) usePattern(s, 0); // an old song: make its pattern list
+      selected = addClip(s, b, lane, at);
+    });
+  }
+
+  function remove(i: number, before = project.snapshot()) {
+    project.change((s) => removeClip(s, i));
+    selected = -1;
+    toast("Clip deleted.", "", { label: "Undo", run: () => project.restore(before) });
+  }
+
+  function edit(i: number) {
+    const c = clipsOf()[i];
+    if (!c) return;
+    if (c.track != null) return onedit("sampler");
+    if (c.pattern !== project.song.pattern) project.change((s) => usePattern(s, c.pattern ?? 0));
+    onedit("rack");
+  }
+  function split() {
+    const c = clipsOf()[selected];
+    if (!c) return;
+    project.change((s) => { splitClip(s, selected, c.start + Math.max(1 / QB, Math.round((c.length / 2) * QB) / QB)); });
+  }
+
+  type Drag = { i: number; kind: "move" | "start" | "end"; id: number; x0: number; y0: number; bar0: number; start0: number; len0: number; off0: number; moved: boolean; before: string };
+  let drag: Drag | null = null;
+  let hold: ReturnType<typeof setTimeout> | undefined;
+
+  function clipDown(e: PointerEvent, i: number) {
+    const c = clipsOf()[i];
+    if (!c) return;
+    if (e.button === 2) { e.preventDefault(); remove(i); return; } // FL: right click deletes
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    selected = i;
+    if (c.pattern != null) brush = c.pattern;
+    const t = e.target as Element;
+    const kind = t.closest(".end") ? "end" : t.closest(".start") ? "start" : "move";
+    drag = { i, kind, id: e.pointerId, x0: e.clientX, y0: e.clientY, bar0: where(e).bar, start0: c.start, len0: c.length, off0: c.offset || 0, moved: false, before: project.snapshot() };
+    try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
+    clearTimeout(hold);
+    // A long press deletes on touch only: a mouse has its right button for that.
+    if (kind === "move" && e.pointerType !== "mouse") hold = setTimeout(() => {
+      if (drag && !drag.moved) { const d = drag; drag = null; navigator.vibrate?.(12); remove(d.i, d.before); }
+    }, 460);
+  }
+  function clipMove(e: PointerEvent) {
+    const d = drag;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;
+    d.moved = true; clearTimeout(hold);
+    const s = project.song, at = where(e), db = at.bar - d.bar0, sb = step / 4;
+    // Snap the result, not the movement: a clip that started off the grid lands on it.
+    const snapped = (bars: number) => (sb > 0 ? snapRound(bars, sb) : bars);
+    if (d.kind === "start") {
+      const c = clipsOf()[d.i]; c.start = d.start0; c.length = d.len0; c.offset = d.off0;
+      trimClipStart(s, d.i, Math.min(snapped(d.start0 + db) - d.start0, d.len0 - stepBars));
+    } else if (d.kind === "end") resizeClip(s, d.i, Math.max(stepBars, snapped(d.len0 + db)));
+    else moveClip(s, d.i, at.lane, snapped(d.start0 + db));
+    moved();
+  }
+  function clipUp(e: PointerEvent) {
+    const d = drag;
+    if (!d || e.pointerId !== d.id) return;
+    clearTimeout(hold); drag = null;
+    if (d.moved && project.snapshot() !== d.before) project.change(() => {});
+  }
+
+  async function clipKey(e: KeyboardEvent, i: number) {
+    const s = project.song, c = clipsOf()[i], k = e.key;
+    if (!c) return;
+    if (k === "Delete" || k === "Backspace") { e.preventDefault(); return remove(i); }
+    if (k === "Enter") { e.preventDefault(); return edit(i); }
+    const d = k === "ArrowRight" || k === "ArrowDown" ? 1 : -1;
+    if (k === "ArrowLeft" || k === "ArrowRight") project.change(() => {
+      if (e.altKey) trimClipStart(s, i, d > 0 ? Math.min(stepBars, c.length - stepBars) : -stepBars);
+      else if (e.shiftKey) resizeClip(s, i, c.length + d * stepBars);
+      else moveClip(s, i, c.lane, c.start + d * stepBars);
+    });
+    else if (k === "ArrowUp" || k === "ArrowDown") project.change(() => moveClip(s, i, c.lane + d, c.start));
+    else return;
+    e.preventDefault(); selected = i;
+    await tick();
+    grid?.querySelector<HTMLElement>(`[data-daw-clip="${i}"]`)?.focus();
+  }
+
+  // ---- the loop range on the ruler -------------------------------------------------------
+  type LDrag = { kind: string; id: number; x0: number; bar0: number; from0: number; to0: number; moved: boolean; before: string };
+  let ldrag: LDrag | null = null;
+
+  function clearLoop() {
+    const before = project.snapshot();
+    project.change((s) => { delete s.loop; });
+    toast("Loop cleared.", "", { label: "Undo", run: () => project.restore(before) });
+  }
+  function rulerDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    const l = view.loop, bar0 = where(e).bar;
+    const kind = (e.target as HTMLElement).closest<HTMLElement>("[data-loop]")?.dataset.loop || "draw";
+    ldrag = { kind, id: e.pointerId, x0: e.clientX, bar0, from0: l ? l.from : bar0, to0: l ? l.to : bar0, moved: false, before: project.snapshot() };
+    try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
+  }
+  function rulerMove(e: PointerEvent) {
+    const d = ldrag;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.moved && Math.abs(e.clientX - d.x0) < 4) return;
+    d.moved = true;
+    const s = project.song, db = where(e).bar - d.bar0, sb = step / 4, sm = stepBars;
+    const snapped = (x: number) => (sb > 0 ? snapRound(x, sb) : Math.round(x * QB) / QB);
+    if (d.kind === "draw") setLoop(s, snapped(d.bar0), snapped(d.bar0 + db));
+    else if (d.kind === "from") setLoop(s, Math.min(snapped(d.from0 + db), d.to0 - sm), d.to0);
+    else if (d.kind === "to") setLoop(s, d.from0, Math.max(snapped(d.to0 + db), d.from0 + sm));
+    else { s.loop = { from: d.from0, to: d.to0 }; moveLoop(s, snapped(d.from0 + db) - d.from0); }
+    moved();
+  }
+  function rulerUp(e: PointerEvent) {
+    const d = ldrag;
+    if (!d || e.pointerId !== d.id) return;
+    ldrag = null;
+    // A click on the ruler (no drag) puts the song position there, as in FL.
+    if (!d.moved) { if (d.kind === "draw") project.setCue(Math.max(0, d.bar0) * 4); return; }
+    if (project.snapshot() !== d.before) project.change(() => {});
+  }
+  async function loopKey(e: KeyboardEvent, kind: string) {
+    const l = view.loop, k = e.key, sm = stepBars;
+    if (!l) return;
+    if (k === "Delete" || k === "Backspace") { e.preventDefault(); return clearLoop(); }
+    if (k !== "ArrowLeft" && k !== "ArrowRight") return;
+    e.preventDefault(); e.stopPropagation();
+    const d = k === "ArrowRight" ? sm : -sm;
+    project.change((s) => {
+      if (kind === "from") setLoop(s, Math.min(l.from + d, l.to - sm), l.to);
+      else if (kind === "to") setLoop(s, l.from, Math.max(l.to + d, l.from + sm));
+      else moveLoop(s, d);
+    });
+    await tick();
+    grid?.querySelector<HTMLElement>(`[data-loop="${kind}"]`)?.focus();
+  }
+
+  // ---- zoom: buttons and Ctrl+wheel; the bar under the middle (or the pointer) stays put --
+  async function setZoom(z: number, anchorX?: number) {
+    z = clamp(z, ZOOMS[0], ZOOMS[ZOOMS.length - 1]);
+    if (z === zoom) return;
+    const sc = scroller;
+    if (!sc) { zoom = z; return; }
+    const r = sc.getBoundingClientRect(), ax = anchorX == null ? r.width / 2 : anchorX - r.left;
+    const bar = (sc.scrollLeft + ax) / BP;
+    zoom = z;
+    await tick();
+    sc.scrollLeft = Math.max(0, bar * BP - ax);
+  }
+  function zoomBy(dir: number) {
+    const i = ZOOMS.findIndex((z) => z >= zoom - 1e-9);
+    setZoom(ZOOMS[clamp((i < 0 ? ZOOMS.length - 1 : i) + dir, 0, ZOOMS.length - 1)]);
+  }
+  $effect(() => {
+    const sc = scroller;
+    if (!sc) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setZoom(zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX);
+    };
+    sc.addEventListener("wheel", wheel, { passive: false });
+    return () => sc.removeEventListener("wheel", wheel);
+  });
+  function pickSnap(v: string) { snapSetting = v; saveSnap(localStorage, { song: v }); }
+</script>
+
+<div class="layout" data-daw="layout">
+  <div class="row" role="group" aria-label="Paint with">
+    <span class="lbl">Paint with</span>
+    {#each view.paint as name, k (k)}
+      <button class="chip" class:on={paint === k} aria-pressed={paint === k} title={name} aria-label="Paint {name}"
+              onclick={() => (brush = k)}>{k + 1}</button>
+    {/each}
+    {#each view.samplers as t (t.i)}
+      <button class="chip" class:on={paint === `t${t.i}`} aria-pressed={paint === `t${t.i}`} title="Audio: {t.name}" aria-label="Paint audio {t.name}"
+              onclick={() => (brush = `t${t.i}`)}><Icon name="wave" size={14} />{t.name}</button>
+    {/each}
+  </div>
+
+  <div class="row tools" role="toolbar" aria-label="Clip tools">
+    <div class="tset">
+      <button class="icon-btn sm" disabled={!sel} onclick={() => edit(selected)} title="Edit this clip's pattern (Enter)" aria-label="Edit the clip"><Icon name="edit" size={16} /></button>
+      <button class="icon-btn sm" disabled={!sel || sel.length < 2 / QB} onclick={split} title="Cut the clip in half" aria-label="Split the clip"><Icon name="crop" size={16} /></button>
+      <button class="icon-btn sm" disabled={!sel} onclick={() => remove(selected)} title="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
+    </div>
+    <div class="tset">
+      <button class="icon-btn sm" disabled={zoom <= ZOOMS[0]} onclick={() => zoomBy(-1)} title="Zoom out (Ctrl+wheel)" aria-label="Zoom out"><Icon name="zoom-out" size={16} /></button>
+      <button class="icon-btn sm" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => zoomBy(1)} title="Zoom in (Ctrl+wheel)" aria-label="Zoom in"><Icon name="zoom-in" size={16} /></button>
+    </div>
+    <span class="snap"><span class="lbl">Snap</span><Dropdown size="sm" label="Snap" value={snapSetting} options={snapChoices} onchange={pickSnap} /></span>
+  </div>
+
+  <div class="scroll" bind:this={scroller}>
+    <div class="grid" bind:this={grid} style="--bar:{BP}px;--lane:{LANE_PX}px;width:{view.bars * BP}px">
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="ruler" title="Drag to loop a range, click to start there" data-daw="ruler"
+           onpointerdown={rulerDown} onpointermove={rulerMove} onpointerup={rulerUp} onpointercancel={rulerUp}
+           ondblclick={() => { if (view.loop) clearLoop(); }} oncontextmenu={(e) => e.preventDefault()}>
+        {#each { length: view.bars } as _, b (b)}<span class="n">{b % every === 0 ? b + 1 : ""}</span>{/each}
+        {#if view.loop}
+          {@const L = view.loop}
+          <div class="loop" data-loop="move" data-daw="loop" tabindex="0" role="slider" aria-valuenow={L.from + 1} aria-valuetext="bar {L.from + 1} to {L.to + 1}" style="left:{L.from * BP}px;width:{(L.to - L.from) * BP}px"
+               aria-label="Loop, bar {L.from + 1} to {L.to + 1}. Arrows move it, Delete clears it" title="Loop: drag to move, double-click to clear"
+               onkeydown={(e) => loopKey(e, "move")}>
+            <span class="edge a" data-loop="from" role="slider" tabindex="0" aria-label="Loop start" aria-valuenow={L.from + 1} onkeydown={(e) => loopKey(e, "from")}></span>
+            <span class="edge b" data-loop="to" role="slider" tabindex="0" aria-label="Loop end" aria-valuenow={L.to + 1} onkeydown={(e) => loopKey(e, "to")}></span>
+          </div>
+        {/if}
+      </div>
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="lanes" bind:this={lanesEl} style="height:{view.lanes * LANE_PX}px" onclick={place} title="Click to place the pattern you paint with">
+        {#if view.loop}<div class="band" style="left:{view.loop.from * BP}px;width:{(view.loop.to - view.loop.from) * BP}px"></div>{/if}
+        {#each view.clips as c (c.i)}
+          <button class="clip" class:audio={c.track != null} class:sel={c.i === selected} data-daw-clip={c.i}
+                  style="left:{c.start * BP}px;top:{c.lane * LANE_PX}px;width:{c.length * BP}px;--h:{c.hue}"
+                  aria-label="{c.name}{c.track != null ? ', audio' : ''}, bar {c.start + 1}, {c.length} bars"
+                  onpointerdown={(e) => clipDown(e, c.i)} onpointermove={clipMove} onpointerup={clipUp} onpointercancel={clipUp}
+                  onkeydown={(e) => clipKey(e, c.i)} oncontextmenu={(e) => e.preventDefault()} onfocus={() => (selected = c.i)}>
+            <span class="start"></span>
+            <span class="name">{#if c.track != null}<Icon name="wave" size={12} />{/if}{c.name}</span>
+            <span class="end"></span>
+          </button>
+        {/each}
+      </div>
+      <div class="head" data-daw="head" aria-hidden="true" hidden={!showHead}
+           style="transform:translateX({showHead ? (project.head / 4) * BP : 0}px)"></div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .layout { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+  .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+  .lbl { color: var(--text-3); font-size: var(--t-sm); }
+  .row .chip { min-width: 28px; justify-content: center; }
+  .tools { gap: var(--s3); }
+  .tset { display: inline-flex; align-items: center; gap: var(--s1); }
+  .snap { display: inline-flex; align-items: center; gap: var(--s2); margin-left: auto; }
+
+  .scroll {
+    overflow: auto; max-height: 60vh; border-radius: var(--r-md);
+    border: 1px solid var(--line); background: var(--well, transparent);
+    overscroll-behavior-x: contain;
+  }
+  .grid { position: relative; min-width: 100%; }
+  .ruler {
+    position: sticky; top: 0; z-index: 3; display: flex; height: 26px;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+    cursor: col-resize; touch-action: none; user-select: none;
+  }
+  .ruler .n {
+    flex: none; width: var(--bar); padding-left: 3px; overflow: visible; white-space: nowrap;
+    font-size: var(--t-xs); line-height: 26px; color: var(--text-3); font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .loop {
+    position: absolute; top: 3px; bottom: 3px; border-radius: var(--r-sm);
+    background: var(--accent-soft); border: 1px solid var(--accent-line); cursor: grab;
+  }
+  .loop:focus-visible, .edge:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .edge { position: absolute; top: -1px; bottom: -1px; width: 8px; cursor: ew-resize; }
+  .edge.a { left: -4px; border-left: 3px solid var(--accent); }
+  .edge.b { right: -4px; border-right: 3px solid var(--accent); }
+
+  .lanes {
+    position: relative; touch-action: pan-x pan-y; cursor: copy;
+    background-image:
+      linear-gradient(to right, var(--line-2) 1px, transparent 1px),
+      linear-gradient(to right, var(--line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+    background-size: calc(var(--bar) * 4) 100%, var(--bar) 100%, 100% var(--lane);
+  }
+  .band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 8%, transparent); pointer-events: none; }
+
+  .clip {
+    position: absolute; height: calc(var(--lane) - 6px); margin-top: 3px; min-width: 6px;
+    display: flex; align-items: center; overflow: hidden;
+    border-radius: var(--r-sm); padding: 0;
+    background: hsl(var(--h) 62% 55% / 0.32); border: 1px solid hsl(var(--h) 60% 58% / 0.85);
+    color: var(--text); font: 600 var(--t-xs)/1 var(--font); text-align: left;
+    cursor: grab; touch-action: none; user-select: none;
+    transition: box-shadow var(--fast);
+  }
+  .clip.audio { border-style: dashed; }
+  .clip.sel { box-shadow: 0 0 0 2px var(--accent); z-index: 1; }
+  .clip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .clip .name { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: var(--s1); padding: 0 var(--s1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  .clip .start, .clip .end { flex: none; align-self: stretch; width: 8px; cursor: ew-resize; }
+  .clip .end { background: linear-gradient(to left, hsl(var(--h) 60% 58% / 0.5), transparent); }
+  @media (pointer: coarse) { .clip .start, .clip .end { width: 14px; } }
+
+  .head {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 2px; z-index: 4; pointer-events: none;
+    background: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .head[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) { .clip { transition: none; } }
+</style>

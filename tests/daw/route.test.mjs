@@ -64,3 +64,31 @@ test("the Mixer keeps mixerview.js's routing rule: never itself, never a track, 
   const rule = (s) => /function canFeed\([^)]*\)[^{]*\{([\s\S]*?)\n  \}/.exec(s)[1].replace(/\s+/g, " ").trim();
   assert.equal(rule(m), rule(v));
 });
+
+test("the Layout lives in #/daw: Layout.svelte on playlist.js, shown for the song view", () => {
+  const d = read("ui/src/views/daw/Daw.svelte");
+  assert.match(d, /import Layout from "\.\/Layout\.svelte"/);
+  assert.match(d, /view === "song"[\s\S]*<Layout \{project\}/);
+  const l = read("ui/src/views/daw/Layout.svelte");
+  for (const f of ["addClip", "moveClip", "resizeClip", "trimClipStart", "removeClip", "setLoop", "moveLoop", "cleanLoop"]) assert.ok(l.includes(f + "("), f);
+  assert.match(l, /project\.head/, "the playhead follows the project");
+  assert.match(l, /label: "Undo"/, "a deleted clip comes back with Undo");
+  const p = read("ui/src/views/daw/project.svelte.ts");
+  assert.match(p, /this\.head = this\.tp\.songBeat\(\)/);
+});
+
+test("every name the Layout takes from web/daw is exported by the .js and typed in its .d.ts", () => {
+  const l = read("ui/src/views/daw/Layout.svelte");
+  const imports = [...l.matchAll(/import \{([^}]+)\} from "\.\.\/\.\.\/\.\.\/\.\.\/web\/daw\/(\w+)\.js"/g)];
+  assert.ok(imports.length >= 4);
+  for (const [, names, mod] of imports) {
+    const js = read(`web/daw/${mod}.js`), dts = read(`web/daw/${mod}.d.ts`);
+    for (const raw of names.split(",").map((s) => s.trim()).filter(Boolean)) {
+      if (raw.startsWith("type ")) { assert.ok(dts.includes(`interface ${raw.slice(5)} `), `${mod}.d.ts has ${raw}`); continue; }
+      const n = raw.split(" as ")[0].trim();
+      const exported = (text) => text.includes(`export const ${n} `) || text.includes(`export const ${n}:`) || text.includes(`export function ${n}(`);
+      assert.ok(exported(js), `${mod}.js exports ${n}`);
+      assert.ok(exported(dts), `${mod}.d.ts types ${n}`);
+    }
+  }
+});
