@@ -25,7 +25,8 @@ import { sliceFor, playSlice, cutVoice, songAudio, sampleEnd, chop, gateFor, cli
 import { stretchBuffer } from "./stretch.js";
 import { mountMixer } from "./mixerview.js";
 import { automated, addPoint as autoAdd } from "./automation.js";
-import { encodeWav, bounceSeconds } from "./bounce.js";
+import { encodeWav } from "./bounce.js";
+import { renderBounce, keepBounce } from "./bouncer.js";
 import { startTogether, apiPrefix, soundUrl } from "./together.js";
 import { ROLL_STEPS, stepFor, autoStep, snapFloor, snapRound, snapOptions, loadSnap, saveSnap } from "./snap.js";
 import { emptySteps, allNotes, usePattern, addPattern, removePattern, removeTrackEverywhere, cloneTrack } from "./pattern.js";
@@ -927,55 +928,13 @@ async function bounce() {
   if (bouncing) return;
   bouncing = true; stop(); setMore(false); toast("Bouncing…");
   try {
-    const beats = playLen(), spb = 60 / song.bpm, secs = bounceSeconds(beats, song.bpm);
-    const off = new OfflineAudioContext(2, Math.ceil(secs * 44100), 44100);
-    const syn = createSynth(off), m = createMixer(off);
-    m.sync(song);
-    await m.ready();
-    const lacking = m.plugins().filter((p) => p.status !== "on");
-    if (lacking.length) toast("Bouncing without " + lacking.map((p) => p.fx.name || p.fx.url || "a plugin").join(", ") + " (not allowed here, or it would not load).");
-    await Promise.all(song.tracks.filter((t) => t.sample).map((t) => bufferOf(t.sample.src).catch(() => null)));
-    const getBuf = tp.bufferReady;
-    for (const j of stretchJobs()) await j().catch(() => null);
-    const all = inSong() ? songNotes(song) : null;
-    song.tracks.forEach((t, i) => {
-      for (const n of all ? all[i] || [] : allNotes(t, song)) {
-        if (n.start >= beats) continue;
-        voiceOn(off, syn, getBuf, t, n, n.start * spb, Math.min(n.length, beats - n.start) * spb, m.input(i));
-      }
-    });
-    if (inSong()) for (const ev of songAudio(song)) {
-      const t = song.tracks[ev.track], p = t && t.sample ? clipPlay(t.sample, ev, song.bpm) : null;
-      const buf = p ? (p.ratio === 1 ? getBuf(t.sample.src) : stretchedNow(t.sample.src, p.ratio)) : null;
-      if (buf && ev.start < beats) playSlice(off, buf, p, ev.start * spb, ev.length * spb, 100, m.input(ev.track));
-    }
-    if ((song.automation || []).length && typeof off.suspend === "function") {
-      try {
-        for (let b = 0.25; b < beats; b += 0.25) {
-          off.suspend(b * spb).then(() => { m.sync({ ...song, ...automated(song, b) }); off.resume(); });
-        }
-      } catch { /* renders without automation */ }
-    }
-    const out = await off.startRendering();
-    const bytes = encodeWav([out.getChannelData(0), out.getChannelData(1)], 44100);
-    let saved = false;
-    try {
-      const r = await fetch(songId ? `${API}/songs/${encodeURIComponent(songId)}/versions` : "/api/renders", {
-        method: "POST", credentials: "include", body: bytes,
-        headers: songId ? { "X-Filename": "daw-bounce.wav", "X-Label": "DAW bounce", "X-Duration": String(secs) } : { "X-Filename": "daw-bounce.wav", "X-Origin": "daw" } });
-      if (r.ok) {
-        const j = await r.json().catch(() => ({}));
-        saved = true;
-        if (songId && j.version && j.version.id) {
-          // keep the project this sound came from beside it; failing only means no project
-          try { await fetch("/api/versions/" + j.version.id + "/daw", { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: songToText(song) }) }); } catch { /* audio is saved anyway */ }
-          loadBounces();
-        }
-        if (songId) toast(j.duplicate ? (j.message || "Nothing new to add.") : "Saved as v" + (j.version ? j.version.n : "?") + " of the song.", { label: "Open", run: () => location.assign("/#/song/" + songId + "/takes") });
-        else toast("Bounced. It waits in Renders for a song.");
-      }
-    } catch { /* falls through to the download */ }
-    if (!saved) { download("daw-bounce.wav", bytes, "audio/wav"); toast("Could not save it to the library, so it downloaded instead."); }
+    const { bytes, secs } = await renderBounce(song, tp, (text) => toast(text));
+    const j = await keepBounce({ bytes, secs, songId, api: API, text: songId ? songToText(song) : "" });
+    if (j.saved) {
+      if (songId && j.version) loadBounces();
+      if (songId) toast(j.duplicate ? (j.message || "Nothing new to add.") : "Saved as v" + (j.version ? j.version.n : "?") + " of the song.", { label: "Open", run: () => location.assign("/#/song/" + songId + "/takes") });
+      else toast("Bounced. It waits in Renders for a song.");
+    } else { download("daw-bounce.wav", bytes, "audio/wav"); toast("Could not save it to the library, so it downloaded instead."); }
   } catch (err) { toast(err.message || "Could not bounce."); }
   bouncing = false;
 }
