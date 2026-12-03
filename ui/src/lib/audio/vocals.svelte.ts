@@ -20,10 +20,16 @@
  *   downloadBlob(blob, filename)
  *   wav(buffer)                        AudioBuffer → 16 bit WAV Blob (J.wav)
  *  The vocal edit (J.vocalFx)
- *   vocalFx.KINDS / RATE / want / touch / bufferFor / ducks / combine / duckBed / settle /
+ *   vocalFx.RATE / want / touch / bufferFor / ducks / combine / duckBed / settle /
  *            ducker / status(take) (reactive)
- *   VocalEdit                          class that edits one take's chain and saves it
- *   makeEffect(type) fmtKnob(value, unit) knobFill(value,min,max) FX_SAY
+ *   VocalEdit                          one take's chain as FxChain's ops (lib/fx/FxChain.svelte),
+ *                                      saved as it changes
+ *   FX_SAY
+ *
+ * A TAKE'S CHAIN is rack.js units ({ id, type, on, ...knobs }, the EQ's bands on the EQ; see
+ * takeChainOf in web/daw/rack.js), the same effects the Effects tab and the DAW mixer run,
+ * plus autotune and the multiband sidechain, which only a voice has. Takes saved before that
+ * are read as what they sounded like when they load, and saved in the new shape when edited.
  *
  * PLAYING the layers follows the player: nothing runs (no timer, no decoding) unless
  * this song is the one playing. While it does, the layers are checked against the song's
@@ -52,18 +58,18 @@ import { on as onBus, emit } from "../bus";
 import { player, now, playSong, toggle } from "../player.svelte";
 import { toast } from "../toast.svelte";
 import { clamp, debounce, wait } from "../util";
+import { UNITS, newUnit, buildUnit, takeChainOf, type TakeEffect } from "./rack";
+import { newId, MAX_BANDS } from "./eq";
+import type { Band, RackUnit, SoundData, UnitKind } from "../types";
+import type { FxOps } from "../fx/FxChain.svelte";
 import type { Song } from "../types";
 
 // ── types ───────────────────────────────────────────────────────────────────
 
-export type FxType = "eq" | "limiter" | "autotune" | "sidechain";
+export type FxType = UnitKind;
 
-/** One effect in a take's chain. The numbers it holds depend on its type (see KINDS). */
-export interface FxEffect {
-  type: FxType;
-  on: boolean;
-  [key: string]: string | number | boolean;
-}
+/** One effect in a take's chain: a rack.js unit under `type`, the EQ's bands on the EQ. */
+export type FxEffect = TakeEffect;
 
 export interface VocalTake {
   id: number;
@@ -83,17 +89,6 @@ export interface VocalTake {
   by?: string;
   by_handle?: string;
   yours?: boolean;
-}
-
-/** [key, label, min, max, step, unit] */
-export type Knob = readonly [string, string, number, number, number, string];
-/** [key, label, [value, text][]] */
-export type Pick = readonly [string, string, readonly (readonly [string | number, string])[]];
-export interface KindDef {
-  label: string;
-  make(): FxEffect;
-  knobs: readonly Knob[];
-  picks?: readonly Pick[];
 }
 
 export interface Duck { offset: number; curves: Float32Array[] }
@@ -175,8 +170,9 @@ function bufferOf(chs: Float32Array[], sampleRate: number): AudioBuffer {
 type Ends = { input: AudioNode; output: AudioNode };
 
 /** One pass of a buffer through some nodes, off the page's thread. */
-async function offline(buffer: AudioBuffer, build: (ctx: OfflineAudioContext) => Ends): Promise<AudioBuffer> {
-  const off = new OfflineAudioContext(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
+async function offline(buffer: AudioBuffer, build: (ctx: OfflineAudioContext) => Ends,
+                       size: { length?: number; channels?: number } = {}): Promise<AudioBuffer> {
+  const off = new OfflineAudioContext(size.channels ?? buffer.numberOfChannels, size.length ?? buffer.length, buffer.sampleRate);
   const src = off.createBufferSource();
   src.buffer = buffer;
   const ends = build(off);
@@ -211,53 +207,7 @@ const RATE = 100;                       // envelope points per second
 const XOVER = [250, 4000];              // where the sidechain's three bands meet
 const BANDS = ["low", "mid", "high"];
 const QUIET_MS = 800;                   // how long a slider is left alone before rendering
-const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
-/** What each effect holds, and the controls it gets. */
-const KINDS: Record<FxType, KindDef> = {
-  eq: {
-    label: "EQ",
-    make: () => ({ type: "eq", on: true, lowcut: 80, low: 0, midFreq: 2500, mid: 0, midQ: 1, high: 0 }),
-    knobs: [["lowcut", "Low cut", 20, 400, 1, "Hz"], ["low", "Low (200 Hz)", -12, 12, 0.5, "dB"],
-            ["midFreq", "Middle at", 300, 8000, 10, "Hz"], ["mid", "Middle", -12, 12, 0.5, "dB"],
-            ["midQ", "Middle width", 0.3, 4, 0.1, "Q"], ["high", "High (8 kHz)", -12, 12, 0.5, "dB"]],
-  },
-  limiter: {
-    label: "Limiter",
-    make: () => ({ type: "limiter", on: true, threshold: -12, ceiling: -1, release: 120 }),
-    knobs: [["threshold", "Threshold", -30, 0, 0.5, "dB"], ["ceiling", "Ceiling", -12, 0, 0.1, "dB"],
-            ["release", "Release", 10, 500, 1, "ms"]],
-  },
-  autotune: {
-    label: "Autotune",
-    make: () => ({ type: "autotune", on: true, key: 0, scale: "chromatic", speed: 20, amount: 100 }),
-    picks: [["key", "Key", NOTES.map((n, i) => [i, n] as const)],
-            ["scale", "Scale", [["chromatic", "Every note"], ["major", "Major"], ["minor", "Minor"]]]],
-    knobs: [["speed", "Retune speed", 0, 200, 1, "ms"], ["amount", "Amount", 0, 100, 1, "%"]],
-  },
-  sidechain: {
-    label: "Multiband sidechain",
-    make: () => ({ type: "sidechain", on: true, dir: "render", threshold: -30,
-                   low: 6, mid: 6, high: 3, attack: 10, release: 150 }),
-    picks: [["dir", "Which way", [["render", "The render ducks this voice"],
-                                   ["voice", "This voice ducks the render"]]]],
-    knobs: [["threshold", "Threshold", -60, 0, 0.5, "dB"],
-            ["low", "Low, under 250 Hz", 0, 24, 0.5, "dB"], ["mid", "Middle", 0, 24, 0.5, "dB"],
-            ["high", "High, over 4 kHz", 0, 24, 0.5, "dB"],
-            ["attack", "Attack", 1, 100, 1, "ms"], ["release", "Release", 10, 1000, 1, "ms"]],
-  },
-};
-
-/** A fresh effect of one kind, with its defaults. */
-export const makeEffect = (type: FxType): FxEffect => KINDS[type].make();
-
-/** A knob's value as the sheet shows it. 20 Hz on a low cut means it is off. */
-export const fmtKnob = (v: number, unit: string) =>
-  unit === "Hz" && v === 20 ? "off"
-    : `${Math.abs(v) < 10 && v % 1 ? v.toFixed(1) : Math.round(v * 10) / 10} ${unit}`;
-
-/** Where a slider's fill stops, as a percentage. */
-export const knobFill = (v: number, min: number, max: number) => ((v - min) / (max - min)) * 100;
 
 /* The three bands, each a pair of Butterworths either side (Linkwitz-Riley), so they add
  * back up to the signal they came from. Shared by the offline split and the live ducker,
@@ -307,7 +257,33 @@ function levelsOfRender(versionId: number | string | null): Promise<Float32Array
 
 // ── one take, through its edit ──────────────────────────────────────────────
 
-const active = (take: VocalTake) => (take.chain || []).filter((fx) => fx && fx.on && KINDS[fx.type]);
+const active = (take: VocalTake) => takeChainOf(take.chain).filter((fx) => fx.on);
+/** Rendered by the worker, not by rack.js. */
+const VOCAL_ONLY = new Set<FxType>(["autotune", "sidechain"]);
+const TAIL_MAX = 12;   // seconds of echo or reverb kept after a take ends
+
+/** A run of rack.js units, one offline pass, with room after the take for echoes and reverb. */
+async function rackPass(buffer: AudioBuffer, units: FxEffect[]): Promise<AudioBuffer> {
+  let tail = 0;
+  for (const u of units) {
+    if (u.type === "delay") tail += Math.min(6, (Number(u.time) || 0) / 1000 * 8);
+    if (u.type === "reverb") tail += (Number(u.size) || 0) + (Number(u.predelay) || 0) / 1000;
+  }
+  const stereo = units.some((u) => u.type === "width" || u.type === "reverb" || u.type === "delay");
+  return offline(buffer, (off) => {
+    const input = off.createGain();
+    let node: AudioNode = input;
+    for (const u of units) {
+      const built = buildUnit(off, { ...u, kind: u.type } as RackUnit, { bands: (u.bands || []) as Band[] });
+      node.connect(built.input);
+      node = built.output;
+    }
+    return { input, output: node };
+  }, {
+    length: buffer.length + Math.round(Math.min(TAIL_MAX, tail) * buffer.sampleRate),
+    channels: Math.max(buffer.numberOfChannels, stereo ? 2 : 1),
+  });
+}
 const usesRender = (take: VocalTake) => active(take).some((fx) => fx.type === "sidechain" && fx.dir !== "voice");
 const keyOf = (take: VocalTake, version: number | string | null) =>
   JSON.stringify([take.digest, active(take), usesRender(take) ? version : null]);
@@ -316,27 +292,15 @@ async function process(take: VocalTake, raw: AudioBuffer, version: number | stri
   let buffer = raw;
   const sr = raw.sampleRate;
   const ducks: Duck[] = [];
-  for (const fx of active(take)) {
-    const n = (key: string) => Number(fx[key]);
-    if (fx.type === "eq") {
-      buffer = await offline(buffer, (off) => filters(off, [
-        ...(n("lowcut") > 20 ? [["highpass", n("lowcut")] as FilterSpec] : []),
-        ["lowshelf", 200, n("low")], ["peaking", n("midFreq"), n("mid"), n("midQ")],
-        ["highshelf", 8000, n("high")]]));
-    } else if (fx.type === "limiter") {
-      // The same numbers the deck's limiter is built from (engine.ts): a 0 dB knee, 20:1.
-      buffer = await offline(buffer, (off) => {
-        const lim = off.createDynamicsCompressor();
-        lim.knee.value = 0;
-        lim.ratio.value = 20;
-        lim.attack.value = 0.002;
-        lim.threshold.value = clamp(n("threshold"), -60, 0);
-        lim.release.value = clamp(n("release") / 1000, 0.001, 1);
-        const makeup = off.createGain();
-        makeup.gain.value = Math.pow(10, (clamp(n("ceiling"), -30, 0) - lim.threshold.value) / 20);
-        lim.connect(makeup);
-        return { input: lim, output: makeup };
-      });
+  const chain = active(take);
+  for (let i = 0; i < chain.length; i++) {
+    const fx = chain[i];
+    if (!VOCAL_ONLY.has(fx.type)) {
+      // Every rack unit up to the next autotune or sidechain, in one pass.
+      let j = i;
+      while (j + 1 < chain.length && !VOCAL_ONLY.has(chain[j + 1].type)) j++;
+      buffer = await rackPass(buffer, chain.slice(i, j + 1));
+      i = j;
     } else if (fx.type === "autotune") {
       buffer = bufferOf(await work<Float32Array[]>("autotune", [copyOf(buffer), sr, { ...fx }]), sr);
     } else if (fx.type === "sidechain" && fx.dir === "voice") {
@@ -459,7 +423,6 @@ const ducker = (() => {
 })();
 
 export const vocalFx = {
-  KINDS,
   RATE,
 
   /** These are the song's takes, and this is the render they sit on. Anything whose edit
@@ -699,6 +662,7 @@ export async function loadTakes(id: number, bedVersionId?: number | string | nul
   const data = await attempt(() => get<{ takes: VocalTake[] }>(`/api/songs/${id}/vocals`));
   voices.loading = false;
   const list = (data && data.takes) || [];
+  for (const t of list) t.chain = takeChainOf(t.chain);
   vocals.use(id, list, bedVersionId === undefined ? bedVersion : bedVersionId);
   return list;
 }
@@ -920,15 +884,17 @@ export function downloadBlob(blob: Blob, filename: string) {
 
 // ── editing one take's chain ────────────────────────────────────────────────
 
-/** The vocal edit for one take. Everything saves as it changes (debounced); `flush()`
- *  when the editor closes. Read `status` for the "Renders when you stop" line, and
- *  `take.chain` (reactive) for the cards.
+const MAX_FX = 16;                        // the servers keep at most sixteen effects
+
+/** The vocal edit for one take, as FxChain's ops: the chain draws it, this changes the take.
+ *  Everything saves as it changes (debounced); `flush()` when the editor closes. Read `data`
+ *  for the chain (a preset's shape, rebuilt from the take each time), `status` for the
+ *  "Renders when you stop" line.
  *
  *    const edit = new VocalEdit(take, () => anything that should refresh);
- *    edit.add("eq"); edit.set(0, "low", 3); edit.move(0, 1); edit.remove(1); edit.toggle(0);
- *    edit.setEditOn(false); edit.flush();
+ *    <FxChain data={edit.data} ops={edit} ... />;  edit.setEditOn(false); edit.flush();
  */
-export class VocalEdit {
+export class VocalEdit implements FxOps {
   readonly take: VocalTake;
   readonly mayChange: boolean;
   private dirty = false;
@@ -947,35 +913,119 @@ export class VocalEdit {
     this.take = take;
     this.changed = changed;
     this.mayChange = mayChange(take);
-    // Fill in any defaults an older save did not have.
-    take.chain = (take.chain || []).map((fx) => Object.assign(KINDS[fx.type] ? KINDS[fx.type].make() : {}, fx) as FxEffect);
+    // An older take reads as what it sounded like (saved in this shape when next changed).
+    take.chain = takeChainOf(take.chain);
   }
 
   get chain(): FxEffect[] { return this.take.chain; }
   get status(): FxStatus { return status(this.take); }
   get say(): string { return FX_SAY[this.status]; }
 
+  /** The chain as FxChain reads it: a rack beside the EQ's bands; the edit's switch is the bypass. */
+  get data(): SoundData {
+    const eq = this.chain.find((f) => f.type === "eq");
+    return {
+      rack: this.chain.map(({ type, bands: _b, ...f }) => ({ ...f, kind: type }) as RackUnit),
+      bands: (eq?.bands ?? []) as Band[], rack_v: 2, limiter: { on: false }, gain: 0, bypass: this.take.fx === 0,
+    } as SoundData;
+  }
+
   private mark() { this.dirty = true; this.save(); }
   private structural() { this.mark(); vocalFx.touch(); this.changed(); }
+  private value() { this.mark(); vocalFx.touch(); this.changed(); }
+  private find(id: string) { return this.chain.find((f) => f.id === id); }
+  /** The keys an effect of this kind holds, besides id, type and on. */
+  private keys(type: FxType) { return [...UNITS[type].knobs.map((k) => k.key), ...(UNITS[type].picks ?? []).map((p) => p.key)]; }
 
-  add(type: FxType) { if (this.mayChange) { this.chain.push(makeEffect(type)); this.structural(); } }
-  toggle(i: number) { if (this.mayChange && this.chain[i]) { this.chain[i].on = !this.chain[i].on; this.structural(); } }
-  remove(i: number) { if (this.mayChange && this.chain[i]) { this.chain.splice(i, 1); this.structural(); } }
-  /** Move the effect at `from` to position `to` (arrows and drag both use this). */
-  move(from: number, to: number) {
-    if (!this.mayChange || from === to || !this.chain[from] || to < 0 || to >= this.chain.length) return;
-    this.chain.splice(to, 0, this.chain.splice(from, 1)[0]);
+  addUnit(kind: UnitKind): string | null {
+    if (!this.mayChange || !UNITS[kind]) return null;
+    if (this.chain.length >= MAX_FX) { toast("That is as many effects as one take can hold."); return null; }
+    if (kind === "eq" && this.chain.some((f) => f.type === "eq")) { toast("There's already an equaliser on this take."); return null; }
+    const { kind: _k, ...made } = newUnit(kind);
+    const fx = { ...made, type: kind, ...(kind === "eq" ? { bands: [] } : {}) } as FxEffect;
+    this.chain.push(fx);
+    this.structural();
+    return fx.id;
+  }
+
+  /** Out at once, and offered back in the same place with the same values. */
+  removeUnit(id: string) {
+    const i = this.chain.findIndex((f) => f.id === id);
+    if (!this.mayChange || i < 0) return;
+    const [gone] = this.chain.splice(i, 1);
+    this.structural();
+    toast(`${UNITS[gone.type]?.name ?? "Effect"} removed`, "", {
+      label: "Undo",
+      run: () => {
+        if (this.chain.length >= MAX_FX || this.find(gone.id)) return;
+        this.chain.splice(Math.min(i, this.chain.length), 0, gone);
+        this.structural();
+      },
+    });
+  }
+
+  moveUnit(id: string, by: -1 | 1) {
+    const i = this.chain.findIndex((f) => f.id === id), j = i + by;
+    if (!this.mayChange || i < 0 || j < 0 || j >= this.chain.length) return;
+    [this.chain[i], this.chain[j]] = [this.chain[j], this.chain[i]];
     this.structural();
   }
-  /** A slider or a pick changed. Numbers stay numbers; the key pick is a number too. */
-  set(i: number, key: string, value: string | number) {
-    const fx = this.chain[i];
-    if (!this.mayChange || !fx) return;
-    fx[key] = typeof fx[key] === "number" ? Number(value) : value;
-    this.mark();
-    vocalFx.touch();
-    this.changed();
+
+  moveUnitTo(id: string, at: number) {
+    const from = this.chain.findIndex((f) => f.id === id);
+    if (!this.mayChange || from < 0) return;
+    const [moved] = this.chain.splice(from, 1);
+    this.chain.splice(Math.max(0, Math.min(this.chain.length, from < at ? at - 1 : at)), 0, moved);
+    this.structural();
   }
+
+  toggleUnit(id: string) {
+    const f = this.find(id);
+    if (!this.mayChange || !f) return;
+    f.on = !f.on;
+    this.structural();
+  }
+
+  setUnit(id: string, key: string, value: number | string) {
+    const f = this.find(id);
+    if (!this.mayChange || !f || !this.keys(f.type).includes(key)) return;
+    f[key] = value;
+    this.value();
+  }
+
+  editUnit(id: string, fn: (u: RackUnit) => void) {
+    const f = this.find(id);
+    if (!this.mayChange || !f) return;
+    const u = { ...f, kind: f.type } as RackUnit;
+    fn(u);
+    for (const k of this.keys(f.type)) if (u[k] !== undefined) f[k] = u[k];
+    this.value();
+  }
+
+  applyToUnit(id: string, values: Record<string, unknown>) {
+    const f = this.find(id);
+    if (!this.mayChange || !f) return;
+    if (f.type === "eq") {
+      f.bands = (Array.isArray(values.bands) ? values.bands : []).slice(0, MAX_BANDS).map((b) => ({ ...(b as Band), id: newId() }));
+    } else {
+      const keys = this.keys(f.type);
+      for (const [k, v] of Object.entries(values)) if (keys.includes(k) && (typeof v === "number" || typeof v === "string")) f[k] = v;
+    }
+    f.on = true;
+    this.structural();
+  }
+
+  /** The shared data: here, the EQ's bands. */
+  edit(fn: (d: SoundData) => void) {
+    if (!this.mayChange) return;
+    const d = this.data;
+    d.bands = d.bands.map((b) => ({ ...b }));
+    fn(d);
+    const eq = this.chain.find((f) => f.type === "eq");
+    if (eq) eq.bands = d.bands.slice(0, MAX_BANDS);
+    this.value();
+  }
+
   /** The whole edit's switch. */
   async setEditOn(on: boolean) {
     if (!this.mayChange) return;

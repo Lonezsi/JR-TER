@@ -5,7 +5,9 @@
      a slider scrolls the page instead of changing the sound.
 
      It draws and asks; whoever holds the effects does the work, through `ops` (SoundEditor
-     for a song's preset). `data` carries the equaliser's bands and the bypass. -->
+     for a song's preset, VocalEdit for a vocal take, fxops.js for a DAW strip). `data` carries
+     the equaliser's bands and the bypass. `readonly` shows the same chain with nothing to change
+     (a take somebody else recorded). -->
 <script lang="ts" module>
   import type { RackUnit, SoundData, UnitKind, LimiterSettings } from "$lib/types";
   /** What a chain's owner does when the chain is edited. */
@@ -15,7 +17,8 @@
     moveUnit(id: string, by: -1 | 1): void;
     moveUnitTo(id: string, at: number): void;
     toggleUnit(id: string): void;
-    setUnit(id: string, key: string, value: number): void;
+    /** A knob (a number) or a pick (a number or a word, as the pick's options hold it). */
+    setUnit(id: string, key: string, value: number | string): void;
     editUnit(id: string, fn: (u: RackUnit) => void): void;
     applyToUnit(id: string, values: Record<string, unknown>, label: string): void;
     /** Change the shared data (the equaliser's bands live there). */
@@ -27,6 +30,7 @@
   import { deleteSoon } from "$lib/later.svelte";
   import Icon from "$ui/Icon.svelte";
   import Slider from "$ui/Slider.svelte";
+  import Dropdown from "$ui/Dropdown.svelte";
   import { showMenu, contextMenu, type MenuItem } from "$lib/menu.svelte";
   import { prompt } from "$lib/dialog.svelte";
   import { toast } from "$lib/toast.svelte";
@@ -40,8 +44,10 @@
   import LimiterCanvas from "../../views/song/sound/LimiterCanvas.svelte";
   import BandCard from "../../views/song/sound/BandCard.svelte";
 
-  let { data, ops, slot, live = false, reduction = 0, focusKey, addable = ADDABLE }: {
+  let { data, ops, slot, live = false, reduction = 0, focusKey, addable = ADDABLE, readonly = false }: {
     data: SoundData; ops: FxOps; slot: Slot; live?: boolean; reduction?: number;
+    /** Look, don't touch: no adding, moving, switching or turning. */
+    readonly?: boolean;
     /** Where the open effect is remembered (per browser). */
     focusKey: string;
     addable?: UnitKind[];
@@ -182,39 +188,41 @@
           {#if dropAt === i && dragId}<li class="drop" aria-hidden="true"></li>{/if}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <li class="glass fx" class:open class:off={!u.on || data.bypass} class:dragging={dragId === u.id}
-              ondragover={(e) => dragOver(e, i)}>
+              ondragover={(e) => { if (!readonly) dragOver(e, i); }}>
             <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div class="fxhead" draggable={!touch}
+            <div class="fxhead" draggable={!touch && !readonly}
                  ondragstart={(e) => dragStart(e, u.id)} ondragend={() => { dragId = null; dropAt = null; }}
-                 use:contextMenu={() => unitMenu(u, i)}>
+                 use:contextMenu={() => (readonly ? [] : unitMenu(u, i))}>
               <button class="power" type="button" aria-label={u.on ? `Turn ${kind.name} off` : `Turn ${kind.name} on`}
-                      aria-pressed={u.on} title={u.on ? "On" : "Off"} onclick={() => ops.toggleUnit(u.id)}>
+                      aria-pressed={u.on} title={u.on ? "On" : "Off"} disabled={readonly} onclick={() => ops.toggleUnit(u.id)}>
                 <span class="bead"><Icon name="power" size={14} /></span></button>
               <button class="fxname" type="button" aria-expanded={open} onclick={() => pick(open ? "" : u.id)}>
                 <span class="name">{kind.name}</span>
                 <span class="what num truncate">{summary(u, data)}</span>
               </button>
-              <button class="icon-btn sm" type="button" aria-label={`More for ${kind.name}`} aria-haspopup="menu"
-                      title="Move or remove" onclick={(e) => showMenu(unitMenu(u, i), { anchor: e.currentTarget })}>
-                <Icon name="more" size={16} /></button>
+              {#if !readonly}
+                <button class="icon-btn sm" type="button" aria-label={`More for ${kind.name}`} aria-haspopup="menu"
+                        title="Move or remove" onclick={(e) => showMenu(unitMenu(u, i), { anchor: e.currentTarget })}>
+                  <Icon name="more" size={16} /></button>
+              {/if}
             </div>
 
             {#if open}
               <div class="fxbody">
                 <div class="fxbar">
-                  <button class="fxpick" type="button" aria-haspopup="menu" onclick={fxMenu} title="{kind.name} presets">
+                  <button class="fxpick" type="button" aria-haspopup="menu" onclick={fxMenu} title="{kind.name} presets" disabled={readonly}>
                     <span class="truncate">{fxName ?? "Custom"}</span><Icon name="chev-down" size={13} />
                   </button>
                   {#if u.kind === "limiter" || u.kind === "comp"}<span class="gr num faint" title="Gain reduction right now">gr <b>{reduction.toFixed(1)}</b> dB</span>{/if}
                   <span class="grow"></span>
-                  {#if touch}
+                  {#if touch && !readonly}
                     <button class="chip editfx" class:on={editing === u.id} type="button" aria-pressed={editing === u.id}
                             onclick={() => (editing = editing === u.id ? null : u.id)}>
                       <Icon name={editing === u.id ? "check" : "edit"} size={14} />{editing === u.id ? "Done" : "Edit"}</button>
                   {/if}
                 </div>
 
-                <div class="fxwork" class:locked={touch && editing !== u.id} inert={touch && editing !== u.id}>
+                <div class="fxwork" class:locked={readonly || (touch && editing !== u.id)} inert={readonly || (touch && editing !== u.id)}>
                   {#if u.kind === "eq"}
                     <EqCanvas {data} {slot} {live} {range} bind:selected onedit={ops.edit} />
                     <div class="toolbar">
@@ -241,6 +249,18 @@
                     {#if u.kind === "limiter"}
                       <LimiterCanvas limiter={u as unknown as LimiterSettings} {slot} {live} onedit={limiterEdit(u.id) as never} />
                     {/if}
+                    {#if kind.picks?.length}
+                      <div class="picks">
+                        {#each kind.picks as p (p.key)}
+                          <label class="pick">
+                            <span>{p.label}</span>
+                            <Dropdown size="sm" label={p.label} value={String(u[p.key] ?? p.value)}
+                                      options={p.options.map(([v, text]) => ({ value: String(v), label: text }))}
+                                      onchange={(v) => ops.setUnit(u.id, p.key, typeof p.value === "number" ? Number(v) : v)} />
+                          </label>
+                        {/each}
+                      </div>
+                    {/if}
                     <div class="knobs">
                       {#each kind.knobs as k (k.key)}
                         {@const value = valueOf(u, k.key)}
@@ -260,9 +280,13 @@
         {#if dropAt === rack.length && dragId}<li class="drop" aria-hidden="true"></li>{/if}
       </ol>
     {/if}
-    <button class="addfx" class:lone={!rack.length} type="button" onclick={addEffect} aria-haspopup="menu">
-      <Icon name="plus" size={16} /><span>{rack.length ? "Add an effect" : "No effects. The sound plays as it is. Add one"}</span>
-    </button>
+    {#if !readonly}
+      <button class="addfx" class:lone={!rack.length} type="button" onclick={addEffect} aria-haspopup="menu">
+        <Icon name="plus" size={16} /><span>{rack.length ? "Add an effect" : "No effects. The sound plays as it is. Add one"}</span>
+      </button>
+    {:else if !rack.length}
+      <p class="faint flat">No effects. The sound plays as it is.</p>
+    {/if}
 
 
 <style>
@@ -341,6 +365,8 @@
   .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; }
   .bands { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--s2); }
   .flat { font-size: var(--t-sm); }
+  .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--s3) var(--s5); }
+  .pick { display: flex; flex-direction: column; gap: var(--s1); font-size: var(--t-sm); color: var(--text-2); min-width: 0; }
   .knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--s3) var(--s5); }
   .knob { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .lab { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--t-sm); color: var(--text-2); }

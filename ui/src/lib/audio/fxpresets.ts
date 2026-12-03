@@ -1,5 +1,5 @@
 /* Presets for one effect, not a whole sound: "Vocal" for a compressor, "Hall" for a reverb.
- * A few come built in for every kind as starting points; the rest are yours, saved in the
+ * A few come built in for most kinds as starting points; the rest are yours, saved in the
  * account's settings (effect_presets), so they follow you to every song.
  *
  * PUBLIC API
@@ -17,7 +17,7 @@ export interface FxPreset { name: string; values: Record<string, unknown>; mine?
 const band = (type: BiquadFilterType, freq: number, gain: number, q: number): Band =>
   ({ id: "", type, freq, gain, q, on: true });
 
-const BUILT_IN: Record<UnitKind, FxPreset[]> = {
+const BUILT_IN: Partial<Record<UnitKind, FxPreset[]>> = {
   eq: [
     { name: "Flat", values: { bands: [] } },
     { name: "Clean low end", values: { bands: [band("highpass", 40, 0, 0.7), band("peaking", 250, -2, 1)] } },
@@ -66,12 +66,16 @@ type Stored = Record<string, { name: string; values: Record<string, unknown> }[]
 const stored = (): Stored => ((app.settings as unknown as { effect_presets?: Stored }).effect_presets || {});
 
 export function presetsFor(kind: UnitKind): FxPreset[] {
-  return [...BUILT_IN[kind], ...(stored()[kind] || []).map((p) => ({ ...p, mine: true }))];
+  return [...(BUILT_IN[kind] ?? []), ...(stored()[kind] || []).map((p) => ({ ...p, mine: true }))];
 }
 
 export function valuesOf(unit: RackUnit, data: SoundData): Record<string, unknown> {
   if (unit.kind === "eq") return { bands: (data.bands || []).map(({ id: _id, ...b }) => b) };
-  return Object.fromEntries(UNITS[unit.kind].knobs.map((k) => [k.key, valueOf(unit, k.key)]));
+  const def = UNITS[unit.kind];
+  return Object.fromEntries([
+    ...def.knobs.map((k) => [k.key, valueOf(unit, k.key)]),
+    ...(def.picks ?? []).map((p) => [p.key, unit[p.key] ?? p.value]),
+  ]);
 }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -82,7 +86,7 @@ export function matching(unit: RackUnit, data: SoundData): string | null {
   const now = valuesOf(unit, data);
   for (const p of presetsFor(unit.kind)) {
     if (unit.kind === "eq" ? same(normalBands(p.values.bands), normalBands(now.bands))
-      : Object.entries(p.values).every(([k, v]) => Math.abs(Number(now[k]) - Number(v)) < 1e-6)) return p.name;
+      : Object.entries(p.values).every(([k, v]) => now[k] === v || Math.abs(Number(now[k]) - Number(v)) < 1e-6)) return p.name;
   }
   return null;
 }

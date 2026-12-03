@@ -16,7 +16,8 @@
 //
 // PUBLIC API
 //  Rack
-//   UNITS ADDABLE MAX_UNITS      the kinds, their knobs, the menu order, the cap
+//   UNITS ADDABLE MAX_UNITS      the kinds, their knobs (and picks), the menu order, the cap
+//   VOCAL_ADDABLE                ADDABLE plus autotune and sidechain (only: "vocals")
 //   rackOf(data)                 the preset's rack; an old preset's read as [eq, limiter, gain]
 //   newUnit(kind)                a unit with its defaults
 //   valueOf(unit, key)           a knob's number, the default if missing
@@ -25,6 +26,9 @@
 //   buildUnit(ctx, unit, data)   -> { input, output, nodes, set(unit, data), reduction? }
 //   rackImpulse(ctx, seconds)    the reverb's tail (fixed seed, so bounce = live)
 //   driveCurve(amount) dbToGain(db)
+//  A vocal take's chain
+//   takeChainOf(chain)           old or new take chain -> [{ id, type, on, ...knobs }], EQ bands on the EQ
+//   oldVocalEqBands(effect)      an old fixed take EQ as bands
 //  Equaliser
 //   F_MIN F_MAX GRID_F LABEL_F RANGES DEFAULT_RANGE TYPE_LABEL BAND_TYPES GAINLESS isGainless
 //   freqToX xToFreq gainToY yToGain      log frequency axis; centre line is 0 dB, 12px padding
@@ -40,6 +44,7 @@
 // Sizes are CSS pixels. A band is { id, type, freq, gain, q, on }.
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 // ── rack ────────────────────────────────────────────────────────────────────
 
@@ -99,8 +104,38 @@ export const UNITS = {
       { key: "release", label: "Release", min: 10, max: 1000, step: 5, unit: "ms", value: 120 },
     ],
   },
+  // Vocal takes only (only: "vocals"). They have no live unit: ui/src/lib/audio/vocals.svelte.ts
+  // renders them in the background, and buildUnit passes the sound straight through. A pick is a
+  // choice from a list: { key, label, value, options: [[value, text], ...] }.
+  autotune: {
+    name: "Autotune", blurb: "Pulls the voice onto the notes", only: "vocals",
+    picks: [
+      { key: "key", label: "Key", value: 0, options: NOTE_NAMES.map((n, i) => [i, n]) },
+      { key: "scale", label: "Scale", value: "chromatic", options: [["chromatic", "Every note"], ["major", "Major"], ["minor", "Minor"]] },
+    ],
+    knobs: [
+      { key: "speed", label: "Retune speed", min: 0, max: 200, step: 1, unit: "ms", value: 20 },
+      { key: "amount", label: "Amount", min: 0, max: 100, step: 1, unit: "%", value: 100 },
+    ],
+  },
+  sidechain: {
+    name: "Multiband sidechain", blurb: "Voice and render make room for each other", only: "vocals",
+    picks: [
+      { key: "dir", label: "Which way", value: "render", options: [["render", "The render ducks this voice"], ["voice", "This voice ducks the render"]] },
+    ],
+    knobs: [
+      { key: "threshold", label: "Threshold", min: -60, max: 0, step: 0.5, unit: "dB", value: -30 },
+      { key: "low", label: "Low, under 250 Hz", min: 0, max: 24, step: 0.5, unit: "dB", value: 6 },
+      { key: "mid", label: "Middle", min: 0, max: 24, step: 0.5, unit: "dB", value: 6 },
+      { key: "high", label: "High, over 4 kHz", min: 0, max: 24, step: 0.5, unit: "dB", value: 3 },
+      { key: "attack", label: "Attack", min: 1, max: 100, step: 1, unit: "ms", value: 10 },
+      { key: "release", label: "Release", min: 10, max: 1000, step: 1, unit: "ms", value: 150 },
+    ],
+  },
 };
 export const ADDABLE = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter"];
+/** What a vocal take's chain offers: everything, and the two that only a voice has. */
+export const VOCAL_ADDABLE = [...ADDABLE, "autotune", "sidechain"];
 export const MAX_UNITS = 16;
 
 let unitCounter = 0;
@@ -109,6 +144,7 @@ const newUnitId = () => `u${Date.now().toString(36)}${unitCounter++}`;
 export function newUnit(kind) {
   const unit = { id: kind === "eq" ? "eq" : newUnitId(), kind, on: true };
   for (const k of UNITS[kind].knobs) unit[k.key] = k.value;
+  for (const p of UNITS[kind].picks || []) unit[p.key] = p.value;
   return unit;
 }
 
@@ -150,6 +186,11 @@ export function summary(unit, data) {
     case "width": return fmt(v("width"), "%");
     case "gain": return `${v("db") > 0 ? "+" : ""}${fmt(v("db"), "dB")}`;
     case "limiter": return `${fmt(v("ceiling"), "dB")} ceiling`;
+    case "autotune": {
+      const scale = unit.scale === "major" || unit.scale === "minor" ? unit.scale : "chromatic";
+      return scale === "chromatic" ? "every note" : `${NOTE_NAMES[clamp(Math.round(Number(unit.key) || 0), 0, 11)]} ${scale}`;
+    }
+    case "sidechain": return unit.dir === "voice" ? "ducks the render" : "ducked by the render";
     default: return "";
   }
 }
@@ -318,6 +359,12 @@ export function buildUnit(ctx, unit, data) {
       set(unit);
       return { input, output: merge, nodes: [input, split, merge, lToL, rToL, lToR, rToR], set };
     }
+    case "autotune":
+    case "sidechain": {
+      // No live unit: vocals.svelte.ts renders these into the take. Live, the sound passes.
+      const g = ctx.createGain();
+      return { input: g, output: g, nodes: [g], set: () => {} };
+    }
     case "gain":
     default: {
       const g = ctx.createGain();
@@ -414,6 +461,60 @@ export function cleanBands(list) {
     });
   }
   return out;
+}
+
+// ── a vocal take's chain ────────────────────────────────────────────────────
+//
+// A take keeps its effects as a list of { id, type, on, ...knobs } (the DAW mixer's shape), the
+// EQ as { id: "eq", type: "eq", on, bands }. type is a UNITS kind, autotune and sidechain
+// included. Takes from before that (no id on an effect) had a fixed EQ (lowcut, low, mid, high),
+// a limiter and the two vocal kinds; takeChainOf reads them as what they sounded like.
+
+const finite = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+
+/** An old take EQ (low cut, 200 Hz shelf, one bell, 8 kHz shelf) as the bands that sound the same. */
+export function oldVocalEqBands(e, prefix = "") {
+  const bands = [];
+  // Ids from the position, not the clock: an old take converts again on every load, and the same
+  // ids keep its render from going stale each time.
+  const band = (type, freq, gain, q) => bands.push({ id: `${prefix}b${bands.length + 1}`, type, freq, gain, q, on: true });
+  if (finite(e.lowcut, 0) > 20) band("highpass", finite(e.lowcut, 80), 0, 0.7);
+  if (finite(e.low, 0)) band("lowshelf", 200, finite(e.low, 0), 0.7);
+  if (finite(e.mid, 0)) band("peaking", finite(e.midFreq, 2500), finite(e.mid, 0), finite(e.midQ, 1));
+  if (finite(e.high, 0)) band("highshelf", 8000, finite(e.high, 0), 0.7);
+  return bands;
+}
+
+/** Any take's chain, old or new, as the list described above. Running it twice changes nothing. */
+export function takeChainOf(chain) {
+  const out = [];
+  let eq = null;
+  const list = Array.isArray(chain) ? chain : [];
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (!e || typeof e !== "object" || !UNITS[e.type]) continue;
+    const old = typeof e.id !== "string" || !e.id;
+    const on = e.on !== false;
+    if (e.type === "eq") {
+      const bands = old && !Array.isArray(e.bands) ? oldVocalEqBands(e, `v${i}`) : cleanBands(e.bands);
+      if (eq) { eq.bands = cleanBands([...eq.bands, ...bands]); continue; }
+      eq = { id: "eq", type: "eq", on, bands };
+      out.push(eq);
+      continue;
+    }
+    const { kind: _k, ...fields } = e;
+    const u = { ...fields, id: old ? `v${i}${e.type}` : e.id, type: e.type, on };
+    if (old && e.type === "limiter") {
+      // The old take limiter: 2 ms attack, the same knee and ratio as this one.
+      u.threshold = finite(e.threshold, -12); u.ceiling = finite(e.ceiling, -1);
+      u.release = finite(e.release, 120); u.attack = finite(e.attack, 2);
+    }
+    for (const k of UNITS[e.type].knobs) if (typeof u[k.key] !== "number" || !Number.isFinite(u[k.key])) u[k.key] = k.value;
+    for (const p of UNITS[e.type].picks || []) if (typeof p.value === "number" && typeof u[p.key] === "string") u[p.key] = Number(u[p.key]);
+    for (const p of UNITS[e.type].picks || []) if (!p.options.some(([v]) => v === u[p.key])) u[p.key] = p.value;
+    out.push(u);
+  }
+  return out.slice(0, MAX_UNITS);
 }
 
 /** Add and keep the list in frequency order. */

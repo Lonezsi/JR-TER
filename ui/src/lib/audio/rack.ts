@@ -3,9 +3,10 @@
  * sounds and reads the same wherever it is. This file only gives it the ui's names.
  *
  * PUBLIC API: see web/daw/rack.js (UNITS ADDABLE MAX_UNITS newUnit rackOf valueOf summary
- * shapeOf buildUnit).
+ * shapeOf buildUnit VOCAL_ADDABLE takeChainOf).
  */
 export {
-  UNITS, ADDABLE, MAX_UNITS, newUnit, rackOf, valueOf, summary, shapeOf, buildUnit,
-  type Knob, type BuiltUnit,
+  UNITS, ADDABLE, VOCAL_ADDABLE, MAX_UNITS, newUnit, rackOf, valueOf, summary, shapeOf, buildUnit,
+  takeChainOf, oldVocalEqBands,
+  type Knob, type Pick, type UnitDef, type TakeEffect, type BuiltUnit,
 } from "../../../../web/daw/rack.js";

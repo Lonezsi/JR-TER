@@ -113,7 +113,8 @@ function spans(items: unknown, kind: "parts" | "clips", limit: number, known?: S
 // ── vocals ───────────────────────────────────────────────────────────────────
 
 const VOCAL_EXT = [".webm", ".ogg", ".opus", ".m4a", ".mp4", ".aac", ".mp3", ".wav", ".flac"];
-const EFFECTS = ["eq", "limiter", "autotune", "sidechain"];
+/** vocals.EFFECTS: rack.js's units, autotune and sidechain included; the shape only. */
+const EFFECTS = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter", "autotune", "sidechain"];
 
 function getTake(id: unknown): Row {
   const row = byId("vocal_takes", id);
@@ -263,6 +264,10 @@ export const routes: Routes = {
       if (!Array.isArray(chain) || chain.length > 16) throw new GuestError("chain is a list of at most sixteen effects");
       if (!chain.every((e: any) => e && typeof e === "object" && EFFECTS.includes(e.type))) {
         throw new GuestError("an effect is one of: " + EFFECTS.join(", "));
+      }
+      if (!chain.every((e: any) => !("bands" in e) || (Array.isArray(e.bands) && e.bands.length <= 24
+          && e.bands.every((b: any) => b && typeof b === "object" && !Array.isArray(b))))) {
+        throw new GuestError("an equaliser's bands are a list of at most 24 bands");
       }
       f.chain = JSON.stringify(chain);
     }

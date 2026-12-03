@@ -159,7 +159,21 @@ def test_an_edit_holds_only_effects_the_page_knows(library):
         {"type": "eq", "on": True}, {"type": "autotune", "on": True, "key": 9}], "fx": False})
     assert ok[0] == 200 and [e["type"] for e in ok[1]["take"]["chain"]] == ["eq", "autotune"]
     assert ok[1]["take"]["fx"] == 0
-    assert owner.call("PATCH", "/api/vocals/%d" % take, {"chain": [{"type": "reverb"}]})[0] == 400
+    assert owner.call("PATCH", "/api/vocals/%d" % take, {"chain": [{"type": "flanger"}]})[0] == 400
+    # The same effects as the Effects tab (rack.js units), the EQ carrying its bands.
+    chain = [{"id": "eq", "type": "eq", "on": True, "bands": [
+                 {"id": "b1", "type": "highpass", "freq": 80, "gain": 0, "q": 0.7, "on": True}]},
+             {"id": "u1", "type": "reverb", "on": True, "size": 2.5, "mix": 20},
+             {"id": "u2", "type": "autotune", "on": True, "key": 3, "scale": "major"}]
+    ok = owner.call("PATCH", "/api/vocals/%d" % take, {"chain": chain})
+    assert ok[0] == 200 and ok[1]["take"]["chain"] == chain
+    again = owner.call("GET", "/api/songs/%d/vocals" % song)[1]["takes"][0]["chain"]
+    assert again == chain
+    bad = [{"id": "eq", "type": "eq", "on": True, "bands": "x"}]
+    assert owner.call("PATCH", "/api/vocals/%d" % take, {"chain": bad})[0] == 400
+    many = [{"id": "eq", "type": "eq", "on": True, "bands": [{"type": "peaking"}] * 25}]
+    assert owner.call("PATCH", "/api/vocals/%d" % take, {"chain": many})[0] == 400
+    assert owner.call("PATCH", "/api/vocals/%d" % take, {"chain": [{"type": "gain"}] * 17})[0] == 400
     # A guest cannot change the edit on somebody else's take either.
     assert friend.call("PATCH", on("vocals/%d" % take), {"chain": []})[0] == 403
 
