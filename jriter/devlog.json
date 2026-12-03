@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.59.0",
+  "date": "2026-12-03",
+  "name": "JR!TER",
+  "title": "The Mixer moves into the app",
+  "notes": [
+   "The DAW's Mixer now works inside JR!TER (the Mixer tab of DAW in the app): the master, a strip for each track and your inserts, each with its fader, pan, meter, mute and solo.",
+   "Pick a strip and the arrows show where it can go: click one to send there, double-click to make it the main output. The Out list, adding, naming and taking out inserts work as on the DAW page.",
+   "A strip's effects are the same effects panel as a song's Effects tab, and plugins sit above them. Taking something out gives you an Undo.",
+   "Left and Right step through the strips; Ctrl+C and Ctrl+V copy a strip's effects onto another, and Delete empties them."
+  ]
+ }, {
   "version": "4.58.0",
   "date": "2026-12-03",
   "name": "JR!TER",

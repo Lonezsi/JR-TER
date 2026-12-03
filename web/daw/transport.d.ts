@@ -6,6 +6,10 @@ export function playLen(song: DawSong): number;
 export function loopSpan(song: DawSong): { from: number; to: number } | null;
 export function runLen(song: DawSong): number;
 export function cueFrom(song: DawSong, cue: number): number;
+/** The meters, in dB (-60 is silence). */
+export interface Levels { tracks: number[]; buses: number[]; master: number }
+/** A plugin effect in the sound graph (mixgraph.js). */
+export interface PluginStatus { fx: { url?: string; [k: string]: unknown }; status: "loading" | "on" | "blocked" | "failed"; error: string; inst: { name: string; gui(): Promise<Element | null>; getState(): Promise<unknown> } | null }
 export interface TransportDeps {
   song: () => DawSong;
   shareId?: string | null;
@@ -28,6 +32,6 @@ export interface Transport {
   readonly playing: boolean;
   looping: boolean;
   readonly ctx: AudioContext | null;
-  readonly mix: { levels(): unknown } | null;
+  readonly mix: { levels(): Levels; plugins(): PluginStatus[]; ready(): Promise<unknown> } | null;
 }
 export function createTransport(deps: TransportDeps): Transport;
