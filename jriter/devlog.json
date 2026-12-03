@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.65.0",
+  "date": "2026-12-04",
+  "name": "JR!TER",
+  "title": "The DAW's sounds and bounces move into the sidebar",
+  "notes": [
+   "Open the DAW from the sidebar, the + menu, the search or a song, and it opens inside JR!TER. While it is open, the sidebar shows its sounds, From the song, the song's bounces (tap one to open the project it was made from) and who is in the project with you.",
+   "Undo and Redo every edit in the DAW, with the buttons or Ctrl+Z and Ctrl+Y. Edits a moment apart, like a drag, go back together.",
+   "Bounce (Ctrl+R) renders the song into a new version and keeps the project beside it. More opens a .mid or .json file and saves the song as either.",
+   "The classic DAW page still works, and its Bounce now runs on the same code."
+  ]
+ }, {
   "version": "4.64.0",
   "date": "2026-12-03",
   "name": "JR!TER",
