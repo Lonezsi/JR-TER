@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.56.1",
+  "date": "2026-12-03",
+  "name": "JR!TER",
+  "title": "Effects stay after a reload",
+  "notes": [
+   "Effects you add on a song's Effects tab, like a compressor, are saved with the sound now, so they are still there after a reload. Values outside a knob's range are pulled back into range."
+  ]
+ }, {
   "version": "4.56.0",
   "date": "2026-12-03",
   "name": "JR!TER",
