@@ -110,7 +110,7 @@ test("the Layout lives in #/daw: Layout.svelte on playlist.js, shown for the son
   assert.match(p, /this\.head = this\.tp\.songBeat\(\)/);
 });
 
-const TYPED = ["Layout.svelte", "DawRail.svelte", "Daw.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "Rack.svelte", "Chords.svelte", "Script.svelte", "project.svelte.ts"];
+const TYPED = ["Layout.svelte", "AutoLanes.svelte", "DawRail.svelte", "Daw.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "Rack.svelte", "Chords.svelte", "Script.svelte", "project.svelte.ts"];
 test("every name the Layout, the Browser and the project take from web/daw is exported by the .js and typed in its .d.ts", () => {
   const l = TYPED.map((f) => read("ui/src/views/daw/" + f)).join("\n");
   const imports = [...l.matchAll(/import \{([^}]+)\} from "\.\.\/\.\.\/\.\.\/\.\.\/web\/daw\/(\w+)\.js"/g)];
@@ -244,4 +244,19 @@ test("8/9: undo and redo, files and bounce in #/daw, the render in bouncer.js", 
   assert.match(d, /project\.bounce\(\)/);
   assert.match(d, /accept="\.mid,\.midi,\.json,\.txt"/);
   assert.ok(!read("ui/src/views/daw/project.svelte.ts").includes("new OfflineAudioContext(2, Math.ceil(secs * 44100)"), "one copy of the bounce render, in bouncer.js");
+});
+
+test("automation lanes live in #/daw's Layout: AutoLanes.svelte on automation.js, edits through the project", () => {
+  const l = read("ui/src/views/daw/Layout.svelte");
+  assert.match(l, /import AutoLanes from "\.\/AutoLanes\.svelte"/);
+  assert.match(l, /<AutoLanes \{project\} \{BP\} \{step\}/);
+  assert.match(l, /data-daw="automate"/);
+  assert.match(l, /showMenu\(/);
+  assert.match(l, /targets\(song\)/);
+  const a = read("ui/src/views/daw/AutoLanes.svelte");
+  for (const n of ["targetSpec", "addPoint", "removePoint"]) assert.match(a, new RegExp("\\b" + n + "\\b"), n);
+  assert.match(a, /project\.change\(/);
+  assert.match(a, /project\.removing\("Point deleted\."/);
+  assert.match(a, /project\.removing\("Lane removed\."/);
+  assert.ok(!/localStorage|fetch\(/.test(a), "lanes save only through the project");
 });
