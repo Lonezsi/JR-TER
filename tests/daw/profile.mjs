@@ -4,6 +4,7 @@
 // filled 3 GB on HEDDA). makeProfile() sweeps old ones from crashed runs, closeBrowser()
 // kills the whole browser tree and deletes the folder, retrying while Windows lets go.
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -51,3 +52,9 @@ export async function closeBrowser(child, profile) {
   console.log("could not delete browser profile: " + profile);
   return false;
 }
+
+// A port nobody holds right now: the OS hands one out for port 0.
+export const freePort = () => new Promise((ok, bad) => {
+  const s = net.createServer(); s.unref(); s.on("error", bad);
+  s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => ok(port)); });
+});
