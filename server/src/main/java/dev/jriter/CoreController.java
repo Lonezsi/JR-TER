@@ -69,6 +69,12 @@ public class CoreController {
         return out;
     }
 
+    /** Keep playing is a switch: on or off, nothing else. */
+    static void checkAutoplay(Map<String, Object> patch) {
+        if (patch.containsKey("autoplay") && !(patch.get("autoplay") instanceof Boolean))
+            throw new ApiError("autoplay must be true or false");
+    }
+
     private static boolean number(Object v) { return v instanceof Number; }
 
     private static boolean whole(Object v) {
@@ -82,6 +88,7 @@ public class CoreController {
         java.util.TreeSet<String> unknown = new java.util.TreeSet<>(patch.keySet());
         unknown.removeAll(Settings.defaults().keySet());
         if (!unknown.isEmpty()) throw new ApiError("not a setting: " + String.join(", ", unknown));
+        checkAutoplay(patch);
         if (patch.containsKey("effect_presets")) patch.put("effect_presets", effectPresets(patch.get("effect_presets")));
         if (patch.containsKey("pinned")) {
             Object pinned = patch.get("pinned");

@@ -28,6 +28,7 @@ public class Settings {
         d.put("accent", "#FAA8B8");
         d.put("adaptive", true);
         d.put("artwork_ground", true);
+        d.put("autoplay", true);
         d.put("effect_presets", new LinkedHashMap<String, Object>());
         d.put("pinned", new ArrayList<Object>());
         Map<String, Object> rail = new LinkedHashMap<>();

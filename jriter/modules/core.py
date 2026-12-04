@@ -59,6 +59,8 @@ def put_settings(req):
     unknown = set(patch) - allowed
     if unknown:
         raise Error("not a setting: " + ", ".join(sorted(unknown)))
+    if "autoplay" in patch and not isinstance(patch["autoplay"], bool):
+        raise Error("autoplay must be true or false")
     if "effect_presets" in patch:
         patch["effect_presets"] = _effect_presets(patch["effect_presets"])
     if "pinned" in patch:
