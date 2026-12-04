@@ -1,4 +1,4 @@
-// bouncer.js: Bounce, the one copy daw.html and the app's #/daw both use.
+// bouncer.js: Bounce, the one copy, used by the app's #/daw.
 //   renderBounce(song, tp, say)  renders the song offline (the pattern, or the whole song in Song mode)
 //                                through the same synth, sampler and mixer Play uses; -> { bytes, secs }
 //                                (a 16-bit .wav). tp is the page's transport (transport.js); say(text)

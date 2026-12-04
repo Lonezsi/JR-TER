@@ -1,4 +1,4 @@
-// Types for transport.js (plain JS, shared by /daw.html and the app's #/daw route).
+// Types for transport.js (plain JS, used by the app's #/daw route).
 import type { DawSong } from "./preview";
 export function loopLen(song: DawSong): number;
 export function inSong(song: DawSong): boolean;

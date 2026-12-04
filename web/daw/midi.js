@@ -120,7 +120,7 @@ export function songToText(song) {
       "beats; velocity 1-127) and steps (16 entries, one bar of sixteenths: null = off, or " +
       "{velocity, pitch}; the bar repeats over the loop). pattern = the index of the pattern open in " +
       "the editor. clips place patterns on the song timeline: pattern (index), lane, start, length and offset, all in bars (down to a sixteenth of a bar); " +
-      "a clip longer than its pattern repeats it; mode is song or pattern, what Play plays; loop (optional) is the Layout's loop range, from and to in bars, and in song mode Play loops it (older versions of the DAW ignore it). Edit it by hand and open it again on /daw.html. chords is the chord editor's " +
+      "a clip longer than its pattern repeats it; mode is song or pattern, what Play plays; loop (optional) is the Layout's loop range, from and to in bars, and in song mode Play loops it (older versions of the DAW ignore it). Edit it by hand and open it again in the DAW (#/daw, More, Open a song file). chords is the chord editor's " +
       "progression (symbols like Cmaj9 or G13/B, beats each, how to voice them); it is only a way to " +
       "write notes, so the notes are the music. scripts are note scripts (see web/daw/script.js for " +
       "the language): name, code, and the values of the sliders its params make. Mixer: each track has pan " +

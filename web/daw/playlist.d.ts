@@ -1,4 +1,4 @@
-// Types for playlist.js (plain JS, shared by /daw.html and the app's #/daw Layout).
+// Types for playlist.js (plain JS, used by the app's #/daw Layout).
 import type { DawSong } from "./preview";
 /** A clip on the Layout, everything in bars: a pattern clip ({ pattern }) or an audio clip ({ track }). */
 export interface Clip { pattern?: number; track?: number; lane: number; start: number; length: number; offset?: number }

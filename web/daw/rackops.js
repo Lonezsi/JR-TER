@@ -1,5 +1,5 @@
-// rackops.js: the Drumroll's maths and edits, no DOM. daw.html's rackview.js and the app's Rack.svelte
-// both use these, so the rack has one set of rules (tests/daw/rackops.test.mjs).
+// rackops.js: the Drumroll's maths and edits, no DOM. The app's Rack.svelte (#/daw?v=rack)
+// uses these, so the rack has one set of rules (tests/daw/rackops.test.mjs).
 import { emptySteps } from "./pattern.js";
 
 const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];

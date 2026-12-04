@@ -7,4 +7,6 @@ export function startTogether(opts: {
   getText(): string; applyText(text: string): void;
   getCursor(): { tab: string; track: number; beat: number | null };
   onPeople(list: Person[]): void; onStatus?(s: "ok" | "offline"): void; onReady?(): void;
+  /** True while the project here is the untouched default: the server's first answer is taken as it is. */
+  isBlank?(): boolean;
 }): Together;

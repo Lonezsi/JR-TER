@@ -1,5 +1,5 @@
 // transport.js: the DAW's sound engine and clock, with no DOM. One per open project.
-// daw.html and the app's #/daw route both play through it, so a song sounds the same in each.
+// The app's #/daw route plays through it; bouncer.js renders through it, so a bounce sounds like Play.
 //
 // const tp = createTransport({ song: () => song, shareId, toast, onPlay, onStop });
 // tp.play(fromBeat) / tp.stop() / tp.playing / tp.looping (settable) / tp.curBeat()
