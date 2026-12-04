@@ -183,22 +183,45 @@
   const enter = (node: Element) => fly(node, { y: -10, duration: 150 });
   const leave = (node: Element) => fade(node, { duration: 120 });
 
-  // A phone: a big gap at the bottom to tap out on, and once the keyboard is up, a gap
-  // above the keyboard too. The visual viewport is what the keyboard shrinks.
+  // A phone: a big gap at the bottom to tap out on while the keyboard is down, and while it
+  // is up the gap is just the keyboard's height plus a margin, followed frame by frame while
+  // it slides (the visual viewport is what the keyboard shrinks, and some phones only
+  // report the end of the slide). Under 60px is browser chrome moving, not a keyboard.
   let keyboard = $state(0);
   $effect(() => {
     const vv = window.visualViewport;
     if (!vv || !shell.narrow) return;
-    const read = () => { keyboard = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)); };
-    read();
-    vv.addEventListener("resize", read); vv.addEventListener("scroll", read);
-    return () => { vv.removeEventListener("resize", read); vv.removeEventListener("scroll", read); };
+    let raf = 0;
+    const measure = () => {
+      const h = Math.round(innerHeight - vv.height - vv.offsetTop);
+      return h < 60 ? 0 : h;
+    };
+    const follow = () => {
+      if (raf) return;
+      const t0 = performance.now();
+      let last = -1, still = 0;
+      const step = () => {
+        keyboard = measure();
+        still = keyboard === last ? still + 1 : 0;
+        last = keyboard;
+        raf = still >= 6 || performance.now() - t0 > 600 ? 0 : requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    };
+    keyboard = measure();
+    vv.addEventListener("resize", follow); vv.addEventListener("scroll", follow);
+    document.addEventListener("focusin", follow); document.addEventListener("focusout", follow);
+    return () => {
+      cancelAnimationFrame(raf); raf = 0;
+      vv.removeEventListener("resize", follow); vv.removeEventListener("scroll", follow);
+      document.removeEventListener("focusin", follow); document.removeEventListener("focusout", follow);
+    };
   });
 </script>
 
 {#if shell.palette}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="backdrop" style:--kb="{keyboard}px" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
+  <div class="backdrop" style:--below={keyboard ? `calc(${keyboard}px + var(--s4))` : null} onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
     <!-- THE RULE, for anything with glass in it: no ancestor of a blurred element may change its
      opacity. While an ancestor is below 1 the browser treats it as the edge of what the blur
      can see, so the blur has nothing behind it until the fade ends and then appears at once.
@@ -299,10 +322,14 @@
   .foot span { display: inline-flex; align-items: center; gap: var(--s1); }
   @media (max-width: 640px) {
     /* Nearly the whole width, so results have room to read; the room to tap out is at
-       the bottom, a third of the screen, or a gap above the keyboard when it's up. */
-    .backdrop { --below: max(32dvh, calc(var(--kb, 0px) + var(--s6))); padding: calc(var(--safe-t) + var(--s2)) var(--s2) var(--below); }
-    .palette { max-height: calc(100dvh - var(--s2) - var(--safe-t) - var(--below)); }
+       the bottom: a third of the screen with the keyboard down, and just above the keyboard
+       (following it, set inline as --below) when it's up. */
+    .backdrop { --below: 32dvh; padding: calc(var(--safe-t) + var(--s2)) var(--s2) var(--below);
+      transition: padding-bottom 200ms cubic-bezier(.2, .8, .2, 1); }
+    .palette { max-height: calc(100dvh - var(--s2) - var(--safe-t) - var(--below));
+      transition: max-height 200ms cubic-bezier(.2, .8, .2, 1); }
     .foot { display: none; }
+    @media (prefers-reduced-motion: reduce) { .backdrop, .palette { transition: none; } }
   }
 
   /* The back button: phones only, where a pop-out covers the page. */

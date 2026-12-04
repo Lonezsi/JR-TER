@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.68.1",
+  "date": "2026-12-04",
+  "name": "JR!TER",
+  "title": "Search sits just above the phone keyboard",
+  "notes": [
+   "On a phone, the search box no longer jumps up a fixed height when the keyboard opens.",
+   "It now keeps a small gap above the keyboard's real height and glides there as the keyboard slides in or out.",
+   "With reduced motion on, it moves without the glide."
+  ]
+ }, {
   "version": "4.68.0",
   "date": "2026-12-04",
   "name": "JR!TER",
