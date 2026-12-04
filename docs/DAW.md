@@ -92,7 +92,7 @@ Every step is its own release (see `CLAUDE.md`), useful alone.
    every knob (a track's volume, pan, sends and each insert effect setting, the master, the two buses);
    tap a lane to add a point, drag it, hold it to delete it, arrows on a focused point. Playback feeds the
    mixer the value at the playhead every tick. Code: `web/daw/automation.js` (model and maths, tested),
-   `autolanes.js` (the lanes). The song format is v7: `automation`. Script additions in `script.js`:
+   `ui/src/views/daw/AutoLanes.svelte` (the lanes, in #/daw's Layout since 4.67.0; the classic `autolanes.js` went with daw.html). The song format is v7: `automation`. Script additions in `script.js`:
    `euclid HITS of STEPS step X [rotate Y]`, `scale minor D` with `snap`, `shift`, `degree`, and
    `use "Kick" as kick` with `playing`, `starts`, `lowest`, `highest`. Three scripts ship for them.
 7. **Into the song. Bounce done in 4.11.0.** `#/daw/ID` (then `/daw.html?song=ID`) opens the DAW for a library song

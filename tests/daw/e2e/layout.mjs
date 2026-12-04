@@ -1,4 +1,4 @@
-// The Layout in #/daw (?v=song): clips, the loop, the song position, the playhead, and no overlap on a phone.
+// The Layout in #/daw (?v=song): clips, the loop, the song position, the playhead, automation lanes, and no overlap on a phone.
 // Part of node tests/daw/e2e.mjs; alone: node tests/daw/e2e/layout.mjs (env in setup.mjs).
 import fs from "node:fs";
 import os from "node:os";
@@ -18,6 +18,7 @@ const song = defaultSong();
 song.patterns = [{ name: "Verse", tracks: [] }, { name: "Chorus", tracks: [] }];
 song.clips = [{ pattern: 0, lane: 0, start: 0, length: 4, offset: 0 }, { pattern: 1, lane: 1, start: 4, length: 4, offset: 0 }];
 song.loop = { from: 1, to: 3 };
+song.automation = [{ target: "master.volume", points: [{ beat: 0, value: 0.2 }, { beat: 8, value: 0.9 }] }];
 const SEED = songToText(song);
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-layout-"));
@@ -126,6 +127,52 @@ await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Delete", code: "De
 await sleep(250);
 check(!(await js(`!!document.querySelector("[data-daw=loop]")`)), "Delete on the loop clears it");
 
+// automation lanes: the seeded one shows its two points; a click adds one, a drag moves one, right click deletes
+const ptCount = () => js(`document.querySelectorAll(".al-pt").length`);
+const saved = () => js(`(() => { try { return JSON.parse(localStorage.getItem("jriter-daw")).automation; } catch { return null; } })()`);
+check((await js(`document.querySelectorAll("[data-daw=autolane]").length`)) === 1 && (await ptCount()) === 2, "the seeded automation lane shows with two points", String(await ptCount()));
+let al = await rectOf("[data-daw=autolane]");
+const polyOk = await js(`(document.querySelector("[data-daw=autolane] polyline")?.getAttribute("points") || "").split(" ").length === 4`);
+check(polyOk, "the lane draws a line through its points");
+await click(al.x + 12 * 36, al.y + 20);
+await sleep(400);
+check((await ptCount()) === 3, "a click on the lane adds a point", String(await ptCount()));
+const s1 = await saved();
+check(s1 && s1[0].points.length === 3 && Math.abs(s1[0].points[2].beat - 48) < 0.01 && s1[0].points[2].value > 0.6, "the new point is saved at bar 13, near the top", JSON.stringify(s1 && s1[0].points[2]));
+const p1 = await rectOf('[data-al-pt="0-1"]');
+await dragFrom(p1.x + p1.w / 2, p1.y + p1.h / 2, 36, 30);
+await sleep(400);
+const s2 = await saved();
+check(s2 && Math.abs(s2[0].points[1].beat - 12) < 0.01 && s2[0].points[1].value < 0.9, "dragging a point moves it a bar right and down", JSON.stringify(s2 && s2[0].points[1]));
+await js(`document.querySelector('[data-al-pt="0-1"]').focus(); true`);
+await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
+await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
+await sleep(300);
+const s3 = await saved();
+check(s3 && s3[0].points[1].value > s2[0].points[1].value && (await js(`document.activeElement?.dataset?.alPt`)) === "0-1", "ArrowUp raises the focused point and keeps focus", JSON.stringify(s3 && s3[0].points[1]));
+await shot("desktop-dark-automation");
+const p0 = await rectOf('[data-al-pt="0-0"]');
+await click(p0.x + p0.w / 2, p0.y + p0.h / 2, "right");
+await sleep(300);
+check((await ptCount()) === 2, "right click deletes a point", String(await ptCount()));
+const undo2 = await js(`(() => { const b = [...document.querySelectorAll("button")].filter((e) => e.textContent.trim() === "Undo").pop(); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+if (undo2) { await click(undo2.x, undo2.y); await sleep(300); }
+check((await ptCount()) === 3, "Undo puts the point back", String(await ptCount()));
+// the Automate button lists the knobs; the one that has a lane is greyed out; picking another adds a lane
+const ab = await rectOf("[data-daw=automate]");
+await click(ab.x + ab.w / 2, ab.y + ab.h / 2);
+await sleep(300);
+const menuItems = await js(`[...document.querySelectorAll("[role=menu] [role=menuitem]")].map((b) => b.textContent.trim() + (b.disabled ? " (off)" : ""))`);
+check(menuItems.some((x) => x === "Master: Volume (off)") && menuItems.some((x) => x === "Piano: Volume"), "Automate lists the knobs, the automated one off", menuItems.slice(0, 6).join(", "));
+const pv = await js(`(() => { const b = [...document.querySelectorAll("[role=menu] [role=menuitem]")].find((e) => e.textContent.trim() === "Piano: Volume"); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+if (pv) await click(pv.x, pv.y);
+await sleep(300);
+check((await js(`document.querySelectorAll("[data-daw=autolane]").length`)) === 2 && (await js(`document.querySelectorAll("[data-daw=autolane]")[1].dataset.target`)) === "t0.volume", "picking a knob adds its lane");
+const rm = await js(`(() => { const b = document.querySelector('[aria-label="Remove the lane Piano: Volume"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+if (rm) await click(rm.x, rm.y);
+await sleep(300);
+check((await js(`document.querySelectorAll("[data-daw=autolane]").length`)) === 1, "a lane's close button removes it");
+
 // Song mode + Play: the playhead moves
 await js(`[...document.querySelectorAll("button")].find((e) => e.textContent.trim() === "Song")?.click(); true`);
 await sleep(200);
@@ -143,13 +190,14 @@ check(await js(`document.querySelector("[data-daw=head]").hidden`), "the playhea
 // reload: what was done is still there
 await open();
 check((await clipCount()) === 3, "after a reload the clips are kept", String(await clipCount()));
+check((await ptCount()) === 3, "after a reload the automation points are kept", String(await ptCount()));
 
 await js(`localStorage.setItem("jriter.theme", "light"); true`); await open(); await shot("desktop-light");
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await open(); await shot("phone-light");
 await js(`localStorage.setItem("jriter.theme", "dark"); true`); await open(); await shot("phone-dark");
 // nothing overlaps in the tools row on a phone
-const overlap = await js(`(() => { const bs = [...document.querySelectorAll(".layout .tools button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width); for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const a = bs[i], b = bs[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return true; } return false; })()`);
+const overlap = await js(`(() => { const bs = [...document.querySelectorAll(".layout .tools button, .al-head button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width); for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const a = bs[i], b = bs[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return true; } return false; })()`);
 check(!overlap, "no tool buttons overlap on a phone");
 check(errors.length === 0, "no page errors", errors.join(" | ").slice(0, 400));
 

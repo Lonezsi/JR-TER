@@ -14,9 +14,10 @@
   import { snapRound } from "../../../../web/daw/snap.js";
   import type { DawProject } from "./project.svelte";
 
-  let { project, BP, step, width }: { project: DawProject; BP: number; step: number; width: number } = $props();
+  let { project, BP, step }: { project: DawProject; BP: number; step: number } = $props();
 
   const H = 64; // a lane's height in px
+  const FAR = 100000; // the line runs on past the last point; the lane clips it
   const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
   const fmt = (v: number) => (Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
 
@@ -38,11 +39,11 @@
   const beatOf = (x: number) => { const b = (x / BP) * 4; return Math.max(0, step > 0 ? snapRound(b, step) : b); };
   const valueOf = (spec: AutoSpec, y: number) => Math.round((spec.min + (1 - clamp((y - 6) / (H - 12), 0, 1)) * (spec.max - spec.min)) * 10000) / 10000;
 
-  /** The line through the points; it holds the first value from the start and the last to the end. */
+  /** The line through the points; it holds the first value from the start and the last to the lane's end. */
   function line(l: Shown) {
     const p = l.points;
     if (!p.length) return "";
-    const pts = [[0, yOf(l.spec, p[0].value)], ...p.map((q) => [xOf(q.beat), yOf(l.spec, q.value)]), [width, yOf(l.spec, p[p.length - 1].value)]];
+    const pts = [[0, yOf(l.spec, p[0].value)], ...p.map((q) => [xOf(q.beat), yOf(l.spec, q.value)]), [FAR, yOf(l.spec, p[p.length - 1].value)]];
     return pts.map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ");
   }
 
@@ -130,8 +131,8 @@
         <button class="icon-btn sm" title="Remove this lane" aria-label="Remove the lane {l.spec.label}" onclick={() => removeLane(l)}><Icon name="close" size={14} /></button>
       </div>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="al-lane" data-daw="autolane" data-target={l.target} style="width:{width}px" title="Click to add a point" onclick={(e) => add(e, l)}>
-        <svg width={width} height={H} aria-hidden="true"><polyline points={line(l)} /></svg>
+      <div class="al-lane" data-daw="autolane" data-target={l.target} title="Click to add a point" onclick={(e) => add(e, l)}>
+        <svg width="100%" height={H} aria-hidden="true"><polyline points={line(l)} /></svg>
         {#each l.points as p, i (i)}
           <button class="al-pt" data-al-pt="{l.li}-{i}" style="left:{xOf(p.beat)}px;top:{yOf(l.spec, p.value)}px"
                   aria-label="{l.spec.label}, bar {(p.beat / 4 + 1).toFixed(2)}, value {fmt(p.value)}"
@@ -159,7 +160,7 @@
       linear-gradient(to right, var(--line) 1px, transparent 1px);
     background-size: calc(var(--bar) * 4) 100%, var(--bar) 100%;
   }
-  .al-lane svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+  .al-lane svg { position: absolute; inset: 0; pointer-events: none; }
   .al-lane polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
   .al-pt {
     position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; padding: 0;

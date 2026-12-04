@@ -333,7 +333,7 @@
           </button>
         {/each}
       </div>
-      <AutoLanes {project} {BP} {step} width={view.bars * BP} />
+      <AutoLanes {project} {BP} {step} />
       <div class="head" data-daw="head" aria-hidden="true" hidden={!showHead}
            style="transform:translateX({showHead ? (project.head / 4) * BP : 0}px)"></div>
     </div>
