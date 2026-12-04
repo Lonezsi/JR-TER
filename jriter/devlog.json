@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.68.0",
+  "date": "2026-12-04",
+  "name": "JR!TER",
+  "title": "Automation lanes are back in the DAW",
+  "notes": [
+   "The DAW's Layout has automation lanes again: the knob button above the clips lists every knob in the song (volumes, pans, sends, effect settings), and picking one gives it a lane under the clips.",
+   "Click a lane to add a point, drag a point to move it, right click or hold it to delete it (with Undo). Arrow keys nudge the focused point; Shift moves it a bar.",
+   "Lanes saved by the old DAW page show up as they were and still play."
+  ]
+ }, {
   "version": "4.67.3",
   "date": "2026-12-04",
   "name": "JR!TER",
