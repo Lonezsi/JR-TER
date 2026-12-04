@@ -1,5 +1,5 @@
 // project.js: where a DAW project is kept in the browser, with no DOM.
-// daw.html and the app's #/daw route use the same key, so both open the same project.
+// The app's #/daw keeps it under the same key the classic daw.html did, so old projects still open.
 // A library song's project is "jriter-daw:song:ID"; the loose one is "jriter-daw".
 // The stored value is the song's plain text (songToText in midi.js), which explains itself.
 import { songToText, textToSong } from "./midi.js";

@@ -37,7 +37,8 @@ The Sampler is a tree (`samplerview.js`): One-shots (folders split on " / ") and
 then each song). The pencil arranges one-shots: rename, drag to move, delete a folder (`changeSample` and
 `each` in `library.js`; `PATCH /api/samples/ID` with `name`/`folder`).
 
-The DAW (`/daw.html`, code in `web/daw/`) started as a MIDI player and a piano roll. The aim is
+The DAW (`#/daw` in the app since 4.66.0, views in `ui/src/views/daw/`, engine in `web/daw/`; it was
+the page `/daw.html` until then, and those links redirect) started as a MIDI player and a piano roll. The aim is
 a studio that feels like FL Studio's workflow (rack, patterns, playlist, mixer) and is better
 where a web app can be: it works with a thumb, its projects are plain text, it can be scripted,
 it lives in a song's history, and it is shared on your own terms. It wears JR!TER's own glass
@@ -89,13 +90,13 @@ Every step is its own release (see `CLAUDE.md`), useful alone.
    `autolanes.js` (the lanes). The song format is v7: `automation`. Script additions in `script.js`:
    `euclid HITS of STEPS step X [rotate Y]`, `scale minor D` with `snap`, `shift`, `degree`, and
    `use "Kick" as kick` with `playing`, `starts`, `lowest`, `highest`. Three scripts ship for them.
-7. **Into the song. Bounce done in 4.11.0.** `/daw.html?song=ID` opens the DAW for a library song
+7. **Into the song. Bounce done in 4.11.0.** `#/daw/ID` (then `/daw.html?song=ID`) opens the DAW for a library song
    with its own saved project. Bounce (B, in More) renders offline (`bounce.js` writes the .wav) and
    uploads it as a new version of that song; without a song it goes to the waiting renders, and if
    the library can't take it, it downloads. The song page has a DAW tab (a hand patch of the built
    bundle until `ui/` is here). **7b, done in 4.14.0:** Bounce also saves the project text on the
    version (`versions.daw`, both servers; `GET/PUT /api/versions/<id>/daw`; the versions list only
-   says `has_daw`). `/daw.html?song=ID&version=VID` or More, Bounces opens it (undoable). Not yet: an
+   says `has_daw`). `#/daw/ID?version=VID` or a Bounces chip in the sidebar opens it (undoable). Not yet: an
    "Open in DAW" button on the song page's version list (needs `ui/` source).
 5b. **Your one-shots, and snap. Done in 4.13.0.** Sounds you bring from your computer live in the library
    (`jriter/modules/samples.py`, Spring `SamplesController.java`, table `samples`; `GET/POST /api/samples`,
@@ -112,9 +113,9 @@ Every step is its own release (see `CLAUDE.md`), useful alone.
    `POST /api/songs/ID/daw/here` (who is in the project and their cursor, in memory, gone after 12 s).
    A save names the revision it grew from; a stale one gets the current text back and the browser joins the two
    with `web/daw/merge.js` (`merge3`, tested; the same thing changed by both: yours wins). `web/daw/together.js`
-   saves 400 ms after a change and polls once a second. A friend opens `/daw.html?song=ID&share=SHARE`, which
+   saves 400 ms after a change and polls once a second. A friend opens `#/shared/SHARE/daw/ID` (until 4.66.0 `/daw.html?song=ID&share=SHARE`), which
    goes through the share's own door (`/api/shared/SHARE/on/songs/ID/daw`); their saves are in the song's
-   history and can be undone. The owner's More menu lists the song's shares and copies the link.
+   history and can be undone. The owner's sidebar lists the friends the song is shared with; a chip copies the link.
    **8b, done in 4.16.0:** friends' cursors show on the Song tab too (`.sl-who` in `songview.js`, `people()`).
    A guest fetches sampler sounds through the share's door (`soundUrl` in `together.js`; the project keeps the owner's
    paths) and their Sampler lists only this song's takes and vocals. `GET /api/samples/ID/audio` is open to a guest

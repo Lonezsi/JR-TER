@@ -1,7 +1,6 @@
 <!-- The Layout in #/daw: the song's playlist. Lanes along a bar timeline, clips on them.
 
-     The same view as daw.html's Layout (web/daw/songview.js), on the same maths
-     (web/daw/playlist.js, snap.js). Tap an empty spot to place the pattern you paint with, or an
+     On the maths in web/daw/playlist.js and snap.js. Tap an empty spot to place the pattern you paint with, or an
      audio clip of a sampler track. Drag a clip to move it, its right end to repeat it, its left
      end to trim it; right click (or hold, on touch) deletes it, with Undo. Drag along the ruler to
      loop a range: drag its edges or middle, arrows nudge it, double-click or Delete clears it. A

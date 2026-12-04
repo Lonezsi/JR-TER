@@ -1,4 +1,4 @@
-// Types for rollops.js (plain JS, used by daw.html and the app's #/daw roll).
+// Types for rollops.js (plain JS, used by the app's #/daw roll).
 export interface Note { pitch: number; start: number; length: number; velocity: number }
 export function spanOf(notes: Note[]): { from: number; to: number } | null;
 export function transpose(notes: Note[], by: number): number;

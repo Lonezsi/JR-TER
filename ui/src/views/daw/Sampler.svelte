@@ -1,8 +1,7 @@
 <!-- The Browser view in #/daw: the sounds on one side, the picked sampler instrument on the other.
 
-     Moved over from daw.html's Browser tab (web/daw/samplerview.js): SoundBrowser.svelte lists and
-     adds sounds, Instrument.svelte edits the picked sampler (daw.html opens that in a dialog over
-     the list; here it sits beside it). Wide: side by side. Narrow: one above the other. -->
+     SoundBrowser.svelte lists and adds sounds, Instrument.svelte edits the picked sampler, beside
+     the list. Wide: side by side. Narrow: one above the other. -->
 <script lang="ts">
   import SoundBrowser from "./SoundBrowser.svelte";
   import Instrument from "./Instrument.svelte";

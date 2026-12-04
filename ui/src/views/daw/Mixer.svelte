@@ -1,5 +1,5 @@
-<!-- The DAW's Mixer, inside the app (#/daw?v=mixer). The same mixer as daw.html's
-     (web/daw/mixerview.js), on the same project and the same sound graph.
+<!-- The DAW's Mixer, inside the app (#/daw?v=mixer), on the one
+     project and the one sound graph (web/daw/mixer.js, mixgraph.js).
 
      Master first, then a strip per track (1, 2, 3...), then the buses ("inserts", as many as you
      add). Each strip: its number and name, pan, a meter beside its fader, mute (and solo for a

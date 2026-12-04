@@ -1,6 +1,6 @@
-<!-- The DAW's chord editor, inside the app (#/daw?v=chords). The same editor as daw.html's
-     (web/daw/chordview.js), on the same project; the rules (splitting a symbol into root, type and
-     alterations, moving chords, writing them into a track) are web/daw/chordops.js, shared with it.
+<!-- The DAW's chord editor, inside the app (#/daw?v=chords), on the one project;
+     the rules (splitting a symbol into root, type and alterations, moving chords, writing them into
+     a track) are web/daw/chordops.js.
 
      Build a progression, voice it, hear it, then "To MIDI" turns it into notes. One way: nothing here
      reads notes back into chords. The symbol stays the truth; the chips only rewrite it.

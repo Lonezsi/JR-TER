@@ -1,4 +1,4 @@
-// Types for mixer.js (plain JS, shared by /daw.html and the app's #/daw route). Only what the app uses.
+// Types for mixer.js (plain JS, used by the app's #/daw route). Only what the app uses.
 import type { DawSong } from "./preview";
 /** An insert effect on a strip: { id, type, on, ...settings }; a plugin ("wam") has url, name, state. */
 export interface MixFx { id: string; type: string; on: boolean; fold?: boolean; url?: string; name?: string; state?: unknown; bands?: unknown[]; [k: string]: unknown }

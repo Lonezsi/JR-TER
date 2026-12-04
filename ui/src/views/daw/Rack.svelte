@@ -1,6 +1,5 @@
-<!-- The DAW's Drumroll (channel rack) and patterns, inside the app (#/daw?v=rack). The same rack as
-     daw.html's (web/daw/rackview.js), on the same project; the rules (what a tap, a drag and an arrow
-     key do to a step) are web/daw/rackops.js, shared with it.
+<!-- The DAW's Drumroll (channel rack) and patterns, inside the app (#/daw?v=rack), on the one project;
+     the rules (what a tap, a drag and an arrow key do to a step) are web/daw/rackops.js.
 
      One row of 16 steps per channel. Tap a step to turn it on or off; drag a lit one up or down for
      its velocity (or its note, in the Pitch lane); the right button clears it. Above the rows: the

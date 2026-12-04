@@ -1,4 +1,4 @@
-// Types for project.js (plain JS, shared by /daw.html and the app's #/daw route).
+// Types for project.js (plain JS, used by the app's #/daw route).
 import type { DawSong } from "./preview";
 export function keyFor(songId?: string | number | null): string;
 export function defaultSong(): DawSong;

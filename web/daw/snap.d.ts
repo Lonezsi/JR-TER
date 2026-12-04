@@ -1,4 +1,4 @@
-// Types for snap.js (plain JS, shared by /daw.html and the app's #/daw Layout).
+// Types for snap.js (plain JS, used by the app's #/daw Layout).
 export interface SnapStep { id: string; beats: number; label: string; triplet?: boolean }
 export const STEPS: SnapStep[];
 export const ROLL_STEPS: SnapStep[];

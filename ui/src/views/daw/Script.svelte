@@ -1,6 +1,6 @@
 <!-- The DAW's script view, inside the app (#/daw?v=script): pick a note script, set its sliders, run it
-     on the picked track, or edit it. The same as daw.html's (web/daw/scriptview.js); the rules are
-     web/daw/scriptops.js, shared with it. Running is one Undo. Tab in the code box inserts two spaces. -->
+     on the picked track, or edit it. The rules are
+     web/daw/scriptops.js. Running is one Undo. Tab in the code box inserts two spaces. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import Dropdown from "$ui/Dropdown.svelte";

@@ -1,7 +1,7 @@
 <!-- The sampler instrument in #/daw: the sound of the picked track, its trim and cuts, how it plays.
 
-     It is the dialog daw.html opens over the Browser (web/daw/samplerview.js), set beside the
-     Browser here instead of over it. Everything edits the sample in place and goes through the
+     It sits beside the Browser (the classic daw.html opened it in a dialog over it).
+     Everything edits the sample in place and goes through the
      project, so it is saved and reaches the sound engine. Drag the ends of the waveform to trim
      (a tap hears from there, a long press adds or takes away a cut; , and . move the start,
      with Shift the end, with Alt ten times as far). The four sliders and the drawn curve are the

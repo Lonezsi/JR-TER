@@ -1,4 +1,4 @@
-// Types for bouncer.js (Bounce, shared by daw.html and #/daw).
+// Types for bouncer.js (Bounce, used by #/daw).
 import type { DawSong } from "./preview";
 import type { Transport } from "./transport.js";
 export function renderBounce(song: DawSong, tp: Transport, say?: (text: string) => void): Promise<{ bytes: Uint8Array; secs: number }>;

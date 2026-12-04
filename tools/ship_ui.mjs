@@ -6,9 +6,10 @@
 //
 // WHY. Invite and Share broke three times: the bundle was patched by hand and lost at the next
 // build, and nothing clicked them before shipping. This builds ui/ from source into a Temp
-// folder, adds main's DAW, plugins and release pages beside it, runs tools/look3_check.mjs and
+// folder, adds main's DAW engine (web/daw/), plugins and release pages beside it, runs tools/look3_check.mjs and
 // tests/ui/dialogs.e2e.mjs against it, and only when both pass prepares the live-4.3.0 commit
-// in a detached worktree (web/assets replaced, main's new devlog entries added).
+// in a detached worktree (web/assets and web/daw replaced, so a file main deleted goes from
+// live too, the classic web/daw.html included; main's new devlog entries added).
 // --push only pushes a checkout that is clean and already on origin/main.
 // JAR and JAVA can be overridden by setting them in the environment.
 import fs from "node:fs";
@@ -58,9 +59,9 @@ async function main() {
     run("npm", ["ci"], { cwd: ui });
     run("npx", ["vite", "build"], { cwd: ui, env: { ...process.env, JRITER_OUT: OUT } });
 
-    step("add main's daw, plugins and release pages");
+    step("add main's DAW engine, plugins and release pages");
     for (const name of fs.readdirSync(path.join(ROOT, "web"))) {
-      if (name === "daw" || name === "daw.html" || name.startsWith("plugins") || name.startsWith("release"))
+      if (name === "daw" || name.startsWith("plugins") || name.startsWith("release"))
         fs.cpSync(path.join(ROOT, "web", name), path.join(OUT, name), { recursive: true });
     }
 
@@ -78,6 +79,8 @@ async function main() {
     run("git", ["worktree", "add", "-q", "--detach", WT, "origin/" + LIVE], { cwd: ROOT });
     worktree = true;
     run("git", ["rm", "-r", "-q", "web/assets"], { cwd: WT });
+    // The DAW lives in the app since 4.66.0: live keeps exactly main's web/daw, and no daw.html.
+    run("git", ["rm", "-r", "-q", "--ignore-unmatch", "web/daw", "web/daw.html"], { cwd: WT });
     fs.cpSync(OUT, path.join(WT, "web"), { recursive: true, force: true });
     const dl = path.join(WT, "jriter", "devlog.json");
     const mainLog = fs.readFileSync(path.join(ROOT, "jriter", "devlog.json"), "utf8");

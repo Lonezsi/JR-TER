@@ -1,4 +1,4 @@
-// Types for preview.js (plain JS, shared by /daw.html and the song's DAW tab).
+// Types for preview.js (plain JS, used by the song's DAW tab).
 export interface DawSong { bpm: number; bars: number; mode?: string; tracks: { name: string; instrument: string; mute?: boolean; solo?: boolean; sample?: unknown; [k: string]: unknown }[]; [k: string]: unknown }
 export interface PreviewTrack { name: string; instrument: string; muted: boolean; sampled: boolean; silent: boolean }
 export interface PreviewNote { track: number; pitch: number; start: number; length: number; velocity: number; time: number; dur: number; instrument: string; silent: boolean }

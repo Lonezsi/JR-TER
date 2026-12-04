@@ -136,3 +136,25 @@ def test_a_pretty_path_is_not_also_a_file(secured):
         on_disk = os.path.join(config.WEB, path.lstrip("/"))
         assert not os.path.exists(on_disk), (
             "%s exists in web/, so it is served instead of redirecting" % on_disk)
+
+
+def test_old_daw_links_land_in_the_apps_daw():
+    """The DAW was its own page, /daw.html, until 4.66.0. A link to it (a friend's ?share=
+    one too) opens the same song's DAW in the app, signed in or not. Only plain numbers pass."""
+    cases = [
+        ({"song": "5", "share": "7"}, "/#/shared/7/daw/5"),
+        ({"song": "5"}, "/#/daw/5"),
+        ({"song": "5", "view": "mixer"}, "/#/daw/5?v=mixer"),
+        ({"view": "evil"}, "/#/daw"),
+        ({"song": "../x", "share": "7"}, "/#/daw"),
+        ({"song": "٥"}, "/#/daw"),
+        ({}, "/#/daw"),
+    ]
+    for query, want in cases:
+        assert http.daw_address(query) == want, (query, http.daw_address(query))
+
+
+def test_an_old_daw_link_redirects_signed_out(secured):
+    status, headers = _raw(secured, "/daw.html?song=5&share=7&view=roll")
+    assert status == 303, status
+    assert headers.get("Location") == "/#/shared/7/daw/5?v=roll"

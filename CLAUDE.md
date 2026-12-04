@@ -19,17 +19,20 @@ builds. **Fix the UI in `ui/src`, never in `web/assets/`.** A hand patch to the 
 at the next build from source: that is how Invite and Share broke three times (fixed in the
 bundle in 4.37.1 and 4.37.2, gone again in 4.40.0). **Ship ui/ only with
 `node tools/ship_ui.mjs`**: it builds `ui/` into a folder under `%LOCALAPPDATA%\Temp`, adds
-main's `web/daw.html`, `daw/`, `plugins*` and `release*`, runs `tools/look3_check.mjs` and
+main's `web/daw/`, `plugins*` and `release*`, runs `tools/look3_check.mjs` and
 `tests/ui/dialogs.e2e.mjs` against it (the host's jar, JDK 21 and Edge), and only if both pass
-prepares the `live-4.3.0` commit in a detached worktree (`web/assets` replaced, main's new
-devlog entries added). That is a dry run; add `--push` to push it (only from a clean checkout
+prepares the `live-4.3.0` commit in a detached worktree (`web/assets` and `web/daw` replaced,
+main's new devlog entries added). That is a dry run; add `--push` to push it (only from a clean checkout
 already on `origin/main`), then back up and `git pull --ff-only` in `C:\JR-TER`. Bundle files
 have content-hashed names, so they can be served `immutable`.
 
-**The DAW.** `web/daw.html` and `web/daw/` are plain ES modules with no build step. The plan
-is in `docs/DAW.md`. `node --test tests/daw/*.test.mjs` runs its tests. The rhyme code's tests (`ui/src/lib/lyrics/`, which Node reads as TypeScript)
-run with `node --experimental-strip-types --test tests/lyrics/*.test.mjs`. `node tests/daw/e2e.mjs` drives the page with real touch events in an emulated phone
-(needs Edge or Chrome, and a ui build in `web-next/` from `npm run build` in `ui/`, for the mixer's effects panel `/fx.js`); run it before shipping anything that touches the DAW's UI, because screenshots
-can't tap. Screenshots missed two phone bugs that it found.
+**The DAW.** It lives in the app (`#/daw`, `#/daw/ID`, a friend's `#/shared/SHARE/daw/ID`;
+`/daw.html` is gone since 4.66.0 and only redirects). The views are `ui/src/views/daw/`; the
+engine is `web/daw/`, plain ES modules with no build step, imported with a `.d.ts` beside each.
+The plan is in `docs/DAW.md`. `node --test tests/daw/*.test.mjs` runs its tests. The rhyme code's tests (`ui/src/lib/lyrics/`, which Node reads as TypeScript)
+run with `node --experimental-strip-types --test tests/lyrics/*.test.mjs`. `node tests/daw/e2e.mjs` runs every check in `tests/daw/e2e/`: each starts the jar on throwaway
+data and drives `#/daw` in headless Edge, with real touch events on a phone-sized window (needs a ui
+build in `web-next/` from `npm run build` in `ui/`; `node tests/daw/e2e.mjs roll` runs one); run it
+before shipping anything that touches the DAW's UI, because screenshots can't tap. Screenshots missed two phone bugs that it found.
 
 Never touch `data/`. Back up what you replace.

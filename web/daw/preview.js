@@ -1,6 +1,6 @@
 // preview.js: what the song page's DAW tab needs from the DAW, with no DOM.
 // ui/src/views/song/DawTab.svelte imports this, so the tab reads, plays and writes songs
-// with the same midi.js, synth.js, pattern.js and playlist.js as /daw.html: one engine.
+// with the same midi.js, synth.js, pattern.js and playlist.js as #/daw: one engine.
 // Times: "beats" are quarter notes from the start, "time" and "dur" are seconds.
 import { textToSong, songToText, parseMidi, writeMidi, midiToSong } from "./midi.js";
 import { createSynth, instrumentFor, INSTRUMENTS } from "./synth.js";

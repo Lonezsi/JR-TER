@@ -1,4 +1,4 @@
-// Types for samplerops.js (plain JS, shared by /daw.html and the app's #/daw Browser).
+// Types for samplerops.js (plain JS, used by the app's #/daw Browser).
 import type { DawSong } from "./preview";
 import type { Sample } from "./sampler";
 import type { LibSound } from "./library";

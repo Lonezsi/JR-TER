@@ -1,4 +1,4 @@
-// project.js keeps a DAW project in the browser, under the same key for daw.html and #/daw.
+// project.js keeps a DAW project in the browser, under the key #/daw (and the classic daw.html before it) uses.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { keyFor, defaultSong, loadProject, saveProject } from "../../web/daw/project.js";

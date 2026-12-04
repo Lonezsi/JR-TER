@@ -28,6 +28,7 @@ const IN_SOURCE = [
   ["views/settings/Account.svelte", "foyer_tied_as"],
   ["views/song/YouTubePanel.svelte", "https:"],
   ["views/Join.svelte", "16 and over"],
+  ["views/daw/SoundBrowser.svelte", "You are in a friend's song"],
 ];
 
 test("every ported hand patch is in the ui/ source", () => {

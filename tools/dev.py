@@ -173,8 +173,8 @@ def main():
     # the page with one line, instead of being pasted in again after every rebuild.
     plain_static = http.Handler._static
 
-    # The DAW loads the app's effects panel and look (/fx.js, /look.css and the bundle they
-    # pull in) from the app's build, which a checkout of main does not have in web/. `npm run
+    # The app's bundle (/assets/, and the /fx.js and /look.css entries the classic DAW page used)
+    # comes from the app's build, which a checkout of main does not have in web/. `npm run
     # build` in ui/ makes one in web-next/; when web/ lacks a file, it is taken from there.
     built = os.path.join(ROOT, "web-next")
 

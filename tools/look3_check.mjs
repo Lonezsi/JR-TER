@@ -9,7 +9,7 @@ export const MARKERS = [
   ["Release button (album page)", "js", "/release.html?album="],
   ["Release in the album menu", "js", "Release to RouteNote"],
   ["Store link and UPC (album page)", "js", "In stores"],
-  ["Open the song in the DAW page (palette)", "js", "/daw.html?song="],
+  ["A friend's song in the DAW (#/shared/S/daw/ID)", "js", "You are in a friend's song"],
   ["Open in the DAW (a take)", "js", "&version="],
   ["Open in the DAW needs has_daw", "js", "has_daw"],
   ["Open the DAW (New menu)", "js", "Open the DAW"],

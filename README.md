@@ -208,13 +208,13 @@ unties it.
 **Light and dark.** Settings, Appearance, Theme: the glass at night, a soft neumorphic
 look by day.
 
-**DAW.** `/daw.html` is a MIDI player and a very simple piano-roll editor: open a `.mid`
-(or drop one on the page), add notes by clicking, drag to move, drag the right edge to
-resize, right-click to delete, and play it with built-in browser instruments (piano, pad,
-bass, pluck, drums). Space plays, `L` loops, `j`/`k` change track, `N` adds one, `Ctrl+Z`
-undoes. Save as `.mid` or as a plain-text `.json` that explains itself. It is plain ES
-modules in `web/daw/` (no build step) with phone controls (tap, drag, pinch, long-press);
-the plan is in `docs/DAW.md`. It becomes a song tab once the Svelte `ui/` is here.
+**DAW.** The DAW is part of the app: `#/daw` is a loose project, `#/daw/ID` a library
+song's own, and a friend you share the song with opens `#/shared/SHARE/daw/ID` (old
+`/daw.html` links redirect there). Chords, Drumroll, Roll, Script, Layout, Mixer and Browser
+views; Space plays, `Ctrl+Z`/`Ctrl+Y` undo and redo, `Ctrl+R` bounces to a new version of
+the song. Open and save `.mid` or a plain-text `.json` that explains itself. The views are
+Svelte (`ui/src/views/daw/`); the engine is plain ES modules in `web/daw/` (no build step);
+the plan is in `docs/DAW.md`.
 
 **Phone.** The sidebar follows your thumb from the edge, Back closes whatever is on top,
 and the player grows out of the mini bar.

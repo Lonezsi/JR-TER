@@ -38,6 +38,6 @@ test("the words say Bin", () => {
 });
 
 test("the DAW never mentions the grave", () => {
-  const files = readdirSync(join(root, "web/daw")).filter((f) => f.endsWith(".js")).map((f) => "web/daw/" + f).concat("web/daw.html");
+  const files = readdirSync(join(root, "web/daw")).filter((f) => f.endsWith(".js")).map((f) => "web/daw/" + f);
   for (const f of files) assert.ok(!/\bgrave\b/i.test(read(f)), f);
 });

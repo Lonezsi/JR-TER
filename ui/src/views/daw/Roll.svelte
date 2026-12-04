@@ -1,4 +1,4 @@
-<!-- The piano roll, in #/daw. Ported from daw.html's roll: a canvas with the keys on the left, a
+<!-- The piano roll, in #/daw. A canvas with the keys on the left, a
      ruler on top and the velocity lane underneath. Draw (P), Paint (B), Delete (D) and Select (E)
      work as FL's do; the right mouse button deletes in every tool; Alt lets go of the snap. A phone
      gets the same: one finger works the tool, two pan and zoom, a long press deletes.
@@ -58,7 +58,7 @@
   ]);
   const showSnap = () => { autoNow = snapLabel("auto", step()); };
 
-  // What lights the rows: the plain piano keys, or a scale. Kept per browser, as daw.html does.
+  // What lights the rows: the plain piano keys, or a scale. Kept per browser.
   let hl = $state<{ type: string; root: number }>((() => {
     try {
       const v = JSON.parse(localStorage.getItem(HL_KEY) || "null");

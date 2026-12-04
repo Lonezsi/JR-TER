@@ -20,7 +20,7 @@ if not hasattr(hg, "process_file_text"):
 
 
 def files():
-    pats = ["web/css/*.css", "web/daw/daw.css", "web/release/release.css", "web/plugins/plugins.css",
+    pats = ["web/css/*.css", "web/release/release.css", "web/plugins/plugins.css",
             "ui/src/styles/*.css", "ui/public/css/*.css", "ui/public/login.html", "ui/src/**/*.svelte"]
     return sorted(f for p in pats for f in glob.glob(os.path.join(ROOT, p), recursive=True))
 

@@ -337,6 +337,6 @@ def test_no_page_asks_google_for_a_font_and_the_fonts_are_ours():
         assert files, folder
         for name in files:
             assert os.path.isfile(os.path.join(ROOT, folder, "fonts", name)), (folder, name)
-    for rel in ("web/index.html", "web/daw.html", "ui/index.html"):
+    for rel in ("web/index.html", "ui/index.html"):
         with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
             assert "/fonts/fonts.css" in f.read(), rel

@@ -158,7 +158,7 @@ every screen, and the tab bar keeps its size from page to page.
 - **Login**: footer text `a` and `p.note` are 12px, and the body copy is 14px with a
   size off the scale: use `--t-sm` (12.5px). **Fixed in Look 2.**
 
-## DAW (`/daw.html`, own stylesheet `web/daw/daw.css`)
+## DAW (`/daw.html`, own stylesheet `web/daw/daw.css`; both gone in 4.66.0, the DAW is `#/daw`)
 
 - **DAW, 390**: 12 pairs of `button x button` overlap (the toolbar, 11x27 up to 40x27), and
   the mixer routing buttons `button.mx-route` are 20x14. Space the toolbar with `gap: var(--s1)`

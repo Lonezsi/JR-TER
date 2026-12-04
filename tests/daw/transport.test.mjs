@@ -1,4 +1,4 @@
-// transport.js is the one clock and sound engine for daw.html and the app's #/daw route.
+// transport.js is the one clock and sound engine for the app's #/daw route.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createTransport, cueFrom, runLen, loopLen, inSong } from "../../web/daw/transport.js";

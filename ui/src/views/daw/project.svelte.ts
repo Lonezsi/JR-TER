@@ -1,8 +1,8 @@
 /* One open DAW project on the #/daw screen.
  *
- * The song is the same plain data daw.html edits (web/daw/midi.js), kept under the same
- * browser key (web/daw/project.js), and it plays through the same engine
- * (web/daw/transport.js). So a project opens the same in both, and sounds the same.
+ * The song is plain data (web/daw/midi.js), kept under the browser key the classic daw.html
+ * used (web/daw/project.js), so old projects open, and it plays through the one engine
+ * (web/daw/transport.js).
  *
  * The song object is kept raw: the engine reads it on every tick, and a reactive proxy
  * would make each read cost. Anything on screen reads it through `rev`, which every edit
@@ -35,7 +35,7 @@ import { songNotes } from "../../../../web/daw/playlist.js";
 import { emit } from "$lib/bus";
 import { go, href } from "$lib/router.svelte";
 
-/** The DAW's views, in daw.html's order, with the app's icon for each. */
+/** The DAW's views, in their order (old ?view= links name them), with the app's icon for each. */
 export const VIEWS = [
   { value: "chords", label: "Chords", icon: "songs" },
   { value: "rack", label: "Drumroll", icon: "grid" },
@@ -48,7 +48,7 @@ export const VIEWS = [
 export type DawView = (typeof VIEWS)[number]["value"];
 export const isView = (v: string | undefined): v is DawView => VIEWS.some((x) => x.value === v);
 
-/** bar:beat, both from 1, as FL's song position (and daw.html's). */
+/** bar:beat, both from 1, as FL's song position. */
 export const barBeat = (beat: number) => {
   const b = Math.max(0, beat);
   return `${Math.floor(b / 4) + 1}:${Math.floor(b % 4) + 1}`;

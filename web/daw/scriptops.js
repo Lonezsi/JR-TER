@@ -1,5 +1,5 @@
-// scriptops.js: the rules of the script view, with no screen in them. scriptview.js (daw.html) and
-// the app's Script.svelte (#/daw?v=script) both use these.
+// scriptops.js: the rules of the script view, with no screen in them. The app's
+// Script.svelte (#/daw?v=script) uses these.
 import { parseScript, ScriptError, run } from "./script.js";
 import { allNotes } from "./pattern.js";
 

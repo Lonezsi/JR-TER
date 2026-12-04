@@ -1,5 +1,5 @@
-// chordops.js: the rules of the chord editor, with no screen in them. chordview.js (daw.html) and
-// the app's Chords.svelte (#/daw?v=chords) both use these, so a symbol splits, joins and lands
+// chordops.js: the rules of the chord editor, with no screen in them. The app's Chords.svelte
+// (#/daw?v=chords) uses these, so a symbol splits, joins and lands
 // in a track the same way in both.
 import { emptySteps } from "./pattern.js";
 

@@ -23,7 +23,6 @@ class SecurityHeadersTest {
         web = Files.createDirectories(tmp.resolve("web"));
         Files.copy(Path.of("..", "ui", "index.html"), web.resolve("index.html"));
         Files.copy(Path.of("..", "ui", "public", "login.html"), web.resolve("login.html"));
-        Files.copy(Path.of("..", "web", "daw.html"), web.resolve("daw.html"));
         Config config = new Config(tmp.resolve("data"), web, tmp.resolve("glass.css"), "");
         Accounts accounts = new Accounts(config);
         csp = new Csp(config);
@@ -33,7 +32,7 @@ class SecurityHeadersTest {
     @Test
     void everyInlineScriptIsAllowedByHash() throws Exception {
         String p = csp.policy("/login");
-        for (String f : new String[] {"index.html", "login.html", "daw.html"}) {
+        for (String f : new String[] {"index.html", "login.html"}) {
             var found = Csp.hashesIn(Files.readString(web.resolve(f), StandardCharsets.UTF_8));
             assertFalse(found.isEmpty(), f + " has an inline script");
             for (String h : found) assertTrue(p.contains("'" + h + "'"), f + " " + h);
@@ -48,25 +47,23 @@ class SecurityHeadersTest {
     }
 
     @Test
-    void noUnsafeScriptsAndOnlyTheDawTakesPlugins() {
-        for (String path : new String[] {"/", "/login", "/legal", "/daw.html"}) {
+    void noUnsafeScriptsAndNoPageGetsScriptsFromOtherSites() {
+        for (String path : new String[] {"/", "/login", "/legal", "/plugins.html"}) {
             String p = csp.policy(path);
             String scripts = p.substring(p.indexOf("script-src"), p.indexOf(";", p.indexOf("script-src")));
             assertFalse(scripts.contains("unsafe"), scripts);
             assertTrue(p.contains("frame-ancestors 'none'"));
             assertTrue(p.contains("https://i.ytimg.com"));
             assertTrue(p.contains("worker-src 'self' blob:"));
+            assertFalse(scripts.contains("https:"), path + ": " + scripts);
+            assertFalse(scripts.contains("blob:"), path + ": " + scripts);
+            assertFalse(p.contains("googleapis"));
         }
-        String plain = csp.policy("/");
-        assertFalse(plain.substring(plain.indexOf("script-src"), plain.indexOf(";", plain.indexOf("script-src"))).contains("https:"));
-        assertFalse(plain.contains("googleapis"));
-        String daw = csp.policy("/daw.html");
-        assertTrue(daw.contains("script-src 'self' blob: https:"));
     }
 
     @Test
     void theDesktopWindowMayCallItsOwnTrayAndNothingElseNew() {
-        for (String path : new String[] {"/", "/login", "/daw.html"}) {
+        for (String path : new String[] {"/", "/login", "/plugins.html"}) {
             String p = csp.policy(path);
             assertTrue(p.contains("connect-src 'self' http://127.0.0.1:*"), p);
             assertFalse(p.contains("connect-src *"));
@@ -76,8 +73,10 @@ class SecurityHeadersTest {
     }
 
     private MockHttpServletResponse call(String path) throws Exception {
-        MockHttpServletRequest req = new MockHttpServletRequest("GET", path);
-        req.setRequestURI(path);
+        int q = path.indexOf('?');
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", q < 0 ? path : path.substring(0, q));
+        req.setRequestURI(q < 0 ? path : path.substring(0, q));
+        if (q >= 0) req.setQueryString(path.substring(q + 1));
         MockHttpServletResponse res = new MockHttpServletResponse();
         door.doFilter(req, res, new MockFilterChain());
         return res;
@@ -91,12 +90,32 @@ class SecurityHeadersTest {
 
     @Test
     void redirectsAndRefusalsCarryThemToo() throws Exception {
-        MockHttpServletResponse redirect = call("/daw.html"); // "/" is the open app shell now
+        MockHttpServletResponse redirect = call("/plugins.html"); // "/" is the open app shell now
         assertEquals(303, redirect.getStatus());
+        assertEquals("/login", redirect.getHeader("Location"));
         carries(redirect);
         MockHttpServletResponse refused = call("/api/songs");
         assertEquals(401, refused.getStatus());
         carries(refused);
         carries(call("/login"));
+    }
+
+    @Test
+    void oldDawLinksLandInTheAppsDaw() throws Exception {
+        // The classic page went in 4.66.0; its links (a friend's ?share= one too) open #/daw, signed in or not.
+        String[][] cases = {
+            {"/daw.html?song=5&share=7", "/#/shared/7/daw/5"},
+            {"/daw.html?song=5", "/#/daw/5"},
+            {"/daw.html?song=5&view=mixer", "/#/daw/5?v=mixer"},
+            {"/daw.html?view=evil", "/#/daw"},
+            {"/daw.html?song=../x&share=7", "/#/daw"},
+            {"/daw.html", "/#/daw"},
+        };
+        for (String[] c : cases) {
+            MockHttpServletResponse res = call(c[0]);
+            assertEquals(303, res.getStatus(), c[0]);
+            assertEquals(c[1], res.getHeader("Location"), c[0]);
+            carries(res);
+        }
     }
 }
