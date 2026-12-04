@@ -10,9 +10,14 @@ Browser. `knob.js` is the one knob control (`knob()`, `wireKnobs()`). `resample`
 sound offline and uploads it to One-shots/Resampled.
 
 **Plugins (4.27.0).** A Plugin effect (`wam`, in `FX_TYPES`) loads a Web Audio Module (WAM 2) from an address:
-`{ url, name, state }` in the effect chain, `url` https or a path on this server (`wamUrl`), `state` the plugin's own
-settings (at most 64 KB). `wamhost.js` loads it (host SDK vendored in `web/daw/vendor/wam/`) only for a site the
-person pressed Allow for in this browser; `mixgraph.js` passes sound straight through until it is loaded, and
+`{ url, name, state }` in the effect chain, `url` https, http on this machine (localhost, 127.0.0.1) or a path on this
+server (`wamUrl`), `state` the plugin's own settings (at most 64 KB). `wamhost.js` loads it (host SDK vendored in
+`web/daw/vendor/wam/`) only for a site the person pressed Allow for. **Plugin sites (4.67.0):** the approved sites are
+kept by the server per account (`PluginSites`, `/api/daw/plugin-sites`, `data/accounts/N/plugin-sites.json`), and `Door`
+adds them (and `blob:` for the WAM worklet) to the Content-Security-Policy of that account's app page only; every other
+page and account keeps the one policy with no outside scripts. A page's policy is fixed when it loads, so Allow and
+Stop trusting reload the page. Test: `tests/daw/e2e/plugins.mjs` (a second origin, `localhost`, serves `test-wam2.js`).
+`mixgraph.js` passes sound straight through until it is loaded, and
 `mix.ready()` / `mix.plugins()` say how it went. The mixer card shows the address, a status, Allow and Open (the
 plugin's own window, the same kind of dialog as the sampler); Bounce waits for plugins and says if one was left out.
 Tests: `tests/daw/mixer.test.mjs`, `e2e-studio.mjs` with `web/daw/vendor/wam/test-gain.js`, and `e2e-measure.mjs` (analyses bounced audio: length, Keep pitch, a real WAM 2 plugin `test-wam2.js`, touch grip, Together with two browser contexts; prints `measured:` lines). See docs/VST.md.
