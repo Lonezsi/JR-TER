@@ -18,7 +18,9 @@ import org.springframework.stereotype.Component;
  * sha256 hash of an inline script in a page the server itself serves: the hashes are read off the
  * web/*.html files on disk, so editing a page cannot silently break it and nothing else can add one.
  * Every page gets the same policy: no scripts from other sites (the classic DAW page, which let WAM
- * plugins load from https:, went in 4.66.0).
+ * plugins load from https:, went in 4.66.0). The one exception is a person's own: the app page of an
+ * account that approved plugin sites (PluginSites) also names those sites, and allows blob: scripts
+ * because the Web Audio Module host adds its worklet from one.
  */
 @Component
 public class Csp {
@@ -31,13 +33,17 @@ public class Csp {
 
     public Csp(Config config) { this.config = config; }
 
-    public String policy(String path) {
-        return "default-src 'self'; script-src 'self'" + hashes()
-                + "; style-src 'self' 'unsafe-inline'"
-                + "; img-src 'self' https://i.ytimg.com blob: data:"
-                + "; media-src 'self' blob:"
-                + "; font-src 'self' data:"
-                + "; connect-src 'self' http://127.0.0.1:*"
+    public String policy(String path) { return policy(path, java.util.List.of()); }
+
+    /** The policy with these approved plugin origins added (they come from PluginSites, already checked). */
+    public String policy(String path, java.util.List<String> sites) {
+        String more = sites.isEmpty() ? "" : " " + String.join(" ", sites);
+        return "default-src 'self'; script-src 'self'" + hashes() + (sites.isEmpty() ? "" : more + " blob:")
+                + "; style-src 'self' 'unsafe-inline'" + more
+                + "; img-src 'self' https://i.ytimg.com blob: data:" + more
+                + "; media-src 'self' blob:" + more
+                + "; font-src 'self' data:" + more
+                + "; connect-src 'self' http://127.0.0.1:*" + more
                 + "; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     }
 
