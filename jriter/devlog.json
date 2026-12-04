@@ -1,5 +1,17 @@
 [
  {
+  "version": "4.66.0",
+  "date": "2026-12-04",
+  "name": "JR!TER",
+  "title": "The classic DAW page is gone: the DAW lives in the app",
+  "notes": [
+   "A friend you share a song with now opens its DAW inside JR!TER too, from the link their chip in your sidebar copies. They work on your project, hear the song's takes and vocals, and what they change saves to you.",
+   "A friend opening your song's DAW for the first time gets your project as it is. Before, their empty one could reset your tempo.",
+   "Old links to the DAW page (/daw.html, a friend's link too) still work: they open the same song in the app's DAW.",
+   "Not moved over: the automation lanes. Songs that have them still play them; drawing them comes back later."
+  ]
+ },
+ {
   "version": "4.65.0",
   "date": "2026-12-04",
   "name": "JR!TER",
