@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.67.2",
+  "date": "2026-12-04",
+  "name": "JR!TER",
+  "title": "The rhyme test runs again",
+  "notes": [
+   "The rhyme finder's test runs with plain Node again: one import now names its file in full. Nothing changes on screen."
+  ]
+ }, {
   "version": "4.67.1",
   "date": "2026-12-04",
   "name": "JR!TER",
