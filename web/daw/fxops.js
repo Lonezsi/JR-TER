@@ -1,5 +1,5 @@
 // fxops.js: a mixer strip's effects as the effects chain sees them. The chain is FxChain, the
-// one a song's Effects tab draws (built with the app as /fx.js); this is the DAW's side of it.
+// one a song's Effects tab draws (ui/src/lib/fx/FxChain.svelte, drawn by the Mixer view); this is the DAW's side of it.
 //
 // A strip keeps its effects as mixer.js has them, { id, type, on, ...settings }, with plugins
 // first and one EQ whose bands are its own. The chain wants a preset's shape: a rack of

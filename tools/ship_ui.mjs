@@ -79,8 +79,9 @@ async function main() {
     run("git", ["worktree", "add", "-q", "--detach", WT, "origin/" + LIVE], { cwd: ROOT });
     worktree = true;
     run("git", ["rm", "-r", "-q", "web/assets"], { cwd: WT });
-    // The DAW lives in the app since 4.66.0: live keeps exactly main's web/daw, and no daw.html.
-    run("git", ["rm", "-r", "-q", "--ignore-unmatch", "web/daw", "web/daw.html"], { cwd: WT });
+    // The DAW lives in the app since 4.66.0: live keeps exactly main's web/daw, and no daw.html,
+    // nor the fx.js and look.css the build made for it (gone in 4.67.1).
+    run("git", ["rm", "-r", "-q", "--ignore-unmatch", "web/daw", "web/daw.html", "web/fx.js", "web/look.css"], { cwd: WT });
     fs.cpSync(OUT, path.join(WT, "web"), { recursive: true, force: true });
     const dl = path.join(WT, "jriter", "devlog.json");
     const mainLog = fs.readFileSync(path.join(ROOT, "jriter", "devlog.json"), "utf8");

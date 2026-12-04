@@ -31,6 +31,15 @@ test("9/9: the classic DAW page is gone, and nothing in the app opens it", () =>
   for (const f of walk("ui/src")) assert.ok(!read(f).includes("/daw.html"), f + " still names /daw.html");
 });
 
+test("the build no longer makes /fx.js and /look.css for the classic page", () => {
+  for (const f of ["ui/src/fx-mount.svelte.ts", "ui/src/styles/look.css"]) assert.ok(!existsSync(join(root, f)), f + " is still there");
+  for (const f of ["ui/vite.config.ts", "tools/dev.py"]) {
+    const s = read(f);
+    for (const gone of ["fx.js", "look.css", "fx-mount", "fxStyles"]) assert.ok(!s.includes(gone), f + " still has " + gone);
+  }
+  assert.match(read("tools/ship_ui.mjs"), /"web\/fx\.js", "web\/look\.css"/, "ship_ui takes them off live");
+});
+
 test("9/9: friends work in #/daw through their share", () => {
   const p = read("ui/src/views/daw/project.svelte.ts");
   assert.match(p, /constructor\(songId\?: string, share\?: string\)/);

@@ -173,8 +173,7 @@ def main():
     # the page with one line, instead of being pasted in again after every rebuild.
     plain_static = http.Handler._static
 
-    # The app's bundle (/assets/, and the /fx.js and /look.css entries the classic DAW page used)
-    # comes from the app's build, which a checkout of main does not have in web/. `npm run
+    # The app's bundle (/assets/) comes from the app's build, which a checkout of main does not have in web/. `npm run
     # build` in ui/ makes one in web-next/; when web/ lacks a file, it is taken from there.
     built = os.path.join(ROOT, "web-next")
 
@@ -183,7 +182,7 @@ def main():
             full = os.path.join(ROOT, "tools", os.path.basename(path))
             if os.path.isfile(full):
                 return self._file(full, "text/plain; charset=utf-8")
-        if path in ("/fx.js", "/look.css") or path.startswith("/assets/"):
+        if path.startswith("/assets/"):
             rel = path.lstrip("/")
             if not os.path.isfile(os.path.join(config.WEB, rel)):
                 full = os.path.normpath(os.path.join(built, rel))
