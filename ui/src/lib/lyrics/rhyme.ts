@@ -15,7 +15,7 @@
  *   tailText(tail)              a readable spelling of a tail, for labels
  *   warm(lang)                  build a language's search index ahead of time
  */
-import { FAMILIES, VOWELS, guessLang, sounds, tailOf, tokens, type Lang, type Syl } from "./phon";
+import { FAMILIES, VOWELS, guessLang, sounds, tailOf, tokens, type Lang, type Syl } from "./phon.ts";
 
 // ── the word lists ──────────────────────────────────────────────────────────
 
