@@ -1,0 +1,161 @@
+// The Layout in #/daw (?v=song): clips, the loop, the song position, the playhead, and no overlap on a phone.
+// Part of node tests/daw/e2e.mjs; alone: node tests/daw/e2e/layout.mjs (env in setup.mjs).
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { pathToFileURL } from "node:url";
+import { ROOT, WEB, OUT, JAR, JAVA, EDGE } from "./setup.mjs";
+
+const imp = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
+const { makeProfile } = await imp("tests/daw/profile.mjs");
+const { defaultSong } = await imp("web/daw/project.js");
+const { songToText } = await imp("web/daw/midi.js");
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const song = defaultSong();
+song.patterns = [{ name: "Verse", tracks: [] }, { name: "Chorus", tracks: [] }];
+song.clips = [{ pattern: 0, lane: 0, start: 0, length: 4, offset: 0 }, { pattern: 1, lane: 1, start: 4, length: 4, offset: 0 }];
+song.loop = { from: 1, to: 3 };
+const SEED = songToText(song);
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-layout-"));
+const port = 7960 + Math.floor(Math.random() * 30);
+const SITE = "http://127.0.0.1:" + port;
+const jar = spawn(JAVA, ["-jar", JAR], { stdio: "ignore", env: { ...process.env, JRITER_DATA: path.join(tmp, "data"), JRITER_WEB: WEB, JRITER_PORT: String(port), JRITER_FOYER: "", JRITER_HOME: ROOT } });
+for (let i = 0; i < 80; i++) { try { if ((await fetch(SITE + "/api/health")).ok) break; } catch {} await sleep(500); }
+const post = (u, body, h = {}) => fetch(SITE + u, { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(body) });
+await post("/api/auth/setup", { code: "x", password: "pw" });
+const code = fs.readFileSync(path.join(tmp, "data", "setup-code.txt"), "utf8").trim();
+const made = await post("/api/auth/setup", { code, password: "pw" });
+const cookie = made.headers.get("set-cookie").split(";")[0];
+
+const dbg = 9300 + Math.floor(Math.random() * 500);
+const profile = makeProfile("layout-");
+const edge = spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--remote-debugging-port=" + dbg, "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
+let ws, session, nextId = 1;
+const waiting = new Map(), errors = [];
+for (let i = 0; i < 60 && !ws; i++) {
+  try { const v = await (await fetch(`http://127.0.0.1:${dbg}/json/version`)).json(); ws = new WebSocket(v.webSocketDebuggerUrl); await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = bad; }); }
+  catch { ws = null; await sleep(250); }
+}
+ws.onmessage = (m) => {
+  const d = JSON.parse(m.data);
+  if (d.id && waiting.has(d.id)) { const w = waiting.get(d.id); waiting.delete(d.id); d.error ? w.bad(new Error(d.error.message)) : w.ok(d.result); }
+  else if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
+  else if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errors.push("console.error: " + d.params.args.map((a) => a.value ?? a.description).join(" "));
+};
+const send = (method, params = {}, withS = true) => new Promise((ok, bad) => { const id = nextId++; waiting.set(id, { ok, bad }); ws.send(JSON.stringify({ id, method, params, ...(withS && session ? { sessionId: session } : {}) })); });
+const js = async (e) => { const r = await send("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+const mouse = (type, x, y, button = "left", extra = {}) => send("Input.dispatchMouseEvent", { type, x, y, button, clickCount: 1, ...extra });
+async function click(x, y, button = "left") { await mouse("mouseMoved", x, y, "none"); await mouse("mousePressed", x, y, button); await mouse("mouseReleased", x, y, button); await sleep(250); }
+async function dragFrom(x, y, dx, dy = 0) {
+  await mouse("mouseMoved", x, y, "none"); await mouse("mousePressed", x, y);
+  for (let k = 1; k <= 8; k++) await mouse("mouseMoved", x + (dx * k) / 8, y + (dy * k) / 8, "left", { buttons: 1 });
+  await mouse("mouseReleased", x + dx, y + dy); await sleep(300);
+}
+const results = [];
+const check = (ok, name, info = "") => { results.push([!!ok, name + (info ? "  [" + info + "]" : "")]); };
+
+const t = await send("Target.createTarget", { url: "about:blank" }, false);
+session = (await send("Target.attachToTarget", { targetId: t.targetId, flatten: true }, false)).sessionId;
+await send("Runtime.enable"); await send("Page.enable"); await send("Network.enable");
+const [cn, ...cv] = cookie.split("=");
+await send("Network.setCookie", { name: cn, value: cv.join("="), url: SITE, path: "/" });
+await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+await send("Page.navigate", { url: SITE + "/" }); await sleep(2500);
+await js(`localStorage.setItem("jriter-daw", ${JSON.stringify(SEED)}); localStorage.setItem("jriter.theme", "dark"); true`);
+async function open() { await send("Page.navigate", { url: "about:blank" }); await sleep(300); await send("Page.navigate", { url: SITE + "/#/daw?v=song" }); await sleep(2500); }
+await open();
+
+const rectOf = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+const clipCount = () => js(`document.querySelectorAll("[data-daw-clip]").length`);
+const shot = async (name) => { const s = await send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(OUT, name + ".png"), Buffer.from(s.data, "base64")); };
+
+check(await js(`!!document.querySelector("[data-daw=layout]")`), "the Layout shows on #/daw?v=song");
+check((await clipCount()) === 2, "two seeded clips", String(await clipCount()));
+const grid = await rectOf(".grid"), loop = await rectOf("[data-daw=loop]");
+check(loop && Math.round(loop.x - grid.x) === 36 && Math.round(loop.w) === 72, "loop at bar 2 to 4", JSON.stringify(loop && { left: loop.x - grid.x, w: loop.w }));
+await shot("desktop-dark");
+
+// place a clip: lane 3, bar 7
+const lanes = await rectOf(".lanes");
+const before = await js(`localStorage.getItem("jriter-daw")`);
+await click(lanes.x + 6.5 * 36, lanes.y + 2.5 * 40);
+check((await clipCount()) === 3, "a click on an empty spot places a clip", String(await clipCount()));
+await sleep(500);
+check((await js(`localStorage.getItem("jriter-daw")`)) !== before, "the project is saved after placing");
+check(await js(`[...document.querySelectorAll("[data-daw-clip]")].some((e) => /bar 7, 4 bars/.test(e.getAttribute("aria-label")))`), "placed clip at bar 7");
+
+// drag clip 0 one bar right
+let c0 = await rectOf('[data-daw-clip="0"]');
+await dragFrom(c0.x + c0.w / 2, c0.y + c0.h / 2, 36);
+check(/bar 2,/.test(await js(`document.querySelector('[data-daw-clip="0"]').getAttribute("aria-label")`)), "dragging a clip one bar moves it", await js(`document.querySelector('[data-daw-clip="0"]').getAttribute("aria-label")`));
+
+// resize clip 1 by its end
+let c1 = await rectOf('[data-daw-clip="1"]');
+await dragFrom(c1.x + c1.w - 3, c1.y + c1.h / 2, 72);
+check(/8 bars|6 bars/.test(await js(`document.querySelector('[data-daw-clip="1"]').getAttribute("aria-label")`)), "dragging a clip's end repeats it", await js(`document.querySelector('[data-daw-clip="1"]').getAttribute("aria-label")`));
+
+// right click deletes, Undo brings it back
+c0 = await rectOf('[data-daw-clip="0"]');
+await click(c0.x + c0.w / 2, c0.y + c0.h / 2, "right");
+check((await clipCount()) === 2, "right click deletes a clip", String(await clipCount()));
+const undo = await js(`(() => { const b = [...document.querySelectorAll("button")].find((e) => e.textContent.trim() === "Undo"); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+check(undo, "an Undo toast appears");
+if (undo) { await click(undo.x, undo.y); await sleep(300); check((await clipCount()) === 3, "Undo puts the clip back", String(await clipCount())); }
+
+// keyboard: focus a clip, arrow right moves it one snap step (a bar at this zoom)
+await js(`document.querySelector('[data-daw-clip="2"]').focus(); true`);
+await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+await sleep(250);
+check(/bar 8,/.test(await js(`document.querySelector('[data-daw-clip="2"]').getAttribute("aria-label")`)) && (await js(`document.activeElement?.dataset?.dawClip`)) === "2", "ArrowRight moves the focused clip and keeps focus", await js(`document.querySelector('[data-daw-clip="2"]').getAttribute("aria-label")`));
+
+// draw a loop on the ruler from bar 9 to 13
+const ruler = await rectOf("[data-daw=ruler]");
+await dragFrom(ruler.x + 8 * 36 + 2, ruler.y + 13, 4 * 36);
+check(/bar 9 to 13/.test(await js(`document.querySelector("[data-daw=loop]")?.getAttribute("aria-label") || ""`)), "dragging on the ruler draws the loop", await js(`document.querySelector("[data-daw=loop]")?.getAttribute("aria-label") || ""`));
+// a click on the ruler puts the position there
+await click(ruler.x + 4 * 36 + 5, ruler.y + 13);
+check((await js(`document.querySelector("[data-daw=pos]").textContent`)) === "5:1", "a ruler click sets the song position", await js(`document.querySelector("[data-daw=pos]").textContent`));
+// Delete clears the loop (keyboard), with Undo
+await js(`document.querySelector("[data-daw=loop]").focus(); true`);
+await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Delete", code: "Delete", windowsVirtualKeyCode: 46 });
+await sleep(250);
+check(!(await js(`!!document.querySelector("[data-daw=loop]")`)), "Delete on the loop clears it");
+
+// Song mode + Play: the playhead moves
+await js(`[...document.querySelectorAll("button")].find((e) => e.textContent.trim() === "Song")?.click(); true`);
+await sleep(200);
+await js(`document.querySelector("[data-daw=play]").click(); true`);
+await sleep(800);
+const h1 = await js(`(() => { const h = document.querySelector("[data-daw=head]"); return h && !h.hidden ? h.style.transform : null; })()`);
+await sleep(1200);
+const h2 = await js(`(() => { const h = document.querySelector("[data-daw=head]"); return h && !h.hidden ? h.style.transform : null; })()`);
+check(h1 && h2 && h1 !== h2, "the playhead shows and moves while the song plays", `${h1} -> ${h2}`);
+await shot("desktop-dark-playing");
+await js(`document.querySelector("[data-daw=play]").click(); true`);
+await sleep(300);
+check(await js(`document.querySelector("[data-daw=head]").hidden`), "the playhead hides on stop");
+
+// reload: what was done is still there
+await open();
+check((await clipCount()) === 3, "after a reload the clips are kept", String(await clipCount()));
+
+await js(`localStorage.setItem("jriter.theme", "light"); true`); await open(); await shot("desktop-light");
+await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+await open(); await shot("phone-light");
+await js(`localStorage.setItem("jriter.theme", "dark"); true`); await open(); await shot("phone-dark");
+// nothing overlaps in the tools row on a phone
+const overlap = await js(`(() => { const bs = [...document.querySelectorAll(".layout .tools button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width); for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const a = bs[i], b = bs[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return true; } return false; })()`);
+check(!overlap, "no tool buttons overlap on a phone");
+check(errors.length === 0, "no page errors", errors.join(" | ").slice(0, 400));
+
+for (const [ok, n] of results) console.log((ok ? "PASS " : "FAIL ") + n);
+try { ws.close(); } catch {}
+edge.kill(); spawn("taskkill", ["/F", "/T", "/PID", String(edge.pid)], { stdio: "ignore" });
+jar.kill(); spawn("taskkill", ["/F", "/T", "/PID", String(jar.pid)], { stdio: "ignore" });
+await sleep(800);
+process.exit(results.every(([ok]) => ok) ? 0 : 1);

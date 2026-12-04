@@ -1,5 +1,7 @@
 // together.js: keep a song's DAW project on the server and in step with friends.
-//   const t = startTogether({ songId, shareId, getText, applyText, getCursor, onPeople, onStatus });
+//   const t = startTogether({ songId, shareId, getText, applyText, getCursor, onPeople, onStatus, isBlank });
+//   isBlank()   true while this browser's project is the untouched default: then the first answer
+//               from the server is taken as it is, not merged (a merge keeps the blank's tempo)
 //   t.saved()   call after every local change; the save goes out 400 ms later
 //   soundUrl(src, shareId)  where to fetch a sampler sound from (null: not open to a guest)
 //   apiPrefix(shareId)  the url prefix for this song's other routes: "/api" for the owner,
@@ -19,7 +21,7 @@ export function soundUrl(src, shareId) {
   return m ? apiPrefix(shareId) + "/" + m[1] : null;
 }
 
-export function startTogether({ songId, shareId, getText, applyText, getCursor, onPeople, onStatus, onReady }) {
+export function startTogether({ songId, shareId, getText, applyText, getCursor, onPeople, onStatus, onReady, isBlank }) {
   const url = `${apiPrefix(shareId)}/songs/${encodeURIComponent(songId)}/daw`;
   let rev = 0, baseText = "", pushTimer = 0, busy = false, again = false, ready = false, stopped = false;
   const call = async (method, path, body) => {
@@ -76,11 +78,12 @@ export function startTogether({ songId, shareId, getText, applyText, getCursor, 
       onPeople(j.people || []);
       ready = true;
       if (!j.text) { rev = 0; baseText = ""; await push(); } // first time for this song: what is saved in this browser becomes the shared project
+      else if (isBlank && isBlank()) { baseText = j.text; rev = j.rev; if (j.text !== getText()) applyText(j.text); }
       else take(j);
       status("ok");
     } catch { status("offline"); ready = false; }
     if (ready && onReady) onReady();
-    if (ready) beat();
+    if (ready && !stopped) beat();
   })();
 
   return {

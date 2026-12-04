@@ -115,9 +115,10 @@ export class DawProject {
   private unlisten: () => void;
 
   constructor(songId?: string, share?: string) {
-    this.key = keyFor(songId);
     this.songId = songId || undefined;
     this.share = (songId && share) || undefined;
+    // A friend's copy is kept apart from a song of their own with the same number.
+    this.key = this.share ? `${keyFor(songId)}:share:${this.share}` : keyFor(songId);
     this.song = loadProject(localStorage, this.key) ?? defaultSong();
     this.history.reset(this.snap());
     this.tp = createTransport({
@@ -146,6 +147,7 @@ export class DawProject {
         onPeople: (list) => { this.people = list; },
         onStatus: (s) => { this.offline = s === "offline"; },
         onReady: () => { this.ready = true; this.openAsked(); },
+        isBlank: () => this.isEmpty() && this.song.bpm === defaultSong().bpm,
       });
     }
   }

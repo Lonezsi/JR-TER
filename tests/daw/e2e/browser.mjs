@@ -1,0 +1,210 @@
+// The Browser in #/daw (?v=sampler): one-shots and folders, Inst, the sampler (cuts, trims, envelope, pitch, stretch), Resample, arranging.
+// Part of node tests/daw/e2e.mjs; alone: node tests/daw/e2e/browser.mjs (env in setup.mjs).
+import fs from "node:fs"; import os from "node:os"; import path from "node:path";
+import { spawn } from "node:child_process"; import { pathToFileURL } from "node:url";
+import { ROOT, WEB, OUT, JAR, JAVA, EDGE } from "./setup.mjs";
+const { makeProfile, closeBrowser } = await import(pathToFileURL(path.join(ROOT, "tests/daw/profile.mjs")).href);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-dawbrowse-"));
+const port = 7950 + Math.floor(Math.random() * 40), SITE = "http://127.0.0.1:" + port;
+fs.mkdirSync(path.join(tmp, "jriter"), { recursive: true });
+fs.copyFileSync(path.join(ROOT, "jriter/devlog.json"), path.join(tmp, "jriter/devlog.json"));
+const jar = spawn(JAVA, ["-jar", JAR], { cwd: tmp, stdio: "ignore", env: { ...process.env, JRITER_DATA: path.join(tmp, "data"), JRITER_WEB: WEB, JRITER_PORT: String(port), JRITER_FOYER: "", JRITER_HOME: ROOT } });
+const results = [], errors = [];
+const ok = (name, cond, extra = "") => { results.push((cond ? "PASS " : "FAIL ") + name + (extra ? "  " + extra : "")); };
+let edge, profile;
+function wav(seconds = 1, hz = 220) {
+  const sr = 44100, n = Math.floor(sr * seconds), b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * hz * i) / sr) * 12000 * Math.exp(-i / (sr * 0.4))), 44 + i * 2);
+  return b;
+}
+try {
+  for (let i = 0; i < 80; i++) { try { if ((await fetch(SITE + "/api/health")).ok) break; } catch {} await sleep(500); }
+  const post = (u, body, h = {}) => fetch(SITE + u, { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(body) });
+  await post("/api/auth/setup", { code: "x", password: "pw" });
+  const code = fs.readFileSync(path.join(tmp, "data", "setup-code.txt"), "utf8").trim();
+  const made = await post("/api/auth/setup", { code, password: "pw" });
+  const cookie = made.headers.get("set-cookie").split(";")[0];
+  const sj = await (await post("/api/songs", { title: "Check song" }, { cookie })).json();
+  const songId = sj.song?.id ?? sj.id;
+  const up = await fetch(SITE + "/api/samples", { method: "POST", body: wav(), headers: { cookie, "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent("Kick.wav"), "X-Folder": "Drums / Kicks", "X-Duration": "1" } });
+  ok("seeded a one-shot", up.ok, String(up.status));
+  await fetch(SITE + "/api/samples", { method: "POST", body: wav(0.5, 440), headers: { cookie, "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent("Zap.wav"), "X-Folder": "Synths", "X-Duration": "0.5" } });
+  profile = makeProfile("daw-e2e-");
+  const dbg = 9300 + Math.floor(Math.random() * 500);
+  edge = spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--remote-debugging-port=" + dbg, "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
+  let ws; for (let i = 0; i < 60; i++) { try { const v = await (await fetch(`http://127.0.0.1:${dbg}/json/version`)).json(); ws = new WebSocket(v.webSocketDebuggerUrl); await new Promise((a, b) => { ws.onopen = a; ws.onerror = b; }); break; } catch { ws = null; await sleep(250); } }
+  let id = 1, session; const wait = new Map();
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && wait.has(d.id)) { const w = wait.get(d.id); wait.delete(d.id); d.error ? w.bad(new Error(d.error.message)) : w.ok(d.result); }
+    else if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); };
+  const send = (method, params = {}, s = true) => new Promise((a, b) => { const i = id++; wait.set(i, { ok: a, bad: b }); ws.send(JSON.stringify({ id: i, method, params, ...(s && session ? { sessionId: session } : {}) })); });
+  const js = async (e) => { const r = await send("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" }, false);
+  ({ sessionId: session } = await send("Target.attachToTarget", { targetId, flatten: true }, false));
+  await send("Runtime.enable"); await send("Page.enable"); await send("Network.enable");
+  const eq = cookie.indexOf("=");
+  await send("Network.setCookie", { name: cookie.slice(0, eq), value: cookie.slice(eq + 1), url: SITE });
+  const project = JSON.stringify({ format: "jriter-daw", version: 11, bpm: 120, bars: 2, tracks: [{ name: "A", instrument: "piano" }], patterns: [{ name: "P", tracks: [{ notes: [] }] }] });
+  const go = async (hash, theme, w, h, mobile) => {
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
+    await send("Page.navigate", { url: "about:blank" }); await sleep(200);
+    await send("Page.navigate", { url: SITE + "/" }); await sleep(1500);
+    await js(`localStorage.setItem("jriter.theme", ${JSON.stringify(theme)}); if (!localStorage.getItem("jriter-daw:song:${songId}")) localStorage.setItem("jriter-daw:song:${songId}", ${JSON.stringify(project)}); true`);
+    await send("Page.navigate", { url: "about:blank" }); await sleep(200);
+    await send("Page.navigate", { url: SITE + "/" + hash });
+    for (let i = 0; i < 40; i++) { if (await js(`!!document.querySelector("[data-daw=play]")`)) break; await sleep(250); }
+    await sleep(900);
+  };
+  const shot = async (name) => { const { data } = await send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(OUT, name + ".png"), Buffer.from(data, "base64")); };
+  const overlaps = () => js(`(() => { const bs = [...document.querySelectorAll(".sampler button, .sampler input")].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && e.type !== "hidden"; });
+    const hits = []; for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { if (bs[i].contains(bs[j]) || bs[j].contains(bs[i])) continue; const a = bs[i].getBoundingClientRect(), b = bs[j].getBoundingClientRect();
+    if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push((bs[i].ariaLabel||bs[i].textContent.trim()).slice(0,20) + " x " + (bs[j].ariaLabel||bs[j].textContent.trim()).slice(0,20)); } return hits; })()`);
+  const stored = async () => JSON.parse(await js(`localStorage.getItem("jriter-daw:song:${songId}")`));
+  const click = (sel, text) => js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find(b => ${text ? `b.textContent.includes(${JSON.stringify(text)})` : "true"}); if (!e) return false; e.click(); return true; })()`);
+  const undo = () => js(`[...document.querySelectorAll("button")].filter(b => b.textContent.trim() === "Undo").pop().click(); true`);
+  const mouse = (type, x, y, buttons) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
+  const rectOf = (sel) => js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+  const setNum = (sel, v, ev = "input") => js(`(() => { const i = document.querySelector(${JSON.stringify(sel)}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(i, ${JSON.stringify(String(v))}); i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
+
+  await go(`#/daw/${songId}?v=sampler`, "dark", 1400, 900, false);
+  ok("browser and the empty instrument show", await js(`!!document.querySelector('[data-daw=browser]') && !!document.querySelector('[data-daw=instrument] .empty')`));
+  // folders
+  for (let i = 0; i < 20 && !(await js(`[...document.querySelectorAll('.tree .dir')].some(b => b.textContent.includes('Drums'))`)); i++) await sleep(250);
+  ok("One-shots is open and lists the Drums folder", await js(`[...document.querySelectorAll('.tree .dir')].some(b => b.textContent.includes('Drums'))`));
+  ok("sound not shown while its folder is closed", !(await js(`!!document.querySelector('.tree .snd')`)));
+  await click(".tree .dir", "Drums"); await sleep(200); await click(".tree .dir", "Kicks"); await sleep(300);
+  ok("Drums, then Kicks opens to the Kick", await js(`[...document.querySelectorAll('.tree .snd')].some(b => b.textContent.trim() === 'Kick')`));
+  // search
+  await setNum('[data-daw=browser-search]', "zap");
+  await sleep(300);
+  ok("the filter shows Zap only", await js(`(() => { const s = [...document.querySelectorAll('.tree .snd')].map(b => b.textContent.trim()); return s.length === 1 && s[0] === 'Zap'; })()`));
+  await setNum('[data-daw=browser-search]', "");
+  await sleep(300);
+  // hear (no instrument yet)
+  await click(".tree .snd", "Kick"); await sleep(500);
+  // Inst
+  await js(`[...document.querySelectorAll('.tree .line')].find(l => l.querySelector('.snd')?.textContent.trim() === 'Kick').querySelector('[data-daw=add-inst]').click(); true`);
+  await sleep(1200);
+  let st = await stored();
+  ok("Inst adds a sampler track", st.tracks.length === 2 && st.tracks[1].instrument === "sampler" && st.tracks[1].sample.src.includes("/api/samples/"), JSON.stringify(st.tracks[1]?.sample?.src));
+  ok("the facts say 2 tracks", /2 tracks/.test(await js(`document.querySelector('[data-daw=facts]').textContent`)));
+  ok("the instrument shows its name", await js(`document.querySelector('[data-daw=instrument] .tname')?.textContent.trim() === 'Kick'`));
+  ok("the length was read from the sound", st.tracks[1].sample.seconds > 0.9, String(st.tracks[1].sample.seconds));
+  const ink = await js(`(() => { const c = document.querySelector('[data-daw=wave]'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()`);
+  ok("the waveform is drawn", ink > 500, String(ink));
+  await shot("browser-dark-1400");
+  // Undo of the add
+  await js(`[...document.querySelectorAll('.tree .line')].find(l => l.querySelector('.snd')?.textContent.trim() === 'Kick').querySelector('[data-daw=add-inst]').click(); true`); await sleep(700);
+  ok("a second Inst makes a third track", (await stored()).tracks.length === 3);
+  await undo(); await sleep(600);
+  ok("Undo takes it away again", (await stored()).tracks.length === 2);
+  await js(`document.querySelector('[data-daw=instrument]') && true`);
+  // chop
+  await click("[data-daw=chop4]"); await sleep(500);
+  ok("Chop 4 saves three cuts", (await stored()).tracks[1].sample.slices.length === 3);
+  await click("button", "Clear cuts"); await sleep(400);
+  ok("Clear cuts empties them", (await stored()).tracks[1].sample.slices.length === 0);
+  // trim the start by dragging its edge
+  let r = await rectOf("[data-daw=wave]");
+  await mouse("mousePressed", r.x + 3, r.y + r.h / 2, 1);
+  for (const f of [0.05, 0.1, 0.2]) await mouse("mouseMoved", r.x + r.w * f, r.y + r.h / 2, 1);
+  await mouse("mouseReleased", r.x + r.w * 0.2, r.y + r.h / 2, 0); await sleep(600);
+  let s1 = (await stored()).tracks[1].sample;
+  ok("dragging the left edge trims the start", s1.start > 0.1 && s1.start < 0.3, String(s1.start));
+  // trim the end
+  r = await rectOf("[data-daw=wave]");
+  await mouse("mousePressed", r.x + r.w - 3, r.y + r.h / 2, 1);
+  for (const f of [0.95, 0.8, 0.7]) await mouse("mouseMoved", r.x + r.w * f, r.y + r.h / 2, 1);
+  await mouse("mouseReleased", r.x + r.w * 0.7, r.y + r.h / 2, 0); await sleep(600);
+  s1 = (await stored()).tracks[1].sample;
+  ok("dragging the right edge trims the end", s1.end > 0.5 && s1.end < 0.85, String(s1.end));
+  // a long press adds a cut
+  r = await rectOf("[data-daw=wave]");
+  await mouse("mousePressed", r.x + r.w * 0.45, r.y + r.h / 2, 1); await sleep(700);
+  await mouse("mouseReleased", r.x + r.w * 0.45, r.y + r.h / 2, 0); await sleep(500);
+  ok("a long press adds a cut", (await stored()).tracks[1].sample.slices.length === 1);
+  // keys move the start
+  await js(`document.querySelector('[data-daw=wave]').focus(); true`);
+  const before = (await stored()).tracks[1].sample.start;
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: ".", code: "Period", text: ".", windowsVirtualKeyCode: 190 });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: ".", code: "Period", windowsVirtualKeyCode: 190 });
+  await sleep(600);
+  ok("period nudges the start", (await stored()).tracks[1].sample.start > before);
+  // switches
+  await js(`document.querySelector('[role=switch][aria-label="One-shot"]').click(); true`); await sleep(500);
+  ok("One-shot switch saves", (await stored()).tracks[1].sample.oneshot === false);
+  await js(`document.querySelector('[role=switch][aria-label="Cut itself"]').click(); true`); await sleep(500);
+  ok("Cut itself saves", (await stored()).tracks[1].sample.cut === true);
+  // sliders
+  await setNum('input[aria-label="Pitch in semitones"]', 5); await sleep(600);
+  ok("Pitch slider saves", (await stored()).tracks[1].sample.pitch === 5);
+  ok("Pitch readout follows", /\+5 st/.test(await js(`document.querySelector('[data-daw=instrument]').textContent`)));
+  await setNum('input[aria-label="Attack"]', 0.25); await sleep(600);
+  ok("Attack slider saves", Math.abs((await stored()).tracks[1].sample.env.a - 0.25) < 0.01, JSON.stringify((await stored()).tracks[1].sample.env));
+  // drag on the drawn envelope
+  r = await rectOf(".adsr");
+  const envBefore = JSON.stringify((await stored()).tracks[1].sample.env);
+  await mouse("mousePressed", r.x + r.w * 0.2, r.y + r.h * 0.1, 1);
+  for (const f of [0.3, 0.45]) await mouse("mouseMoved", r.x + r.w * f, r.y + r.h * 0.4, 1);
+  await mouse("mouseReleased", r.x + r.w * 0.45, r.y + r.h * 0.4, 0); await sleep(600);
+  ok("dragging the curve changes the envelope", JSON.stringify((await stored()).tracks[1].sample.env) !== envBefore);
+  // root and tempo
+  await setNum('input[aria-label="Root key"]', 48); await sleep(500);
+  ok("Root saves", (await stored()).tracks[1].sample.root === 48);
+  await setNum('input[aria-label="Tempo of the sound in BPM"]', 90); await sleep(500);
+  ok("Tempo saves", (await stored()).tracks[1].sample.bpm === 90);
+  // stretch + play (the engine must cope)
+  await setNum('input[aria-label="Stretch, keeping the pitch"]', 1.5); await sleep(900);
+  ok("Stretch saves", (await stored()).tracks[1].sample.stretch === 1.5);
+  await js(`document.querySelector('[data-daw=play]').click(); true`); await sleep(1500);
+  await js(`document.querySelector('[data-daw=play]').click(); true`);
+  // resample
+  await click("button", "Resample"); await sleep(3500);
+  const rs = (await stored()).tracks[1].sample;
+  ok("Resample makes a new one-shot and uses it", /Kick resampled/.test(rs.name) && rs.pitch === 0 && rs.stretch === 1, rs.name + " " + rs.src);
+  const list = await (await fetch(SITE + "/api/samples", { headers: { cookie } })).json();
+  ok("the resampled sound is in Resampled", (list.samples || []).some((x) => x.folder === "Resampled"), JSON.stringify((list.samples || []).map((x) => x.folder)));
+  await undo(); await sleep(600);
+  ok("Undo puts the old sound back", (await stored()).tracks[1].sample.name === "Kick");
+  await shot("browser-edited-dark-1400");
+  // arrange: delete, undo
+  await click("button[aria-label='Arrange one-shots']"); await sleep(300);
+  ok("arrange shows rename and delete", await js(`!!document.querySelector('[aria-label="Delete Zap"]') || !!document.querySelector('[aria-label="Delete the folder Synths"]')`));
+  await click("[aria-label='Delete the folder Synths']"); await sleep(1200);
+  let n1 = ((await (await fetch(SITE + "/api/samples", { headers: { cookie } })).json()).samples || []).filter((x) => x.name === "Zap").length;
+  ok("deleting a folder takes its sounds", n1 === 0);
+  await undo(); await sleep(1500);
+  n1 = ((await (await fetch(SITE + "/api/samples", { headers: { cookie } })).json()).samples || []).filter((x) => x.name === "Zap").length;
+  ok("Undo brings the folder back", n1 === 1);
+  // rename a folder (move)
+  await click("[aria-label='Rename the folder Synths']"); await sleep(300);
+  await js(`(() => { const i = document.querySelector('.rename'); i.value = 'Leads / Synths'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`); await sleep(1800);
+  const moved = ((await (await fetch(SITE + "/api/samples", { headers: { cookie } })).json()).samples || []).find((x) => x.name === "Zap");
+  ok("renaming a folder moves its sounds", moved && moved.folder === "Leads / Synths", moved && moved.folder);
+  await click("button[aria-label='Arrange one-shots']"); await sleep(300);
+  // place on the layout
+  await click("[data-daw=place]"); await sleep(1200);
+  ok("Place on the Layout opens the Layout", (await js(`location.hash`)).includes("v=song"));
+  ok("the Layout paints with that audio", await js(`!!document.querySelector('[aria-pressed=true][aria-label^="Paint audio"]')`));
+  // reload keeps everything
+  await go(`#/daw/${songId}?v=sampler`, "dark", 1400, 900, false);
+  ok("after reload the instrument is still there", await js(`document.querySelector('[data-daw=instrument] .tname')?.textContent.trim() === 'Kick'`));
+  // looks
+  for (const [theme, w, h, mobile] of [["dark", 1400, 900, false], ["light", 1400, 900, false], ["dark", 390, 844, true], ["light", 390, 844, true]]) {
+    await go(`#/daw/${songId}?v=sampler`, theme, w, h, mobile);
+    const tag = `${theme}-${w}`;
+    ok(`${tag}: browser and instrument shown`, await js(`!!document.querySelector('[data-daw=browser]') && !!document.querySelector('[data-daw=wave]')`));
+    const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
+    ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
+    await shot("browser-" + tag);
+  }
+  ok("no page errors", !errors.length, errors.join(" | ").slice(0, 600));
+} catch (e) { results.push("ERROR " + (e.stack || e)); }
+finally {
+  if (edge) await closeBrowser(edge, profile).catch(() => {});
+  try { jar.kill(); spawn("taskkill", ["/F", "/T", "/PID", String(jar.pid)], { stdio: "ignore" }); } catch {}
+  console.log(results.join("\n"));
+  process.exit(results.length && results.every((r) => r.startsWith("PASS")) ? 0 : 1);
+}
