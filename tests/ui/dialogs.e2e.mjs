@@ -73,10 +73,12 @@ function stopServer() {
 
 // ---- the browser ------------------------------------------------------------------------
 const profile = makeProfile("daw-e2e-");
-let dbg = 0, edge = null, edgeGone = null;
-async function startBrowser() {
-  dbg = await freePort();
-  edge = spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=" + dbg,
+let edge = null, edgeGone = null;
+// --remote-debugging-port=0: Edge binds a free port itself and writes it (with the browser's
+// socket path) into DevToolsActivePort in our own profile, so whatever we connect to is ours.
+// (With a fixed port Chromium writes no such file, and another run could answer.)
+function startBrowser() {
+  edge = spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0",
     "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
   edge.on("exit", (c) => { edgeGone = "exit code " + c; });
   edge.on("error", (e) => { edgeGone = e.message; });
@@ -85,22 +87,18 @@ let ws, session, nextId = 1;
 const waiting = new Map();
 const pageErrors = [];
 async function connect() {
-  let foreign = false;
   for (let i = 0; i < 60; i++) {
     if (edgeGone) throw new Error("Edge exited before its debug port answered (" + edgeGone + ")");
     try {
-      const v = await (await fetch("http://127.0.0.1:" + dbg + "/json/version")).json();
-      // Prove it is our Edge: Chromium writes the port it bound into our own profile.
-      let mine = "";
-      try { mine = fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split(/\r?\n/)[0].trim(); } catch { /* not yet */ }
-      if (mine !== String(dbg)) { foreign = true; await sleep(250); continue; }
-      const sock = new WebSocket(v.webSocketDebuggerUrl);
+      const [port, wsPath] = fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split(/\r?\n/).map((l) => l.trim());
+      if (!port || !wsPath) throw new Error("not written yet");
+      const sock = new WebSocket("ws://127.0.0.1:" + port + wsPath);
       await new Promise((ok, bad) => { sock.onopen = ok; sock.onerror = bad; });
       ws = sock;
       break;
     } catch { await sleep(250); }
   }
-  if (!ws) throw new Error(foreign ? "debug port " + dbg + " is answered by another browser, not ours" : "Edge did not start");
+  if (!ws) throw new Error("Edge did not start (no DevToolsActivePort in its profile)");
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.id && waiting.has(d.id)) { const w = waiting.get(d.id); waiting.delete(d.id); d.error ? w.bad(new Error(d.error.message)) : w.ok(d.result); }
@@ -189,6 +187,12 @@ async function pressOpen(re, title) {
 async function openInvite() { await go("#/settings/people"); await pressOpen("invite somebody", "invite somebody"); }
 async function openShare() {
   await go("#/song/1");
+  // On a busy machine (two runs at once) the song page can still be empty after a hash
+  // change: give it longer, and go there once more before calling it missing.
+  if (!(await js(FIND("^share$")))) {
+    for (const t0 = Date.now(); !(await js(FIND("^share$"))) && Date.now() - t0 < 4000;) await sleep(200);
+    if (!(await js(FIND("^share$")))) { await go("#/"); await go("#/song/1"); }
+  }
   // Exactly "Share": the sidebar has a "Shared with me" button too.
   await pressOpen("^share$", "share ");
 }
@@ -231,7 +235,7 @@ async function suite(label) {
 }
 
 try {
-  await startBrowser();
+  startBrowser();
   await startServer();
   await connect();
   const t = await send("Target.createTarget", { url: "about:blank" }, false);
