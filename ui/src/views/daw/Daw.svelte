@@ -13,7 +13,7 @@
   import { untrack } from "svelte";
   import Icon from "$ui/Icon.svelte";
   import Segmented from "$ui/Segmented.svelte";
-  import { get } from "$lib/api";
+  import { get, uFor } from "$lib/api";
   import { on } from "$lib/bus";
   import { href, replace } from "$lib/router.svelte";
   import { showMenu } from "$lib/menu.svelte";
@@ -74,10 +74,11 @@
 
   let title = $state("");
   $effect(() => {
-    const id = songId;
+    // Guest mode (api.ts) starts in App's onMount, after this effect: name the share here.
+    const id = songId, sh = share;
     title = "";
     if (!id) return;
-    get<{ song?: { title?: string } }>(`/api/songs/${id}`).then((j) => { if (songId === id) title = j.song?.title || ""; }).catch(() => {});
+    get<{ song?: { title?: string } }>(uFor(sh, `/api/songs/${id}`)).then((j) => { if (songId === id) title = j.song?.title || ""; }).catch(() => {});
   });
 
   let bpmText = $state(String(project.bpm));
