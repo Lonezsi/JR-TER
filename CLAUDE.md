@@ -1,8 +1,11 @@
 # Working on JR!TER
 
-**Every change is a release.** When work lands, bump the version by adding a dated entry at
-the top of `jriter/devlog.json` (minor for features, patch for fixes; a title and 2-5 plain
-notes written for the owner). The top entry *is* `jriter.__version__`, and the app shows the
+**Every change is a release.** When work lands, add a change file `jriter/changes/<id>.json`
+(`bump` minor for features, patch for fixes; a title and 2-5 plain notes written for the owner;
+the format is in `jriter/changes/README.md`). **Never write a version into `devlog.json`
+yourself:** Wh;le's runner runs `python tools/release.py --pending` when it merges, which gives
+each file the next version and puts it on top of `jriter/devlog.json`. Working by hand, run it
+before committing to `main`. The top entry *is* `jriter.__version__`, and the app shows the
 list as the "what's new" popup and in Settings. No entry, no release. Updating the host
 restarts the server when `.py` files or `devlog.json` change, so a note-only release still
 shows its version.
