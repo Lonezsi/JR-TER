@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.67.1",
+  "date": "2026-12-04",
+  "name": "JR!TER",
+  "title": "Two leftovers of the old DAW page gone",
+  "notes": [
+   "The app build no longer makes fx.js and look.css, two files only the old daw.html page loaded. The DAW has lived inside the app since 4.66.0 and draws its effects there.",
+   "The next update also takes them off the site. Nothing changes on screen."
+  ]
+ }, {
   "version": "4.67.0",
   "date": "2026-12-04",
   "name": "JR!TER",
