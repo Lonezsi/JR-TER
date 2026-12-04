@@ -15,6 +15,7 @@
      Keys, as FL's mixer: Left and Right (or h and l) step through the strips; Ctrl+C and Ctrl+V
      copy one strip's effects onto another; Delete empties the picked strip's effects. -->
 <script lang="ts">
+  import { onMount } from "svelte";
   import Icon from "$ui/Icon.svelte";
   import Slider from "$ui/Slider.svelte";
   import Switch from "$ui/Switch.svelte";
@@ -74,6 +75,9 @@
   // Which sites are approved is the server's; until it has said, no plugin is called "blocked".
   let sitesKnown = $state(false);
   sitesReady().then(() => { sitesKnown = true; tick++; });
+  // Opening the Mixer makes the sound graph match the song, so a saved plugin starts loading at once
+  // (it used to wait for the next edit or a press of Play).
+  onMount(() => { project.tp.syncGains(); });
   const stateWords: Record<string, string> = { loading: "Loading…", on: "Loaded", blocked: "Not allowed here yet", failed: "Would not load" };
   function statusOf(f: MixFx): { status: string; error: string; entry: PluginStatus | null } {
     const l = project.plugins();
@@ -114,7 +118,7 @@
       return { f, i, url: f.url || "", on: f.on, status: st.status, entry: st.entry,
                words: (f.name && st.status === "on" ? f.name : st.status === "empty" ? "No address yet" : stateWords[st.status] || "") + (st.error ? ": " + st.error : ""),
                blocked: sitesKnown && !!f.url && !allowed(f.url), trusted: sitesKnown && !!pluginOrigin(f.url) && allowed(f.url),
-               host: pluginOrigin(f.url).replace("https://", "") };
+               host: pluginOrigin(f.url).replace(/^https?:\/\//, "") };
     });
     return { strips, from, outs, plugins, buses: song.mixer.buses.length, full: from.obj.fx.length >= MAX_FX,
              data: chainData(from.obj.fx) as unknown as SoundData };
