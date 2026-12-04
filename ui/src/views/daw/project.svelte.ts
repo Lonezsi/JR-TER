@@ -28,7 +28,7 @@ import { runOnTrack, type DawScript } from "../../../../web/daw/scriptops.js";
 import type { ChordNote } from "../../../../web/daw/chords.js";
 import { createHistory } from "../../../../web/daw/history.js";
 import { renderBounce, keepBounce } from "../../../../web/daw/bouncer.js";
-import { startTogether, type Together, type Person } from "../../../../web/daw/together.js";
+import { startTogether, apiPrefix, type Together, type Person } from "../../../../web/daw/together.js";
 import { songFromLibrary, fetchSongParts } from "../../../../web/daw/fromsong.js";
 import { instrumentFor } from "../../../../web/daw/synth.js";
 import { songNotes } from "../../../../web/daw/playlist.js";
@@ -69,6 +69,8 @@ export class DawProject {
   readonly key: string;
   /** The library song this is the project of, or undefined for the loose project. */
   readonly songId: string | undefined;
+  /** Set when a friend works on the owner's song through that share (#/shared/SHARE/daw/ID). */
+  readonly share: string | undefined;
   /** Undo and Redo are there to press. */
   canUndo = $state(false);
   canRedo = $state(false);
@@ -112,18 +114,20 @@ export class DawProject {
   private saveTimer: ReturnType<typeof setTimeout> | 0 = 0;
   private unlisten: () => void;
 
-  constructor(songId?: string) {
+  constructor(songId?: string, share?: string) {
     this.key = keyFor(songId);
     this.songId = songId || undefined;
+    this.share = (songId && share) || undefined;
     this.song = loadProject(localStorage, this.key) ?? defaultSong();
     this.history.reset(this.snap());
     this.tp = createTransport({
       song: () => this.song,
+      shareId: this.share,
       toast: (text: string) => toast(text),
       onPlay: () => { this.playing = true; this.frame(); },
       onStop: () => { this.playing = false; cancelAnimationFrame(this.raf); this.pos = this.cue; this.levels = null; this.head = -1; this.step = -1; },
     });
-    // The same project open in daw.html (another tab) and saved there: show what it saved.
+    // The same project open in another tab and saved there: show what it saved.
     const fromElsewhere = (e: StorageEvent) => {
       if (e.key !== this.key || !e.newValue || this.playing) return;
       const s = loadProject(localStorage, this.key);
@@ -135,6 +139,7 @@ export class DawProject {
     if (this.songId) {
       this.together = startTogether({
         songId: this.songId,
+        shareId: this.share,
         getText: () => songToText(this.song),
         applyText: (text) => { this.replace(textToSong(text), false); this.history.reset(this.snap()); this.told(); },
         getCursor: () => ({ tab: this.view, track: this.sel, beat: null }),
@@ -412,7 +417,7 @@ export class DawProject {
     this.asked = null;
     if (a.version) this.openVersion(a.version);
     else if (a.from === "song") this.fromSong();
-    else if (this.songId && this.isEmpty()) toast("Start from the song?", "", { label: "Bring it in", run: () => this.fromSong() });
+    else if (this.songId && !this.share && this.isEmpty()) toast("Start from the song?", "", { label: "Bring it in", run: () => this.fromSong() });
   }
   private isEmpty() {
     const t = this.song.tracks;
@@ -430,7 +435,7 @@ export class DawProject {
   async fromSong() {
     if (!this.songId) return;
     try {
-      const { text, left } = songFromLibrary(await fetchSongParts("/api", this.songId));
+      const { text, left } = songFromLibrary(await fetchSongParts(apiPrefix(this.share), this.songId));
       const s = textToSong(text);
       const n = s.tracks.filter((t) => t.sample && String((t.sample as Sample).src).startsWith("/api/vocals/")).length;
       const lost = left.map((l) => `${l.take} (${l.kinds.join(", ")})`);
@@ -469,7 +474,7 @@ export class DawProject {
     const s = this.song, all = s.mode === "song" && ((s.clips as unknown[]) || []).length ? songNotes(s) : null;
     download("song.mid", writeMidi({ ...s, tracks: s.tracks.map((t, i) => ({ ...t, notes: all ? all[i] : allNotes(t, s) })) }) as BlobPart, "audio/midi");
   }
-  /** The whole project as its text file, which opens again here or in daw.html. */
+  /** The whole project as its text file, which opens again here. */
   saveJson() { download("song.json", songToText(this.song), "application/json"); }
   /** Render the song to audio: a new version of the library song (with this project kept beside
    *  it), or a render waiting in the Inbox for the loose project. Not saved: it downloads. */
@@ -479,7 +484,7 @@ export class DawProject {
     try {
       const { bytes, secs } = await renderBounce(this.song, this.tp, (text) => toast(text));
       const id = this.songId;
-      const j = await keepBounce({ bytes, secs, songId: id, api: "/api", text: id ? songToText(this.song) : "" });
+      const j = await keepBounce({ bytes, secs, songId: id, api: apiPrefix(this.share), text: id ? songToText(this.song) : "" });
       if (!j.saved) { download("daw-bounce.wav", bytes as BlobPart, "audio/wav"); toast("Could not save it to the library, so it downloaded instead."); }
       else if (id) {
         emit("versions:changed", { songId: id });

@@ -1,6 +1,6 @@
 <!-- The DAW's sound Browser, in #/daw: folders of sounds to hear and to turn into instruments.
 
-     The same browser as daw.html's (web/daw/samplerview.js), on the same sources
+     On the sources in web/daw
      (web/daw/library.js, thispc.js): One-shots (your own sounds, in the folders they came in),
      This PC (only in the JRITER desktop window: the folder you linked, nothing uploaded) and
      Samples (waiting renders, and each song's takes and vocals). A folder opens with a click and
@@ -8,7 +8,10 @@
      (or drop them here), hear a sound, add it as an instrument ("Inst") or a Drumroll channel
      ("Drum"), arrange your one-shots (rename, delete: Undo brings them back).
 
-     It only needs a DawProject, so the app's sidebar can show the same list later.
+     A friend in the owner's song (project.share) sees only that song's takes and vocals, as
+     "This song", and adds nothing: their own one-shots, renders and This PC are not part of it.
+
+     It only needs a DawProject, so the app's sidebar shows the same list.
      Not here yet: dragging a sound or folder onto a folder to move it (rename does the same by
      typing a path), hearing a MIDI file (the Roll's slice). -->
 <script lang="ts">
@@ -17,15 +20,19 @@
   import { librarySongs, soundsOf, waitingRenders, mySamples, uploadSamples, removeSample, restoreSample, changeSample, each, isSound, type LibSound, type LibSong } from "../../../../web/daw/library.js";
   import { desktopPair, pcSounds } from "../../../../web/daw/thispc.js";
   import { soundTree, matches, type SoundNode } from "../../../../web/daw/samplerops.js";
+  import { apiPrefix } from "../../../../web/daw/together.js";
   import type { DawProject } from "./project.svelte";
 
   let { project }: { project: DawProject } = $props();
 
-  const OPEN = "jriter-daw-open"; // the same key daw.html keeps its open folders under
+  // A friend in the owner's song: only that song, through the share.
+  const share = project.share, shareSong = share ? project.songId : undefined;
+  const OPEN = "jriter-daw-open"; // where the open folders are kept between visits
   function opened(): string[] {
+    if (shareSong) return ["samples", `song:${shareSong}`];
     try { const v = JSON.parse(localStorage.getItem(OPEN) || "[\"oneshots\"]"); return Array.isArray(v) ? v.map(String) : ["oneshots"]; } catch { return ["oneshots"]; }
   }
-  const hasPc = !!desktopPair(localStorage);
+  const hasPc = !share && !!desktopPair(localStorage);
   const mmss = (s: number) => (s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "");
   const KIND_ICON: Record<string, string> = { take: "songs", vocal: "mic", render: "album", oneshot: "wave", midi: "piano" };
 
@@ -37,7 +44,7 @@
   let renaming = $state<string | null>(null);   // "shot:Path/" of a folder, or "sound:ID"
   let shots = $state.raw<LibSound[] | null>(null);
   let pc = $state.raw<LibSound[] | null>(null);
-  let songs = $state.raw<LibSong[] | null>(null);
+  let songs = $state.raw<LibSong[] | null>(shareSong ? [{ id: shareSong, title: "This song" }] : null);
   let kids = $state.raw<Record<string, LibSound[]>>({});
   let asking = $state<string[]>([]);
   let over = $state(false);
@@ -47,7 +54,7 @@
 
   const q = $derived(query.trim());
   const isOpen = (k: string) => open.includes(k);
-  function keep() { try { localStorage.setItem(OPEN, JSON.stringify(open)); } catch { /* fine */ } }
+  function keep() { if (share) return; try { localStorage.setItem(OPEN, JSON.stringify(open)); } catch { /* fine */ } }
   const said = (e: unknown) => (e instanceof Error && e.message === "signin" ? "Sign in to JR!TER to use your library's sounds." : `Could not reach your library. ${e instanceof Error ? e.message : ""}`);
 
   const fetched = (k: string) => k === "oneshots" ? shots !== null : k === "thispc" ? pc !== null : k === "samples" ? songs !== null : k === "renders" ? "renders" in kids : k.startsWith("song:") ? k.slice(5) in kids : true;
@@ -59,7 +66,7 @@
       else if (k === "thispc") pc = await pcSounds();
       else if (k === "samples") songs = await librarySongs();
       else if (k === "renders") kids = { ...kids, renders: await waitingRenders() };
-      else if (k.startsWith("song:")) { const id = k.slice(5); kids = { ...kids, [id]: await soundsOf(id) }; }
+      else if (k.startsWith("song:")) { const id = k.slice(5); kids = { ...kids, [id]: share ? await soundsOf(id, apiPrefix(share)) : await soundsOf(id) }; }
     } catch (e) {
       problem = e instanceof Error && e.message === "tray" ? "The JRITER tray app did not answer. Open the library from its tray icon." : said(e);
       if (k === "thispc") pc = [];
@@ -69,7 +76,7 @@
   // What is open (and, while filtering, every root) gets fetched.
   $effect(() => {
     for (const k of open) fetchFor(k);
-    if (q) { fetchFor("oneshots"); fetchFor("samples"); if (hasPc) fetchFor("thispc"); }
+    if (q) { if (!share) fetchFor("oneshots"); fetchFor("samples"); if (hasPc) fetchFor("thispc"); }
   });
   function reload(which: "oneshots") { if (which === "oneshots") { shots = null; fetchFor("oneshots"); } }
   function toggle(k: string) {
@@ -99,8 +106,8 @@
     };
     // One-shots
     const shotsOpen = isOpen("oneshots") || !!q;
-    out.push({ t: "dir", key: "oneshots", name: "One-shots", depth: 0, n: shots ? shots.length : null, open: shotsOpen, shot: false });
-    if (shotsOpen && shots) tree(shots, "shot:", true, "No one-shots yet. Add files or a folder, or drop them here.");
+    if (!share) out.push({ t: "dir", key: "oneshots", name: "One-shots", depth: 0, n: shots ? shots.length : null, open: shotsOpen, shot: false });
+    if (!share && shotsOpen && shots) tree(shots, "shot:", true, "No one-shots yet. Add files or a folder, or drop them here.");
     // This PC
     if (hasPc) {
       const on = isOpen("thispc") || (!!q && pc !== null);
@@ -109,7 +116,7 @@
     }
     // Samples: waiting renders, then each song's takes and vocals
     const samplesOpen = isOpen("samples") || (!!q && songs !== null);
-    out.push({ t: "dir", key: "samples", name: "Samples", depth: 0, n: songs ? songs.length + 1 : null, open: samplesOpen, shot: false });
+    out.push({ t: "dir", key: "samples", name: "Samples", depth: 0, n: songs ? songs.length + (share ? 0 : 1) : null, open: samplesOpen, shot: false });
     if (samplesOpen && songs) {
       const branch = (key: string, name: string, list: LibSound[] | undefined) => {
         const hits = list ? list.filter((x) => matches(x, q, name)) : null;
@@ -120,7 +127,7 @@
           else out.push({ t: "note", text: q ? "Nothing matches." : "Nothing here yet.", depth: 2 });
         }
       };
-      branch("renders", "Renders waiting", kids.renders);
+      if (!share) branch("renders", "Renders waiting", kids.renders);
       for (const s of songs) branch(`song:${s.id}`, s.title, kids[String(s.id)]);
     }
     return out;
@@ -147,9 +154,10 @@
   }
   // A drop of sound files (or a whole folder) anywhere on the Browser.
   const dropHasFiles = (e: DragEvent) => [...(e.dataTransfer?.types || [])].includes("Files");
-  function dragOver(e: DragEvent) { if (dropHasFiles(e)) { e.preventDefault(); over = true; } }
+  function dragOver(e: DragEvent) { if (!share && dropHasFiles(e)) { e.preventDefault(); over = true; } }
   async function drop(e: DragEvent) {
     over = false;
+    if (share) return;
     const dt = e.dataTransfer;
     if (!dt || (!dt.items?.length && !dt.files?.length)) return;
     e.preventDefault();
@@ -235,10 +243,12 @@
 <div class="browser" class:over data-daw="browser" ondragover={dragOver} ondragleave={() => (over = false)} ondrop={drop}>
   <div class="head">
     <span class="title">Browser</span>
+    {#if !share}
     <button class="icon-btn sm" onclick={() => fileInput?.click()} title="Add sound files to your one-shots" aria-label="Add sound files"><Icon name="plus" size={16} /></button>
     <button class="icon-btn sm" onclick={() => dirInput?.click()} title="Add a whole folder to your one-shots" aria-label="Add a folder of sounds"><Icon name="folder" size={16} /></button>
     <button class="icon-btn sm" class:on={editing} aria-pressed={editing} onclick={() => { editing = !editing; renaming = null; if (editing && !isOpen("oneshots")) toggle("oneshots"); }}
             title={editing ? "Done arranging" : "Arrange your one-shots: rename and delete folders and sounds"} aria-label="Arrange one-shots"><Icon name="edit" size={16} /></button>
+    {/if}
   </div>
   <input bind:this={fileInput} type="file" multiple accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.ogg,.opus,.m4a,.mid,.midi" hidden onchange={picked} />
   <input bind:this={dirInput} type="file" multiple hidden onchange={picked} {...{ webkitdirectory: true }} />
@@ -304,6 +314,7 @@
       {/if}
     {/each}
   </div>
+  {#if share}<p class="doc" data-daw="guest-note">You are in a friend's song: use its takes and vocals here. One-shots already in the song play for you too.</p>{/if}
 </div>
 
 <style>

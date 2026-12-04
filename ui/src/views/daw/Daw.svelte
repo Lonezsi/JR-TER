@@ -1,11 +1,11 @@
-<!-- The DAW, inside the app (#/daw, #/daw/ID for a library song's own project).
+<!-- The DAW, inside the app (#/daw, #/daw/ID for a library song's own project, and
+     #/shared/SHARE/daw/ID for a friend working on the owner's song through that share).
 
-     Being moved over from daw.html one view at a time. What is here so far: the transport
-     (play, tempo, where you are, pattern or song, loop), the view tabs, the Mixer, the
+     The transport (play, tempo, where you are, pattern or song, loop), the view tabs, the Mixer, the
      Layout (Layout.svelte: clips, the loop range, the playhead), the Roll (Roll.svelte) and the
      Browser (Sampler.svelte: the sounds, and the sampler instrument beside them) and the
      Drumroll (Rack.svelte: the channel rack and patterns), the Chords (Chords.svelte) and the
-     Script view (Script.svelte), on the same project and the same sound engine as daw.html.
+     Script view (Script.svelte), on the same project and sound engine (web/daw).
      Undo and Redo (Ctrl+Z, Ctrl+Y), Bounce (Ctrl+R) and More (open and save .mid and .json,
      From the song) sit in the transport; the sounds, the song's bounces and the friends in it
      are in the app's sidebar (DawRail.svelte). -->
@@ -29,8 +29,10 @@
   let { params }: { params: Record<string, string> } = $props();
 
   const songId = $derived(params.id);
-  // Shell keys this screen by id, so a different song is a fresh screen: one project each.
-  const project = new DawProject(untrack(() => params.id));
+  // A friend in the owner's song: it comes through the share, as the song page does.
+  const share = $derived(params.id ? params.share : undefined);
+  // Shell keys this screen by id and share, so a different song is a fresh screen: one project each.
+  const project = new DawProject(untrack(() => params.id), untrack(() => params.share));
   $effect(() => () => project.close());
   // The app's sidebar shows this project's sounds, bounces and friends while it is open.
   $effect(() => { dawNow.project = project; return () => { if (dawNow.project === project) dawNow.project = null; }; });
@@ -38,11 +40,11 @@
   $effect(() => on("daw:toggle", () => project.toggle()));
   $effect(() => { project.onview = (v) => { if (isView(v)) pickView(v); }; return () => { project.onview = null; }; });
 
-  // A wide window with a mouse opens on the playlist, a phone on the chords, as daw.html does.
+  // A wide window with a mouse opens on the playlist, a phone on the chords.
   const wide = matchMedia("(min-width: 1100px) and (not (pointer: coarse))").matches;
   const view = $derived<DawView>(isView(params.v) ? params.v : wide ? "song" : "chords");
   const viewLabel = $derived(VIEWS.find((v) => v.value === view)?.label ?? "");
-  function pickView(v: DawView) { replace(`${href.daw(songId)}?v=${v}`); }
+  function pickView(v: DawView) { replace(`${share && songId ? href.guestDaw(share, songId) : href.daw(songId)}?v=${v}`); }
   $effect(() => { project.view = view; });
 
   let fileInput: HTMLInputElement | undefined = $state();
@@ -56,8 +58,8 @@
       { label: "Open a song file", sub: ".mid or .json", icon: "upload", run: () => fileInput?.click() },
       { label: "Save as .mid", icon: "download", run: () => project.saveMid() },
       { label: "Save as .json", sub: "the whole project, as text", icon: "doc", run: () => project.saveJson() },
-      songId ? { divider: true } : null,
-      songId ? { label: "From the song", sub: "its arrangement as clips, each vocal take a track", icon: "songs", run: () => project.fromSong() } : null,
+      songId && !share ? { divider: true } : null,
+      songId && !share ? { label: "From the song", sub: "its arrangement as clips, each vocal take a track", icon: "songs", run: () => project.fromSong() } : null,
     ], { anchor: e.currentTarget as Element });
   }
   // FL's keys for the whole project. Not while typing; the views keep their own keys.
@@ -78,7 +80,6 @@
     get<{ song?: { title?: string } }>(`/api/songs/${id}`).then((j) => { if (songId === id) title = j.song?.title || ""; }).catch(() => {});
   });
 
-  const classic = $derived(`/daw.html?${songId ? `song=${songId}&` : ""}view=${view}`);
   let bpmText = $state(String(project.bpm));
   $effect(() => { bpmText = String(project.bpm); });
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -87,7 +88,7 @@
 <svelte:window onkeydown={onkey} />
 
 <div class="page daw">
-  <a class="btn ghost sm uplink" href={songId ? href.song(songId) : href.library()} data-up>
+  <a class="btn ghost sm uplink" href={songId ? (share ? href.guestSong(share, songId) : href.song(songId)) : href.library()} data-up>
     <Icon name="chev-left" size={16} /> {songId ? title || "Song" : "Library"}
   </a>
 
@@ -137,13 +138,6 @@
       <Chords {project} />
     {:else if view === "script"}
       <Script {project} />
-    {:else}
-      <div class="empty">
-        <Icon name={VIEWS.find((v) => v.value === view)?.icon ?? "piano"} size={28} />
-        <h3>{viewLabel} is still in the classic DAW</h3>
-        <p>It's moving into the app one view at a time. The project is the same in both, so what you do there shows here.</p>
-        <a class="btn sm tint" href={classic}><Icon name="external" size={14} /> Open {viewLabel}</a>
-      </div>
     {/if}
   </section>
 </div>

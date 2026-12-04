@@ -133,6 +133,16 @@ SHELL_UNDER = ("/assets/", "/lexicon/", "/img/", "/css/")
 #: The value is a fragment for a reason that is not cosmetic: see where this is answered,
 #: above the door. A path is lost on the way to /login and a fragment is not.
 PRETTY = {"/orarend": "/#/orarend"}
+DAW_VIEWS = {"chords", "rack", "roll", "script", "song", "mixer", "sampler"}
+
+
+def daw_address(query):
+    """Where an old /daw.html?song=ID&share=S&view=V link goes now (the DAW is #/daw since
+    4.66.0). Only plain numbers pass. Same as Door.dawAddress in the Spring server."""
+    song, share, view = query.get("song", ""), query.get("share", ""), query.get("view", "")
+    ok = lambda v: v.isascii() and v.isdigit()
+    at = f"/#/shared/{share}/daw/{song}" if ok(song) and ok(share) else f"/#/daw/{song}" if ok(song) else "/#/daw"
+    return at + (f"?v={view}" if view in DAW_VIEWS else "")
 OPEN_API = {"/api/auth/state", "/api/auth/login", "/api/auth/setup", "/api/health",
             # Signing in with a Foyer account: Foyer checks the password and counts the
             # guesses; this only passes them on and hands Foyer's cookie back.
@@ -672,9 +682,9 @@ class Handler(BaseHTTPRequestHandler):
         # fragment does. This turns the path into a fragment first, and a fragment is never
         # sent to a server at all, so the browser carries it across both redirects and
         # /orarend arrives at /login#/orarend with the destination intact.
-        if method == "GET" and path in PRETTY:
+        if method == "GET" and (path in PRETTY or path == "/daw.html"):
             self.send_response(303)
-            self.send_header("Location", PRETTY[path])
+            self.send_header("Location", PRETTY[path] if path in PRETTY else daw_address(query))
             self.send_header("Content-Length", "0")
             self.end_headers()
             return

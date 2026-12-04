@@ -58,6 +58,8 @@ export function parse(hash: string): Route {
 
   // The owner's own song page, used by somebody it is shared with.
   if (head === "shared" && a && b === "edit" && c) return id(a) && id(c) ? route("song", { id: c, share: a }) : missing();
+  // The DAW of a song shared with you, the friends' door into its project.
+  if (head === "shared" && a && b === "daw" && c) return id(a) && id(c) ? route("daw", { id: c, share: a }) : missing();
   if (head === "shared" && a) return id(a) ? route("share", { id: a }) : missing();
   // A share link. The token is the address, and this is the one screen somebody may
   // reach before they have an account at all.
@@ -126,6 +128,7 @@ export const href = {
   search: (q: string) => (q ? `#/?q=${encodeURIComponent(q)}` : "#/"),
   song: (id: number | string, tab?: string) => `#/song/${id}${tab ? "/" + tab : ""}`,
   guestSong: (share: number | string, song: number | string) => `#/shared/${share}/edit/${song}`,
+  guestDaw: (share: number | string, song: number | string) => `#/shared/${share}/daw/${song}`,
   album: (id: number | string) => `#/album/${id}`,
   playlist: (id: number | string) => `#/playlist/${id}`,
   share: (id: number | string) => `#/shared/${id}`,

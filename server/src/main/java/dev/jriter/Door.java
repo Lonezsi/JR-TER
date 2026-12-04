@@ -34,6 +34,7 @@ public class Door extends OncePerRequestFilter {
     static final Set<String> SHELL = Set.of("/", "/index.html", "/sw.js");
     static final String[] SHELL_UNDER = {"/assets/", "/lexicon/", "/img/", "/css/"};
     static final Map<String, String> PRETTY = Map.of("/orarend", "/#/orarend");
+    static final Set<String> DAW_VIEWS = Set.of("chords", "rack", "roll", "script", "song", "mixer", "sampler");
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final Auth auth;
@@ -42,6 +43,21 @@ public class Door extends OncePerRequestFilter {
     public Door(Auth auth, Csp csp) {
         this.auth = auth;
         this.csp = csp;
+    }
+
+    /** Where an old /daw.html?song=ID&share=S&view=V link goes now. Only plain numbers pass. */
+    static String dawAddress(String query) {
+        String song = null, share = null, view = null;
+        for (String pair : query == null ? new String[0] : query.split("&")) {
+            int eq = pair.indexOf('=');
+            String k = eq < 0 ? pair : pair.substring(0, eq), v = eq < 0 ? "" : pair.substring(eq + 1);
+            if (k.equals("song")) song = v;
+            else if (k.equals("share")) share = v;
+            else if (k.equals("view")) view = v;
+        }
+        boolean hasSong = song != null && song.matches("[0-9]+"), hasShare = share != null && share.matches("[0-9]+");
+        String at = hasSong && hasShare ? "/#/shared/" + share + "/daw/" + song : hasSong ? "/#/daw/" + song : "/#/daw";
+        return at + (view != null && DAW_VIEWS.contains(view) ? "?v=" + view : "");
     }
 
     /** The account this request is, or null. */
@@ -67,6 +83,14 @@ public class Door extends OncePerRequestFilter {
         if (method.equals("GET") && PRETTY.containsKey(path)) {
             res.setStatus(303);
             res.setHeader("Location", PRETTY.get(path));
+            res.setContentLength(0);
+            return;
+        }
+        // The DAW was its own page, /daw.html, until 4.66.0. Its links (a friend's ?share= one
+        // included) still open, in the app's #/daw. Same as daw_address in jriter/http.py.
+        if (method.equals("GET") && path.equals("/daw.html")) {
+            res.setStatus(303);
+            res.setHeader("Location", dawAddress(req.getQueryString()));
             res.setContentLength(0);
             return;
         }

@@ -1,16 +1,16 @@
 <!-- The DAW's side of the app's sidebar, while #/daw is open (Sidebar.svelte puts it where the
      lists are; they come back when you leave).
 
-     What daw.html keeps in its More menu and its docked Browser: for a library song's project,
-     From the song, the bounces that kept their project (open one), and who is in the project
+     For a library song's project: From the song, the bounces that kept their project (open one), and who is in the project
      with you (live, from together.js) and the friends you share the song with (a chip copies
-     the link they open). Then the sounds: the same SoundBrowser the Browser view shows.
-     Friends still edit through daw.html (its ?share= door) until it goes in 9/9. -->
+     the link they open, #/shared/SHARE/daw/ID). Then the sounds: the same SoundBrowser the
+     Browser view shows. A friend in the song sees who is in it, not the owner's bounces or friends. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import { get } from "$lib/api";
   import { on } from "$lib/bus";
   import { toast } from "$lib/toast.svelte";
+  import { href } from "$lib/router.svelte";
   import SoundBrowser from "./SoundBrowser.svelte";
   import type { DawProject } from "./project.svelte";
 
@@ -39,14 +39,15 @@
   $effect(() => {
     const id = songId;
     bounces = []; friends = [];
-    if (!id) return;
+    if (!id || project.share) return;
     loadBounces(id); loadFriends(id);
     const stops = [on("versions:changed", () => loadBounces(id)), on("shares:changed", () => loadFriends(id))];
     return () => stops.forEach((stop) => stop());
   });
 
   function copyLink(f: Friend) {
-    const link = `${location.origin}/daw.html?song=${songId}&share=${f.id}`;
+    if (!songId) return;
+    const link = `${location.origin}/${href.guestDaw(f.id, songId)}`;
     (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(
       () => toast(`Link copied. ${f.to_name} opens it signed in.`), () => toast(link));
   }
@@ -55,10 +56,12 @@
 <div class="dawrail" data-daw="rail">
   {#if songId}
     <section class="song" aria-label="This song's project">
-      <button class="btn sm tint wide" onclick={() => project.fromSong()} data-daw="fromsong"
-              title="Build this project from the song: its arrangement as clips and every vocal take as its own track, effects live in the mixer">
-        <Icon name="songs" size={14} /> From the song
-      </button>
+      {#if !project.share}
+        <button class="btn sm tint wide" onclick={() => project.fromSong()} data-daw="fromsong"
+                title="Build this project from the song: its arrangement as clips and every vocal take as its own track, effects live in the mixer">
+          <Icon name="songs" size={14} /> From the song
+        </button>
+      {/if}
       {#if bounces.length}
         <div class="row" role="group" aria-label="Bounces">
           <span class="label">Bounces</span>
