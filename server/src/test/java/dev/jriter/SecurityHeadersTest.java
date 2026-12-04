@@ -16,6 +16,9 @@ class SecurityHeadersTest {
     Door door;
     Csp csp;
     Path web;
+    Accounts accounts;
+    Auth auth;
+    PluginSites sites;
 
     @BeforeEach
     void fresh() throws Exception {
@@ -24,9 +27,11 @@ class SecurityHeadersTest {
         Files.copy(Path.of("..", "ui", "index.html"), web.resolve("index.html"));
         Files.copy(Path.of("..", "ui", "public", "login.html"), web.resolve("login.html"));
         Config config = new Config(tmp.resolve("data"), web, tmp.resolve("glass.css"), "");
-        Accounts accounts = new Accounts(config);
+        accounts = new Accounts(config);
+        auth = new Auth(config, accounts);
         csp = new Csp(config);
-        door = new Door(new Auth(config, accounts), csp);
+        sites = new PluginSites(config);
+        door = new Door(auth, csp, sites);
     }
 
     @Test
@@ -72,9 +77,12 @@ class SecurityHeadersTest {
         assertFalse(plain.substring(plain.indexOf("connect-src"), plain.indexOf(";", plain.indexOf("connect-src"))).contains("https:"));
     }
 
-    private MockHttpServletResponse call(String path) throws Exception {
+    private MockHttpServletResponse call(String path) throws Exception { return call(path, null); }
+
+    private MockHttpServletResponse call(String path, String cookie) throws Exception {
         int q = path.indexOf('?');
         MockHttpServletRequest req = new MockHttpServletRequest("GET", q < 0 ? path : path.substring(0, q));
+        if (cookie != null) req.addHeader("Cookie", cookie);
         req.setRequestURI(q < 0 ? path : path.substring(0, q));
         if (q >= 0) req.setQueryString(path.substring(q + 1));
         MockHttpServletResponse res = new MockHttpServletResponse();
@@ -98,6 +106,34 @@ class SecurityHeadersTest {
         assertEquals(401, refused.getStatus());
         carries(refused);
         carries(call("/login"));
+    }
+
+    private static String part(String policy, String name) {
+        int at = policy.indexOf(name + " ");
+        return policy.substring(at, policy.indexOf(";", at));
+    }
+
+    @Test
+    void anApprovedPluginSiteIsInThatAccountsAppPageAndNobodyElses() throws Exception {
+        accounts.create("owner", "pw", "", Accounts.OWNER);
+        long anna = Accounts.num(accounts.create("anna", "pw", "", null).get("id"));
+        sites.add(1, "https://wam.example");
+        String mine = Auth.COOKIE + "=" + auth.issue(1), other = Auth.COOKIE + "=" + auth.issue(anna);
+
+        String p = call("/", mine).getHeader("Content-Security-Policy");
+        assertTrue(part(p, "script-src").contains("https://wam.example"), p);
+        assertTrue(part(p, "script-src").contains("blob:"), p);
+        assertTrue(part(p, "connect-src").contains("https://wam.example"), p);
+        assertTrue(p.contains("frame-ancestors 'none'"));
+        assertFalse(part(p, "script-src").contains("unsafe"), p);
+
+        for (String q : new String[] {call("/").getHeader("Content-Security-Policy"),
+                call("/", other).getHeader("Content-Security-Policy"),
+                call("/login", mine).getHeader("Content-Security-Policy"),
+                call("/plugins.html", mine).getHeader("Content-Security-Policy")}) {
+            assertFalse(q.contains("wam.example"), q);
+            assertFalse(part(q, "script-src").contains("blob:"), q);
+        }
     }
 
     @Test

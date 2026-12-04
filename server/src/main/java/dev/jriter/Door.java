@@ -39,10 +39,12 @@ public class Door extends OncePerRequestFilter {
 
     private final Auth auth;
     private final Csp csp;
+    private final PluginSites pluginSites;
 
-    public Door(Auth auth, Csp csp) {
+    public Door(Auth auth, Csp csp, PluginSites pluginSites) {
         this.auth = auth;
         this.csp = csp;
+        this.pluginSites = pluginSites;
     }
 
     /** Where an old /daw.html?song=ID&share=S&view=V link goes now. Only plain numbers pass. */
@@ -121,6 +123,13 @@ public class Door extends OncePerRequestFilter {
                 return;
             }
             req.setAttribute(WHO, owner);
+        }
+        // The app page of an account that approved plugin sites names them in its policy (a page's policy is
+        // fixed when it loads, so it is this response that matters).
+        Long signedIn = Door.who(req);
+        if (signedIn != null && method.equals("GET") && (path.equals("/") || path.equals("/index.html"))) {
+            java.util.List<String> sites = pluginSites.get(signedIn);
+            if (!sites.isEmpty()) Csp.secure(res, csp.policy(path, sites));
         }
         chain.doFilter(req, res);
     }
