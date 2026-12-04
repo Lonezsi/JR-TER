@@ -17,7 +17,7 @@
 // Master: bus -> inserts -> volume -> limiter (rack.js, MASTER_LIMITER) -> meter -> speakers.
 // Outputs are rewired only when they change; mixer.js keeps buses from going round in a loop.
 import { FX, MASTER_LIMITER, ensureMix, trackGain, level, chainKey } from "./mixer.js";
-import { allowed, loadPlugin } from "./wamhost.js";
+import { allowed, loadPlugin, sitesReady } from "./wamhost.js";
 import { buildUnit } from "./rack.js";
 
 export function createMixer(ctx) {
@@ -34,14 +34,17 @@ export function createMixer(ctx) {
     inp.connect(out);
     const st = { fx, status: "blocked", error: "", inst: null };
     live.add(st);
-    if (fx.url && allowed(fx.url)) {
+    if (fx.url) {
+      // Which sites are approved is the server's to say: wait for it, then load or stay blocked.
       st.status = "loading";
-      const job = loadPlugin(ctx, fx.url, fx.state).then((inst) => {
-        if (!live.has(st)) { inst.destroy(); return; } // taken out while loading
-        st.inst = inst; st.status = "on";
-        inp.disconnect(); inp.connect(inst.node); inst.node.connect(out);
-      }, (e) => { st.status = "failed"; st.error = (e && e.message) || "The plugin would not load."; })
-        .finally(() => pending.delete(job));
+      const job = sitesReady().then(() => {
+        if (!allowed(fx.url)) { st.status = "blocked"; return; }
+        return loadPlugin(ctx, fx.url, fx.state).then((inst) => {
+          if (!live.has(st)) { inst.destroy(); return; } // taken out while loading
+          st.inst = inst; st.status = "on";
+          inp.disconnect(); inp.connect(inst.node); inst.node.connect(out);
+        }, (e) => { st.status = "failed"; st.error = (e && e.message) || "The plugin would not load."; });
+      }).finally(() => pending.delete(job));
       pending.add(job);
     }
     return { in: inp, out, set: () => {}, destroy: () => {

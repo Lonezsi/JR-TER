@@ -48,8 +48,8 @@ export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "width", "gai
 // The master's fixed limiter (not saved), built by rack.js like any Limiter effect.
 export const MASTER_LIMITER = { id: "master", kind: "limiter", on: true, threshold: -1, ceiling: -1, attack: 3, release: 100 };
 export const WAM_STATE_MAX = 65536;
-// A plugin address: https, or a path on this server. Anything else is dropped.
-export const wamUrl = (u) => (typeof u === "string" && u.length <= 500 && /^(https:\/\/[^\s]+|\/(?!\/)[^\s]*)$/.test(u) ? u : "");
+// A plugin address: https, http on this machine (localhost, 127.0.0.1), or a path on this server. Anything else is dropped.
+export const wamUrl = (u) => (typeof u === "string" && u.length <= 500 && /^(https:\/\/[^\s]+|http:\/\/(localhost|127\.0\.0\.1)(:[0-9]+)?\/[^\s]*|\/(?!\/)[^\s]*)$/.test(u) ? u : "");
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d) => (Number.isFinite(v) ? v : d);
@@ -225,7 +225,9 @@ export function level(samples) {
 export const chainKey = (fx) => fx.map((f) => f.type + (f.on ? "1" : "0") + (f.type === "wam" ? "@" + f.url : "") +
   (f.type === "eq" ? "#" + (f.bands || []).map((b) => b.id + b.type + (b.on ? 1 : 0)).join("|") : "")).join(",");
 // Where a plugin address comes from: "" for this server, else its origin (what the person allows).
-export const pluginOrigin = (u) => (/^https:\/\//.test(u || "") ? new URL(u).origin : "");
+// https sites, and http only on this machine (localhost, 127.0.0.1: a plugin being built).
+const OTHER_SITE = /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:[0-9]+)?(\/|$))/;
+export const pluginOrigin = (u) => (OTHER_SITE.test(u || "") ? new URL(u).origin : "");
 
 // ── old effects (song files before version 11) ──────────────────────────────────────────────
 const r1 = (n) => Math.round(n * 10) / 10;

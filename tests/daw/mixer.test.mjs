@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newFx, moveFx, cleanFx, cleanTrackMix, defaultMixer, cleanMixer, ensureMix, trackGain, level, oldMix, oldMixDb, oldDrive, upgradeOldFx, chainKey, MAX_FX, WAM_STATE_MAX, pluginOrigin, addBus, removeBus, loops, MAX_BUSES, FX_TYPES, MASTER_LIMITER } from "../../web/daw/mixer.js";
+import { newFx, moveFx, cleanFx, cleanTrackMix, defaultMixer, cleanMixer, ensureMix, trackGain, level, oldMix, oldMixDb, oldDrive, upgradeOldFx, chainKey, MAX_FX, WAM_STATE_MAX, pluginOrigin, addBus, removeBus, wamUrl, loops, MAX_BUSES, FX_TYPES, MASTER_LIMITER } from "../../web/daw/mixer.js";
 import { UNITS } from "../../web/daw/rack.js";
 import { readFileSync } from "node:fs";
 import { songToText, textToSong } from "../../web/daw/midi.js";
@@ -157,6 +157,17 @@ test("chainKey changes when a plugin's address does, and pluginOrigin says whose
   assert.notEqual(chainKey(a), chainKey(b));
   assert.equal(pluginOrigin("https://plugins.example/x/y.js"), "https://plugins.example");
   assert.equal(pluginOrigin("/a.js"), "");
+  assert.equal(pluginOrigin("http://localhost:5173/x.js"), "http://localhost:5173");
+  assert.equal(pluginOrigin("http://127.0.0.1:9/x.js"), "http://127.0.0.1:9");
+  assert.equal(pluginOrigin("http://evil.example/x.js"), "");
+  assert.equal(pluginOrigin("http://localhost.evil.example/x.js"), "");
+});
+
+test("a plugin address is https, http on this machine, or a path here", () => {
+  for (const ok of ["https://p.example/x.js", "http://localhost:8080/x.js", "http://127.0.0.1/x.js", "/vendor/x.js"])
+    assert.equal(wamUrl(ok), ok, ok);
+  for (const bad of ["http://p.example/x.js", "http://localhost.evil.example/x.js", "http://localhost", "//p.example/x.js", "javascript:x", "https://a b/x.js"])
+    assert.equal(wamUrl(bad), "", bad);
 });
 
 test("plugins survive the song text round trip", () => {

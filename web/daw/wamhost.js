@@ -1,36 +1,50 @@
 // wamhost.js: loads Web Audio Module (WAM 2) plugins into the mixer. A browser cannot run VST files,
 // WAM is the web's version of them: a plugin is a script at an address that makes an audio node.
 //
-//   allowed(url)      may this browser load that plugin? (same-server paths always; any other
+//   sitesReady()      a promise that settles once the approved sites have been read from the server
+//   allowed(url)      may this account load that plugin? (same-server paths always; any other
 //                     address only after allow() was pressed for its site)
-//   allow(url)        remember the site of that address on this browser
-//   forget(url)       take it back
+//   allow(url)        approve the site of that address (a promise: true when the server kept it)
+//   forget(url)       take it back (a promise, true when done)
 //   loadPlugin(ctx, url, state) -> { node, name, getState(), gui(), destroy() }
 //
 // A plugin is someone else's code running in the page with your sign-in, so nothing loads
-// until the person at this browser has allowed its site. The allow-list is in localStorage
-// ("jriter.daw.plugins.allowed", a JSON list of origins) and is never part of a song.
+// until the person has approved its site. The approved sites are kept by the server, per
+// account (/api/daw/plugin-sites), and are never part of a song. The server also puts them into
+// the Content-Security-Policy of this account's app page, and a page's policy is fixed when it
+// loads: so a site approved or forgotten now takes effect after a reload, which the caller does.
 // The host side of WAM comes from ./vendor/wam/sdk.js (see the README beside it).
 // Plugins are duck-typed: the module's default export has createInstance(groupId, ctx, state),
 // and the instance has audioNode and, optionally, getState(), createGui(), destroy().
 import { pluginOrigin } from "./mixer.js";
 
-const KEY = "jriter.daw.plugins.allowed";
-const read = () => { try { const l = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
+const API = "/api/daw/plugin-sites";
+let sites = [];
+let loaded = null;
+// Signed out, or a guest library with no such endpoint: no sites, and nothing but this server's plugins.
+const take = (r) => r.json().then((j) => { sites = Array.isArray(j && j.sites) ? j.sites : []; return true; });
+export const sitesReady = () => (loaded ||= fetch(API, { credentials: "same-origin" })
+  .then((r) => (r.ok ? take(r) : false)).catch(() => false).then(() => undefined));
 
 export const allowed = (url) => {
   const o = pluginOrigin(url);
-  return o === "" || read().includes(o);
+  return o === "" || sites.includes(o);
 };
-export function allow(url) {
+export async function allow(url) {
   const o = pluginOrigin(url);
-  if (!o) return;
-  const l = read();
-  if (!l.includes(o)) { l.push(o); try { localStorage.setItem(KEY, JSON.stringify(l)); } catch { /* private mode: allowed for this page only */ } }
+  if (!o) return false;
+  try {
+    const r = await fetch(API, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ site: o }) });
+    return r.ok && (await take(r));
+  } catch { return false; }
 }
-export function forget(url) {
+export async function forget(url) {
   const o = pluginOrigin(url);
-  try { localStorage.setItem(KEY, JSON.stringify(read().filter((x) => x !== o))); } catch { /* nothing to forget */ }
+  if (!o) return false;
+  try {
+    const r = await fetch(API + "?site=" + encodeURIComponent(o), { method: "DELETE", credentials: "same-origin" });
+    return r.ok && (await take(r));
+  } catch { return false; }
 }
 
 // One WAM host group per audio context (the SDK adds its worklet once).

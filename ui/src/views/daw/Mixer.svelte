@@ -25,7 +25,7 @@
   import { chainData, chainOps } from "../../../../web/daw/fxops.js";
   import { FX, MAX_FX, MAX_BUSES, WAM_STATE_MAX, newFx, moveFx, ensureMix, addBus, removeBus, loops, wamUrl, pluginOrigin,
            type MixFx, type Mixer as MixModel, type MixTrack } from "../../../../web/daw/mixer.js";
-  import { allowed, allow } from "../../../../web/daw/wamhost.js";
+  import { allowed, allow, forget, sitesReady } from "../../../../web/daw/wamhost.js";
   import type { PluginStatus } from "../../../../web/daw/transport.js";
   import type { DawSong } from "../../../../web/daw/preview";
   import type { DawProject } from "./project.svelte";
@@ -71,6 +71,9 @@
 
   // A plugin's status is the sound graph's; it changes without an edit, so look again now and then.
   let tick = $state(0);
+  // Which sites are approved is the server's; until it has said, no plugin is called "blocked".
+  let sitesKnown = $state(false);
+  sitesReady().then(() => { sitesKnown = true; tick++; });
   const stateWords: Record<string, string> = { loading: "Loading…", on: "Loaded", blocked: "Not allowed here yet", failed: "Would not load" };
   function statusOf(f: MixFx): { status: string; error: string; entry: PluginStatus | null } {
     const l = project.plugins();
@@ -81,7 +84,7 @@
 
   // Everything on screen, read again on every edit.
   const view = $derived.by(() => {
-    void project.rev; void tick; void project.playing;
+    void project.rev; void tick; void project.playing; void sitesKnown;
     const song = mixed();
     const from = who(song, cur)!;
     const strip = (id: string, num: string | number) => {
@@ -110,7 +113,8 @@
       const st = statusOf(f);
       return { f, i, url: f.url || "", on: f.on, status: st.status, entry: st.entry,
                words: (f.name && st.status === "on" ? f.name : st.status === "empty" ? "No address yet" : stateWords[st.status] || "") + (st.error ? ": " + st.error : ""),
-               blocked: !!f.url && !allowed(f.url), host: pluginOrigin(f.url).replace("https://", "") };
+               blocked: sitesKnown && !!f.url && !allowed(f.url), trusted: sitesKnown && !!pluginOrigin(f.url) && allowed(f.url),
+               host: pluginOrigin(f.url).replace("https://", "") };
     });
     return { strips, from, outs, plugins, buses: song.mixer.buses.length, full: from.obj.fx.length >= MAX_FX,
              data: chainData(from.obj.fx) as unknown as SoundData };
@@ -191,7 +195,7 @@
   }
   function setUrl(i: number, el: HTMLInputElement) {
     const u = el.value.trim(), ok = wamUrl(u);
-    if (u && !ok) { toast("A plugin address starts with https:// (or is a path on this server)."); el.value = view.from.obj.fx[i]?.url || ""; return; }
+    if (u && !ok) { toast("A plugin address starts with https:// (or http://localhost, or is a path on this server)."); el.value = view.from.obj.fx[i]?.url || ""; return; }
     fxAt(i, (f) => { if (f.url !== ok) { f.url = ok; f.name = ""; f.state = null; } });
   }
   function movePlugin(i: number, by: -1 | 1) {
@@ -201,7 +205,15 @@
   }
   const dropPlugin = (i: number) =>
     project.removing("Plugin removed.", () => { const w = who(mixed(), cur); w?.obj.fx.splice(i, 1); ensureMix(mixed()); });
-  function allowSite(url: string) { allow(url); project.tp.syncGains(); tick++; }
+  // A page's security policy is fixed when it loads and the server adds the approved sites to it, so approving
+  // (or forgetting) a site reloads the page; the project is kept first.
+  async function trustSite(url: string, host: string, yes: boolean) {
+    const done = yes ? await allow(url) : await forget(url);
+    if (!done) { toast("Could not " + (yes ? "keep that site" : "forget that site") + ". Try again."); return; }
+    project.save();
+    toast(yes ? "Allowed " + host + ". Loading the page again so its plugins can load." : "Stopped trusting " + host + ". Loading the page again.");
+    setTimeout(() => location.reload(), 600);
+  }
 
   // A plugin's own window. Escape or a press outside closes it; its settings are kept in the song then.
   let win = $state<{ f: MixFx; inst: NonNullable<PluginStatus["inst"]> } | null>(null);
@@ -374,7 +386,10 @@
               <span class="pst" data-st={p.status}>{p.words}</span>
               <span class="gap"></span>
               {#if p.blocked}
-                <button class="btn sm tint" onclick={() => allowSite(p.url)} title="Let this browser load plugins from {p.host}">Allow {p.host}</button>
+                <button class="btn sm tint" onclick={() => trustSite(p.url, p.host, true)} title="Let your account load plugins from {p.host}. The page loads again once.">Allow {p.host}</button>
+              {/if}
+              {#if p.trusted}
+                <button class="icon-btn sm" onclick={() => trustSite(p.url, p.host, false)} aria-label="Stop trusting {p.host}" title="Stop trusting {p.host}"><Icon name="lock" size={15} /></button>
               {/if}
               {#if p.status === "on"}
                 <button class="icon-btn sm" onclick={() => openPlugin(p)} aria-label="Open the plugin" title="Open the plugin"><Icon name="external" size={15} /></button>
