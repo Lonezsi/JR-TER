@@ -5,9 +5,10 @@
      end to trim it; right click (or hold, on touch) deletes it, with Undo. Drag along the ruler to
      loop a range: drag its edges or middle, arrows nudge it, double-click or Delete clears it. A
      click on the ruler puts the song position there. The playhead is project.tp.songBeat().
+     "Automate a knob" adds an automation lane under the clips (AutoLanes.svelte edits them).
 
-     Not here yet (later slices): picking several clips, copy and paste, automation lanes,
-     friends' pointers, pinch zoom. -->
+     Not here yet (later slices): picking several clips, copy and paste, friends' pointers,
+     pinch zoom. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import Icon from "$ui/Icon.svelte";
@@ -16,6 +17,9 @@
   import { SONG_STEPS, stepFor, snapFloor, snapRound, loadSnap, saveSnap, label as snapLabel } from "../../../../web/daw/snap.js";
   import { clipBars } from "../../../../web/daw/sampler.js";
   import { usePattern } from "../../../../web/daw/pattern.js";
+  import { targets, MAX_LANES as MAX_AUTO, type AutoLane } from "../../../../web/daw/automation.js";
+  import { showMenu } from "$lib/menu.svelte";
+  import AutoLanes from "./AutoLanes.svelte";
   import type { DawProject, DawView } from "./project.svelte";
 
   let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
@@ -252,6 +256,19 @@
     sc.addEventListener("wheel", wheel, { passive: false });
     return () => sc.removeEventListener("wheel", wheel);
   });
+  // ---- automation: the list of knobs; a picked one gets a lane under the clips -------------
+  function automate(e: MouseEvent) {
+    const song = project.song, have = (song.automation as AutoLane[] | undefined) || [];
+    const used = new Set(have.map((l) => l.target)), full = have.length >= MAX_AUTO;
+    showMenu([
+      { group: "Automate a knob" },
+      ...targets(song).map((t) => ({
+        label: t.label, disabled: full || used.has(t.id),
+        run: () => project.change((s) => { const list = ((s.automation as AutoLane[] | undefined) ||= []); list.push({ target: t.id, points: [] }); }),
+      })),
+    ], { anchor: e.currentTarget as Element });
+  }
+
   function pickSnap(v: string) { snapSetting = v; saveSnap(localStorage, { song: v }); }
 </script>
 
@@ -277,6 +294,9 @@
     <div class="tset">
       <button class="icon-btn sm" disabled={zoom <= ZOOMS[0]} onclick={() => zoomBy(-1)} title="Zoom out (Ctrl+wheel)" aria-label="Zoom out"><Icon name="zoom-out" size={16} /></button>
       <button class="icon-btn sm" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => zoomBy(1)} title="Zoom in (Ctrl+wheel)" aria-label="Zoom in"><Icon name="zoom-in" size={16} /></button>
+    </div>
+    <div class="tset">
+      <button class="icon-btn sm" data-daw="automate" onclick={automate} title="Automate a knob over time" aria-label="Automate a knob" aria-haspopup="menu"><Icon name="eq" size={16} /></button>
     </div>
     <span class="snap"><span class="lbl">Snap</span><Dropdown size="sm" label="Snap" value={snapSetting} options={snapChoices} onchange={pickSnap} /></span>
   </div>
@@ -313,6 +333,7 @@
           </button>
         {/each}
       </div>
+      <AutoLanes {project} {BP} {step} width={view.bars * BP} />
       <div class="head" data-daw="head" aria-hidden="true" hidden={!showHead}
            style="transform:translateX({showHead ? (project.head / 4) * BP : 0}px)"></div>
     </div>
