@@ -17,7 +17,8 @@ import org.springframework.stereotype.Component;
  * The Content-Security-Policy for every response (Condom 6). Scripts run only from this server or by
  * sha256 hash of an inline script in a page the server itself serves: the hashes are read off the
  * web/*.html files on disk, so editing a page cannot silently break it and nothing else can add one.
- * The DAW page alone may add what plugins need: WAM modules are scripts from sites the person allowed.
+ * Every page gets the same policy: no scripts from other sites (the classic DAW page, which let WAM
+ * plugins load from https:, went in 4.66.0).
  */
 @Component
 public class Csp {
@@ -31,14 +32,12 @@ public class Csp {
     public Csp(Config config) { this.config = config; }
 
     public String policy(String path) {
-        boolean daw = "/daw.html".equals(path);
-        String more = daw ? " https:" : "";
-        return "default-src 'self'; script-src 'self'" + (daw ? " blob: https:" : "") + hashes()
-                + "; style-src 'self' 'unsafe-inline'" + more
-                + "; img-src 'self' https://i.ytimg.com blob: data:" + more
-                + "; media-src 'self' blob:" + more
-                + "; font-src 'self' data:" + more
-                + "; connect-src 'self' http://127.0.0.1:*" + (daw ? " blob: data: https:" : "")
+        return "default-src 'self'; script-src 'self'" + hashes()
+                + "; style-src 'self' 'unsafe-inline'"
+                + "; img-src 'self' https://i.ytimg.com blob: data:"
+                + "; media-src 'self' blob:"
+                + "; font-src 'self' data:"
+                + "; connect-src 'self' http://127.0.0.1:*"
                 + "; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     }
 
