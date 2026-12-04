@@ -1209,3 +1209,16 @@ def test_a_request_body_can_be_read_more_than_once(server):
     assert body.reads == 1, (
         "the body was read %d times. Every read after the first gets what is left of a"
         " stream that has already been drained." % body.reads)
+
+
+def test_keep_playing_is_an_account_setting_that_starts_on(server):
+    """The player's "keep playing" switch is saved with the account, so one switch covers
+    every device; it is on until somebody turns it off, and it is a true or a false."""
+    status, before = server.get("/api/settings")
+    assert status == 200 and before["autoplay"] is True
+    status, saved = server.put("/api/settings", {"autoplay": False})
+    assert status == 200 and saved["autoplay"] is False
+    assert server.get("/api/settings")[1]["autoplay"] is False
+    status, said = server.put("/api/settings", {"autoplay": "no"})
+    assert status == 400 and "autoplay" in said["error"]
+    server.put("/api/settings", {"autoplay": True})

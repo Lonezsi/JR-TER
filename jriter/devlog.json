@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.69.0",
+  "date": "2026-12-04",
+  "name": "JR!TER",
+  "title": "Plays like a music app on your phone",
+  "notes": [
+   "The phone now shows a media card for the song playing, with its cover, previous and next, and Android's own switcher for headphones and Bluetooth.",
+   "Keep playing is saved to your account and is on until you turn it off. Turning it off in the player bar turns it off on every device.",
+   "Recording lists every microphone and headset the browser allows. A new button beside the mic menu asks the browser to look again.",
+   "On a phone the Output menu gives way to a line saying the phone picks the speaker. The web can not fill the phone's queue list the way the Spotify app does."
+  ]
+ }, {
   "version": "4.68.1",
   "date": "2026-12-04",
   "name": "JR!TER",

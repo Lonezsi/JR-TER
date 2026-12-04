@@ -9,8 +9,8 @@
  */
 import { engine, SLOTS, type Slot } from "./audio/engine";
 import { get, patch, uFor, guest, attempt } from "./api";
-import { app, has } from "./app.svelte";
-import { emit } from "./bus";
+import { app, has, saveSettings } from "./app.svelte";
+import { emit, on } from "./bus";
 import { toast } from "./toast.svelte";
 import { go, href } from "./router.svelte";
 import { accent } from "./look.svelte";
@@ -53,7 +53,7 @@ const HISTORY = 50;      // how far back Previous can go
 const LATELY = 8;        // how much of the recent past autoplay refuses to repeat
 const REMEMBER = "jriter.player.modes";
 
-const kept = store.get<{ repeat?: Repeat | boolean; autoplay?: boolean; volume?: number }>(REMEMBER, {});
+const kept = store.get<{ repeat?: Repeat | boolean; volume?: number }>(REMEMBER, {});
 
 export const player = $state({
   /** What the bar draws. For a loose render this is a stand in with id "render:43". */
@@ -77,8 +77,9 @@ export const player = $state({
   // A boolean is what older versions stored, and it meant repeat this one.
   repeat: (typeof kept.repeat === "boolean" ? (kept.repeat ? "one" : "off")
     : REPEATS.includes(kept.repeat as Repeat) ? kept.repeat : "off") as Repeat,
-  /** Keep going when the queue runs out, by asking the library what is next. */
-  autoplay: typeof kept.autoplay === "boolean" ? kept.autoplay : true,
+  /** Keep going when the queue runs out, by asking the library what is next. On until the
+   *  account turns it off: it lives in the account's settings (followSettings), not in this browser. */
+  autoplay: true,
   /** True while the scrubber is held: the paint loop leaves position alone. */
   seeking: false,
   /** The share the playing song was started through, when it is somebody else's. The
@@ -228,7 +229,7 @@ function remember() {
 const defaultPreset = () => player.presets.find((p) => p.is_current) || player.presets[0] || null;
 
 function saveModes() {
-  store.set(REMEMBER, { repeat: player.repeat, autoplay: player.autoplay, volume: player.volume });
+  store.set(REMEMBER, { repeat: player.repeat, volume: player.volume });
 }
 
 /* What the phone shows while the screen is off. Without this a browser falls back to the
@@ -253,7 +254,9 @@ function tellTheSystem() {
       session.metadata = new MediaMetadata({
         title: player.song.title || "",
         artist: app.name || "JR!TER",
-        artwork: art ? [{ src: art }] : [],
+        album: app.name || "JR!TER",
+        // an absolute address with a size: phones skip artwork they cannot place
+        artwork: art ? [{ src: new URL(art, location.href).href, sizes: "512x512" }] : [],
       });
     } catch { /* an engine without MediaMetadata; the rest still works */ }
   }
@@ -269,8 +272,40 @@ function tellTheSystem() {
   }
 }
 
+/* A phone only shows its media card (and the output switcher that comes with it) for a page
+ * with a media element that is really playing. The songs go through Web Audio, which the phone
+ * does not count, so a silent loop plays beside them for as long as something is playing. */
+let presence: HTMLAudioElement | null = null;
+
+/** A silent 16-bit mono 8 kHz WAV, as a blob address. */
+function silentWav(seconds: number): string {
+  const rate = 8000, bytes = rate * seconds * 2;
+  const buf = new ArrayBuffer(44 + bytes), v = new DataView(buf);
+  const text = (at: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i)); };
+  text(0, "RIFF"); v.setUint32(4, 36 + bytes, true); text(8, "WAVE"); text(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  text(36, "data"); v.setUint32(40, bytes, true);
+  return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+}
+
+function makePresence() {
+  if (presence || typeof document === "undefined") return;
+  presence = document.createElement("audio");
+  presence.hidden = true;
+  presence.loop = true;
+  presence.setAttribute("playsinline", "");
+  presence.setAttribute("aria-hidden", "true");
+  presence.src = silentWav(10);
+  document.body.appendChild(presence);
+}
+
 function changed() {
   tellTheSystem();
+  if (presence) {
+    if (player.playing) presence.play().catch(() => { /* a tab that has not been touched yet */ });
+    else presence.pause();
+  }
 }
 
 function trackChanged() {
@@ -598,7 +633,20 @@ export function cycleRepeat(): Repeat {
   setRepeat(next);
   return next;
 }
-export function setAutoplay(on: boolean) { player.autoplay = on; saveModes(); }
+/** Keep playing is the account's: saved with its settings, so one switch covers every device. */
+export function setAutoplay(value: boolean) {
+  player.autoplay = value;
+  void attempt(() => saveSettings({ autoplay: value }));
+  void lookAhead();
+}
+
+/** Take Keep playing from the account's settings (on unless it was turned off). */
+export function followSettings() {
+  const wanted = app.settings.autoplay !== false;
+  if (wanted === player.autoplay) return;
+  player.autoplay = wanted;
+  void lookAhead();
+}
 
 /** Next and previous, for whichever kind of thing the queue holds. */
 export async function step(delta: number) {
@@ -773,6 +821,9 @@ let started = false;
 export function startPlayer() {
   if (started) return;
   started = true;
+  makePresence();
+  followSettings();
+  on("settings:changed", followSettings);
 
   /* The buttons that are not on this page: a lock screen, a headset, a car. Each one
    * separately, because an engine that does not know an action throws on it. */

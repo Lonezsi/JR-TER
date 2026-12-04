@@ -215,6 +215,9 @@ _DEFAULTS = {
     # to black toward the sidebar and toward the bottom, so it is a glow over the song's
     # hero and never a colour wash over the whole app. On by default.
     "artwork_ground": True,
+    # Keep playing: when the queue runs out the player plays what the library picks next.
+    # On until the account turns it off; the switch in the player bar sets it, on every device.
+    "autoplay": True,
     # Presets for single effects (a compressor's "Vocal", a reverb's "Hall"), by effect
     # kind: { "comp": [ { "name": ..., "values": { ... } } ] }. Shared by every song.
     "effect_presets": {},

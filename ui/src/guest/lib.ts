@@ -22,6 +22,7 @@ export const DEFAULTS: Row = {
   accent: "#FAA8B8",
   adaptive: true,
   artwork_ground: true,
+  autoplay: true,
   effect_presets: {},
   pinned: [],
   lyrics_view: { marks: true, highlight: false, structure: true, warnings: true, spellcheck: false },

@@ -6,6 +6,8 @@ export interface Settings {
   accent: string;
   adaptive: boolean;
   artwork_ground: boolean;
+  /** Keep playing: when the queue runs out, play what the library picks next. */
+  autoplay?: boolean;
   /** How the Words tab shows rhymes (Settings, per account). */
   lyrics_view?: { marks: boolean; highlight: boolean; structure: boolean; warnings: boolean; spellcheck: boolean };
   auto_update: boolean;

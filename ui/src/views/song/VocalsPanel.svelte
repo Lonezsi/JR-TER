@@ -13,7 +13,7 @@
   import { hidden } from "$lib/later.svelte";
   import Dropdown from "$ui/Dropdown.svelte";
   import Icon from "$ui/Icon.svelte";
-  import { devices, refreshDevices, setInput, setOutput, canPickOutput } from "$lib/audio/devices.svelte";
+  import { devices, refreshDevices, askForDevices, setInput, setOutput, outputsToPick } from "$lib/audio/devices.svelte";
   import TakeRow from "./vocals/TakeRow.svelte";
   import {
     vocals, voices, loadTakes, addRecording, canRecord, startRecording, stopRecording,
@@ -90,6 +90,10 @@
   }
 
   if (typeof navigator !== "undefined" && !canRecord()) void explain();
+
+  async function findDevices() {
+    if (!(await askForDevices())) toast("The browser was not allowed to use the mic.", "bad");
+  }
 
   async function record() {
     if (!song.song) return;
@@ -181,12 +185,19 @@
             <Dropdown size="sm" label="Microphone" value={devices.input} onchange={setInput}
                       options={[{ value: "", label: "Default mic" }, ...devices.inputs.map((d, i) => ({ value: d.deviceId, label: devLabel(d, i, "Microphone") }))]} />
           </label>
-          {#if canPickOutput()}
+          {#if !devices.named}
+            <button class="icon-btn sm" type="button" aria-label="Find mics and headsets" title="Find mics and headsets" onclick={findDevices}>
+              <Icon name="refresh" size={15} />
+            </button>
+          {/if}
+          {#if outputsToPick()}
             <label class="dev" title="Speakers or headphones">
               <Icon name="volume" size={15} />
               <Dropdown size="sm" label="Output" value={devices.output} onchange={setOutput}
                         options={[{ value: "", label: "Default output" }, ...devices.outputs.map((d, i) => ({ value: d.deviceId, label: devLabel(d, i, "Output") }))]} />
             </label>
+          {:else}
+            <span class="faint hint">This device picks the speaker. Switch to headphones or Bluetooth from its own sound or media controls.</span>
           {/if}
         </div>
         <input bind:this={picker} type="file" accept="audio/*" multiple hidden aria-label="Choose recordings"

@@ -71,6 +71,11 @@ export function deck(slot: Slot): Deck {
   const element = new Audio();
   element.preload = "auto";
   element.crossOrigin = "anonymous";
+  // On the page, not floating free: a phone only treats a page as a media player when its
+  // audio elements are in the document (the media card and its output switcher come with it).
+  element.setAttribute("playsinline", "");
+  element.hidden = true;
+  if (typeof document !== "undefined") document.body.appendChild(element);
   const made: Deck = {
     element, source: null, input: null, gain: null, limiter: null, makeup: null,
     meter: null, units: [], settings: { ...FLAT }, versionId: null,

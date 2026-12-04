@@ -32,6 +32,7 @@ export const NOT_HERE = "That needs an account. A guest library lives in this br
 function checkSettings(patch: Row): Row {
   const unknown = Object.keys(patch).filter((k) => !(k in DEFAULTS));
   if (unknown.length) throw new GuestError("not a setting: " + unknown.sort().join(", "));
+  if ("autoplay" in patch && typeof patch.autoplay !== "boolean") throw new GuestError("autoplay must be true or false");
   if ("pinned" in patch) {
     const p = patch.pinned;
     if (!Array.isArray(p) || p.length > 100 || !p.every((x) => x && ["song", "album", "playlist", "render"].includes(x.kind) && Number.isInteger(x.id))) {
