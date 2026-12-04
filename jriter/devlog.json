@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.67.0",
+  "date": "2026-12-04",
+  "name": "JR!TER",
+  "title": "DAW plugins from other sites, on your say-so",
+  "notes": [
+   "A Plugin effect in the mixer can load a Web Audio Module from another site again. Press Allow next to its address once: JR!TER keeps the site for your account, reloads the page, and the plugin loads.",
+   "Only the sites you allowed can run scripts, and only on your own page. Everyone else, and every other page, still gets no scripts from outside. The lock button on the plugin row stops trusting the site again.",
+   "Plugins served from localhost or 127.0.0.1 work too, for one you are building yourself.",
+   "A song with a plugin now starts loading it when you open the Mixer, not after the next edit."
+  ]
+ }, {
   "version": "4.66.1",
   "date": "2026-12-04",
   "name": "JR!TER",
