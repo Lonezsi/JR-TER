@@ -12,13 +12,16 @@
 //     TARGET=http://host:port  to drive an already running server instead (read only:
 //                              needs COOKIE="jriter=..." for a signed-in session)
 //
+// Its ports come from the OS (port 0), and it stops at once if its jar or Edge dies or
+// another run's server or browser answers, so two runs can share a machine.
+//
 // Not a *.test.mjs on purpose: it needs a browser and a built jar.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { makeProfile, closeBrowser } from "../daw/profile.mjs";
+import { makeProfile, closeBrowser, freePort } from "../daw/profile.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..", "..");
@@ -33,24 +36,32 @@ if (!EDGE) { console.log("No Edge or Chrome found; set EDGE."); process.exit(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- the server -------------------------------------------------------------------------
-let jar = null, tmp = null, SITE = process.env.TARGET || "", cookie = process.env.COOKIE || "";
+let jar = null, jarGone = null, tmp = null, SITE = process.env.TARGET || "", cookie = process.env.COOKIE || "";
 async function startServer() {
   if (SITE) return;
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-dialogs-"));
-  const port = 7950 + Math.floor(Math.random() * 40);
+  const port = await freePort();
   SITE = "http://127.0.0.1:" + port;
   jar = spawn(JAVA, ["-jar", JAR], {
     stdio: "ignore",
     env: { ...process.env, JRITER_DATA: path.join(tmp, "data"), JRITER_WEB: WEB, JRITER_PORT: String(port),
            JRITER_FOYER: "", JRITER_HOME: ROOT },
   });
-  for (let i = 0; i < 60; i++) {
-    try { if ((await fetch(SITE + "/api/health")).ok) break; } catch { /* not up yet */ }
+  jar.on("exit", (c) => { jarGone = "exit code " + c; });
+  jar.on("error", (e) => { jarGone = e.message; });
+  let up = false;
+  for (let i = 0; i < 60 && !up; i++) {
+    if (jarGone) throw new Error("the jar exited before it answered (" + jarGone + "): port " + port + " taken, or the jar is broken");
+    try { if ((await fetch(SITE + "/api/health")).ok && jarGone === null) { up = true; break; } } catch { /* not up yet */ }
     await sleep(500);
   }
+  if (!up) throw new Error("the jar on port " + port + " never answered /api/health");
   const post = (u, body, h = {}) => fetch(SITE + u, { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(body) });
   await post("/api/auth/setup", { code: "x", password: "pw" }); // makes setup-code.txt
-  const code = fs.readFileSync(path.join(tmp, "data", "setup-code.txt"), "utf8").trim();
+  const codeFile = path.join(tmp, "data", "setup-code.txt");
+  for (let i = 0; i < 10 && !fs.existsSync(codeFile); i++) await sleep(200);
+  if (!fs.existsSync(codeFile)) throw new Error("/api/health on port " + port + " is answered by another server, not our jar");
+  const code = fs.readFileSync(codeFile, "utf8").trim();
   const made = await post("/api/auth/setup", { code, password: "pw" });
   if (!made.ok) throw new Error("setup failed " + made.status + " " + await made.text());
   cookie = made.headers.get("set-cookie").split(";")[0];
@@ -61,23 +72,33 @@ function stopServer() {
 }
 
 // ---- the browser ------------------------------------------------------------------------
-const dbg = 9300 + Math.floor(Math.random() * 500);
 const profile = makeProfile("daw-e2e-");
-const edge = spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=" + dbg,
-  "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
+let edge = null, edgeGone = null;
+// --remote-debugging-port=0: Edge binds a free port itself and writes it (with the browser's
+// socket path) into DevToolsActivePort in our own profile, so whatever we connect to is ours.
+// (With a fixed port Chromium writes no such file, and another run could answer.)
+function startBrowser() {
+  edge = spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0",
+    "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
+  edge.on("exit", (c) => { edgeGone = "exit code " + c; });
+  edge.on("error", (e) => { edgeGone = e.message; });
+}
 let ws, session, nextId = 1;
 const waiting = new Map();
 const pageErrors = [];
 async function connect() {
   for (let i = 0; i < 60; i++) {
+    if (edgeGone) throw new Error("Edge exited before its debug port answered (" + edgeGone + ")");
     try {
-      const v = await (await fetch("http://127.0.0.1:" + dbg + "/json/version")).json();
-      ws = new WebSocket(v.webSocketDebuggerUrl);
-      await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = bad; });
+      const [port, wsPath] = fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split(/\r?\n/).map((l) => l.trim());
+      if (!port || !wsPath) throw new Error("not written yet");
+      const sock = new WebSocket("ws://127.0.0.1:" + port + wsPath);
+      await new Promise((ok, bad) => { sock.onopen = ok; sock.onerror = bad; });
+      ws = sock;
       break;
     } catch { await sleep(250); }
   }
-  if (!ws) throw new Error("Edge did not start");
+  if (!ws) throw new Error("Edge did not start (no DevToolsActivePort in its profile)");
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.id && waiting.has(d.id)) { const w = waiting.get(d.id); waiting.delete(d.id); d.error ? w.bad(new Error(d.error.message)) : w.ok(d.result); }
@@ -118,8 +139,10 @@ const FIND = (re) => `(() => {
   const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return { x: r.left + r.width / 2, y: r.top + r.height / 2, text: (e.textContent || "").trim().slice(0, 40), covered: top && !(e === top || e.contains(top)) ? top.tagName + "." + top.className : "" };
 })()`;
-async function press(re) {
-  const r = await js(FIND(re));
+async function press(re, ms = 4000) {
+  // The page may still be rendering after a hash change on a busy machine: look for a while.
+  let r = await js(FIND(re));
+  for (const t0 = Date.now(); !r && Date.now() - t0 < ms; r = await js(FIND(re))) await sleep(150);
   if (!r) throw new Error("no visible button matches /" + re + "/. Buttons: " + (await buttons()));
   if (r.covered) throw new Error("button /" + re + "/ is covered by " + r.covered);
   await tapAt(r.x, r.y);
@@ -127,7 +150,7 @@ async function press(re) {
 const buttons = () => js(`[...document.querySelectorAll("button, [role=button], [role=menuitem]")].filter((e) => e.getBoundingClientRect().width > 0 && !e.closest("[inert]")).map((e) => ((e.textContent || "").trim() || e.getAttribute("aria-label") || e.title || "?").slice(0, 24)).join(" | ")`);
 const dialogs = () => js(`[...document.querySelectorAll("[role=dialog]")].map((e) => e.getAttribute("aria-label") || (e.querySelector("h2")?.textContent || "")).join(" / ")`);
 const state = () => js(`({ dialogs: document.querySelectorAll("[role=dialog]").length, backdrops: document.querySelectorAll(".backdrop").length, inert: !!document.getElementById("shell")?.inert })`);
-async function waitDialog(title, ms = 3000) {
+async function waitDialog(title, ms = 8000) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
     const d = await dialogs();
@@ -156,15 +179,27 @@ async function scenario(name, fn) {
 }
 const need = (cond, msg) => { if (!cond) throw new Error(msg); };
 
-async function openInvite() { await go("#/settings/people"); await press("invite somebody"); await waitDialog("invite somebody"); }
+// Press a button that opens a dialog; a click that lands mid-transition is lost, so try once more.
+async function pressOpen(re, title) {
+  await press(re);
+  try { return await waitDialog(title); } catch { await press(re); return await waitDialog(title); }
+}
+async function openInvite() { await go("#/settings/people"); await pressOpen("invite somebody", "invite somebody"); }
 async function openShare() {
   await go("#/song/1");
-  await press("^share$|share"); await waitDialog("share ");
+  // On a busy machine (two runs at once) the song page can still be empty after a hash
+  // change: give it longer, and go there once more before calling it missing.
+  if (!(await js(FIND("^share$")))) {
+    for (const t0 = Date.now(); !(await js(FIND("^share$"))) && Date.now() - t0 < 4000;) await sleep(200);
+    if (!(await js(FIND("^share$")))) { await go("#/"); await go("#/song/1"); }
+  }
+  // Exactly "Share": the sidebar has a "Shared with me" button too.
+  await pressOpen("^share$", "share ");
 }
 async function openRestart() {
   for (const sec of ["", "/about", "/updates", "/library", "/account"]) {
     await go("#/settings" + sec);
-    if (await js(FIND("^restart")) ) { await press("^restart"); await waitDialog("restart"); return; }
+    if (await js(FIND("^restart")) ) { await pressOpen("^restart", "restart"); return; }
   }
   throw new Error("no Restart button in settings. Buttons: " + await buttons());
 }
@@ -200,6 +235,7 @@ async function suite(label) {
 }
 
 try {
+  startBrowser();
   await startServer();
   await connect();
   const t = await send("Target.createTarget", { url: "about:blank" }, false);
@@ -228,6 +264,6 @@ for (const [ok, name] of results) console.log((ok ? "  ok   " : "  FAIL ") + nam
 const bad = results.filter((r) => !r[0]).length;
 console.log(bad ? bad + " failed" : "all " + results.length + " passed");
 try { ws?.close(); } catch { /* already gone */ }
-await closeBrowser(edge, profile);
+if (edge) await closeBrowser(edge, profile); else fs.rmSync(profile, { recursive: true, force: true });
 stopServer();
 process.exit(bad ? 1 : 0);

@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.66.1",
+  "date": "2026-12-04",
+  "name": "JR!TER",
+  "title": "Two test runs can share a machine",
+  "notes": [
+   "The browser check that clicks Invite, Share and Restart now gets its ports from the system and stops at once if another run’s server or browser answers, so releases no longer need retries."
+  ]
+ }, {
   "version": "4.66.0",
   "date": "2026-12-04",
   "name": "JR!TER",
