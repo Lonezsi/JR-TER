@@ -1,9 +1,0 @@
-{
- "bump": "minor",
- "title": "The DAW's sounds are real recordings",
- "notes": [
-  "Piano, bass, pad, pluck and the drum kit (kick, snare, hats, clap, toms) now play free public-domain recordings instead of the old beeping synth.",
-  "Your old songs keep their instrument names and simply sound sampled. The synth still sounds for a moment while the recordings load, or if they cannot load.",
-  "Where each recording comes from is listed in web/daw/sounds/LICENSES.txt."
- ]
-}
