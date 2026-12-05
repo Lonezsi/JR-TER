@@ -1,5 +1,10 @@
-// synth.js: a few small instruments made of Web Audio nodes. No samples, no libraries.
+// synth.js: the DAW's built-in instruments. They play recordings (samples.js, files in web/daw/sounds/);
+// the oscillator instruments below are only the fallback, for the moment the recordings are loading
+// or if they can't load.
 // createSynth(ctx).playNote({instrument, pitch, time, length, velocity}, destination)
+// createSynth(ctx).load(instruments): Promise, starts and waits for those instruments' recordings
+
+import { createSampled } from "./samples.js";
 
 export const INSTRUMENTS = ["piano", "pad", "bass", "pluck", "drums"];
 
@@ -12,7 +17,8 @@ export function instrumentFor(program, channel) {
   return "piano";
 }
 
-export function createSynth(ctx) {
+export function createSynth(ctx, opts = {}) {
+  const sampled = createSampled(ctx, opts);
   let noise = null;
   const noiseBuffer = () => {
     if (noise) return noise;
@@ -63,7 +69,7 @@ export function createSynth(ctx) {
     else noiseHit(time, 0.08, "bandpass", 400 + (pitch % 12) * 150, vel * 0.5, dest);
   }
 
-  function playNote({ instrument, pitch, time, length, velocity }, dest) {
+  function synthNote({ instrument, pitch, time, length, velocity }, dest) {
     const vel = Math.max(0.02, Math.min(1, (velocity || 90) / 127));
     const f = hz(pitch), stop = time + Math.max(0.05, length);
     if (instrument === "drums") return drum(pitch, time, vel, dest);
@@ -89,5 +95,14 @@ export function createSynth(ctx) {
     return stop;
   }
 
-  return { playNote };
+  // The recording when it is loaded; otherwise start loading it and sound the synth this time.
+  function playNote(note, dest) {
+    if (sampled.ready(note.instrument)) {
+      const end = sampled.play(note, dest);
+      if (end !== null) return end;
+    } else sampled.load([note.instrument]).catch(() => {});
+    return synthNote(note, dest);
+  }
+
+  return { playNote, load: (instruments) => sampled.load(instruments) };
 }

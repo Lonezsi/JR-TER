@@ -1,0 +1,109 @@
+Sources of the DAW's default sounds. Every recording is public domain (CC0 1.0 Universal,
+https://creativecommons.org/publicdomain/zero/1.0/): credit is not required, but it is given.
+Made by tools/daw_sounds.py, which also says how to make them again.
+
+VCSL = https://github.com/sgossner/VCSL at commit c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
+VSCO = https://github.com/sgossner/VSCO-2-CE at commit 440300901dfe9275fd84e0b7763af1f8443ae62e
+
+bass-28.wav
+    from VSCO: Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E0_v3_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+bass-34.wav
+    from VSCO: Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A#0_v3_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+bass-36.wav
+    from VSCO: Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C1_v3_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+bass-40.wav
+    from VSCO: Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E1_v3_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+clap.wav
+    from VCSL: Idiophones/Struck Idiophones/Claps/Clap_rr1.wav
+    licence: CC0 1.0; changes: mono, 44100 Hz, trimmed, faded
+hat-closed.wav
+    from VCSL: Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitC_v3_rr1_Mid.wav
+    licence: CC0 1.0; changes: mono, 44100 Hz, trimmed, faded
+hat-open.wav
+    from VCSL: Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitO_rr1_Mid.wav
+    licence: CC0 1.0; changes: mono, 44100 Hz, trimmed, faded
+kick.wav
+    from VSCO: VSCO 1 Percussion/drums/bass/bdrum_muted_ff_1.wav
+    licence: CC0 1.0; changes: mono, 44100 Hz, trimmed, faded
+pad-55.wav
+    from VSCO: Strings/Violin Section/susVib/VlnEns_susVib_G2_v1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, looped with a crossfade, faded
+pad-62.wav
+    from VSCO: Strings/Violin Section/susVib/VlnEns_susVib_D3_v1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, looped with a crossfade, faded
+pad-69.wav
+    from VSCO: Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, looped with a crossfade, faded
+pad-76.wav
+    from VSCO: Strings/Violin Section/susVib/VlnEns_susVib_E4_v1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, looped with a crossfade, faded
+pad-83.wav
+    from VSCO: Strings/Violin Section/susVib/VlnEns_susVib_B4_v1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, looped with a crossfade, faded
+piano-36.wav
+    from VCSL: Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_C1_vl2_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+piano-43.wav
+    from VCSL: Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_G1_vl2_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+piano-48.wav
+    from VCSL: Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_C2_vl2_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+piano-55.wav
+    from VCSL: Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_G2_vl2_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+piano-60.wav
+    from VCSL: Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_C3_vl2_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+piano-67.wav
+    from VCSL: Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_G3_vl2_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+piano-72.wav
+    from VCSL: Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_C4_vl2_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+piano-79.wav
+    from VCSL: Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_G4_vl2_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+piano-84.wav
+    from VCSL: Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_C5_vl2_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+piano-91.wav
+    from VCSL: Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_G5_vl2_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+piano-96.wav
+    from VCSL: Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_C6_vl2_rr1.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+pluck-41.wav
+    from VSCO: Strings/Harp/KSHarp_F2_mf.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+pluck-48.wav
+    from VSCO: Strings/Harp/KSHarp_C3_mf.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+pluck-55.wav
+    from VSCO: Strings/Harp/KSHarp_G3_mf.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+pluck-62.wav
+    from VSCO: Strings/Harp/KSHarp_D4_mf.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+pluck-69.wav
+    from VSCO: Strings/Harp/KSHarp_A4_mf.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+pluck-76.wav
+    from VSCO: Strings/Harp/KSHarp_E5_mf.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+pluck-83.wav
+    from VSCO: Strings/Harp/KSHarp_B5_mf.wav
+    licence: CC0 1.0; changes: mono, 22050 Hz, trimmed, faded
+snare.wav
+    from VCSL: Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_HitSN_v5_rr1_Mid.wav
+    licence: CC0 1.0; changes: mono, 44100 Hz, trimmed, faded
+tom-high.wav
+    from VCSL: Membranophones/Struck Membranophones/Tom 1/Mallet/TomH_HitM_v3_rr1_Mid.wav
+    licence: CC0 1.0; changes: mono, 44100 Hz, trimmed, faded
+tom-low.wav
+    from VCSL: Membranophones/Struck Membranophones/Tom 2/Mallet/TomL_HitM_v3_rr1_Mid.wav
+    licence: CC0 1.0; changes: mono, 44100 Hz, trimmed, faded
