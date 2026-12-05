@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.70.0",
+  "date": "2026-12-05",
+  "name": "JR!TER",
+  "title": "Swap a track's sound from anywhere",
+  "notes": [
+   "Every track has a sound picker on its row in the Roll, the Drumroll, the Mixer and the Layout.",
+   "Pick a synth sound, a sound already in the song, one of your one-shots, or anything from the Browser.",
+   "The notes, steps and mixer settings stay as they were, MIDI-imported tracks too.",
+   "Undo on the toast, or Ctrl+Z, brings the old sound back."
+  ]
+ }, {
   "version": "4.69.0",
   "date": "2026-12-04",
   "name": "JR!TER",
