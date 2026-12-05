@@ -70,8 +70,8 @@
 {/if}
 
 <style>
-  .wide { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 10rem; text-align: left; cursor: pointer; }
-  .wide .truncate { flex: 1; min-width: 0; }
+  .wide { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; width: auto; max-width: 9rem; text-align: left; cursor: pointer; }
+  .wide .truncate { min-width: 0; }
   .wide :global(svg) { flex: none; color: var(--text-3); }
   .pick { flex: none; }
 </style>

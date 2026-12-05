@@ -64,6 +64,7 @@ try {
     const tag = `${theme}-${w}`, g = await geo();
     ok(`${tag}: roll shown with a canvas`, await js(`!!document.querySelector('[data-daw=roll]')`) && g.w > 200 && g.h > 200, JSON.stringify(g));
     const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
+    ok(`${tag}: the track's sound picker is on the bar`, await js(`(() => { const b = document.querySelector(".roll [data-daw=sound]"); const r = b && b.getBoundingClientRect(); return !!r && r.width > 20 && r.right <= innerWidth + 1; })()`));
     ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
     await shot("roll-" + tag);
   }
@@ -108,6 +109,27 @@ try {
   ok("P picks Draw", await js(`document.querySelector('.roll [role=radio][aria-checked=true]').title.startsWith("Draw")`));
   await key("a", "KeyA", 65, 2); await key("ArrowUp", "ArrowUp", 38);
   ns = await notes(); ok("Ctrl+A, Up moves the notes a semitone", ns.some((n) => n.pitch === 91), JSON.stringify(ns.map((n) => n.pitch)));
+  // the sound picker: swap track A's sound, notes stay; the toast's Undo and Ctrl+Z bring it back
+  const track0 = async () => (await stored()).tracks[0];
+  const pickSound = async (label) => {
+    await js(`document.querySelector(".roll [data-daw=sound]").click(); true`); await sleep(500);
+    const items = await js(`[...document.querySelectorAll("[role=menu] [role=menuitem]")].map((b) => b.textContent.trim())`);
+    await js(`[...document.querySelectorAll("[role=menu] [role=menuitem]")].find((b) => b.textContent.trim() === ${JSON.stringify(label)}).click(); true`); await sleep(700);
+    return items;
+  };
+  const before = JSON.stringify(await notes());
+  const items = await pickSound("Pluck");
+  ok("sound picker lists the synth, the song's sounds and the Browser", ["Piano", "Bass", "Pluck", "Drums"].every((x) => items.includes(x)) && items.some((x) => x.startsWith("Pick from the Browser")), items.join(", "));
+  let t0s = await track0();
+  ok("picking Pluck swaps track A's sound and keeps its notes", t0s.instrument === "pluck" && JSON.stringify(await notes()) === before && t0s.volume === 0.8, t0s.instrument);
+  ok("the picker shows the new sound", await js(`document.querySelector(".roll [data-daw=sound]").textContent.trim() === "Pluck"`));
+  await js(`[...document.querySelectorAll("button")].filter(b => b.textContent.trim() === "Undo").pop().click(); true`); await sleep(600);
+  ok("the toast's Undo brings Piano back", (await track0()).instrument === "piano");
+  await pickSound("Pad");
+  await js(`document.activeElement && document.activeElement.blur(); true`);
+  await key("z", "KeyZ", 90, 2);
+  ok("Ctrl+Z brings Piano back too", (await track0()).instrument === "piano", (await track0()).instrument);
+  await shot("roll-sound");
   // touch, phone
   await go(`#/daw/${songId}?v=roll`, "dark", 390, 844, true);
   g = await geo(); const t0 = (await notes()).length;

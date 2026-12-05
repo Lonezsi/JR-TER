@@ -70,6 +70,7 @@ try {
     ok(`${tag}: rack shows 2 rows of 16 steps`, await js(`document.querySelectorAll('.rack [data-daw=step]').length === 32`));
     ok(`${tag}: kick steps lit from the project`, await js(`document.querySelectorAll('.rack [data-t="0"][aria-pressed=true]').length === 4`));
     const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
+    ok(`${tag}: every channel has its sound picker beside its name`, await js(`(() => { const rows = [...document.querySelectorAll(".rack .row")]; return rows.length > 0 && rows.every((r) => { const b = r.querySelector("[data-daw=sound]"), n = r.querySelector("[data-daw=chname]"); if (!b || !n) return false; const a = b.getBoundingClientRect(), m = n.getBoundingClientRect(); return a.width >= 24 && a.left >= m.right - 1 && a.right <= innerWidth; }); })()`));
     ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
     await shot("rack-" + tag);
   }
