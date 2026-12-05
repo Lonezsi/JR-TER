@@ -78,9 +78,10 @@ def test_the_notice_names_every_place_the_code_can_reach(request):
     notice = _read("legal.html")
     found = {}
     for here, dirs, names in os.walk(ROOT):
-        # Dot folders are local build output and tool state (.build-song, .claude), never shipped.
+        # Dot folders are local build output and tool state (.build-song, .claude), never shipped;
+        # web-next is a scratch build of ui/ (git ignores it), whose sources are checked here.
         dirs[:] = [d for d in dirs
-                   if not d.startswith(".") and d not in ("__pycache__", "tests", "hostsetup", "node_modules")]
+                   if not d.startswith(".") and d not in ("__pycache__", "tests", "hostsetup", "node_modules", "web-next")]
         for name in names:
             if os.path.splitext(name)[1] not in (".py", ".js", ".html", ".css"):
                 continue
@@ -106,6 +107,11 @@ def test_the_notice_names_every_place_the_code_can_reach(request):
                              "that page that leaves.",
         "www.w3.org": "the SVG namespace, which is an identifier and not an address",
         "example.invalid": "a test double's address, reserved and unroutable",
+        "raw.githubusercontent.com": "tools/daw_sounds.py, a build script the owner runs by hand "
+                                     "once to make web/daw/sounds. The app never runs it and never "
+                                     "contacts this host.",
+        "creativecommons.org": "the licence link written into web/daw/sounds/LICENSES.txt; "
+                               "nothing fetches it.",
     }
 
     missing = {host: sorted(where) for host, where in found.items()
@@ -280,3 +286,62 @@ def test_no_stylesheet_reaches_for_a_token_that_does_not_exist():
     assert not missing, (
         "these custom properties are used but never defined, so every rule that reaches "
         "for one silently keeps whatever it inherited: %s" % missing)
+
+
+def test_the_docs_say_guests_change_the_shared_song_itself():
+    """Guests work on the owner's song, recorded in its edit history; they don't get a copy."""
+    for rel in ("README.md", os.path.join("web", "legal.html"), os.path.join("ui", "public", "legal.html")):
+        with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+            text = re.sub(r"\s+", " ", f.read())
+        assert "becomes a copy" not in text and "becomes their own copy" not in text, rel
+        assert "edit history" in text, rel
+
+def test_the_notice_and_the_doors_say_16_and_over_and_what_changed():
+    """GDPR Article 8 (Hungary: 16): every way to make an account says who it is for, and
+    the notice names how accounts come about, what is shared and what is kept."""
+    stamps = []
+    for rel in ("web/legal.html", "ui/public/legal.html"):
+        with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
+            raw = f.read()
+        text = re.sub(r"\s+", " ", raw)
+        for word in ("16 and over", "share link", "Foyer", "fault log", "timetable", "Settings", "4.34.8"):
+            assert word in text, (rel, word)
+        assert "Signing up needs an invite" not in text, rel
+        stamps.append(re.search(r'<p class="stamp">\s*(.*?)\s*<!--', raw, re.S).group(1))
+    assert stamps[0] == stamps[1], "the two notices carry different dates"
+
+    for rel in ("web/login.html", "ui/public/login.html", "ui/src/views/Join.svelte"):
+        with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
+            text = f.read()
+        assert "16 and over" in text, rel
+        assert "your own copy" not in text, rel
+
+
+def test_no_page_asks_google_for_a_font_and_the_fonts_are_ours():
+    """The library page used to load Orbitron and Manrope from Google Fonts, which sent
+    every visitor's address to Google on load (ePrivacy, German Google Fonts rulings).
+    Both are served from JR!TER now; this keeps it that way, in the page the server
+    sends and in the source the app is built from."""
+    for base in ("web", "ui"):
+        for here, dirs, names in os.walk(os.path.join(ROOT, base)):
+            dirs[:] = [d for d in dirs if d not in ("node_modules", "assets")]
+            for n in names:
+                if not n.endswith((".html", ".css", ".svelte")):
+                    continue
+                with open(os.path.join(here, n), encoding="utf-8") as f:
+                    text = f.read()
+                if n in ("login.html", "legal.html"):
+                    continue  # they talk about it, in comments and in the notice
+                assert "fonts.googleapis.com" not in text and "fonts.gstatic.com" not in text, os.path.join(here, n)
+    for rel in ("web/legal.html", "ui/public/legal.html"):
+        with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
+            assert "fonts.googleapis.com" not in f.read(), rel
+    for folder in ("web", os.path.join("ui", "public")):
+        with open(os.path.join(ROOT, folder, "fonts", "fonts.css"), encoding="utf-8") as f:
+            files = re.findall(r"url\(/fonts/([^)]+)\)", f.read())
+        assert files, folder
+        for name in files:
+            assert os.path.isfile(os.path.join(ROOT, folder, "fonts", name)), (folder, name)
+    for rel in ("web/index.html", "ui/index.html"):
+        with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
+            assert "/fonts/fonts.css" in f.read(), rel

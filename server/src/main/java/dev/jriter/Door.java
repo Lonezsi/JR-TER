@@ -32,7 +32,7 @@ public class Door extends OncePerRequestFilter {
     static final String[] OPEN_API_UNDER = {"/api/shares/invitation/"};
     /** The app itself, open to GET so a share link or guest mode can load it signed out. Same as SHELL in jriter/http.py. */
     static final Set<String> SHELL = Set.of("/", "/index.html", "/sw.js");
-    static final String[] SHELL_UNDER = {"/assets/", "/lexicon/", "/img/", "/css/"};
+    static final String[] SHELL_UNDER = {"/assets/", "/lexicon/", "/img/", "/css/", "/daw/sounds/"};
     static final Map<String, String> PRETTY = Map.of("/orarend", "/#/orarend");
     static final Set<String> DAW_VIEWS = Set.of("chords", "rack", "roll", "script", "song", "mixer", "sampler");
     private static final ObjectMapper JSON = new ObjectMapper();
