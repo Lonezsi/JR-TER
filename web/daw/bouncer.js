@@ -23,6 +23,7 @@ export async function renderBounce(song, tp, say = () => {}) {
   const syn = createSynth(off), m = createMixer(off);
   m.sync(song);
   await m.ready();
+  if (syn.load) await syn.load(song.tracks.map((t) => t.instrument)).catch(() => {});
   const lacking = m.plugins().filter((p) => p.status !== "on");
   if (lacking.length) say("Bouncing without " + lacking.map((p) => p.fx.name || p.fx.url || "a plugin").join(", ") + " (not allowed here, or it would not load).");
   await Promise.all(song.tracks.filter((t) => t.sample).map((t) => tp.bufferOf(t.sample.src).catch(() => null)));

@@ -136,6 +136,8 @@ export function createTransport(deps) {
   function play(from) {
     audio(); stop(true); syncGains();
     const s = song(), token = ++playToken, jobs = stretchJobs();
+    // The recordings behind the song's instruments: the first notes may still sound the synth.
+    if (synth.load) synth.load(s.tracks.map((t) => t.instrument)).catch(() => {});
     if (jobs.length) {
       toast("Stretching audio to the tempo…");
       setTimeout(() => Promise.all(jobs.map((j) => j().catch(() => null))).then(() => { if (token === playToken) play(from); }), 30);

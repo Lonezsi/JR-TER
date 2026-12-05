@@ -1,0 +1,200 @@
+{
+ "about": "The DAW's default sounds (made by tools/daw_sounds.py from CC0 recordings, see LICENSES.txt). instruments.<name>.zones: a note plays the zone whose root (MIDI note) is nearest, sped up or slowed by 2^((note-root)/12); a zone with loop [from, to] (seconds) loops while the note is held. attack and release are seconds, gain is how loud the instrument plays against the others. drums.hits maps a MIDI drum note to a file, or to {file, rate}. Files sit beside this one. An instrument not listed here plays the built-in synth.",
+ "format": 1,
+ "base": "/daw/sounds/",
+ "instruments": {
+  "piano": {
+   "zones": [
+    {
+     "file": "piano-36.wav",
+     "root": 36
+    },
+    {
+     "file": "piano-43.wav",
+     "root": 43
+    },
+    {
+     "file": "piano-48.wav",
+     "root": 48
+    },
+    {
+     "file": "piano-55.wav",
+     "root": 55
+    },
+    {
+     "file": "piano-60.wav",
+     "root": 60
+    },
+    {
+     "file": "piano-67.wav",
+     "root": 67
+    },
+    {
+     "file": "piano-72.wav",
+     "root": 72
+    },
+    {
+     "file": "piano-79.wav",
+     "root": 79
+    },
+    {
+     "file": "piano-84.wav",
+     "root": 84
+    },
+    {
+     "file": "piano-91.wav",
+     "root": 91
+    },
+    {
+     "file": "piano-96.wav",
+     "root": 96
+    }
+   ],
+   "attack": 0.003,
+   "release": 0.3,
+   "gain": 1.5
+  },
+  "bass": {
+   "zones": [
+    {
+     "file": "bass-28.wav",
+     "root": 28
+    },
+    {
+     "file": "bass-34.wav",
+     "root": 34
+    },
+    {
+     "file": "bass-36.wav",
+     "root": 36
+    },
+    {
+     "file": "bass-40.wav",
+     "root": 40
+    }
+   ],
+   "attack": 0.003,
+   "release": 0.15,
+   "gain": 1.8
+  },
+  "pad": {
+   "zones": [
+    {
+     "file": "pad-55.wav",
+     "root": 55,
+     "loop": [
+      0.7,
+      1.8
+     ]
+    },
+    {
+     "file": "pad-62.wav",
+     "root": 62,
+     "loop": [
+      0.7,
+      1.8
+     ]
+    },
+    {
+     "file": "pad-69.wav",
+     "root": 69,
+     "loop": [
+      0.7,
+      1.8
+     ]
+    },
+    {
+     "file": "pad-76.wav",
+     "root": 76,
+     "loop": [
+      0.7,
+      1.8
+     ]
+    },
+    {
+     "file": "pad-83.wav",
+     "root": 83,
+     "loop": [
+      0.7,
+      1.8
+     ]
+    }
+   ],
+   "attack": 0.15,
+   "release": 0.6,
+   "gain": 1.4
+  },
+  "pluck": {
+   "zones": [
+    {
+     "file": "pluck-41.wav",
+     "root": 41
+    },
+    {
+     "file": "pluck-48.wav",
+     "root": 48
+    },
+    {
+     "file": "pluck-55.wav",
+     "root": 55
+    },
+    {
+     "file": "pluck-62.wav",
+     "root": 62
+    },
+    {
+     "file": "pluck-69.wav",
+     "root": 69
+    },
+    {
+     "file": "pluck-76.wav",
+     "root": 76
+    },
+    {
+     "file": "pluck-83.wav",
+     "root": 83
+    }
+   ],
+   "attack": 0.003,
+   "release": 0.4,
+   "gain": 1.0
+  },
+  "drums": {
+   "hits": {
+    "35": "kick.wav",
+    "36": "kick.wav",
+    "37": "clap.wav",
+    "38": "snare.wav",
+    "39": "clap.wav",
+    "40": "snare.wav",
+    "42": "hat-closed.wav",
+    "44": "hat-closed.wav",
+    "46": "hat-open.wav",
+    "41": {
+     "file": "tom-low.wav",
+     "rate": 0.85
+    },
+    "43": {
+     "file": "tom-low.wav",
+     "rate": 1
+    },
+    "45": {
+     "file": "tom-low.wav",
+     "rate": 1.15
+    },
+    "47": {
+     "file": "tom-high.wav",
+     "rate": 0.9
+    },
+    "48": {
+     "file": "tom-high.wav",
+     "rate": 1
+    },
+    "50": {
+     "file": "tom-high.wav",
+     "rate": 1.12
+    }
+   }
+  }
+ }
+}
