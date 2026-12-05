@@ -1,5 +1,5 @@
 {
- "about": "The DAW's default sounds (made by tools/daw_sounds.py from CC0 recordings, see LICENSES.txt). instruments.<name>.zones: a note plays the zone whose root (MIDI note) is nearest, sped up or slowed by 2^((note-root)/12); a zone with loop [from, to] (seconds) loops while the note is held. attack and release are seconds. drums.hits maps a MIDI drum note to a file, or to {file, rate}. Files sit beside this one. An instrument not listed here plays the built-in synth.",
+ "about": "The DAW's default sounds (made by tools/daw_sounds.py from CC0 recordings, see LICENSES.txt). instruments.<name>.zones: a note plays the zone whose root (MIDI note) is nearest, sped up or slowed by 2^((note-root)/12); a zone with loop [from, to] (seconds) loops while the note is held. attack and release are seconds, gain is how loud the instrument plays against the others. drums.hits maps a MIDI drum note to a file, or to {file, rate}. Files sit beside this one. An instrument not listed here plays the built-in synth.",
  "format": 1,
  "base": "/daw/sounds/",
  "instruments": {
@@ -51,7 +51,8 @@
     }
    ],
    "attack": 0.003,
-   "release": 0.3
+   "release": 0.3,
+   "gain": 1.5
   },
   "bass": {
    "zones": [
@@ -73,7 +74,8 @@
     }
    ],
    "attack": 0.003,
-   "release": 0.15
+   "release": 0.15,
+   "gain": 1.8
   },
   "pad": {
    "zones": [
@@ -119,7 +121,8 @@
     }
    ],
    "attack": 0.15,
-   "release": 0.6
+   "release": 0.6,
+   "gain": 1.4
   },
   "pluck": {
    "zones": [
@@ -153,7 +156,8 @@
     }
    ],
    "attack": 0.003,
-   "release": 0.4
+   "release": 0.4,
+   "gain": 1.0
   },
   "drums": {
    "hits": {

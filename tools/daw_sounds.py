@@ -53,6 +53,8 @@ DRUMS = [
     ("tom-high.wav", "VCSL", MEMB + "Tom 1/Mallet/TomH_HitM_v3_rr1_Mid.wav", 0.6, 0.95),
     ("tom-low.wav", "VCSL", MEMB + "Tom 2/Mallet/TomL_HitM_v3_rr1_Mid.wav", 0.6, 0.95),
 ]
+# How loud each plays against the others (the recordings are levelled alone; the old synth was louder).
+GAIN = {"piano": 1.5, "pad": 1.4, "bass": 1.8, "pluck": 1.0}
 PEAK = 0.891  # -1 dBFS
 NAMES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
@@ -211,7 +213,8 @@ def main():
             write_wav(os.path.join(OUT, fname), x, sr, gain)
             zones.append(dict(file=fname, **zone))
             lic.append((fname, repo, path, "mono, %d Hz, trimmed%s, faded" % (sr, ", looped with a crossfade" if "loop" in zone else "")))
-        kits[inst] = {"zones": zones, "attack": {"pad": 0.15}.get(inst, 0.003), "release": {"piano": 0.3, "pad": 0.6, "bass": 0.15, "pluck": 0.4}[inst]}
+        kits[inst] = {"zones": zones, "attack": {"pad": 0.15}.get(inst, 0.003), "release": {"piano": 0.3, "pad": 0.6, "bass": 0.15, "pluck": 0.4}[inst],
+                       "gain": GAIN[inst]}
     for fname, repo, path, longest, level in DRUMS:
         raw, rate = read_wav(fetch(repo, path))
         x = fade(trim(resample(trim(raw, rate, longest + 0.1), rate, 44100), 44100, longest), 44100)
@@ -226,7 +229,7 @@ def main():
     doc = {"about": ("The DAW's default sounds (made by tools/daw_sounds.py from CC0 recordings, see LICENSES.txt). "
                      "instruments.<name>.zones: a note plays the zone whose root (MIDI note) is nearest, sped up or slowed "
                      "by 2^((note-root)/12); a zone with loop [from, to] (seconds) loops while the note is held. "
-                     "attack and release are seconds. drums.hits maps a MIDI drum note to a file, or to {file, rate}. "
+                     "attack and release are seconds, gain is how loud the instrument plays against the others. drums.hits maps a MIDI drum note to a file, or to {file, rate}. "
                      "Files sit beside this one. An instrument not listed here plays the built-in synth."),
            "format": 1, "base": "/daw/sounds/", "instruments": kits}
     with open(os.path.join(OUT, "kits.json"), "w", newline="\n") as f:

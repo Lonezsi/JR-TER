@@ -121,7 +121,7 @@ OPEN_PAGES = {"/login", "/legal", "/jriter.css", "/glass.css", "/favicon.ico"}
 #: OPENED BY THIS. Every /api/* path not in OPEN_API still answers 401 to a signed out
 #: caller, guest mode or not: a guest's requests never reach this server at all.
 SHELL = {"/", "/index.html", "/sw.js"}
-SHELL_UNDER = ("/assets/", "/lexicon/", "/img/", "/css/")
+SHELL_UNDER = ("/assets/", "/lexicon/", "/img/", "/css/", "/daw/sounds/")
 
 #: Screens that have an address of their own, and the route each one opens.
 #:

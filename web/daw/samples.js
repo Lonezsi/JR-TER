@@ -71,7 +71,7 @@ export function createSampled(ctx, { fetchBytes = defaultFetch, base = DIR } = {
   function play({ instrument, pitch, time, length, velocity }, dest) {
     const k = kits && kits.instruments && kits.instruments[instrument];
     if (!k || !ready(instrument)) return null;
-    const vol = Math.pow(clamp((velocity || 90) / 127, 0.02, 1), 1.5);
+    const vol = Math.pow(clamp((velocity || 90) / 127, 0.02, 1), 1.5) * (k.gain || 1);
     const hit = instrument === "drums" ? drumHit(k, pitch) : null;
     if (instrument === "drums" && !hit) return null;
     const g = ctx.createGain();
