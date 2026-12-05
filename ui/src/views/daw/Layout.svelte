@@ -20,6 +20,7 @@
   import { targets, MAX_LANES as MAX_AUTO, type AutoLane } from "../../../../web/daw/automation.js";
   import { showMenu } from "$lib/menu.svelte";
   import AutoLanes from "./AutoLanes.svelte";
+  import SoundPicker from "./SoundPicker.svelte";
   import type { DawProject, DawView } from "./project.svelte";
 
   let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
@@ -298,6 +299,7 @@
     <div class="tset">
       <button class="icon-btn sm" data-daw="automate" onclick={automate} title="Automate a knob over time" aria-label="Automate a knob" aria-haspopup="menu"><Icon name="eq" size={16} /></button>
     </div>
+    {#if project.tracks > 0}<div class="tset"><SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} /></div>{/if}
     <span class="snap"><span class="lbl">Snap</span><Dropdown size="sm" label="Snap" value={snapSetting} options={snapChoices} onchange={pickSnap} /></span>
   </div>
 

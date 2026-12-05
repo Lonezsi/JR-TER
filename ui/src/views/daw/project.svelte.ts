@@ -16,7 +16,8 @@ import { loopLen } from "../../../../web/daw/transport.js";
 import type { Levels, PluginStatus } from "../../../../web/daw/transport.js";
 import { toast } from "$lib/toast.svelte";
 import { playSlice, sampleEnd, type Sample } from "../../../../web/daw/sampler.js";
-import { addSamplerTo, resampledSample } from "../../../../web/daw/samplerops.js";
+import { addSamplerTo, resampledSample, sampleOf } from "../../../../web/daw/samplerops.js";
+import { setSound, soundOf, type SoundChoice } from "../../../../web/daw/soundops.js";
 import { mySamples, type LibSound } from "../../../../web/daw/library.js";
 import { isPc, keepPcSound } from "../../../../web/daw/thispc.js";
 import { encodeWav } from "../../../../web/daw/bounce.js";
@@ -96,6 +97,8 @@ export class DawProject {
   head = $state(-1);
   /** The Drumroll's playing step (0-15), -1 while nothing plays. */
   step = $state(-1);
+  /** Set by the sound picker's "Pick from the Browser": the next sound added becomes that track's sound. */
+  swapTo: number | null = null;
   /** Set by the Drumroll's Sample button: the next sound added becomes a Drumroll channel. */
   pendingRack = false;
   /** Set by the screen: opens a DAW view (the Browser jumps to the Drumroll after "Drum"). */
@@ -291,6 +294,13 @@ export class DawProject {
       catch (e) { toast(`Could not add ${sound.name}: ${e instanceof Error && e.message === "tray" ? "the tray app did not answer." : e instanceof Error ? e.message : "failed."}`); }
       return;
     }
+    if (this.swapTo !== null && this.song.tracks[this.swapTo]) {
+      const i = this.swapTo, smp = sampleOf(sound);
+      this.swapTo = null;
+      if (smp) { this.setSound(i, { kind: "sample", sample: smp }); this.sel = i; }
+      return;
+    }
+    this.swapTo = null;
     const rack = !!opts.rack || this.pendingRack;
     this.pendingRack = false;
     const before = this.snap(), was = this.sel;
@@ -302,6 +312,18 @@ export class DawProject {
       const s = i >= 0 ? (this.song.tracks[i].sample as Sample) : null;
       if (s && !s.seconds) this.change(() => { s.seconds = buf.duration; });
     }).catch(() => {});
+  }
+  /** Give track i another sound (the sound picker): notes, steps and its mixer strip stay (soundops.js). */
+  setSound(i: number, choice: SoundChoice) {
+    const t = this.song.tracks[i];
+    if (!t) return;
+    const before = this.snap();
+    let changed = false;
+    this.change((s) => { changed = setSound(s, i, choice); });
+    if (!changed) return;
+    toast(`${t.name} plays ${soundOf(t).label} now.`, "", { label: "Undo", run: () => this.restore(before) });
+    const smp = t.sample as Sample | undefined;
+    if (choice.kind === "sample" && smp && !smp.seconds) this.tp.bufferOf(smp.src).then((b) => { if (!smp.seconds) this.change(() => { smp.seconds = b.duration; }); }).catch(() => {});
   }
   /** Make the stretched copy now, so Play doesn't wait for it. */
   prepare(i: number) {

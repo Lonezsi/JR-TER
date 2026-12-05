@@ -29,6 +29,7 @@
   import { allowed, allow, forget, sitesReady } from "../../../../web/daw/wamhost.js";
   import type { PluginStatus } from "../../../../web/daw/transport.js";
   import type { DawSong } from "../../../../web/daw/preview";
+  import SoundPicker from "./SoundPicker.svelte";
   import type { DawProject } from "./project.svelte";
 
   let { project }: { project: DawProject } = $props();
@@ -309,6 +310,7 @@
                 title={s.label + (s.feeds ? " → " + s.feeds : "")}>
           <span class="num">{s.num}</span><span class="label">{s.label}</span>
         </button>
+        {#if s.id[0] === "t"}<div class="snd"><SoundPicker {project} track={Number(s.id.slice(1))} compact /></div>{:else}<div class="snd blank" aria-hidden="true"></div>{/if}
         {#if s.kind === "m"}
           <div class="pan blank" aria-hidden="true"></div>
         {:else}
@@ -457,6 +459,8 @@
   .sel .label { color: var(--accent-text); }
 
   .pan { width: 60px; height: 22px; }
+  /* A track strip's sound picker; master and buses keep the same gap so the faders line up. */
+  .snd { height: 30px; display: grid; place-items: center; }
   .mid { display: flex; align-items: stretch; gap: 6px; height: 150px; }
   .meter { width: 6px; border-radius: 3px; background: var(--line-2); position: relative; overflow: hidden; }
   .meter i {

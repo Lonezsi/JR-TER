@@ -16,6 +16,7 @@
   import { toast } from "$lib/toast.svelte";
   import { usePattern, addPattern, removePattern, cloneTrack, rotateSteps, STEPS } from "../../../../web/daw/pattern.js";
   import { noteName, stepFill, toggleStep, dragStep, nudgeStep, newTrack, addDrumKit, type RackStep } from "../../../../web/daw/rackops.js";
+  import SoundPicker from "./SoundPicker.svelte";
   import type { DawProject, DawView } from "./project.svelte";
 
   let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
@@ -186,6 +187,7 @@
       {#each view.rows as r, ti (ti)}
         <div class="row" class:sel={ti === project.sel}>
           <button class="name" aria-pressed={ti === project.sel} data-daw="chname" onclick={() => (project.sel = ti)}>{r.name}</button>
+          <SoundPicker {project} track={ti} compact />
           <div class="steps">
             {#each r.cells as s, i (i)}
               <button class="step" class:beat={i % 4 === 0} class:now={project.step === i} data-daw="step" data-t={ti} data-i={i}
@@ -222,6 +224,8 @@
   }
   .row.sel .name { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
   .steps { display: grid; grid-template-columns: repeat(16, 30px); gap: var(--s1); }
+  /* The channel's sound picker stays beside its name while the steps scroll. */
+  .row :global([data-daw="sound"]) { position: sticky; left: calc(110px + var(--s2)); z-index: 1; background: var(--surface, transparent); }
   .step {
     position: relative; height: 34px; padding: 0; border-radius: var(--r-sm, 8px); overflow: hidden;
     border: 1px solid var(--line, color-mix(in srgb, var(--text) 16%, transparent));

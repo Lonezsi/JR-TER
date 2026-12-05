@@ -15,6 +15,7 @@
   import { ROLL_STEPS, stepFor, autoStep, label as snapLabel, loadSnap, saveSnap } from "../../../../web/daw/snap.js";
   import { classify, type Sample } from "../../../../web/daw/gestures.js";
   import { loopLen } from "../../../../web/daw/transport.js";
+  import SoundPicker from "./SoundPicker.svelte";
   import type { DawProject } from "./project.svelte";
 
   let { project }: { project: DawProject } = $props();
@@ -421,6 +422,7 @@
   <div class="bar">
     {#if tracks.length}
       <span class="trk"><Dropdown size="sm" label="Track" value={project.sel} options={tracks} onchange={(v) => (project.sel = Number(v))} /></span>
+      <SoundPicker {project} track={project.sel} />
     {/if}
     <Segmented size="sm" label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} />
     <span class="grp" title="Where notes snap">
