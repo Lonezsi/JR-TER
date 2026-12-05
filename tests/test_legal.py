@@ -107,6 +107,11 @@ def test_the_notice_names_every_place_the_code_can_reach(request):
                              "that page that leaves.",
         "www.w3.org": "the SVG namespace, which is an identifier and not an address",
         "example.invalid": "a test double's address, reserved and unroutable",
+        "raw.githubusercontent.com": "tools/daw_sounds.py, a build script the owner runs by hand "
+                                     "once to make web/daw/sounds. The app never runs it and never "
+                                     "contacts this host.",
+        "creativecommons.org": "the licence link written into web/daw/sounds/LICENSES.txt; "
+                               "nothing fetches it.",
     }
 
     missing = {host: sorted(where) for host, where in found.items()
