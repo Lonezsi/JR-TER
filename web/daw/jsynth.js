@@ -110,8 +110,8 @@ const raw = [
   { name: "Wobble", osc: [O("saw", 0, 0, 0.7), O("square", -1, 0, 0.5), O("saw", 0, 6, 0)], unison: { voices: 2, spread: 12 }, noise: 0,
     filter: { type: "lowpass", cutoff: 700, res: 8, env: 0 }, amp: { a: 0.01, d: 0.2, s: 0.9, r: 0.2 }, fenv: { a: 0.01, d: 0.3, s: 0.5, r: 0.3 },
     lfo: { wave: "triangle", rate: 2, depth: 0.8, to: "cutoff" }, glide: 0, mono: true },
-  { name: "Air", osc: [O("sine", 1, 0, 0.3), O("triangle", 0, 0, 0.2), O("sine", 0, 0, 0)], unison: { voices: 1, spread: 10 }, noise: 0.7,
-    filter: { type: "bandpass", cutoff: 1800, res: 3, env: 0.5 }, amp: { a: 0.8, d: 1, s: 0.7, r: 1.8 }, fenv: { a: 1.2, d: 1.5, s: 0.4, r: 1.5 },
+  { name: "Air", osc: [O("sine", 1, 0, 0.7), O("triangle", 0, 0, 0.5), O("sine", 0, 0, 0)], unison: { voices: 1, spread: 10 }, noise: 1,
+    filter: { type: "bandpass", cutoff: 1800, res: 1.5, env: 0.5 }, amp: { a: 0.8, d: 1, s: 0.7, r: 1.8 }, fenv: { a: 1.2, d: 1.5, s: 0.4, r: 1.5 },
     lfo: { wave: "sine", rate: 0.2, depth: 0.3, to: "amp" }, glide: 0, mono: false },
 ];
 export const PRESETS = raw.map(cleanJsynth);
