@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.72.0",
+  "date": "2026-12-06",
+  "name": "JR!TER",
+  "title": "The JR!TER synth",
+  "notes": [
+   "The DAW has a synth of its own: three oscillators, unison, noise, a filter, amp and filter envelopes, an LFO, glide and mono or poly. Every setting is saved in the song file as plain text.",
+   "Six starting sounds (Velvet pad, Glass pluck, Rubber bass, Neon lead, Wobble, Air) are in the sound picker and in the Browser under JR!TER synth. Inst adds one as a new track.",
+   "Its knobs sit beside the Browser, where the sampler's settings show for a sampler track. Load a preset from there, or turn any knob, and Undo brings the old sound back."
+  ]
+ }, {
   "version": "4.71.0",
   "date": "2026-12-05",
   "name": "JR!TER",
