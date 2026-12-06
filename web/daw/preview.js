@@ -20,7 +20,7 @@ export function previewOf(song) {
   const tracks = song.tracks.map((t) => {
     const muted = !!t.mute || (solo && !t.solo);
     const sampled = !!t.sample;
-    return { name: t.name, instrument: t.instrument, muted, sampled, silent: muted || sampled || !INSTRUMENTS.includes(t.instrument) };
+    return { name: t.name, instrument: t.instrument, muted, sampled, silent: muted || sampled || !(INSTRUMENTS.includes(t.instrument) || t.instrument === "jsynth"), synth: t.instrument === "jsynth" ? t.synth : undefined };
   });
   const sec = 60 / song.bpm;
   let beats = (song.mode === "song" && (song.clips || []).length ? songBars(song) : song.bars) * 4;
@@ -30,7 +30,7 @@ export function previewOf(song) {
     for (const n of list) {
       beats = Math.max(beats, n.start + n.length);
       low = Math.min(low, n.pitch); high = Math.max(high, n.pitch);
-      notes.push({ track: i, pitch: n.pitch, start: n.start, length: n.length, velocity: n.velocity, time: n.start * sec, dur: n.length * sec, instrument: tracks[i].instrument, silent: tracks[i].silent });
+      notes.push({ track: i, pitch: n.pitch, start: n.start, length: n.length, velocity: n.velocity, time: n.start * sec, dur: n.length * sec, instrument: tracks[i].instrument, silent: tracks[i].silent, synth: tracks[i].synth, voice: tracks[i] });
     }
   });
   if (!notes.length) { low = 48; high = 72; }

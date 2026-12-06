@@ -3,8 +3,11 @@
 // or if they can't load.
 // createSynth(ctx).playNote({instrument, pitch, time, length, velocity}, destination)
 // createSynth(ctx).load(instruments): Promise, starts and waits for those instruments' recordings
+// A note with instrument "jsynth" plays the JR!TER synth (jsynth.js) with note.synth, the track's
+// settings, and note.voice, the track (mono and glide remember the last note by it).
 
 import { createSampled } from "./samples.js";
+import { createJsynth } from "./jsynth.js";
 
 export const INSTRUMENTS = ["piano", "pad", "bass", "pluck", "drums"];
 
@@ -19,6 +22,7 @@ export function instrumentFor(program, channel) {
 
 export function createSynth(ctx, opts = {}) {
   const sampled = createSampled(ctx, opts);
+  let jsynth = null;
   let noise = null;
   const noiseBuffer = () => {
     if (noise) return noise;
@@ -97,6 +101,7 @@ export function createSynth(ctx, opts = {}) {
 
   // The recording when it is loaded; otherwise start loading it and sound the synth this time.
   function playNote(note, dest) {
+    if (note.instrument === "jsynth") return (jsynth || (jsynth = createJsynth(ctx))).playNote(note.synth, note, dest, note.voice);
     if (sampled.ready(note.instrument)) {
       const end = sampled.play(note, dest);
       if (end !== null) return end;
@@ -104,5 +109,5 @@ export function createSynth(ctx, opts = {}) {
     return synthNote(note, dest);
   }
 
-  return { playNote, load: (instruments) => sampled.load(instruments) };
+  return { playNote, load: (instruments) => sampled.load((instruments || []).filter((i) => i !== "jsynth")) };
 }
