@@ -11,6 +11,7 @@ import { cleanAutomation } from "./automation.js";
 import { DEFAULT_PROGRESSION } from "./chords.js";
 import { defaultScripts } from "./script.js";
 import { cleanSample } from "./sampler.js";
+import { cleanJsynth } from "./jsynth.js";
 import { cleanClips, cleanLoop } from "./playlist.js";
 import { cleanTrackMix, cleanMixer, defaultMixer, upgradeOldFx } from "./mixer.js";
 import { withPatterns, cleanSteps, emptySteps, defaultKey } from "./pattern.js";
@@ -114,7 +115,7 @@ export function songToText(song) {
     format: TEXT_FORMAT,
     version: TEXT_VERSION,
     about: "A JR!TER DAW song. bpm = tempo; bars = loop length (4 beats each); swing 0-1 delays every " +
-      "second sixteenth step. tracks are the channels: instrument (piano, pad, bass, pluck, drums), " +
+      "second sixteenth step. tracks are the channels: instrument (piano, pad, bass, pluck, drums, jsynth, sampler), " +
       "key = the pitch a new step plays, volume 0-1. patterns hold the music: each pattern has, per " +
       "track in the same order, notes (pitch is a MIDI number, 60 = middle C; start and length are in " +
       "beats; velocity 1-127) and steps (16 entries, one bar of sixteenths: null = off, or " +
@@ -131,6 +132,7 @@ export function songToText(song) {
       "a bus may go out to another bus but never in a loop). A track with instrument sampler has a sample " +
       "from the library: src is where its audio comes from, start and end are seconds (end 0 = to the end), root is the " +
       "MIDI pitch that plays it as it is, slices are cut points in seconds (with cuts, root plays piece 1, root+1 piece 2, and so on). oneshot true means every note plays the whole sound, whatever the note length (a drum hit or an effect); src may be /api/samples/ID/audio, one of your own one-shots. " +
+      "A track with instrument jsynth is the JR!TER synth: synth holds its settings (oscillators, unison, noise, filter, envelopes, LFO, glide, mono; read web/daw/jsynth.js for each field and its range). " +
       "A clip with track instead of pattern is an audio clip: it plays that track's sample from offset bars in, for length bars. " +
       "automation is knobs that move over time: each lane has a target (t0.volume, t0.pan, t0.send0, t0.fx1.mix for the second effect of track 0, " +
       "master.volume, master.fx0.mix, bus0.volume, bus2.pan) and points of { beat, value }, sorted by beat (4 beats a bar), the value in the knob's own range; " +
@@ -150,6 +152,7 @@ export function songToText(song) {
       name: t.name, instrument: t.instrument, key: t.key ?? defaultKey(t.instrument), volume: t.volume ?? 0.8,
       mute: !!t.mute, solo: !!t.solo, ...cleanTrackMix(t, cleanMixer(song.mixer).buses.length),
       ...(cleanSample(t.sample) ? { sample: cleanSample(t.sample) } : {}),
+      ...(t.instrument === "jsynth" ? { synth: cleanJsynth(t.synth) } : {}),
     })),
     patterns: withPatterns(song),
   }, null, 1);
@@ -186,6 +189,7 @@ export function textToSong(text) {
         mute: !!t.mute, solo: !!t.solo, ...cleanTrackMix(t, cleanMixer(j.mixer).buses.length),
         notes: [], steps: emptySteps(),
         ...(cleanSample(t.sample) ? { sample: cleanSample(t.sample) } : {}),
+        ...(instrument === "jsynth" ? { synth: cleanJsynth(t.synth) } : {}),
       };
     }),
   };

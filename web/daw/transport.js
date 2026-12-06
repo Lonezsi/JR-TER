@@ -124,7 +124,7 @@ export function createTransport(deps) {
       return;
     }
     if (t.instrument === "sampler") return; // no sound picked yet: nothing to play
-    syn.playNote({ instrument: t.instrument, pitch: n.pitch, time, length: len, velocity: n.velocity }, dest);
+    syn.playNote({ instrument: t.instrument, pitch: n.pitch, time, length: len, velocity: n.velocity, synth: t.synth, voice: t }, dest);
   }
   function voice(t, n, time, len, dest) { voiceOn(ctx, synth, bufferNow, t, n, time, len, dest); }
 
