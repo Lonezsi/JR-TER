@@ -8,6 +8,9 @@
      (or drop them here), hear a sound, add it as an instrument ("Inst") or a Drumroll channel
      ("Drum"), arrange your one-shots (rename, delete: Undo brings them back).
 
+     JR!TER synth (always first, nothing to load) lists the six synth presets: hear one, or add it as a
+     track ("Inst"); Jsynth.svelte then edits it beside this list.
+
      A friend in the owner's song (project.share) sees only that song's takes and vocals, as
      "This song", and adds nothing: their own one-shots, renders and This PC are not part of it.
 
@@ -21,6 +24,7 @@
   import { desktopPair, pcSounds } from "../../../../web/daw/thispc.js";
   import { soundTree, matches, type SoundNode } from "../../../../web/daw/samplerops.js";
   import { apiPrefix } from "../../../../web/daw/together.js";
+  import { PRESETS } from "../../../../web/daw/jsynth.js";
   import type { DawProject } from "./project.svelte";
 
   let { project }: { project: DawProject } = $props();
@@ -87,7 +91,8 @@
   type Row =
     | { t: "dir"; key: string; name: string; depth: number; n: number | null; open: boolean; shot: boolean }
     | { t: "sound"; x: LibSound; depth: number; mine: boolean }
-    | { t: "note"; text: string; depth: number };
+    | { t: "note"; text: string; depth: number }
+    | { t: "preset"; name: string; depth: number };
 
   const rows = $derived.by<Row[]>(() => {
     const out: Row[] = [];
@@ -104,6 +109,11 @@
       const t = soundTree(list, prefix, q);
       if (!t.n) out.push({ t: "note", text: "Nothing matches.", depth: 1 }); else walk(t, 1, mine, prefix);
     };
+    // The JR!TER synth's presets: always here, nothing to fetch
+    const hits = PRESETS.filter((p) => matches({ name: p.name } as LibSound, q, "JR!TER synth"));
+    const synthOpen = isOpen("jsynth") || (!!q && hits.length > 0);
+    out.push({ t: "dir", key: "jsynth", name: "JR!TER synth", depth: 0, n: hits.length, open: synthOpen, shot: false });
+    if (synthOpen) for (const p of hits) out.push({ t: "preset", name: p.name, depth: 1 });
     // One-shots
     const shotsOpen = isOpen("oneshots") || !!q;
     if (!share) out.push({ t: "dir", key: "oneshots", name: "One-shots", depth: 0, n: shots ? shots.length : null, open: shotsOpen, shot: false });
@@ -259,7 +269,7 @@
 
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="tree" role="tree" aria-label="Sounds" bind:this={box} onkeydown={treeKey} tabindex="-1">
-    {#each rows as r, k (r.t === "dir" ? "d" + r.key : r.t === "sound" ? "s" + k + r.x.src : "n" + k)}
+    {#each rows as r, k (r.t === "dir" ? "d" + r.key : r.t === "sound" ? "s" + k + r.x.src : r.t === "preset" ? "p" + r.name : "n" + k)}
       {#if r.t === "dir"}
         {@const arrange = editing && r.shot}
         {#if renaming === r.key}
@@ -309,6 +319,12 @@
             {/if}
           </div>
         {/if}
+      {:else if r.t === "preset"}
+        <div class="line sound" style="--depth:{r.depth}">
+          <span class="ic" aria-hidden="true"><Icon name="eq" size={14} /></span>
+          <button class="main snd" role="treeitem" aria-selected="false" onclick={() => project.hearPreset(r.name)} title="Hear it" aria-label="Hear {r.name}">{r.name}</button>
+          <span class="acts"><button class="btn sm" onclick={() => project.addJsynth(r.name)} title="Add as a JR!TER synth track" aria-label="Add {r.name} as an instrument" data-daw="add-jsynth">Inst</button></span>
+        </div>
       {:else}
         <p class="doc note" style="--depth:{r.depth}">{r.text}</p>
       {/if}

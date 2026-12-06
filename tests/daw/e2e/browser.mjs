@@ -1,4 +1,5 @@
-// The Browser in #/daw (?v=sampler): one-shots and folders, Inst, the sampler (cuts, trims, envelope, pitch, stretch), Resample, arranging.
+// The Browser in #/daw (?v=sampler): one-shots and folders, Inst, the sampler (cuts, trims, envelope, pitch, stretch), Resample, arranging,
+// and the JR!TER synth (its folder of presets, the editor's knobs, presets, the sound picker).
 // Part of node tests/daw/e2e.mjs; alone: node tests/daw/e2e/browser.mjs (env in setup.mjs).
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { spawn } from "node:child_process"; import { pathToFileURL } from "node:url";
@@ -199,6 +200,67 @@ try {
     const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
     ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
     await shot("browser-" + tag);
+  }
+  // ---- the JR!TER synth ----------------------------------------------------------------------
+  const tracksNow = async () => (await stored()).tracks;
+  const lastSynth = async () => { const t = (await tracksNow()).filter((x) => x.instrument === "jsynth"); return t[t.length - 1]; };
+  const addPreset = async (name) => {
+    if (!(await js(`[...document.querySelectorAll('.tree .snd')].some(b => b.textContent.trim() === ${JSON.stringify(name)})`))) { await click(".tree .dir", "JR!TER synth"); await sleep(300); }
+    await js(`[...document.querySelectorAll('.tree .line')].find(l => l.querySelector('.snd')?.textContent.trim() === ${JSON.stringify(name)}).querySelector('[data-daw=add-jsynth]').click(); true`);
+    await sleep(800);
+  };
+  await go(`#/daw/${songId}?v=sampler`, "dark", 1400, 900, false);
+  ok("the Browser has a JR!TER synth folder", await js(`[...document.querySelectorAll('.tree .dir')].some(b => b.textContent.includes('JR!TER synth'))`));
+  await click(".tree .dir", "JR!TER synth"); await sleep(300);
+  ok("it lists the six presets", await js(`document.querySelectorAll('[data-daw=add-jsynth]').length === 6`));
+  await setNum('[data-daw=browser-search]', "wobb"); await sleep(300);
+  ok("the filter finds a preset by name", await js(`document.querySelectorAll('[data-daw=add-jsynth]').length === 1`));
+  await setNum('[data-daw=browser-search]', ""); await sleep(300);
+  await click(".tree .snd", "Velvet pad"); await sleep(400);
+  const nBefore = (await tracksNow()).length;
+  await addPreset("Velvet pad");
+  let js1 = await lastSynth();
+  ok("Inst adds a jsynth track with its settings in the song", (await tracksNow()).length === nBefore + 1 && js1 && js1.synth.name === "Velvet pad" && js1.synth.osc.length === 3, JSON.stringify(js1?.synth?.name));
+  ok("the editor shows, not the sampler's", await js(`!!document.querySelector('[data-daw=jsynth]') && !document.querySelector('[data-daw=instrument]')`));
+  ok("it has a knob for every setting", await js(`document.querySelectorAll('[data-daw=jsynth] [data-param]').length >= 30`));
+  await shot("jsynth-dark-1400");
+  await setNum('[data-daw=jsynth] input[aria-label="Cutoff"]', 0.5); await sleep(500);
+  js1 = await lastSynth();
+  ok("the Cutoff knob saves (log scale: 0.5 = 632 Hz)", Math.abs(js1.synth.filter.cutoff - 632) < 40, String(js1.synth.filter.cutoff));
+  ok("its readout follows", /Hz/.test(await js(`document.querySelector('[data-param="filter.cutoff"] output').textContent`)));
+  await setNum('[data-daw=jsynth] input[aria-label="Resonance"]', 5); await sleep(400);
+  ok("Resonance saves", Math.abs((await lastSynth()).synth.filter.res - 5) < 0.01);
+  await js(`document.querySelector('[data-param="mono"] [role=switch]').click(); true`); await sleep(400);
+  ok("the Mono switch saves", (await lastSynth()).synth.mono === true);
+  await js(`document.querySelector('[data-param="lfo.to"] button').click(); true`); await sleep(300);
+  await js(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(b => b.textContent.trim() === 'cutoff').click(); true`); await sleep(400);
+  ok("a pick (LFO goes to) saves", (await lastSynth()).synth.lfo.to === "cutoff");
+  await js(`[...document.querySelectorAll('[data-daw=jsynth] button')].find(b => b.textContent.includes('Load a preset')).click(); true`); await sleep(300);
+  await js(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(b => b.textContent.trim() === 'Rubber bass').click(); true`); await sleep(500);
+  js1 = await lastSynth();
+  ok("loading a preset replaces the whole sound", js1.synth.name === "Rubber bass" && js1.synth.glide > 0 && js1.synth.filter.res === 3, JSON.stringify(js1.synth.filter));
+  await undo(); await sleep(500);
+  ok("Undo brings the edited sound back", (await lastSynth()).synth.name === "Velvet pad" && (await lastSynth()).synth.mono === true);
+  await js(`document.querySelector('[data-daw=jsynth-hear]').click(); true`); await sleep(400);
+  await js(`document.querySelector('[data-daw=play]').click(); true`); await sleep(1200);
+  await js(`document.querySelector('[data-daw=play]').click(); true`);
+  // the sound picker (the Roll's) offers the presets too
+  await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
+  await js(`document.querySelector('[data-daw=sound]').click(); true`); await sleep(400);
+  ok("the sound picker lists the presets", await js(`['Velvet pad', 'Glass pluck', 'Rubber bass', 'Neon lead', 'Wobble', 'Air'].every(n => [...document.querySelectorAll('[role=menu] [role=menuitem]')].some(b => b.textContent.trim() === n))`));
+  await js(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(b => b.textContent.trim() === 'Glass pluck').click(); true`); await sleep(600);
+  ok("picking one gives the picked track the synth, notes kept", (await tracksNow()).some((t) => t.instrument === "jsynth" && t.synth.name === "Glass pluck"));
+  await js(`document.querySelector('[data-daw=play]').click(); true`); await sleep(1000);
+  await js(`document.querySelector('[data-daw=play]').click(); true`);
+  for (const [theme, w, h, mobile] of [["dark", 1400, 900, false], ["light", 1400, 900, false], ["dark", 390, 844, true], ["light", 390, 844, true]]) {
+    await go(`#/daw/${songId}?v=sampler`, theme, w, h, mobile);
+    await addPreset("Neon lead");
+    const tag = `jsynth-${theme}-${w}`;
+    ok(`${tag}: the editor shows`, await js(`!!document.querySelector('[data-daw=jsynth]')`));
+    const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
+    ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
+    ok(`${tag}: no cut-off labels`, await js(`[...document.querySelectorAll('[data-daw=jsynth] .knob > span, [data-daw=jsynth] .knob output')].every(e => e.scrollWidth <= e.clientWidth + 1)`));
+    await shot(tag);
   }
   ok("no page errors", !errors.length, errors.join(" | ").slice(0, 600));
 } catch (e) { results.push("ERROR " + (e.stack || e)); }

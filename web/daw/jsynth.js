@@ -132,13 +132,13 @@ export const PARAMS = [
     num_("Oscillators", `osc.${i}.detune`, `Osc ${i + 1} detune`, -100, 100, 1, "cents"),
     num_("Oscillators", `osc.${i}.level`, `Osc ${i + 1} level`, 0, 1, 0.01, "%", { scale: 100 }),
   ]),
-  num_("Unison and noise", "unison.voices", "Unison voices", 1, 7, 1, ""),
-  num_("Unison and noise", "unison.spread", "Unison spread", 0, 100, 1, "cents"),
+  num_("Unison and noise", "unison.voices", "Voices", 1, 7, 1, ""),
+  num_("Unison and noise", "unison.spread", "Spread", 0, 100, 1, "cents"),
   num_("Unison and noise", "noise", "Noise", 0, 1, 0.01, "%", { scale: 100 }),
   pick_("Filter", "filter.type", "Filter type", FILTERS),
   num_("Filter", "filter.cutoff", "Cutoff", 20, 20000, 1, "Hz", { log: true }),
   num_("Filter", "filter.res", "Resonance", 0.1, 20, 0.1, "Q"),
-  num_("Filter", "filter.env", "Envelope amount", -1, 1, 0.01, "%", { scale: 100 }),
+  num_("Filter", "filter.env", "Env amount", -1, 1, 0.01, "%", { scale: 100 }),
   ...["amp", "fenv"].flatMap((k) => {
     const g = k === "amp" ? "Amp envelope" : "Filter envelope";
     return [num_(g, `${k}.a`, "Attack", 0, 5, 0.001, "s"), num_(g, `${k}.d`, "Decay", 0, 5, 0.001, "s"),

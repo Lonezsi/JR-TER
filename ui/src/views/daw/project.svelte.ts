@@ -17,7 +17,8 @@ import type { Levels, PluginStatus } from "../../../../web/daw/transport.js";
 import { toast } from "$lib/toast.svelte";
 import { playSlice, sampleEnd, type Sample } from "../../../../web/daw/sampler.js";
 import { addSamplerTo, resampledSample, sampleOf } from "../../../../web/daw/samplerops.js";
-import { setSound, soundOf, type SoundChoice } from "../../../../web/daw/soundops.js";
+import { presetSynth } from "../../../../web/daw/jsynth.js";
+import { setSound, soundOf, jsynthTrack, type SoundChoice } from "../../../../web/daw/soundops.js";
 import { mySamples, type LibSound } from "../../../../web/daw/library.js";
 import { isPc, keepPcSound } from "../../../../web/daw/thispc.js";
 import { encodeWav } from "../../../../web/daw/bounce.js";
@@ -267,6 +268,17 @@ export class DawProject {
   /** The Layout takes the brush the Browser left for it, once. */
   takePaint() { const p = this.paintWith; this.paintWith = null; return p; }
   private stopHear() { try { this.lastHear?.stop(); } catch { /* already over */ } }
+  /** Hear a JR!TER synth preset (a C major chord's root and fifth) on the master. */
+  hearPreset(name: string) {
+    const synth = presetSynth(name);
+    if (!synth) return;
+    this.tp.audio();
+    const tp = this.tp;
+    const syn = tp.synth;
+    if (!tp.ctx || !tp.mix || !syn) return;
+    const key = {}, t = tp.ctx.currentTime + 0.02;
+    for (const [i, pitch] of [60, 67].entries()) syn.playNote({ instrument: "jsynth", pitch, time: t + i * 0.35, length: 0.7, velocity: 100, synth, voice: key }, tp.mix.master());
+  }
   /** Hear a library sound (its first four seconds) on the master. */
   hear(src: string) {
     const tp = this.tp;
@@ -312,6 +324,22 @@ export class DawProject {
       const s = i >= 0 ? (this.song.tracks[i].sample as Sample) : null;
       if (s && !s.seconds) this.change(() => { s.seconds = buf.duration; });
     }).catch(() => {});
+  }
+  /** A JR!TER synth preset becomes a new track (or the next sound of a track waiting on "Pick from the Browser"). */
+  addJsynth(preset: string) {
+    const t = jsynthTrack(preset);
+    if (!t) return;
+    if (this.swapTo !== null && this.song.tracks[this.swapTo]) {
+      const i = this.swapTo;
+      this.swapTo = null;
+      this.setSound(i, { kind: "jsynth", preset });
+      this.sel = i;
+      return;
+    }
+    this.swapTo = null;
+    const before = this.snap(), was = this.sel;
+    this.change((s) => { s.tracks.push(t); this.sel = s.tracks.length - 1; });
+    toast(`Added ${preset}. Draw notes for it, or turn its knobs in the Browser.`, "", { label: "Undo", run: () => { this.restore(before); this.sel = Math.min(was, this.song.tracks.length - 1); } });
   }
   /** Give track i another sound (the sound picker): notes, steps and its mixer strip stay (soundops.js). */
   setSound(i: number, choice: SoundChoice) {

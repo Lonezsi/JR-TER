@@ -1,5 +1,5 @@
 <!-- The one place a track's sound is picked, on the track's row wherever it shows: the Roll, the
-     Drumroll, the Mixer's strips and the Layout. It lists the synth's sounds, the sounds already in
+     Drumroll, the Mixer's strips and the Layout. It lists the synth's sounds, the JR!TER synth's presets, the sounds already in
      the song and your one-shots; "Pick from the Browser" makes the next Inst there this track's
      sound. Swapping keeps the notes, steps and the mixer strip (web/daw/soundops.js), and Undo
      (the toast's, or Ctrl+Z) brings the old sound back.
@@ -16,7 +16,7 @@
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import { showMenu, type MenuItem } from "$lib/menu.svelte";
-  import { SYNTHS, soundOf, songSounds } from "../../../../web/daw/soundops.js";
+  import { SYNTHS, JSYNTHS, soundOf, songSounds } from "../../../../web/daw/soundops.js";
   import { sampleOf } from "../../../../web/daw/samplerops.js";
   import type { DawProject } from "./project.svelte";
 
@@ -27,7 +27,7 @@
     const t = project.song.tracks[track];
     return { name: t ? String(t.name) : "Track", sound: soundOf(t) };
   });
-  const icon = $derived(now.sound.kind === "synth" ? (now.sound.name === "drums" ? "grid" : "piano") : "wave");
+  const icon = $derived(now.sound.kind === "jsynth" ? "eq" : now.sound.kind === "synth" ? (now.sound.name === "drums" ? "grid" : "piano") : "wave");
 
   async function open(e: MouseEvent) {
     e.stopPropagation();
@@ -46,6 +46,9 @@
       { group: "Synth" },
       ...SYNTHS.map((x) => ({ label: x.label, icon: x.name === "drums" ? "grid" : "piano", checked: cur.kind === "synth" && cur.name === x.name,
         run: () => project.setSound(track, { kind: "synth", name: x.name }) })),
+      { group: "JR!TER synth" },
+      ...JSYNTHS.map((x) => ({ label: x.label, icon: "eq", checked: cur.kind === "jsynth" && cur.label === x.label,
+        run: () => project.setSound(track, { kind: "jsynth", preset: x.preset }) })),
       inSong.length > 0 && { group: "Sounds in this song" },
       ...inSong.map((x) => ({ label: x.label, icon: "wave", checked: cur.kind === "sample" && cur.label === x.label,
         run: () => project.setSound(track, { kind: "sample", sample: x.sample }) })),
