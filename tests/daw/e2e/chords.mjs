@@ -1,4 +1,5 @@
-// The Chords and the Script view in #/daw (?v=chords, ?v=script): chips, the progression, To MIDI, Run, Undo.
+// The Chords and the Script dialogs on the Roll in #/daw (old ?v=chords, ?v=script links open them): chips, the
+// three parts, the progression, To MIDI, Run, Undo; a new empty project opens on the Roll with the Chords open.
 // Part of node tests/daw/e2e.mjs; alone: node tests/daw/e2e/chords.mjs (env in setup.mjs).
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { spawn } from "node:child_process"; import { pathToFileURL } from "node:url";
@@ -62,15 +63,13 @@ try {
   const symbols = () => js(`[...document.querySelectorAll("[data-daw=chord] b")].map(b => b.textContent)`);
 
   for (const [theme, w, h, mobile] of [["dark", 1400, 900, false], ["light", 1400, 900, false], ["dark", 390, 844, true], ["light", 390, 844, true]]) {
-    for (const [v, sel] of [["chords", ".chords"], ["script", "[role=dialog] .script"]]) {
+    for (const [v, sel, label] of [["chords", "[role=dialog] .chords", "Chords"], ["script", "[role=dialog] .script", "Script"]]) {
       await go(`#/daw/${songId}?v=${v}`, theme, w, h, mobile);
       const tag = `${v}-${theme}-${w}`;
-      if (v === "script") await sleep(500);
+      await sleep(500);
       ok(`${tag}: view shown`, await js(`!!document.querySelector(${JSON.stringify(sel)})`));
-      if (v === "script") {
-        ok(`${tag}: ?v=script opens the Roll under the dialog`, await js(`location.hash.endsWith("v=roll") && !!document.querySelector("[data-daw=roll]")`), await js(`location.hash`));
-        ok(`${tag}: no Script tab`, !(await js(`[...document.querySelectorAll("nav.views button, nav.views [role=radio]")].some(b => b.textContent.trim() === "Script")`)));
-      }
+      ok(`${tag}: ?v=${v} opens the Roll under the dialog`, await js(`location.hash.endsWith("v=roll") && !!document.querySelector("[data-daw=roll]")`), await js(`location.hash`));
+      ok(`${tag}: no ${label} tab`, !(await js(`[...document.querySelectorAll("nav.views button, nav.views [role=radio]")].some(b => b.textContent.trim() === ${JSON.stringify(label)})`)));
       ok(`${tag}: not the classic fallback`, !(await js(`document.body.textContent.includes("still in the classic DAW")`)));
       const ov = await overlaps(sel); ok(`${tag}: no overlapping buttons`, !ov.length, ov.join("; "));
       ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
@@ -78,8 +77,29 @@ try {
     }
   }
 
+  // ---- a new empty project: the Roll, with the Chords open
+  const sj2 = await (await post("/api/songs", { title: "Empty song" }, { cookie })).json();
+  const emptyId = sj2.song?.id ?? sj2.id;
+  for (const [w, h, mobile] of [[1400, 900, false], [390, 844, true]]) {
+    await go(`#/daw/${emptyId}`, "dark", w, h, mobile);
+    await sleep(500);
+    ok(`empty-${w}: opens on the Roll`, await js(`!!document.querySelector("[data-daw-view=roll] [data-daw=roll]")`));
+    ok(`empty-${w}: with the Chords dialog open`, await js(`!!document.querySelector("[role=dialog] .chords")`));
+    const ov = await overlaps("[role=dialog] .chords"); ok(`empty-${w}: no overlapping buttons in the chord editor`, !ov.length, ov.join("; "));
+    ok(`empty-${w}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
+    await shot(`empty-${w}`);
+  }
+  // A project with notes does not open the Chords by itself.
+  await go(`#/daw/${songId}`, "dark", 390, 844, true);
+  ok("a phone opens a project with notes on the Roll, no dialog", await js(`!!document.querySelector("[data-daw-view=roll]") && !document.querySelector("[role=dialog]")`));
+
   // ---- chords, desktop
-  await go(`#/daw/${songId}?v=chords`, "dark", 1400, 900, false);
+  const part = async (label) => { await js(`[...document.querySelectorAll("[data-daw=chordpanel] [role=radio]")].find(b => b.textContent.trim() === ${JSON.stringify(label)}).click(); true`); await sleep(400); };
+  await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
+  ok("chords: no dialog before the icon", !(await js(`!!document.querySelector("[role=dialog]")`)));
+  await click("[data-daw=openchords]");
+  ok("chords: the Roll's icon opens them in a dialog", await js(`!!document.querySelector("[role=dialog] .chords")`));
+  ok("chords: one part at a time, Chord first", await js(`!!document.querySelector("[data-daw=root]") && !document.querySelector('[aria-label="Beats up"]') && !document.querySelector("[data-daw=progtext]")`));
   let syms = await symbols();
   ok("chords: the default progression shows", syms.join(" ") === "Cmaj9 Am9 Dm9 G13", syms.join(" "));
   ok("chords: keyboard canvas is drawn", await js(`document.querySelector(".chords canvas").width > 100`));
@@ -89,10 +109,13 @@ try {
   ok("chords: a bad symbol shows an error", (await text("[data-daw=chorderr]")).length > 0, await text("[data-daw=chorderr]"));
   await setVal("[data-daw=symbol]", "C7#9b13/E");
   syms = await symbols(); ok("chords: a typed symbol is kept", syms[0] === "C7#9b13/E" && !(await text("[data-daw=chorderr]")), syms[0]);
-  await clickText(".chords .step button", "", 0).catch(() => {});
+  await part("Voicing");
+  ok("chords: Voicing shows the steppers and hides the Root chips", await js(`!!document.querySelector('[aria-label="Beats up"]') && !document.querySelector("[data-daw=root]")`));
   const b0 = await text("[data-daw=beats]");
   await click('[aria-label="Beats up"]');
   ok("chords: Beats + changes the card", (await text("[data-daw=beats]")) !== b0, b0 + " -> " + (await text("[data-daw=beats]")));
+  await part("Progression");
+  ok("chords: Progression shows the text field", await js(`!!document.querySelector("[data-daw=progtext]")`));
   await setVal("[data-daw=progtext]", "C F G Am");
   syms = await symbols(); ok("chords: the progression text rewrites the strip", syms.join(" ") === "C F G Am", syms.join(" "));
   // pick the last chord, delete, undo
@@ -108,7 +131,8 @@ try {
   await click("[data-daw=tomidi]");
   await sleep(600);
   const s = await stored();
-  ok("chords: To MIDI opens the Roll", await js(`location.hash.includes("v=roll")`), await js(`location.hash`));
+  ok("chords: To MIDI shows the Roll", await js(`location.hash.includes("v=roll") && !!document.querySelector("[data-daw=roll]")`), await js(`location.hash`));
+  ok("chords: To MIDI closes the dialog", !(await js(`!!document.querySelector("[role=dialog]")`)));
   const ci = s.tracks.findIndex((t) => t.name === "Chords"), ct = ci >= 0 ? { notes: s.patterns[s.pattern || 0].tracks[ci].notes } : null;
   ok("chords: To MIDI writes a Chords track with notes", s.tracks.length === before + 1 && ct && ct.notes.length > 8, ct ? String(ct.notes.length) : "no track");
   await undo();
@@ -154,4 +178,4 @@ finally {
   console.log(results.join("\n"));
   console.log(results.filter((r) => r.startsWith("PASS")).length + "/" + results.length);
   process.exit(results.length && results.every((r) => r.startsWith("PASS")) ? 0 : 1);
-}
+}
