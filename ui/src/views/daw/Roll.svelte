@@ -127,11 +127,14 @@
   function draw() {
     if (!cv || !W) return;
     const g = cv.getContext("2d")!;
+    if (reveal && H) { reveal = false; revealNotes(range()[1]); }
     clampScroll();
     const cs = getComputedStyle(cv), css = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
     const fg = css("--text", "#fff"), acc = css("--accent", "#FAA8B8"), grid = css("--line", "#333"), bar = css("--line-2", "#666");
     const mute = css("--text-3", "#888"), well = css("--well", "rgba(0,0,0,.3)"), ink = "#16080C", blk = /^#[0-4]/i.test(fg) ? "rgba(0,0,0,0.07)" : "rgba(0,0,0,0.2)"; // a light page needs a lighter shade
     const [lo, hi] = range(), pb = pxBeat(), nh = NH(), song = project.song;
+    // Which rows are on screen (top-bottom pitch), for the browser checks.
+    cv.dataset.rows = `${hi - Math.floor(scrollY / ROW)}-${hi - Math.floor((scrollY + nh - RULER) / ROW) + 1}`;
     const y = (p: number) => RULER + (hi - p) * ROW - scrollY, x = (b: number) => GUTTER + b * pb - scrollX;
     g.clearRect(0, 0, W, H);
     g.save(); g.beginPath(); g.rect(0, RULER, W, nh - RULER); g.clip();
@@ -265,6 +268,23 @@
     watch.observe(stage);
     return () => watch.disconnect();
   });
+  // Another track, or a track's first notes (To MIDI, a script, opening a project): the next draw
+  // scrolls them into view if none is on screen (a phone shows only a few rows from the top).
+  let reveal = false, revealed = "";
+  $effect(() => {
+    void project.rev;
+    const n = (track()?.notes as { pitch: number }[] | undefined) || [], key = project.sel + ":" + (n.length > 0);
+    if (key !== revealed) { revealed = key; if (n.length) { reveal = true; redraw++; } }
+  });
+  function revealNotes(hi: number) {
+    const ps = ((track()?.notes as { pitch: number }[] | undefined) || []).map((n) => n.pitch);
+    if (!ps.length) return;
+    const rows = Math.floor((NH() - RULER) / ROW), top = hi - Math.floor(scrollY / ROW), bottom = top - rows + 1;
+    const lo = Math.min(...ps), up = Math.max(...ps);
+    if (up <= top && lo >= bottom) return; // all already on screen
+    if (up - lo + 1 > rows && ps.some((p) => p <= top && p >= bottom)) return; // too many to fit, and some show
+    scrollY = (hi - (lo + up) / 2) * ROW - (NH() - RULER) / 2;
+  }
   // Anything that changed the song, the playhead, the picks or the look: draw again.
   $effect(() => {
     void project.rev; void project.pos; void project.sel; void project.playing; void redraw; void hl.type; void hl.root; void snapSetting;
