@@ -51,7 +51,7 @@
   function pickView(v: DawView) { replace(`${share && songId ? href.guestDaw(share, songId) : href.daw(songId)}?v=${v}`); }
   $effect(() => { project.view = view; });
   // The Script tab is gone: an old ?v=script link opens the Roll with the script dialog over it.
-  if (untrack(() => params.v) === "script") queueMicrotask(() => { openScript(project); pickView("roll"); });
+  $effect(() => { if (params.v === "script") untrack(() => { openScript(project); pickView("roll"); }); });
 
   let fileInput: HTMLInputElement | undefined = $state();
   async function opened(e: Event) {

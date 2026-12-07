@@ -58,7 +58,8 @@
   function mounted(node: HTMLElement, sheet: OpenSheet) {
     cameFrom.set(sheet.id, document.activeElement);
     setTimeout(() => {
-      const first = node.querySelector<HTMLElement>("[autofocus], input:not([type=checkbox]), textarea, select")
+      const first = node.querySelector<HTMLElement>("[autofocus]") // first, wherever it sits (a selector list goes by page order)
+        || node.querySelector<HTMLElement>("input:not([type=checkbox]), textarea, select")
         || node.querySelector<HTMLElement>("[data-cancel]") || node;
       first.focus({ preventScroll: true });
       if (first instanceof HTMLInputElement || first instanceof HTMLTextAreaElement) first.select();

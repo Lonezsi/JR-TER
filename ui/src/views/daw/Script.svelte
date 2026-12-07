@@ -67,7 +67,8 @@
         <output>{valueOf(p.name, p.value)}</output>
       </div>
     {/each}
-    <div class="line"><button class="btn sm accent" data-daw="runscript" title="One undo takes it back" onclick={run}>Run on the track</button></div>
+    <!-- In the dialog (SheetHost focuses [autofocus] first), focus starts on Run, not the name field, which would raise a phone's keyboard. Svelte's own autofocus never writes the attribute. -->
+    <div class="line"><button class="btn sm accent" data-daw="runscript" {@attach (n) => n.setAttribute("autofocus", "")} title="One undo takes it back" onclick={run}>Run on the track</button></div>
     <div class="err" role="alert" data-daw="scripterr">{shown}</div>
     <textarea class="code field" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Script code" data-daw="scriptcode"
               value={view.s.code} oninput={(e) => (live = e.currentTarget.value)} onchange={(e) => saveCode(e.currentTarget.value)} onkeydown={tab}></textarea>

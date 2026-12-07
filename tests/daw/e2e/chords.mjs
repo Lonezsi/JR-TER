@@ -120,6 +120,7 @@ try {
   await click("[data-daw=openscript]");
   await sleep(500);
   ok("script: the Roll's icon opens it in a dialog", await js(`!!document.querySelector("[role=dialog] .script")`));
+  ok("script: focus starts on Run, not the name field (no phone keyboard)", await js(`document.activeElement?.dataset?.daw === "runscript"`));
   ok("script: its code box shows", (await js(`document.querySelector("[data-daw=scriptcode]").value.length`)) > 10);
   const notesOf = async () => (await stored()).patterns[(await stored()).pattern || 0].tracks[0].notes.map((n) => n.pitch).join(",");
   const n0 = tn0(await stored());
