@@ -1,9 +1,0 @@
-{
- "bump": "minor",
- "title": "Script opens from the Roll",
- "notes": [
-  "The DAW no longer has a Script tab.",
-  "A script icon at the top right of the Roll, beside the drum grid switch, opens the note scripts in a dialog over the Roll; they run on the track the Roll has picked.",
-  "Old links to the Script tab still work: they open the Roll with the script dialog open."
- ]
-}
