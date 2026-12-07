@@ -5,13 +5,16 @@ import { sheet, sheets } from "$lib/dialog.svelte";
 import Script from "./Script.svelte";
 import type { DawProject } from "./project.svelte";
 
+// Matched by body too: the Chords dialog (chordSheet.ts) carries the same project.
+const ours = (project: DawProject) => sheets.stack.filter((s) => s.body === Script && s.props?.project === project);
+
 /** Open the script editor for this project, unless it is already open. */
 export function openScript(project: DawProject) {
-  if (sheets.stack.some((s) => s.props?.project === project)) return;
+  if (ours(project).length) return;
   return sheet({ title: "Script", confirm: "", cancel: "Close", wide: true, body: Script, props: { project } });
 }
 
 /** Leaving the DAW closes its script dialog. */
 export function closeScript(project: DawProject) {
-  for (const s of sheets.stack.filter((x) => x.props?.project === project)) s.resolve(null);
+  for (const s of ours(project)) s.resolve(null);
 }

@@ -38,9 +38,9 @@ import { emit } from "$lib/bus";
 import { go, href } from "$lib/router.svelte";
 
 /** The DAW's views, in their order (old ?view= links name them), with the app's icon for each.
- *  The Script is a dialog on the Roll since revamp 6/9 (scriptSheet.ts); ?v=script opens it there. */
+ *  The Script is a dialog on the Roll since revamp 6/9 (scriptSheet.ts); ?v=script opens it there.
+ *  So are the Chords since revamp 7/9 (chordSheet.ts); ?v=chords opens them there. */
 export const VIEWS = [
-  { value: "chords", label: "Chords", icon: "songs" },
   { value: "roll", label: "Roll", icon: "piano" },
   { value: "song", label: "Layout", icon: "timeline" },
   { value: "mixer", label: "Mixer", icon: "eq" },
@@ -476,7 +476,8 @@ export class DawProject {
     else if (a.from === "song") this.fromSong();
     else if (this.songId && !this.share && this.isEmpty()) toast("Start from the song?", "", { label: "Bring it in", run: () => this.fromSong() });
   }
-  private isEmpty() {
+  /** Nothing in it yet: one track, no notes, no clips, no sample (a new project opens on the Chords). */
+  isEmpty() {
     const t = this.song.tracks;
     return t.length === 1 && !((t[0].notes as unknown[]) || []).length && !((this.song.clips as unknown[]) || []).length && !t[0].sample;
   }

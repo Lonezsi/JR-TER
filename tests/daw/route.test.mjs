@@ -74,7 +74,7 @@ test("one engine: #/daw plays through transport.js and keeps the project with pr
 test("the views keep their order and names (old ?view= links and saved views use them)", () => {
   const p = read("ui/src/views/daw/project.svelte.ts");
   const ours = [...p.matchAll(/value: "(\w+)", label: "([^"]+)"/g)].map((m) => m[1] + ":" + m[2]);
-  assert.deepEqual(ours, ["chords:Chords", "roll:Roll", "song:Layout", "mixer:Mixer", "sampler:Browser"]);
+  assert.deepEqual(ours, ["roll:Roll", "song:Layout", "mixer:Mixer", "sampler:Browser"]);
 });
 
 test("the Mixer is in #/daw: the app's own FxChain on fxops.js, on the one project", () => {
@@ -192,23 +192,42 @@ test("the drum grid lives in the Roll: Rack.svelte on rackops.js, no Drumroll ta
 
 test("Chords and Script live in #/daw: Svelte views on chordops.js and scriptops.js", () => {
   const d = read("ui/src/views/daw/Daw.svelte");
-  assert.match(d, /import Chords from "\.\/Chords\.svelte"/);
-  assert.match(d, /view === "chords"\}\s*<Chords \{project\} \/>/);
+  // Revamp 7/9: no Chords tab; the Roll's icon opens them in the app's dialog, ?v=chords opens the Roll with them,
+  // and a new empty project opens on the Roll with them open.
+  assert.ok(!/view === "chords"/.test(d), "no Chords tab");
+  assert.ok(!/import Chords from/.test(d), "Chords come through chordSheet.ts");
+  assert.match(d, /params\.v === "chords"\) untrack\(\(\) => \{ openChords\(project\); pickView\("roll"\)/);
+  assert.match(d, /closeChords\(project\)/);
+  assert.match(d, /const fresh = untrack\(\(\) => !params\.v && project\.isEmpty\(\)\)/);
+  assert.match(d, /if \(fresh\) queueMicrotask\(\(\) => openChords\(project\)\)/);
+  assert.match(d, /fresh \|\| !wide \? "roll" : "song"/);
   // Revamp 6/9: no Script tab; the Roll's icon opens it in the app's dialog, ?v=script opens the Roll with it.
   assert.ok(!/view === "script"/.test(d), "no Script tab");
-  assert.match(d, /params\.v === "script" \? "roll"/);
+  assert.match(d, /params\.v === "script"( \|\| [^?]*)? \? "roll"/);
   assert.match(d, /openScript\(project\)/);
   assert.match(d, /closeScript\(project\)/);
   const roll = read("ui/src/views/daw/Roll.svelte");
   assert.match(roll, /data-daw="openscript"/);
   assert.match(roll, /openScript\(project\)/);
+  assert.match(roll, /data-daw="openchords"/);
+  assert.match(roll, /openChords\(project\)/);
+  const ch = read("ui/src/views/daw/chordSheet.ts");
+  assert.match(ch, /import Chords from "\.\/Chords\.svelte"/);
+  assert.match(ch, /sheet\(\{[^}]*body: Chords/);
+  // Both dialogs carry the same project: each finds its own by its body.
+  assert.match(ch, /s\.body === Chords/);
   const sh = read("ui/src/views/daw/scriptSheet.ts");
   assert.match(sh, /import Script from "\.\/Script\.svelte"/);
   assert.match(sh, /sheet\(\{[^}]*body: Script/);
+  assert.match(sh, /s\.body === Script/);
   const c = read("ui/src/views/daw/Chords.svelte");
   for (const m of ["chordops.js", "chords.js"]) assert.ok(c.includes("web/daw/" + m), "uses " + m);
   assert.match(c, /project\.change\(/);
   assert.match(c, /project\.chordsToMidi\(/);
+  // Less on screen: three parts, one at a time; To MIDI closes the dialog.
+  assert.match(c, /data-daw="chordpanel"/);
+  for (const v of ["chord", "voicing", "progression"]) assert.ok(c.includes(`value: "${v}"`), "part " + v);
+  assert.match(c, /close\?\.\(\)/);
   assert.match(c, /project\.removing\("Chord deleted\."/, "a deleted chord comes back with Undo");
   const s = read("ui/src/views/daw/Script.svelte");
   assert.ok(s.includes("web/daw/scriptops.js"));

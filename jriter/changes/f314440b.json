@@ -1,0 +1,12 @@
+{
+ "bump": "minor",
+ "title": "Chords open from the Roll",
+ "notes": [
+  "The DAW no longer has a Chords tab.",
+  "A chords icon at the top right of the Roll, beside the script icon, opens the chord editor in a dialog over the Roll.",
+  "The chord editor shows less at once: the chords, the little keyboard and To MIDI are always there, the rest sits in three parts (Chord, Voicing, Progression), one tap away.",
+  "To MIDI closes the dialog, so the Roll shows the new notes.",
+  "A new empty project opens on the Roll with the chord editor open. A phone opens on the Roll.",
+  "Old links to the Chords tab still work: they open the Roll with the chord editor open."
+ ]
+}

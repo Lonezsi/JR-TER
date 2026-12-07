@@ -3,10 +3,11 @@
 
      The transport (play, tempo, where you are, pattern or song, loop), the view tabs, the Mixer, the
      Layout (Layout.svelte: clips, the loop range, the playhead), the Roll (Roll.svelte) and the
-     Browser (Sampler.svelte: the sounds, and the sampler instrument beside them), the
-     Chords (Chords.svelte), on the same project and sound engine (web/daw). The Roll holds the drum
-     grid too (Rack.svelte, the switch at its top right) and, beside it, the icon that opens the
-     note scripts (Script.svelte) in the app's dialog (scriptSheet.ts); ?v=script opens the Roll with it.
+     Browser (Sampler.svelte: the sounds, and the sampler instrument beside them), on the same
+     project and sound engine (web/daw). The Roll holds the drum grid too (Rack.svelte, the switch at
+     its top right) and, beside it, the icons that open the chord editor (Chords.svelte, chordSheet.ts)
+     and the note scripts (Script.svelte, scriptSheet.ts) in the app's dialog; ?v=chords and ?v=script
+     open the Roll with them, and a new empty project opens on the Roll with the Chords open.
      Undo and Redo (Ctrl+Z, Ctrl+Y), Bounce (Ctrl+R) and More (open and save .mid and .json,
      From the song) sit in the transport; the sounds, the song's bounces and the friends in it
      are in the app's sidebar (DawRail.svelte). -->
@@ -23,8 +24,8 @@
   import Layout from "./Layout.svelte";
   import Roll from "./Roll.svelte";
   import Sampler from "./Sampler.svelte";
-  import Chords from "./Chords.svelte";
   import { openScript, closeScript } from "./scriptSheet";
+  import { openChords, closeChords } from "./chordSheet";
   import { DawProject, VIEWS, isView, barBeat, dawNow, type DawView } from "./project.svelte";
   import { rollViewOf } from "../../../../web/daw/rackops.js";
 
@@ -45,22 +46,27 @@
     document.title = "DAW · JR!TER";
     return () => { if (icon) icon.href = "/img/jriter-mark.svg"; document.title = was; };
   });
+  $effect(() => () => closeChords(project));
   // The app's sidebar shows this project's sounds, bounces and friends while it is open.
   $effect(() => { dawNow.project = project; return () => { if (dawNow.project === project) dawNow.project = null; }; });
   project.start(untrack(() => ({ version: params.version, from: params.from })));
   $effect(() => on("daw:toggle", () => project.toggle()));
   $effect(() => { project.onview = (v) => { if (isView(v)) pickView(v); }; return () => { project.onview = null; }; });
 
-  // A wide window with a mouse opens on the playlist, a phone on the chords.
+  // A wide window with a mouse opens on the playlist, a phone on the Roll; a new empty project
+  // (as this browser has it when the screen opens) on the Roll with the Chords open.
   const wide = matchMedia("(min-width: 1100px) and (not (pointer: coarse))").matches;
+  const fresh = untrack(() => !params.v && project.isEmpty());
   // The Drumroll tab is gone: an old ?v=rack link opens the Roll on the first drum channel.
   if (params.v === "rack") { const i = project.song.tracks.findIndex((t) => rollViewOf(t) === "drums"); if (i >= 0) project.sel = i; }
-  const view = $derived<DawView>(params.v === "rack" || params.v === "script" ? "roll" : isView(params.v) ? params.v : wide ? "song" : "chords");
+  const view = $derived<DawView>(params.v === "rack" || params.v === "script" || params.v === "chords" ? "roll" : isView(params.v) ? params.v : fresh || !wide ? "roll" : "song");
   const viewLabel = $derived(VIEWS.find((v) => v.value === view)?.label ?? "");
   function pickView(v: DawView) { replace(`${share && songId ? href.guestDaw(share, songId) : href.daw(songId)}?v=${v}`); }
   $effect(() => { project.view = view; });
-  // The Script tab is gone: an old ?v=script link opens the Roll with the script dialog over it.
+  // The Script and Chords tabs are gone: an old ?v=script or ?v=chords link opens the Roll with that dialog over it.
   $effect(() => { if (params.v === "script") untrack(() => { openScript(project); pickView("roll"); }); });
+  $effect(() => { if (params.v === "chords") untrack(() => { openChords(project); pickView("roll"); }); });
+  if (fresh) queueMicrotask(() => openChords(project));
 
   let fileInput: HTMLInputElement | undefined = $state();
   async function opened(e: Event) {
@@ -152,8 +158,6 @@
       <Roll {project} onedit={pickView} />
     {:else if view === "sampler"}
       <Sampler {project} onedit={pickView} />
-    {:else if view === "chords"}
-      <Chords {project} />
     {/if}
   </section>
 </div>

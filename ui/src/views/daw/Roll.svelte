@@ -1,5 +1,5 @@
 <!-- The Roll, in #/daw: the piano roll, or (the switch at its top right, remembered per track) the drum grid
-     (Rack.svelte). Beside the switch, the script icon opens the note scripts in a dialog (scriptSheet.ts). The piano roll is a canvas with the keys on the left, a
+     (Rack.svelte). Beside the switch, the chords icon opens the chord editor (chordSheet.ts) and the script icon the note scripts (scriptSheet.ts), each in a dialog. The piano roll is a canvas with the keys on the left, a
      ruler on top and the velocity lane underneath. Draw (P), Paint (B), Delete (D) and Select (E)
      work as FL's do; the right mouse button deletes in every tool; Alt lets go of the snap. A phone
      gets the same: one finger works the tool, two pan and zoom, a long press deletes.
@@ -20,6 +20,7 @@
   import SoundPicker from "./SoundPicker.svelte";
   import Rack from "./Rack.svelte";
   import { openScript } from "./scriptSheet";
+  import { openChords } from "./chordSheet";
   import type { DawProject, DawView } from "./project.svelte";
 
   let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
@@ -467,6 +468,10 @@
     {/if}
     {/if}
    </div>
+    <button class="icon-btn chd" aria-label="Chords" title="Chords: build a progression and write it into a track" data-daw="openchords"
+            onclick={() => openChords(project)}>
+      <Icon name="songs" size={18} />
+    </button>
     <button class="icon-btn scr" aria-label="Script" title="Script: run or edit a note script on this track" data-daw="openscript"
             onclick={() => openScript(project)}>
       <Icon name="doc" size={18} />
@@ -493,7 +498,8 @@
   .roll { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; flex: 1; }
   .bar { display: flex; align-items: flex-start; gap: var(--s3); min-width: 0; }
   .items { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; flex: 1; }
-  .scr { flex: none; margin-left: auto; }
+  .chd { flex: none; margin-left: auto; }
+  .scr { flex: none; }
   .flip { flex: none; }
   .flip.on { color: var(--accent); }
   .stage.off { display: none; }

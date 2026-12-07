@@ -1,20 +1,32 @@
-<!-- The DAW's chord editor, inside the app (#/daw?v=chords), on the one project;
+<!-- The DAW's chord editor, in the app's dialog (chordSheet.ts), opened from the chords icon at the Roll's
+     top right (an old #/daw?v=chords link and a new empty project open it too), on the one project;
      the rules (splitting a symbol into root, type and alterations, moving chords, writing them into
      a track) are web/daw/chordops.js.
 
      Build a progression, voice it, hear it, then "To MIDI" turns it into notes. One way: nothing here
      reads notes back into chords. The symbol stays the truth; the chips only rewrite it.
-     Tap a chord to pick it; hold it (or press Delete) to remove it, with Undo. -->
+     Tap a chord to pick it; hold it (or press Delete) to remove it, with Undo.
+     Always on screen: the chords, the little keyboard and To MIDI; the rest sits in three parts
+     (Chord, Voicing, Progression), one tap away. To MIDI closes the dialog so the Roll shows the notes. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import Dropdown from "$ui/Dropdown.svelte";
+  import Segmented from "$ui/Segmented.svelte";
   import { parseChord, voiceProgression, progressionToNotes, progressionFromText, progressionToText, ROOT_NAMES } from "../../../../web/daw/chords.js";
   import type { Progression } from "../../../../web/daw/chords.js";
   import { splitSymbol, joinSymbol, flatName, moveChord, addChordAfter, QUALITY, ALTER, DROPS } from "../../../../web/daw/chordops.js";
   import { toast } from "$lib/toast.svelte";
   import type { DawProject } from "./project.svelte";
 
-  let { project }: { project: DawProject } = $props();
+  // close comes from the dialog (lib/dialog's sheet body).
+  let { project, close }: { project: DawProject; close?: (value?: unknown) => void } = $props();
+
+  const PANELS = [
+    { value: "chord", label: "Chord", icon: "songs", title: "Root, type and extensions of the picked chord" },
+    { value: "voicing", label: "Voicing", icon: "eq", title: "Inversion, octave, length, drops, voice leading, strum, velocity" },
+    { value: "progression", label: "Progression", icon: "list", title: "The progression as text; move or delete the picked chord" },
+  ] as const;
+  let panel = $state<"chord" | "voicing" | "progression">("chord");
 
   let si = $state(0);
   let err = $state("");
@@ -91,7 +103,11 @@
     hearing = true;
     project.hearNotes(progressionToNotes(prog(), { bpm: project.song.bpm }), () => { hearing = false; });
   }
-  const toMidi = () => project.chordsToMidi(progressionToNotes(prog(), { bpm: project.song.bpm }), target);
+  function toMidi() {
+    const rev = project.rev;
+    project.chordsToMidi(progressionToNotes(prog(), { bpm: project.song.bpm }), target);
+    if (project.rev !== rev) close?.();   // written: let the Roll show the notes
+  }
 
   // ---- the little keyboard --------------------------------------------------------------
   const BLACK = [1, 3, 6, 8, 10];
@@ -141,7 +157,6 @@
 <svelte:window onkeydown={onkey} />
 
 <div class="chords">
-  <h3 class="h">Progression</h3>
   <div class="strip" role="group" aria-label="Chords">
     {#each view.chords as x, i}
       <button class="cc" aria-pressed={i === view.i} data-daw="chord" onpointerdown={(e) => down(e, i)} onclick={() => pick(i)}>
@@ -150,72 +165,78 @@
     {/each}
     <button class="cc add" aria-label="Add a chord" title="Add a chord" data-daw="addchord" onclick={() => edit(() => { si = addChordAfter(prog(), view.i); }, true)}><Icon name="plus" size={18} /></button>
   </div>
-  <div class="line">
-    <input class="field text" bind:this={textBox} type="text" spellcheck="false" aria-label="Progression as text" data-daw="progtext" value={view.text} onchange={(e) => setText(e.currentTarget.value)} />
-    <button class="icon-btn" aria-label="Move chord earlier" title="Move the chord earlier" disabled={view.i === 0} onclick={() => edit(() => { si = moveChord(prog(), view.i, -1); })}><Icon name="chev-left" size={18} /></button>
-    <button class="icon-btn" aria-label="Move chord later" title="Move the chord later" disabled={view.i >= view.chords.length - 1} onclick={() => edit(() => { si = moveChord(prog(), view.i, 1); })}><Icon name="chev-right" size={18} /></button>
-    <button class="icon-btn" aria-label="Delete this chord" title="Delete this chord (hold a chord, or Delete)" data-daw="delchord" onclick={() => remove(view.i)}><Icon name="trash" size={18} /></button>
-  </div>
   <div class="err" role="alert" data-daw="chorderr">{err}</div>
-
-  <div class="line">
-    <label class="lbl">Chord <input class="field sym" type="text" spellcheck="false" aria-label="Chord symbol" data-daw="symbol" value={view.c.symbol} onchange={(e) => setSymbol(e.currentTarget.value.trim())} /></label>
-    <span class="lbl">Bass <Dropdown size="sm" label="Bass note" value={view.parts.bass} options={bassOptions} onchange={(b) => setSymbol(joinSymbol({ ...view.parts, bass: b }))} /></span>
-  </div>
-  <h3 class="h">Root</h3>
-  <div class="chips">
-    {#each ROOT_NAMES as r}
-      <button class="btn sm" aria-pressed={flatName(r) === view.parts.root || r === view.parts.root} data-daw="root" onclick={() => setSymbol(joinSymbol({ ...view.parts, root: flatName(r) }))}>{flatName(r)}</button>
-    {/each}
-  </div>
-  <h3 class="h">Type</h3>
-  <div class="chips">
-    {#each quality as [label, v]}
-      <button class="btn sm" aria-pressed={v === view.parts.base} data-daw="quality" onclick={() => setSymbol(joinSymbol({ ...view.parts, base: v }))}>{label}</button>
-    {/each}
-  </div>
-  <h3 class="h">Extensions and alterations</h3>
-  <div class="chips">
-    {#each ALTER as a}
-      <button class="btn sm" aria-pressed={view.parts.alts.includes(a)} data-daw="alt"
-              onclick={() => setSymbol(joinSymbol({ ...view.parts, alts: view.parts.alts.includes(a) ? view.parts.alts.filter((x) => x !== a) : [...view.parts.alts, a] }))}>{a}</button>
-    {/each}
-  </div>
-
-  <h3 class="h">Voicing</h3>
-  <div class="line">
-    <span class="step">Inversion
-      <button class="icon-btn sm" aria-label="Inversion down" onclick={() => step("inversion", -1)}><Icon name="minus" size={14} /></button>
-      <output data-daw="inv">{view.inv}</output>
-      <button class="icon-btn sm" aria-label="Inversion up" onclick={() => step("inversion", 1)}><Icon name="plus" size={14} /></button></span>
-    <span class="step">Octave
-      <button class="icon-btn sm" aria-label="Octave down" onclick={() => step("octave", -1)}><Icon name="minus" size={14} /></button>
-      <output>{view.oct}</output>
-      <button class="icon-btn sm" aria-label="Octave up" onclick={() => step("octave", 1)}><Icon name="plus" size={14} /></button></span>
-    <span class="step">Beats
-      <button class="icon-btn sm" aria-label="Beats down" onclick={() => step("beats", -1)}><Icon name="minus" size={14} /></button>
-      <output data-daw="beats">{view.beats}</output>
-      <button class="icon-btn sm" aria-label="Beats up" onclick={() => step("beats", 1)}><Icon name="plus" size={14} /></button></span>
-    <button class="btn sm" aria-pressed={view.auto} disabled={!view.voiceLead} onclick={() => edit(() => { const c = prog().chords[view.i]; delete c.inversion; delete c.octave; }, true)}>Auto</button>
-  </div>
-  <div class="chips">
-    {#each drops as [v, label]}
-      <button class="btn sm" aria-pressed={view.drop === v} onclick={() => edit(() => { prog().chords[view.i].drop = v; }, true)}>{label}</button>
-    {/each}
-    <button class="btn sm" aria-pressed={view.spread} onclick={() => edit(() => { const c = prog().chords[view.i]; c.spread = !c.spread; }, true)}>Spread</button>
-    <button class="btn sm" aria-pressed={view.bass} onclick={() => edit(() => { const c = prog().chords[view.i]; c.bass = !c.bass; }, true)}>Bass note</button>
-  </div>
   <canvas class="keys" bind:this={canvas} bind:clientWidth={width} aria-label="The notes of this chord" onclick={tapKey}></canvas>
 
-  <div class="line">
-    <button class="btn sm" aria-pressed={view.voiceLead} data-daw="lead" onclick={() => edit(() => { prog().voiceLead = !prog().voiceLead; })}>Voice leading</button>
-    <label class="lbl">Strum <input class="field num" type="number" min="0" max="80" step="5" value={view.strum} aria-label="Strum in milliseconds" onchange={(e) => edit(() => { prog().strumMs = clampInt(+e.currentTarget.value || 0, 0, 80); })} /> ms</label>
-    <label class="lbl">Velocity <input class="field num" type="number" min="1" max="127" value={view.velocity} aria-label="Velocity" onchange={(e) => edit(() => { prog().velocity = clampInt(+e.currentTarget.value || 90, 1, 127); })} /></label>
-  </div>
-  <div class="line">
+  <span class="parts" data-daw="chordpanel">
+    <Segmented size="sm" label="Chord editor part" bind:value={panel} options={PANELS.map((p) => ({ ...p }))} grow />
+  </span>
+
+  {#if panel === "chord"}
+    <div class="line">
+      <label class="lbl">Chord <input class="field sym" type="text" spellcheck="false" aria-label="Chord symbol" data-daw="symbol" value={view.c.symbol} onchange={(e) => setSymbol(e.currentTarget.value.trim())} /></label>
+      <span class="lbl">Bass <Dropdown size="sm" label="Bass note" value={view.parts.bass} options={bassOptions} onchange={(b) => setSymbol(joinSymbol({ ...view.parts, bass: b }))} /></span>
+    </div>
+    <h3 class="h">Root</h3>
+    <div class="chips">
+      {#each ROOT_NAMES as r}
+        <button class="btn sm" aria-pressed={flatName(r) === view.parts.root || r === view.parts.root} data-daw="root" onclick={() => setSymbol(joinSymbol({ ...view.parts, root: flatName(r) }))}>{flatName(r)}</button>
+      {/each}
+    </div>
+    <h3 class="h">Type</h3>
+    <div class="chips">
+      {#each quality as [label, v]}
+        <button class="btn sm" aria-pressed={v === view.parts.base} data-daw="quality" onclick={() => setSymbol(joinSymbol({ ...view.parts, base: v }))}>{label}</button>
+      {/each}
+    </div>
+    <h3 class="h">Extensions and alterations</h3>
+    <div class="chips">
+      {#each ALTER as a}
+        <button class="btn sm" aria-pressed={view.parts.alts.includes(a)} data-daw="alt"
+                onclick={() => setSymbol(joinSymbol({ ...view.parts, alts: view.parts.alts.includes(a) ? view.parts.alts.filter((x) => x !== a) : [...view.parts.alts, a] }))}>{a}</button>
+      {/each}
+    </div>
+  {:else if panel === "voicing"}
+    <div class="line">
+      <span class="step">Inversion
+        <button class="icon-btn sm" aria-label="Inversion down" onclick={() => step("inversion", -1)}><Icon name="minus" size={14} /></button>
+        <output data-daw="inv">{view.inv}</output>
+        <button class="icon-btn sm" aria-label="Inversion up" onclick={() => step("inversion", 1)}><Icon name="plus" size={14} /></button></span>
+      <span class="step">Octave
+        <button class="icon-btn sm" aria-label="Octave down" onclick={() => step("octave", -1)}><Icon name="minus" size={14} /></button>
+        <output>{view.oct}</output>
+        <button class="icon-btn sm" aria-label="Octave up" onclick={() => step("octave", 1)}><Icon name="plus" size={14} /></button></span>
+      <span class="step">Beats
+        <button class="icon-btn sm" aria-label="Beats down" onclick={() => step("beats", -1)}><Icon name="minus" size={14} /></button>
+        <output data-daw="beats">{view.beats}</output>
+        <button class="icon-btn sm" aria-label="Beats up" onclick={() => step("beats", 1)}><Icon name="plus" size={14} /></button></span>
+      <button class="btn sm" aria-pressed={view.auto} disabled={!view.voiceLead} onclick={() => edit(() => { const c = prog().chords[view.i]; delete c.inversion; delete c.octave; }, true)}>Auto</button>
+    </div>
+    <div class="chips">
+      {#each drops as [v, label]}
+        <button class="btn sm" aria-pressed={view.drop === v} onclick={() => edit(() => { prog().chords[view.i].drop = v; }, true)}>{label}</button>
+      {/each}
+      <button class="btn sm" aria-pressed={view.spread} onclick={() => edit(() => { const c = prog().chords[view.i]; c.spread = !c.spread; }, true)}>Spread</button>
+      <button class="btn sm" aria-pressed={view.bass} onclick={() => edit(() => { const c = prog().chords[view.i]; c.bass = !c.bass; }, true)}>Bass note</button>
+    </div>
+    <div class="line">
+      <button class="btn sm" aria-pressed={view.voiceLead} data-daw="lead" onclick={() => edit(() => { prog().voiceLead = !prog().voiceLead; })}>Voice leading</button>
+      <label class="lbl">Strum <input class="field num" type="number" min="0" max="80" step="5" value={view.strum} aria-label="Strum in milliseconds" onchange={(e) => edit(() => { prog().strumMs = clampInt(+e.currentTarget.value || 0, 0, 80); })} /> ms</label>
+      <label class="lbl">Velocity <input class="field num" type="number" min="1" max="127" value={view.velocity} aria-label="Velocity" onchange={(e) => edit(() => { prog().velocity = clampInt(+e.currentTarget.value || 90, 1, 127); })} /></label>
+    </div>
+  {:else}
+    <div class="line">
+      <input class="field text" bind:this={textBox} type="text" spellcheck="false" aria-label="Progression as text" data-daw="progtext" value={view.text} onchange={(e) => setText(e.currentTarget.value)} />
+      <button class="icon-btn" aria-label="Move chord earlier" title="Move the chord earlier" disabled={view.i === 0} onclick={() => edit(() => { si = moveChord(prog(), view.i, -1); })}><Icon name="chev-left" size={18} /></button>
+      <button class="icon-btn" aria-label="Move chord later" title="Move the chord later" disabled={view.i >= view.chords.length - 1} onclick={() => edit(() => { si = moveChord(prog(), view.i, 1); })}><Icon name="chev-right" size={18} /></button>
+      <button class="icon-btn" aria-label="Delete this chord" title="Delete this chord (hold a chord, or Delete)" data-daw="delchord" onclick={() => remove(view.i)}><Icon name="trash" size={18} /></button>
+    </div>
+  {/if}
+
+  <div class="line foot">
     <button class="btn sm" aria-pressed={hearing} data-daw="hear" onclick={hear}><Icon name={hearing ? "stop" : "play"} size={14} /> {hearing ? "Stop" : "Hear it"}</button>
     <Dropdown size="sm" label="Where the notes go" bind:value={target} options={[{ value: "new", label: "New track “Chords”" }, { value: "selected", label: "The selected track" }]} />
-    <button class="btn sm accent" data-daw="tomidi" title="Write the notes into the song and open the roll. One way: they are plain notes afterwards, and the progression stays here" onclick={toMidi}>To MIDI</button>
+    <button class="btn sm accent" data-daw="tomidi" title="Write the notes into the song and show them on the Roll. One way: they are plain notes afterwards, and the progression stays here" onclick={toMidi}>To MIDI</button>
   </div>
 </div>
 
@@ -238,6 +259,8 @@
   .sym { width: 120px; height: 32px; padding: 0 var(--s2); }
   .num { width: 72px; height: 32px; padding: 0 var(--s2); text-align: center; }
   .lbl { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
+  .parts { display: flex; }
+  .foot { margin-top: var(--s2); }
   .err { min-height: 1.2em; color: var(--bad, #e5484d); font-size: var(--t-sm); }
   .btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
   .step { display: inline-flex; align-items: center; gap: var(--s1); color: var(--text-3); font-size: var(--t-sm); }
