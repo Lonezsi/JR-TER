@@ -168,6 +168,14 @@
   <div class="err" role="alert" data-daw="chorderr">{err}</div>
   <canvas class="keys" bind:this={canvas} bind:clientWidth={width} aria-label="The notes of this chord" onclick={tapKey}></canvas>
 
+  <!-- Right under the keyboard, so Hear it and To MIDI are in view on a phone however long the chips below run. -->
+  <div class="line foot">
+    <!-- In the dialog (SheetHost focuses [autofocus] first), focus starts on Hear it, not the chord field, which would raise a phone's keyboard. -->
+    <button class="btn sm" aria-pressed={hearing} data-daw="hear" {@attach (n) => n.setAttribute("autofocus", "")} onclick={hear}><Icon name={hearing ? "stop" : "play"} size={14} /> {hearing ? "Stop" : "Hear it"}</button>
+    <span class="tgt"><Dropdown size="sm" label="Where the notes go" bind:value={target} options={[{ value: "new", label: "New track “Chords”" }, { value: "selected", label: "The selected track" }]} /></span>
+    <button class="btn sm accent" data-daw="tomidi" title="Write the notes into the song and show them on the Roll. One way: they are plain notes afterwards, and the progression stays here" onclick={toMidi}>To MIDI</button>
+  </div>
+
   <span class="parts" data-daw="chordpanel">
     <Segmented size="sm" label="Chord editor part" bind:value={panel} options={PANELS.map((p) => ({ ...p }))} grow />
   </span>
@@ -232,13 +240,6 @@
       <button class="icon-btn" aria-label="Delete this chord" title="Delete this chord (hold a chord, or Delete)" data-daw="delchord" onclick={() => remove(view.i)}><Icon name="trash" size={18} /></button>
     </div>
   {/if}
-
-  <div class="line foot">
-    <!-- In the dialog (SheetHost focuses [autofocus] first), focus starts on Hear it, not the chord field, which would raise a phone's keyboard. -->
-    <button class="btn sm" aria-pressed={hearing} data-daw="hear" {@attach (n) => n.setAttribute("autofocus", "")} onclick={hear}><Icon name={hearing ? "stop" : "play"} size={14} /> {hearing ? "Stop" : "Hear it"}</button>
-    <span class="tgt"><Dropdown size="sm" label="Where the notes go" bind:value={target} options={[{ value: "new", label: "New track “Chords”" }, { value: "selected", label: "The selected track" }]} /></span>
-    <button class="btn sm accent" data-daw="tomidi" title="Write the notes into the song and show them on the Roll. One way: they are plain notes afterwards, and the progression stays here" onclick={toMidi}>To MIDI</button>
-  </div>
 </div>
 
 <style>
@@ -261,7 +262,7 @@
   .num { width: 72px; height: 32px; padding: 0 var(--s2); text-align: center; }
   .lbl { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
   .parts { display: flex; }
-  .foot { margin-top: var(--s2); }
+  .foot { margin-top: 0; }
   .tgt { flex: 0 1 auto; min-width: 0; }
   .tgt :global(.dropdown-field) { width: auto; }
   .err { min-height: 1.2em; color: var(--bad, #e5484d); font-size: var(--t-sm); }
