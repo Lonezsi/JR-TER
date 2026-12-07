@@ -268,13 +268,17 @@
     watch.observe(stage);
     return () => watch.disconnect();
   });
-  // Another track, or a track's first notes (To MIDI, a script, opening a project): the next draw
-  // scrolls them into view if none is on screen (a phone shows only a few rows from the top).
-  let reveal = false, revealed = "";
+  // Notes that just arrived (To MIDI's new track, or the picked track's first notes from a script):
+  // the next draw scrolls them into view if they are off screen (a phone shows only a few rows).
+  // Opening a project or picking another track keeps the view as it was.
+  let reveal = false, seen: { tracks: number; sel: number; count: number } | null = null;
   $effect(() => {
     void project.rev;
-    const n = (track()?.notes as { pitch: number }[] | undefined) || [], key = project.sel + ":" + (n.length > 0);
-    if (key !== revealed) { revealed = key; if (n.length) { reveal = true; redraw++; } }
+    const now = { tracks: project.song.tracks.length, sel: project.sel, count: ((track()?.notes as unknown[] | undefined) || []).length };
+    const was = seen; seen = now;
+    if (!was || !now.count) return;
+    const newTrack = now.tracks > was.tracks && now.sel === now.tracks - 1, firstNotes = now.sel === was.sel && !was.count;
+    if (newTrack || firstNotes) { reveal = true; redraw++; }
   });
   function revealNotes(hi: number) {
     const ps = ((track()?.notes as { pitch: number }[] | undefined) || []).map((n) => n.pitch);
