@@ -1,4 +1,5 @@
-<!-- The DAW's script view, inside the app (#/daw?v=script): pick a note script, set its sliders, run it
+<!-- The DAW's note scripts, in the app's dialog (scriptSheet.ts), opened from the script icon at the Roll's
+     top right (an old #/daw?v=script link opens it too): pick a note script, set its sliders, run it
      on the picked track, or edit it. The rules are
      web/daw/scriptops.js. Running is one Undo. Tab in the code box inserts two spaces. -->
 <script lang="ts">

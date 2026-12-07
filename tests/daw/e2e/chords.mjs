@@ -62,10 +62,15 @@ try {
   const symbols = () => js(`[...document.querySelectorAll("[data-daw=chord] b")].map(b => b.textContent)`);
 
   for (const [theme, w, h, mobile] of [["dark", 1400, 900, false], ["light", 1400, 900, false], ["dark", 390, 844, true], ["light", 390, 844, true]]) {
-    for (const [v, sel] of [["chords", ".chords"], ["script", ".script"]]) {
+    for (const [v, sel] of [["chords", ".chords"], ["script", "[role=dialog] .script"]]) {
       await go(`#/daw/${songId}?v=${v}`, theme, w, h, mobile);
       const tag = `${v}-${theme}-${w}`;
+      if (v === "script") await sleep(500);
       ok(`${tag}: view shown`, await js(`!!document.querySelector(${JSON.stringify(sel)})`));
+      if (v === "script") {
+        ok(`${tag}: ?v=script opens the Roll under the dialog`, await js(`location.hash.endsWith("v=roll") && !!document.querySelector("[data-daw=roll]")`), await js(`location.hash`));
+        ok(`${tag}: no Script tab`, !(await js(`[...document.querySelectorAll("nav.views button, nav.views [role=radio]")].some(b => b.textContent.trim() === "Script")`)));
+      }
       ok(`${tag}: not the classic fallback`, !(await js(`document.body.textContent.includes("still in the classic DAW")`)));
       const ov = await overlaps(sel); ok(`${tag}: no overlapping buttons`, !ov.length, ov.join("; "));
       ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
@@ -110,7 +115,11 @@ try {
   ok("chords: Undo takes the track away", (await stored()).tracks.length === before);
 
   // ---- scripts, desktop
-  await go(`#/daw/${songId}?v=script`, "dark", 1400, 900, false);
+  await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
+  ok("script: no dialog before the icon", !(await js(`!!document.querySelector("[role=dialog]")`)));
+  await click("[data-daw=openscript]");
+  await sleep(500);
+  ok("script: the Roll's icon opens it in a dialog", await js(`!!document.querySelector("[role=dialog] .script")`));
   ok("script: its code box shows", (await js(`document.querySelector("[data-daw=scriptcode]").value.length`)) > 10);
   const notesOf = async () => (await stored()).patterns[(await stored()).pattern || 0].tracks[0].notes.map((n) => n.pitch).join(",");
   const n0 = tn0(await stored());
@@ -133,6 +142,9 @@ try {
   await undo();
   ok("script: Undo brings it back", (await stored()).scripts.length === cnt0 + 1);
   await shot("script-edited");
+  await js(`document.querySelector("[role=dialog]").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); true`);
+  await sleep(500);
+  ok("script: Escape closes the dialog", !(await js(`!!document.querySelector("[role=dialog]")`)));
   ok("no page errors", !errors.length, errors.join(" | ").slice(0, 400));
 } catch (e) { results.push("ERROR " + (e.stack || e)); }
 finally {

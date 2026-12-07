@@ -37,11 +37,11 @@ import { songNotes } from "../../../../web/daw/playlist.js";
 import { emit } from "$lib/bus";
 import { go, href } from "$lib/router.svelte";
 
-/** The DAW's views, in their order (old ?view= links name them), with the app's icon for each. */
+/** The DAW's views, in their order (old ?view= links name them), with the app's icon for each.
+ *  The Script is a dialog on the Roll since revamp 6/9 (scriptSheet.ts); ?v=script opens it there. */
 export const VIEWS = [
   { value: "chords", label: "Chords", icon: "songs" },
   { value: "roll", label: "Roll", icon: "piano" },
-  { value: "script", label: "Script", icon: "doc" },
   { value: "song", label: "Layout", icon: "timeline" },
   { value: "mixer", label: "Mixer", icon: "eq" },
   { value: "sampler", label: "Browser", icon: "folder" },

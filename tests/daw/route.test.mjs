@@ -74,7 +74,7 @@ test("one engine: #/daw plays through transport.js and keeps the project with pr
 test("the views keep their order and names (old ?view= links and saved views use them)", () => {
   const p = read("ui/src/views/daw/project.svelte.ts");
   const ours = [...p.matchAll(/value: "(\w+)", label: "([^"]+)"/g)].map((m) => m[1] + ":" + m[2]);
-  assert.deepEqual(ours, ["chords:Chords", "roll:Roll", "script:Script", "song:Layout", "mixer:Mixer", "sampler:Browser"]);
+  assert.deepEqual(ours, ["chords:Chords", "roll:Roll", "song:Layout", "mixer:Mixer", "sampler:Browser"]);
 });
 
 test("the Mixer is in #/daw: the app's own FxChain on fxops.js, on the one project", () => {
@@ -193,9 +193,18 @@ test("the drum grid lives in the Roll: Rack.svelte on rackops.js, no Drumroll ta
 test("Chords and Script live in #/daw: Svelte views on chordops.js and scriptops.js", () => {
   const d = read("ui/src/views/daw/Daw.svelte");
   assert.match(d, /import Chords from "\.\/Chords\.svelte"/);
-  assert.match(d, /import Script from "\.\/Script\.svelte"/);
   assert.match(d, /view === "chords"\}\s*<Chords \{project\} \/>/);
-  assert.match(d, /view === "script"\}\s*<Script \{project\} \/>/);
+  // Revamp 6/9: no Script tab; the Roll's icon opens it in the app's dialog, ?v=script opens the Roll with it.
+  assert.ok(!/view === "script"/.test(d), "no Script tab");
+  assert.match(d, /params\.v === "script" \? "roll"/);
+  assert.match(d, /openScript\(project\)/);
+  assert.match(d, /closeScript\(project\)/);
+  const roll = read("ui/src/views/daw/Roll.svelte");
+  assert.match(roll, /data-daw="openscript"/);
+  assert.match(roll, /openScript\(project\)/);
+  const sh = read("ui/src/views/daw/scriptSheet.ts");
+  assert.match(sh, /import Script from "\.\/Script\.svelte"/);
+  assert.match(sh, /sheet\(\{[^}]*body: Script/);
   const c = read("ui/src/views/daw/Chords.svelte");
   for (const m of ["chordops.js", "chords.js"]) assert.ok(c.includes("web/daw/" + m), "uses " + m);
   assert.match(c, /project\.change\(/);

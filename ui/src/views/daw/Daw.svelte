@@ -4,8 +4,9 @@
      The transport (play, tempo, where you are, pattern or song, loop), the view tabs, the Mixer, the
      Layout (Layout.svelte: clips, the loop range, the playhead), the Roll (Roll.svelte) and the
      Browser (Sampler.svelte: the sounds, and the sampler instrument beside them), the
-     Chords (Chords.svelte) and the Script view (Script.svelte), on the same project and sound engine
-     (web/daw). The Roll holds the drum grid too (Rack.svelte, the switch at its top right).
+     Chords (Chords.svelte), on the same project and sound engine (web/daw). The Roll holds the drum
+     grid too (Rack.svelte, the switch at its top right) and, beside it, the icon that opens the
+     note scripts (Script.svelte) in the app's dialog (scriptSheet.ts); ?v=script opens the Roll with it.
      Undo and Redo (Ctrl+Z, Ctrl+Y), Bounce (Ctrl+R) and More (open and save .mid and .json,
      From the song) sit in the transport; the sounds, the song's bounces and the friends in it
      are in the app's sidebar (DawRail.svelte). -->
@@ -22,7 +23,7 @@
   import Roll from "./Roll.svelte";
   import Sampler from "./Sampler.svelte";
   import Chords from "./Chords.svelte";
-  import Script from "./Script.svelte";
+  import { openScript, closeScript } from "./scriptSheet";
   import { DawProject, VIEWS, isView, barBeat, dawNow, type DawView } from "./project.svelte";
   import { rollViewOf } from "../../../../web/daw/rackops.js";
 
@@ -34,6 +35,7 @@
   // Shell keys this screen by id and share, so a different song is a fresh screen: one project each.
   const project = new DawProject(untrack(() => params.id), untrack(() => params.share));
   $effect(() => () => project.close());
+  $effect(() => () => closeScript(project));
   // The app's sidebar shows this project's sounds, bounces and friends while it is open.
   $effect(() => { dawNow.project = project; return () => { if (dawNow.project === project) dawNow.project = null; }; });
   project.start(untrack(() => ({ version: params.version, from: params.from })));
@@ -44,10 +46,12 @@
   const wide = matchMedia("(min-width: 1100px) and (not (pointer: coarse))").matches;
   // The Drumroll tab is gone: an old ?v=rack link opens the Roll on the first drum channel.
   if (params.v === "rack") { const i = project.song.tracks.findIndex((t) => rollViewOf(t) === "drums"); if (i >= 0) project.sel = i; }
-  const view = $derived<DawView>(params.v === "rack" ? "roll" : isView(params.v) ? params.v : wide ? "song" : "chords");
+  const view = $derived<DawView>(params.v === "rack" || params.v === "script" ? "roll" : isView(params.v) ? params.v : wide ? "song" : "chords");
   const viewLabel = $derived(VIEWS.find((v) => v.value === view)?.label ?? "");
   function pickView(v: DawView) { replace(`${share && songId ? href.guestDaw(share, songId) : href.daw(songId)}?v=${v}`); }
   $effect(() => { project.view = view; });
+  // The Script tab is gone: an old ?v=script link opens the Roll with the script dialog over it.
+  if (untrack(() => params.v) === "script") queueMicrotask(() => { openScript(project); pickView("roll"); });
 
   let fileInput: HTMLInputElement | undefined = $state();
   async function opened(e: Event) {
@@ -137,8 +141,6 @@
       <Sampler {project} onedit={pickView} />
     {:else if view === "chords"}
       <Chords {project} />
-    {:else if view === "script"}
-      <Script {project} />
     {/if}
   </section>
 </div>
