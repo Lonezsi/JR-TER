@@ -87,7 +87,22 @@ try {
     ok(`empty-${w}: with the Chords dialog open`, await js(`!!document.querySelector("[role=dialog] .chords")`));
     const ov = await overlaps("[role=dialog] .chords"); ok(`empty-${w}: no overlapping buttons in the chord editor`, !ov.length, ov.join("; "));
     ok(`empty-${w}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
+    ok(`empty-${w}: To MIDI is on screen`, await js(`(() => { const r = document.querySelector("[data-daw=tomidi]").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`));
     await shot(`empty-${w}`);
+  }
+  // On a phone, To MIDI from there shows the new notes on the Roll (it scrolls inside its canvas).
+  {
+    await go(`#/daw/${emptyId}`, "dark", 390, 844, true);
+    await sleep(500);
+    await click("[data-daw=tomidi]");
+    await sleep(600);
+    const st = JSON.parse(await js(`localStorage.getItem("jriter-daw:song:${emptyId}")`));
+    const ps = st.patterns[st.pattern || 0].tracks.flatMap((t) => (t.notes || []).map((n) => n.pitch));
+    const rows = await js(`document.querySelector("[data-daw=roll-canvas]")?.dataset.rows || ""`);
+    const [top, bottom] = rows.split("-").map(Number);
+    ok("phone: To MIDI shows the new notes on the Roll", ps.length > 0 && Math.max(...ps) <= top && Math.min(...ps) >= bottom, `rows ${rows}, notes ${Math.min(...ps)}-${Math.max(...ps)}`);
+    await shot("phone-tomidi");
+    await undo();
   }
   // A project with notes does not open the Chords by itself.
   await go(`#/daw/${songId}`, "dark", 390, 844, true);
