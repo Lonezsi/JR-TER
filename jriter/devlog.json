@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.73.0",
+  "date": "2026-12-07",
+  "name": "JR!TER",
+  "title": "The Drumroll draws in the Roll's notes",
+  "notes": [
+   "The Drumroll and the Roll now share one list of notes: a lit Drumroll cell is a note, so what you draw in one shows in the other. The song file is version 12 and has no steps any more.",
+   "The grid covers the whole pattern, with a bar line every 16 cells. Tap a cell to turn it on or off, drag it for velocity or pitch. A cell whose notes can't be one step (several notes, a start off the grid, another length) shows a jumbled-note mark and is left alone; tapping it offers the Roll.",
+   "Swing is a rule at playback now: any note that starts on an odd sixteenth plays a little late, so it also works for notes you draw in the Roll.",
+   "Old songs open as they were and sound the same: their steps turn into notes in every bar."
+  ]
+ }, {
   "version": "4.72.0",
   "date": "2026-12-06",
   "name": "JR!TER",
