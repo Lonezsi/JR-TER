@@ -1,12 +1,12 @@
-<!-- The DAW's Drumroll (channel rack) and patterns, inside the app (#/daw?v=rack), on the one project;
+<!-- The DAW's drum grid (channel rack) and patterns, inside the Roll (#/daw?v=roll, the switch at its top right), on the one project;
      the rules (what a tap, a drag and an arrow key do to a step) are web/daw/rackops.js.
 
      A 16th grid over the channel's notes (song format 12 has no steps: the Roll's notes are the one
-     source of truth). One row per channel, a cell for every sixteenth of the pattern (a bar is 16).
+     source of truth). One row per channel set to the drum grid (track.roll, rackops.rollViewOf), a cell for every sixteenth of the pattern (a bar is 16).
      A cell with one note that starts on it and is a sixteenth long shows that note: tap to turn it on
      or off; drag a lit one up or down for its velocity (or its pitch, in the Pitch lane); the right
      button clears it. A cell whose notes can't be one step (several notes, a start off the grid,
-     another length) shows a jumbled-note mark and is left alone: tapping it offers the Roll, and
+     another length) shows a jumbled-note mark and is left alone: tapping it offers the piano roll, and
      copy, clear and paste skip it. Above the rows: the patterns (pick, New, Duplicate, Delete with
      Undo), the pattern's name, swing (a playback rule on notes on odd sixteenths), and the buttons
      that add a channel, a kick-snare-hat kit, or one of your one-shots.
@@ -14,14 +14,14 @@
      Keys, as FL's channel rack (the picked channel): Ctrl+C, X, V copy, cut and paste its step notes;
      Delete clears them; Ctrl+B clones the channel; Left and Right shift the notes a sixteenth round
      the pattern; Up and Down pick another channel. On a cell: Up and Down change it, Left and Right
-     move along. -->
+     move along. Velocity and pitch drag with a mouse or a finger. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import Slider from "$ui/Slider.svelte";
   import Segmented from "$ui/Segmented.svelte";
   import { toast } from "$lib/toast.svelte";
   import { usePattern, addPattern, removePattern, cloneTrack } from "../../../../web/daw/pattern.js";
-  import { noteName, stepFill, dragStep, nudgeStep, newTrack, addDrumKit, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, type RackNote, type RackCell } from "../../../../web/daw/rackops.js";
+  import { noteName, stepFill, dragStep, nudgeStep, newTrack, addDrumKit, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, rollViewOf, type RackNote, type RackCell } from "../../../../web/daw/rackops.js";
   import SoundPicker from "./SoundPicker.svelte";
   import type { DawProject, DawView } from "./project.svelte";
 
@@ -49,7 +49,8 @@
       k,
       name: pats[k]?.name || "Pattern 1",
       swing: Math.round((song.swing || 0) * 100),
-      rows: tracks().map((t) => ({ name: t.name, cells: cellsOf(t, cellCount(song)) })),
+      // Only the channels set to the grid; each keeps its real track number.
+      rows: tracks().map((t, ti) => ({ ti, name: t.name, drum: rollViewOf(t) === "drums", cells: cellsOf(t, cellCount(song)) })).filter((r) => r.drum),
     };
   });
 
@@ -72,7 +73,7 @@
   function swing(v: number) { (project.song as unknown as { swing: number }).swing = v / 100; touched(); }
 
   // ---- adding channels ----
-  const addChannel = () => project.change((s) => { project.sel = newTrack(s); });
+  const addChannel = () => project.change((s) => { const i = newTrack(s); (s.tracks[i] as unknown as { roll?: string }).roll = "drums"; project.sel = i; });
   const addDrums = () => project.change((s) => { project.sel = addDrumKit(s); });
   function addSample() {
     project.pendingRack = true;
@@ -87,7 +88,7 @@
 
   function toggle(ti: number, i: number) {
     if (jumbledOf(cellsOf(tracks()[ti], count())[i])) {
-      toast("Those notes don't fit one step. Edit them in the Roll.", "", { label: "Roll", run: () => onedit("roll") });
+      toast("Those notes don't fit one step. Edit them in the piano roll.", "", { label: "Piano roll", run: () => { project.sel = ti; project.change((s) => { (s.tracks[ti] as unknown as { roll?: string }).roll = "piano"; }); } });
       return;
     }
     let now: Step = null;
@@ -161,14 +162,17 @@
       if (!gridNotes(tr, n).length) return;
       project.removing("Steps cleared.", () => { clearGrid(tr, n); });
     } else if (k === "ArrowLeft" || k === "ArrowRight") project.change(() => rotateNotes(tr, k === "ArrowRight" ? 1 : -1, n));
-    else if (k === "ArrowUp" || k === "ArrowDown") project.sel = Math.max(0, Math.min(tracks().length - 1, project.sel + (k === "ArrowDown" ? 1 : -1)));
+    else if (k === "ArrowUp" || k === "ArrowDown") {
+      const at = view.rows.findIndex((r) => r.ti === project.sel), to = view.rows[Math.max(0, Math.min(view.rows.length - 1, at + (k === "ArrowDown" ? 1 : -1)))];
+      if (to) project.sel = to.ti;
+    }
     else done = false;
     if (done) { e.preventDefault(); e.stopPropagation(); }
   }
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="rack" role="group" aria-label="Drumroll" data-daw="rack" onkeydown={onkey}>
+<div class="rack" role="group" aria-label="Drum grid" data-daw="rack" onkeydown={onkey}>
   <div class="bar" role="group" aria-label="Patterns">
     {#each view.pats as p, i}
       <button class="btn sm" class:on={i === view.k} aria-pressed={i === view.k} title={p} aria-label={p} data-daw="pattern" onclick={() => pickPattern(i)}>{i + 1}</button>
@@ -198,7 +202,8 @@
 
   {#if view.rows.length}
     <div class="rows">
-      {#each view.rows as r, ti (ti)}
+      {#each view.rows as r (r.ti)}
+        {@const ti = r.ti}
         <div class="row" class:sel={ti === project.sel}>
           <button class="name" aria-pressed={ti === project.sel} data-daw="chname" onclick={() => (project.sel = ti)}>{r.name}</button>
           <SoundPicker {project} track={ti} compact />
@@ -220,7 +225,7 @@
       {/each}
     </div>
   {:else}
-    <p class="none">No channels yet. Add a channel, or a drum kit with a beat.</p>
+    <p class="none">No drum channels yet. Add a channel, or a drum kit with a beat.</p>
   {/if}
 </div>
 

@@ -74,7 +74,7 @@ test("one engine: #/daw plays through transport.js and keeps the project with pr
 test("the views keep their order and names (old ?view= links and saved views use them)", () => {
   const p = read("ui/src/views/daw/project.svelte.ts");
   const ours = [...p.matchAll(/value: "(\w+)", label: "([^"]+)"/g)].map((m) => m[1] + ":" + m[2]);
-  assert.deepEqual(ours, ["chords:Chords", "rack:Drumroll", "roll:Roll", "script:Script", "song:Layout", "mixer:Mixer", "sampler:Browser"]);
+  assert.deepEqual(ours, ["chords:Chords", "roll:Roll", "script:Script", "song:Layout", "mixer:Mixer", "sampler:Browser"]);
 });
 
 test("the Mixer is in #/daw: the app's own FxChain on fxops.js, on the one project", () => {
@@ -130,7 +130,7 @@ test("every name the Layout, the Browser and the project take from web/daw is ex
 test("the Roll is in #/daw: the app's own controls on rolledit.js, edits through the project", () => {
   const d = read("ui/src/views/daw/Daw.svelte");
   assert.match(d, /import Roll from "\.\/Roll\.svelte"/);
-  assert.match(d, /view === "roll"\}\s*<Roll \{project\} \/>/);
+  assert.match(d, /view === "roll"\}\s*<Roll \{project\}/);
   const r = read("ui/src/views/daw/Roll.svelte");
   for (const m of ["rolledit.js", "rollops.js", "snap.js", "gestures.js"]) assert.ok(r.includes(`web/daw/${m}`), "uses " + m);
   assert.match(r, /project\.change\(/, "edits go through the project (saved, synced to the sound)");
@@ -172,10 +172,13 @@ test("the app turns a sound into an instrument with samplerops.js", () => {
   assert.match(read("ui/src/views/daw/project.svelte.ts"), /addSamplerTo\(/);
 });
 
-test("the Drumroll lives in #/daw: Rack.svelte on rackops.js", () => {
+test("the drum grid lives in the Roll: Rack.svelte on rackops.js, no Drumroll tab", () => {
   const d = read("ui/src/views/daw/Daw.svelte");
-  assert.match(d, /import Rack from "\.\/Rack\.svelte"/);
-  assert.match(d, /view === "rack"\}\s*<Rack \{project\}/);
+  assert.ok(!/import Rack from/.test(d) && !/view === "rack"/.test(d), "Daw has no Rack tab");
+  const roll = read("ui/src/views/daw/Roll.svelte");
+  assert.match(roll, /import Rack from "\.\/Rack\.svelte"/);
+  assert.match(roll, /rollViewOf/);
+  assert.match(roll, /data-daw="rollview"/);
   const r = read("ui/src/views/daw/Rack.svelte");
   assert.match(r, /web\/daw\/rackops\.js/);
   for (const f of ["usePattern", "addPattern", "removePattern", "cloneTrack", "rotateNotes", "cellsOf", "toggleCell"]) assert.ok(r.includes(f + "("), f);

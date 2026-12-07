@@ -24,7 +24,7 @@ import { isPc, keepPcSound } from "../../../../web/daw/thispc.js";
 import { encodeWav } from "../../../../web/daw/bounce.js";
 import { parseMidi, writeMidi, songToText, textToSong, midiToSong } from "../../../../web/daw/midi.js";
 import { addPattern, allNotes } from "../../../../web/daw/pattern.js";
-import { rackStep, cellCount } from "../../../../web/daw/rackops.js";
+import { rackStep, cellCount, rollViewOf } from "../../../../web/daw/rackops.js";
 import { chordsToTrack } from "../../../../web/daw/chordops.js";
 import { runOnTrack, type DawScript } from "../../../../web/daw/scriptops.js";
 import type { ChordNote } from "../../../../web/daw/chords.js";
@@ -40,7 +40,6 @@ import { go, href } from "$lib/router.svelte";
 /** The DAW's views, in their order (old ?view= links name them), with the app's icon for each. */
 export const VIEWS = [
   { value: "chords", label: "Chords", icon: "songs" },
-  { value: "rack", label: "Drumroll", icon: "grid" },
   { value: "roll", label: "Roll", icon: "piano" },
   { value: "script", label: "Script", icon: "doc" },
   { value: "song", label: "Layout", icon: "timeline" },
@@ -96,13 +95,13 @@ export class DawProject {
   pos = $state(0);
   /** The Layout's playhead, in song beats; -1 while nothing plays. */
   head = $state(-1);
-  /** The Drumroll's playing step (0-15), -1 while nothing plays. */
+  /** The drum grid's playing step (0-15), -1 while nothing plays. */
   step = $state(-1);
   /** Set by the sound picker's "Pick from the Browser": the next sound added becomes that track's sound. */
   swapTo: number | null = null;
-  /** Set by the Drumroll's Sample button: the next sound added becomes a Drumroll channel. */
+  /** Set by the drum grid's Sample button: the next sound added becomes a drum grid channel. */
   pendingRack = false;
-  /** Set by the screen: opens a DAW view (the Browser jumps to the Drumroll after "Drum"). */
+  /** Set by the screen: opens a DAW view (the Browser jumps to the Roll's drum grid after "Drum"). */
   onview: ((view: string) => void) | null = null;
   cue = 0;
   /** The meters while the music plays (dB, -60 is silence), null when it doesn't. */
@@ -316,9 +315,15 @@ export class DawProject {
     const rack = !!opts.rack || this.pendingRack;
     this.pendingRack = false;
     const before = this.snap(), was = this.sel;
-    this.change((s) => { this.sel = addSamplerTo(s, this.sel, sound); });
-    if (rack) this.onview?.("rack");
-    toast(rack ? `Added ${sound.name} to the Drumroll. Tap steps to play it.` : `Added ${sound.name}. Draw notes for it, or place it on the Layout.`, "", { label: "Undo", run: () => { this.restore(before); this.sel = Math.min(was, this.song.tracks.length - 1); } });
+    this.change((s) => {
+      this.sel = addSamplerTo(s, this.sel, sound);
+      // A one-shot opens on the drum grid by default; "Inst" asks for the piano roll, "Drum" for the grid.
+      const t = s.tracks[this.sel] as unknown as { roll?: string };
+      const want = rack ? "drums" : "piano";
+      if (rollViewOf(t) !== want) t.roll = want;
+    });
+    if (rack) this.onview?.("roll");
+    toast(rack ? `Added ${sound.name} to the drum grid. Tap cells to play it.` : `Added ${sound.name}. Draw notes for it, or place it on the Layout.`, "", { label: "Undo", run: () => { this.restore(before); this.sel = Math.min(was, this.song.tracks.length - 1); } });
     this.tp.bufferOf(sound.src).then((buf) => {
       const i = this.song.tracks.findIndex((x) => x.sample && (x.sample as Sample).src === sound.src);
       const s = i >= 0 ? (this.song.tracks[i].sample as Sample) : null;

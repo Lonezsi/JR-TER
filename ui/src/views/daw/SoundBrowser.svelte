@@ -5,7 +5,7 @@
      This PC (only in the JRITER desktop window: the folder you linked, nothing uploaded) and
      Samples (waiting renders, and each song's takes and vocals). A folder opens with a click and
      is fetched the first time; the filter looks through everything fetched. Add files or a folder
-     (or drop them here), hear a sound, add it as an instrument ("Inst") or a Drumroll channel
+     (or drop them here), hear a sound, add it as an instrument ("Inst") or a drum grid channel
      ("Drum"), arrange your one-shots (rename, delete: Undo brings them back).
 
      JR!TER synth (always first, nothing to load) lists the six synth presets: hear one, or add it as a
@@ -314,7 +314,7 @@
             {:else}
               <span class="acts">
                 <button class="btn sm" onclick={() => project.addSampler(x)} title="Add as a sampler instrument" aria-label="Add {x.name} as an instrument" data-daw="add-inst">Inst</button>
-                {#if r.mine || x.pc}<button class="btn sm" onclick={() => project.addSampler(x, { rack: true })} title="Add as a Drumroll channel" aria-label="Add {x.name} to the Drumroll">Drum</button>{/if}
+                {#if r.mine || x.pc}<button class="btn sm" onclick={() => project.addSampler(x, { rack: true })} title="Add as a drum grid channel" aria-label="Add {x.name} to the drum grid">Drum</button>{/if}
               </span>
             {/if}
           </div>

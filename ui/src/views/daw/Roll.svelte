@@ -1,4 +1,5 @@
-<!-- The piano roll, in #/daw. A canvas with the keys on the left, a
+<!-- The Roll, in #/daw: the piano roll, or (the switch at its top right, remembered per track) the drum grid
+     (Rack.svelte). The piano roll is a canvas with the keys on the left, a
      ruler on top and the velocity lane underneath. Draw (P), Paint (B), Delete (D) and Select (E)
      work as FL's do; the right mouse button deletes in every tool; Alt lets go of the snap. A phone
      gets the same: one finger works the tool, two pan and zoom, a long press deletes.
@@ -15,10 +16,23 @@
   import { ROLL_STEPS, stepFor, autoStep, label as snapLabel, loadSnap, saveSnap } from "../../../../web/daw/snap.js";
   import { classify, type Sample } from "../../../../web/daw/gestures.js";
   import { loopLen } from "../../../../web/daw/transport.js";
+  import { rollViewOf } from "../../../../web/daw/rackops.js";
   import SoundPicker from "./SoundPicker.svelte";
-  import type { DawProject } from "./project.svelte";
+  import Rack from "./Rack.svelte";
+  import type { DawProject, DawView } from "./project.svelte";
 
-  let { project }: { project: DawProject } = $props();
+  let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
+
+  // Piano roll or drum grid: each track remembers its own choice (track.roll, rackops.rollViewOf).
+  // With no track yet the choice just lives here.
+  let emptyView = $state<"piano" | "drums">("piano");
+  const drums = $derived.by(() => { void project.rev; const t = project.song.tracks[project.sel]; return t ? rollViewOf(t) === "drums" : emptyView === "drums"; });
+  function flip() {
+    const t = project.song.tracks[project.sel] as unknown as { roll?: string } | undefined;
+    if (!t) { emptyView = drums ? "piano" : "drums"; return; }
+    const to = drums ? "piano" : "drums";
+    project.change(() => { t.roll = to; });
+  }
 
   const COARSE = matchMedia("(pointer: coarse)").matches;
   const GUTTER = 44, RULER = 18, ROW = COARSE ? 24 : 14, VEL_H = COARSE ? 56 : 64;
@@ -389,7 +403,7 @@
   const rollStep = () => step() || 0.25;
   function onkey(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
-    if (e.defaultPrevented || t.closest("input, textarea, [contenteditable], [role=dialog]") || !track()) return;
+    if (drums || e.defaultPrevented || t.closest("input, textarea, [contenteditable], [role=dialog]") || !track()) return;
     const k = e.key, lk = k.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
     let done = true;
     if (ctrl && !e.altKey) {
@@ -418,12 +432,14 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="roll" role="group" aria-label="Piano roll" data-daw="roll" onkeydown={onkey}>
+<div class="roll" role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey}>
   <div class="bar">
+   <div class="items">
     {#if tracks.length}
       <span class="trk"><Dropdown size="sm" label="Track" value={project.sel} options={tracks} onchange={(v) => (project.sel = Number(v))} /></span>
-      <SoundPicker {project} track={project.sel} />
+      {#if !drums}<SoundPicker {project} track={project.sel} />{/if}
     {/if}
+    {#if !drums}
     <Segmented size="sm" label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} />
     <span class="grp" title="Where notes snap">
       <span class="cap">Snap</span>
@@ -448,8 +464,14 @@
         <button class="icon-btn" title="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
       </span>
     {/if}
+    {/if}
+   </div>
+    <button class="icon-btn flip" class:on={drums} role="switch" aria-checked={drums} aria-label="Drum grid" data-daw="rollview"
+            title={drums ? "Drum grid: switch to the piano roll" : "Piano roll: switch to the drum grid"} onclick={flip}>
+      <Icon name={drums ? "grid" : "piano"} size={18} />
+    </button>
   </div>
-  <div class="stage" bind:this={stage}>
+  <div class="stage" class:off={drums} bind:this={stage}>
     <canvas bind:this={cv} tabindex="0" aria-label="Notes: click a square to add one" data-daw="roll-canvas"
             onpointerdown={(e) => { cv?.focus({ preventScroll: true }); if (e.pointerType === "mouse") mouseDown(e); else touchDown(e); }}
             onpointermove={(e) => { hover = cell(e); if (e.pointerType !== "mouse") touchMove(e); else if (edit.dragging) {
@@ -459,11 +481,16 @@
             onpointercancel={(e) => { if (e.pointerType === "mouse") endDrag(); else touchUp(e, true); }}
             oncontextmenu={(e) => e.preventDefault()}></canvas>
   </div>
+  {#if drums}<Rack {project} {onedit} />{/if}
 </div>
 
 <style>
   .roll { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; flex: 1; }
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
+  .bar { display: flex; align-items: flex-start; gap: var(--s3); min-width: 0; }
+  .items { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; flex: 1; }
+  .flip { flex: none; margin-left: auto; }
+  .flip.on { color: var(--accent); }
+  .stage.off { display: none; }
   .grp { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; }
   .trk { display: inline-flex; min-width: 0; max-width: 220px; }
   .cap { color: var(--text-3); font-size: var(--t-sm); }

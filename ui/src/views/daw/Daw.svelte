@@ -3,9 +3,9 @@
 
      The transport (play, tempo, where you are, pattern or song, loop), the view tabs, the Mixer, the
      Layout (Layout.svelte: clips, the loop range, the playhead), the Roll (Roll.svelte) and the
-     Browser (Sampler.svelte: the sounds, and the sampler instrument beside them) and the
-     Drumroll (Rack.svelte: the channel rack and patterns), the Chords (Chords.svelte) and the
-     Script view (Script.svelte), on the same project and sound engine (web/daw).
+     Browser (Sampler.svelte: the sounds, and the sampler instrument beside them), the
+     Chords (Chords.svelte) and the Script view (Script.svelte), on the same project and sound engine
+     (web/daw). The Roll holds the drum grid too (Rack.svelte, the switch at its top right).
      Undo and Redo (Ctrl+Z, Ctrl+Y), Bounce (Ctrl+R) and More (open and save .mid and .json,
      From the song) sit in the transport; the sounds, the song's bounces and the friends in it
      are in the app's sidebar (DawRail.svelte). -->
@@ -21,10 +21,10 @@
   import Layout from "./Layout.svelte";
   import Roll from "./Roll.svelte";
   import Sampler from "./Sampler.svelte";
-  import Rack from "./Rack.svelte";
   import Chords from "./Chords.svelte";
   import Script from "./Script.svelte";
   import { DawProject, VIEWS, isView, barBeat, dawNow, type DawView } from "./project.svelte";
+  import { rollViewOf } from "../../../../web/daw/rackops.js";
 
   let { params }: { params: Record<string, string> } = $props();
 
@@ -42,7 +42,9 @@
 
   // A wide window with a mouse opens on the playlist, a phone on the chords.
   const wide = matchMedia("(min-width: 1100px) and (not (pointer: coarse))").matches;
-  const view = $derived<DawView>(isView(params.v) ? params.v : wide ? "song" : "chords");
+  // The Drumroll tab is gone: an old ?v=rack link opens the Roll on the first drum channel.
+  if (params.v === "rack") { const i = project.song.tracks.findIndex((t) => rollViewOf(t) === "drums"); if (i >= 0) project.sel = i; }
+  const view = $derived<DawView>(params.v === "rack" ? "roll" : isView(params.v) ? params.v : wide ? "song" : "chords");
   const viewLabel = $derived(VIEWS.find((v) => v.value === view)?.label ?? "");
   function pickView(v: DawView) { replace(`${share && songId ? href.guestDaw(share, songId) : href.daw(songId)}?v=${v}`); }
   $effect(() => { project.view = view; });
@@ -130,11 +132,9 @@
     {:else if view === "song"}
       <Layout {project} onedit={pickView} />
     {:else if view === "roll"}
-      <Roll {project} />
+      <Roll {project} onedit={pickView} />
     {:else if view === "sampler"}
       <Sampler {project} onedit={pickView} />
-    {:else if view === "rack"}
-      <Rack {project} onedit={pickView} />
     {:else if view === "chords"}
       <Chords {project} />
     {:else if view === "script"}

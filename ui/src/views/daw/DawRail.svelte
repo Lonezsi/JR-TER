@@ -17,7 +17,7 @@
   let { project }: { project: DawProject } = $props();
 
   const songId = $derived(project.songId);
-  const TABS: Record<string, string> = { chords: "the chords", rack: "the Drumroll", roll: "the Roll", script: "the script", song: "the Layout", mixer: "the Mixer", sampler: "the Browser" };
+  const TABS: Record<string, string> = { chords: "the chords", roll: "the Roll", script: "the script", song: "the Layout", mixer: "the Mixer", sampler: "the Browser" };
 
   type Bounce = { id: number; n: number };
   type Friend = { id: number; to_name: string };

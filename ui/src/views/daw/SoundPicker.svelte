@@ -1,5 +1,5 @@
 <!-- The one place a track's sound is picked, on the track's row wherever it shows: the Roll, the
-     Drumroll, the Mixer's strips and the Layout. It lists the synth's sounds, the JR!TER synth's presets, the sounds already in
+     drum grid, the Mixer's strips and the Layout. It lists the synth's sounds, the JR!TER synth's presets, the sounds already in
      the song and your one-shots; "Pick from the Browser" makes the next Inst there this track's
      sound. Swapping keeps the notes, steps and the mixer strip (web/daw/soundops.js), and Undo
      (the toast's, or Ctrl+Z) brings the old sound back.

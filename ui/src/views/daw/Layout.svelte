@@ -111,7 +111,7 @@
     if (!c) return;
     if (c.track != null) return onedit("sampler");
     if (c.pattern !== project.song.pattern) project.change((s) => usePattern(s, c.pattern ?? 0));
-    onedit("rack");
+    onedit("roll");
   }
   function split() {
     const c = clipsOf()[selected];
