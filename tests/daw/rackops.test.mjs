@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { noteName, stepFill, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, dragStep, nudgeStep, rackStep, newTrack, addDrumKit } from "../../web/daw/rackops.js";
+import { noteName, stepFill, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, dragStep, nudgeStep, rackStep, newTrack, addDrumKit, rollViewOf } from "../../web/daw/rackops.js";
 
 const note = (start, extra = {}) => ({ pitch: 36, start, length: 0.25, velocity: 100, ...extra });
 const lit = (t, n) => cellsOf(t, n).map((c, i) => (c ? i : -1)).filter((i) => i >= 0);
@@ -97,4 +97,15 @@ test("newTrack and addDrumKit add at the end and say where; the beat fills every
   assert.equal(hat.notes[0].velocity, 100);
   assert.deepEqual(lit(song.tracks[3], 32), [4, 12, 20, 28]);
   assert.deepEqual(lit(song.tracks[2], 32), [0, 4, 8, 12, 16, 20, 24, 28]);
+});
+
+test("rollViewOf: the track's own choice wins, else drums and one-shots show the grid", () => {
+  assert.equal(rollViewOf({ instrument: "drums" }), "drums");
+  assert.equal(rollViewOf({ instrument: "sampler", sample: { oneshot: true } }), "drums");
+  assert.equal(rollViewOf({ instrument: "sampler", sample: { oneshot: false } }), "piano");
+  assert.equal(rollViewOf({ instrument: "piano" }), "piano");
+  assert.equal(rollViewOf({ instrument: "drums", roll: "piano" }), "piano");
+  assert.equal(rollViewOf({ instrument: "bass", roll: "drums" }), "drums");
+  assert.equal(rollViewOf({ instrument: "drums", roll: "junk" }), "drums");
+  assert.equal(rollViewOf(undefined), "piano");
 });

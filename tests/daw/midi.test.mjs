@@ -173,3 +173,10 @@ test("a version 12 file round trips with nothing changed and no steps", () => {
   assert.deepEqual(back.patterns, song.patterns);
   assert.equal(songToText(back), text);
 });
+
+test("a track's roll choice (piano or drums) is kept, anything else is dropped", () => {
+  const mk = (roll) => ({ name: "T", instrument: "bass", key: 36, volume: 0.8, notes: [], ...(roll ? { roll } : {}) });
+  const song = { bpm: 120, bars: 1, tracks: [mk("drums"), mk("piano"), mk("junk"), mk()], patterns: [{ name: "P", tracks: [{ notes: [] }, { notes: [] }, { notes: [] }, { notes: [] }] }] };
+  const back = textToSong(songToText(song));
+  assert.deepEqual(back.tracks.map((t) => t.roll), ["drums", "piano", undefined, undefined]);
+});

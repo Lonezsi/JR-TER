@@ -1,11 +1,19 @@
-// rackops.js: the Drumroll's maths and edits, no DOM. The app's Rack.svelte (#/daw?v=rack)
-// uses these, so the rack has one set of rules (tests/daw/rackops.test.mjs).
+// rackops.js: the drum grid's maths and edits, no DOM. The app's Rack.svelte (the Roll's drum grid, #/daw?v=roll)
+// uses these, so the grid has one set of rules (tests/daw/rackops.test.mjs).
 //
-// The Drumroll is a view over a channel's notes (song format 12, no steps any more): a row of
+// The drum grid is a view over a channel's notes (song format 12, no steps any more): a row of
 // 16th-note cells, bars * 16 of them. A cell is ONE note that starts on the cell's sixteenth and
 // is a sixteenth long; its velocity and pitch are the note's. A cell whose notes cannot be one
 // such step (two or more notes starting in it, a start off the grid, another length) is
-// "jumbled": the Drumroll shows a mark there and leaves those notes alone; edit them in the Roll.
+// "jumbled": the grid shows a mark there and leaves those notes alone; edit them in the piano roll.
+
+/** How the Roll shows a track: "drums" (the drum grid) or "piano" (the piano roll). The track's own `roll` field
+ *  wins; without one, drum channels and one-shot samples show the grid and everything else the piano roll. */
+export function rollViewOf(track) {
+  if (!track) return "piano";
+  if (track.roll === "drums" || track.roll === "piano") return track.roll;
+  return track.instrument === "drums" || (track.sample && track.sample.oneshot) ? "drums" : "piano";
+}
 const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 export const noteName = (p) => NAMES[p % 12] + (Math.floor(p / 12) - 1);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
