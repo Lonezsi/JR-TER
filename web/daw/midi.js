@@ -116,9 +116,9 @@ export function songToText(song) {
     version: TEXT_VERSION,
     about: "A JR!TER DAW song. bpm = tempo; bars = loop length (4 beats each); swing 0-1 delays every note that " +
       "starts exactly on an odd sixteenth (the 2nd, 4th, ... of a bar) by swing times an eighth of a beat when it plays; the notes stay on the grid. tracks are the channels: instrument (piano, pad, bass, pluck, drums, jsynth, sampler), " +
-      "key = the pitch a new Drumroll cell plays, volume 0-1. patterns hold the music: each pattern has, per " +
+      "key = the pitch a new drum grid cell plays, volume 0-1. roll (optional) is how the Roll shows the track: piano (the piano roll) or drums (the drum grid); left out, drum channels and one-shot samples show the grid. patterns hold the music: each pattern has, per " +
       "track in the same order, notes (pitch is a MIDI number, 60 = middle C; start and length are in " +
-      "beats; velocity 1-127). The Drumroll is a grid of sixteenths over these same notes: one note, a sixteenth long, " +
+      "beats; velocity 1-127). The drum grid is a grid of sixteenths over these same notes: one note, a sixteenth long, " +
       "starting on the grid is one lit cell (versions before 12 had steps too; they open as notes). pattern = the index of the pattern open in " +
       "the editor. clips place patterns on the song timeline: pattern (index), lane, start, length and offset, all in bars (down to a sixteenth of a bar); " +
       "a clip longer than its pattern repeats it; mode is song or pattern, what Play plays; loop (optional) is the Layout's loop range, from and to in bars, and in song mode Play loops it (older versions of the DAW ignore it). Edit it by hand and open it again in the DAW (#/daw, More, Open a song file). chords is the chord editor's " +
@@ -153,6 +153,7 @@ export function songToText(song) {
       mute: !!t.mute, solo: !!t.solo, ...cleanTrackMix(t, cleanMixer(song.mixer).buses.length),
       ...(cleanSample(t.sample) ? { sample: cleanSample(t.sample) } : {}),
       ...(t.instrument === "jsynth" ? { synth: cleanJsynth(t.synth) } : {}),
+      ...(t.roll === "piano" || t.roll === "drums" ? { roll: t.roll } : {}),
     })),
     patterns: withPatterns(song),
   }, null, 1);
@@ -190,6 +191,7 @@ export function textToSong(text) {
         notes: [],
         ...(cleanSample(t.sample) ? { sample: cleanSample(t.sample) } : {}),
         ...(instrument === "jsynth" ? { synth: cleanJsynth(t.synth) } : {}),
+        ...(t.roll === "piano" || t.roll === "drums" ? { roll: t.roll } : {}),
       };
     }),
   };

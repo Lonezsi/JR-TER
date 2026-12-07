@@ -1,4 +1,4 @@
-// Types for rackops.js: what the app's Drumroll uses.
+// Types for rackops.js: what the app's drum grid uses.
 import type { DawSong } from "./preview";
 export interface RackStep { velocity: number; pitch: number }
 export interface RackNote extends RackStep { start: number; length: number }
@@ -6,6 +6,7 @@ export interface RackNote extends RackStep { start: number; length: number }
 export interface RackCell { note?: RackNote; jumbled?: number }
 export interface RackTrack { key: number; notes: RackNote[] }
 export function cellCount(song: unknown): number;
+export function rollViewOf(track: unknown): "piano" | "drums";
 export function noteName(p: number): string;
 export function stepFill(step: RackStep | null, lane: "velocity" | "pitch"): number;
 export function cellsOf(track: { notes: RackNote[] }, count: number): (RackCell | null)[];
