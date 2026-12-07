@@ -64,7 +64,7 @@ Every step is its own release (see `CLAUDE.md`), useful alone.
    in an emulated phone (Edge needed).
 2. **Channel rack and step sequencer. Done in 4.6.0.** Code: `web/daw/pattern.js` (patterns and
    steps, tested), `rackview.js` (the Rack tab). The song format is v3. Channels with 16-step rows, swing, per-step velocity
-   and pitch. A pattern holds both steps and piano-roll notes; patterns 1..n with a picker.
+   and pitch. A pattern holds both steps and piano-roll notes; patterns 1..n with a picker. (Since song format v12 there are no steps: the Drumroll is a 16th grid over the same notes, and swing is a playback rule on notes on odd sixteenths.)
 3. **Playlist / song mode. Done in 4.7.0.** Pattern clips on lanes along a timeline: tap to place,
    drag to move, drag the end to repeat, Split, hold to delete. Play runs the pattern or the whole
    song (`S`). Code: `web/daw/playlist.js` (clips and the notes they make, tested), `songview.js`

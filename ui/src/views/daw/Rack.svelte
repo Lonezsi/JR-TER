@@ -1,32 +1,42 @@
 <!-- The DAW's Drumroll (channel rack) and patterns, inside the app (#/daw?v=rack), on the one project;
      the rules (what a tap, a drag and an arrow key do to a step) are web/daw/rackops.js.
 
-     One row of 16 steps per channel. Tap a step to turn it on or off; drag a lit one up or down for
-     its velocity (or its note, in the Pitch lane); the right button clears it. Above the rows: the
-     patterns (pick, New, Duplicate, Delete with Undo), the pattern's name, swing, and the buttons that
-     add a channel, a kick-snare-hat kit, or one of your one-shots.
+     A 16th grid over the channel's notes (song format 12 has no steps: the Roll's notes are the one
+     source of truth). One row per channel, a cell for every sixteenth of the pattern (a bar is 16).
+     A cell with one note that starts on it and is a sixteenth long shows that note: tap to turn it on
+     or off; drag a lit one up or down for its velocity (or its pitch, in the Pitch lane); the right
+     button clears it. A cell whose notes can't be one step (several notes, a start off the grid,
+     another length) shows a jumbled-note mark and is left alone: tapping it offers the Roll, and
+     copy, clear and paste skip it. Above the rows: the patterns (pick, New, Duplicate, Delete with
+     Undo), the pattern's name, swing (a playback rule on notes on odd sixteenths), and the buttons
+     that add a channel, a kick-snare-hat kit, or one of your one-shots.
 
-     Keys, as FL's channel rack (the picked channel): Ctrl+C, X, V copy, cut and paste its steps;
-     Delete clears them; Ctrl+B clones the channel; Left and Right shift the steps round the bar;
-     Up and Down pick another channel. On a step: Up and Down change it, Left and Right move along. -->
+     Keys, as FL's channel rack (the picked channel): Ctrl+C, X, V copy, cut and paste its step notes;
+     Delete clears them; Ctrl+B clones the channel; Left and Right shift the notes a sixteenth round
+     the pattern; Up and Down pick another channel. On a cell: Up and Down change it, Left and Right
+     move along. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import Slider from "$ui/Slider.svelte";
   import Segmented from "$ui/Segmented.svelte";
   import { toast } from "$lib/toast.svelte";
-  import { usePattern, addPattern, removePattern, cloneTrack, rotateSteps, STEPS } from "../../../../web/daw/pattern.js";
-  import { noteName, stepFill, toggleStep, dragStep, nudgeStep, newTrack, addDrumKit, type RackStep } from "../../../../web/daw/rackops.js";
+  import { usePattern, addPattern, removePattern, cloneTrack } from "../../../../web/daw/pattern.js";
+  import { noteName, stepFill, dragStep, nudgeStep, newTrack, addDrumKit, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, type RackNote, type RackCell } from "../../../../web/daw/rackops.js";
   import SoundPicker from "./SoundPicker.svelte";
   import type { DawProject, DawView } from "./project.svelte";
 
   let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
 
-  type Step = RackStep | null;
+  type Step = RackNote | null;
   type Lane = "velocity" | "pitch";
   let lane = $state<Lane>("velocity");
-  let board: Step[] | null = null; // a channel's copied steps
-  type Tr = { name: string; key: number; steps: Step[] };
+  let board: RackNote[] | null = null; // a channel's copied step notes
+  type Tr = { name: string; key: number; notes: RackNote[] };
   const tracks = () => project.song.tracks as unknown as Tr[];
+  const count = () => cellCount(project.song);
+  const noteOf = (c: RackCell | null): Step => c?.note ?? null;
+  const jumbledOf = (c: RackCell | null) => c?.jumbled !== undefined;
+  const noteAt = (ti: number, i: number): Step => noteOf(cellsOf(tracks()[ti], count())[i]);
 
   // A fresh view object on every change: the song is mutated in place.
   const view = $derived.by(() => {
@@ -39,7 +49,7 @@
       k,
       name: pats[k]?.name || "Pattern 1",
       swing: Math.round((song.swing || 0) * 100),
-      rows: tracks().map((t) => ({ name: t.name, cells: Array.from({ length: STEPS }, (_, i) => t.steps[i] ?? null) })),
+      rows: tracks().map((t) => ({ name: t.name, cells: cellsOf(t, cellCount(song)) })),
     };
   });
 
@@ -73,15 +83,19 @@
   // ---- steps ----
   type Drag = { ti: number; i: number; el: HTMLElement; y0: number; moved: boolean; before: string; v0: number; lit: boolean; id: number };
   let drag: Drag | null = null;
-  const hit = (ti: number, i: number) => project.preview(tracks()[ti], tracks()[ti].steps[i]);
+  const hit = (ti: number, i: number) => project.preview(tracks()[ti], noteAt(ti, i));
 
   function toggle(ti: number, i: number) {
+    if (jumbledOf(cellsOf(tracks()[ti], count())[i])) {
+      toast("Those notes don't fit one step. Edit them in the Roll.", "", { label: "Roll", run: () => onedit("roll") });
+      return;
+    }
     let now: Step = null;
-    project.change(() => { now = toggleStep(tracks()[ti], i); });
+    project.change(() => { const r = toggleCell(tracks()[ti], i, count()); now = r === "jumbled" ? null : r; });
     if (now) hit(ti, i);
   }
   function down(e: PointerEvent, ti: number, i: number) {
-    const s = tracks()[ti].steps[i];
+    const s = noteAt(ti, i);
     if (e.button === 2) { e.preventDefault(); if (s) toggle(ti, i); return; }
     if (e.button !== 0) return;
     project.sel = ti;
@@ -94,7 +108,7 @@
     const dy = d.y0 - e.clientY;
     if (!d.lit || (!d.moved && Math.abs(dy) < 6)) return;
     d.moved = true;
-    const s = tracks()[d.ti].steps[d.i];
+    const s = noteAt(d.ti, d.i);
     if (!s) return;
     const v = dragStep(lane, d.v0, dy);
     if (lane === "velocity") s.velocity = v;
@@ -114,39 +128,39 @@
   function stepKey(e: KeyboardEvent, ti: number, i: number) {
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault(); e.stopPropagation();
-      const s = tracks()[ti].steps[i];
+      const s = noteAt(ti, i);
       if (!s) return;
       project.change(() => nudgeStep(s, lane, e.key === "ArrowUp" ? 1 : -1));
       hit(ti, i);
       focusStep(ti, i);
     } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault(); e.stopPropagation();
-      focusStep(ti, Math.min(STEPS - 1, Math.max(0, i + (e.key === "ArrowRight" ? 1 : -1))));
+      focusStep(ti, Math.min(count() - 1, Math.max(0, i + (e.key === "ArrowRight" ? 1 : -1))));
     }
   }
 
   // ---- FL's keys on the picked channel ----
-  const copy = (steps: Step[]) => JSON.parse(JSON.stringify(steps)) as Step[];
   function onkey(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
     if (e.defaultPrevented || t.closest("input, textarea, [contenteditable], [role=dialog]")) return;
     const tr = tracks()[project.sel];
     if (!tr) return;
     const k = e.key, lk = k.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+    const n = count();
     let done = true;
     if (ctrl && !e.altKey && !e.shiftKey) {
-      if (lk === "c") board = copy(tr.steps);
-      else if (lk === "v") { if (!board) return; const b = board; project.change(() => { tr.steps = copy(b); }); }
+      if (lk === "c") board = gridNotes(tr, n);
+      else if (lk === "v") { if (!board) return; const b = board; project.change(() => pasteGrid(tr, b, n)); }
       else if (lk === "x" || lk === "b") {
         if (lk === "b") { let at = -1; project.change((s) => { at = cloneTrack(s, project.sel); }); if (at >= 0) { project.sel = at; toast("Channel cloned."); } }
-        else if (!tr.steps.some(Boolean)) return;
-        else { board = copy(tr.steps); project.removing("Steps cleared.", () => { tr.steps = Array.from({ length: STEPS }, () => null); }); }
+        else if (!gridNotes(tr, n).length) return;
+        else { board = gridNotes(tr, n); project.removing("Steps cleared.", () => { clearGrid(tr, n); }); }
       } else return;
     } else if (ctrl || e.altKey) return;
     else if (k === "Delete" || k === "Backspace") {
-      if (!tr.steps.some(Boolean)) return;
-      project.removing("Steps cleared.", () => { tr.steps = Array.from({ length: STEPS }, () => null); });
-    } else if (k === "ArrowLeft" || k === "ArrowRight") project.change(() => { tr.steps = rotateSteps(tr.steps, k === "ArrowRight" ? 1 : -1); });
+      if (!gridNotes(tr, n).length) return;
+      project.removing("Steps cleared.", () => { clearGrid(tr, n); });
+    } else if (k === "ArrowLeft" || k === "ArrowRight") project.change(() => rotateNotes(tr, k === "ArrowRight" ? 1 : -1, n));
     else if (k === "ArrowUp" || k === "ArrowDown") project.sel = Math.max(0, Math.min(tracks().length - 1, project.sel + (k === "ArrowDown" ? 1 : -1)));
     else done = false;
     if (done) { e.preventDefault(); e.stopPropagation(); }
@@ -188,14 +202,17 @@
         <div class="row" class:sel={ti === project.sel}>
           <button class="name" aria-pressed={ti === project.sel} data-daw="chname" onclick={() => (project.sel = ti)}>{r.name}</button>
           <SoundPicker {project} track={ti} compact />
-          <div class="steps">
-            {#each r.cells as s, i (i)}
-              <button class="step" class:beat={i % 4 === 0} class:now={project.step === i} data-daw="step" data-t={ti} data-i={i}
-                      aria-pressed={!!s} aria-label="{r.name} step {i + 1}" style:--fill={stepFill(s, lane).toFixed(3)}
+          <div class="steps" style:--n={r.cells.length}>
+            {#each r.cells as c, i (i)}
+              {@const s = noteOf(c)}
+              {@const jam = jumbledOf(c)}
+              <button class="step" class:beat={i % 4 === 0} class:bar={i > 0 && i % 16 === 0} class:jumble={jam} class:now={project.step === i} data-daw="step" data-t={ti} data-i={i}
+                      aria-pressed={!!s} aria-label={jam ? `${r.name} step ${i + 1}: notes that don't fit one step, edit them in the Roll` : `${r.name} step ${i + 1}`}
+                      style:--fill={stepFill(s, lane).toFixed(3)}
                       onpointerdown={(e) => down(e, ti, i)} onpointermove={move} onpointerup={(e) => up(e, false)} onpointercancel={(e) => up(e, true)}
                       oncontextmenu={(e) => e.preventDefault()} onkeydown={(e) => stepKey(e, ti, i)}
                       onclick={(e) => { if (e.detail === 0) toggle(ti, i); }}>
-                {#if s && lane === "pitch"}<span>{noteName(s.pitch)}</span>{/if}
+                {#if jam}<span><Icon name="shuffle" size={14} /></span>{:else if s && lane === "pitch"}<span>{noteName(s.pitch)}</span>{/if}
               </button>
             {/each}
           </div>
@@ -223,7 +240,8 @@
     background: var(--surface, transparent); border: 1px solid transparent;
   }
   .row.sel .name { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-  .steps { display: grid; grid-template-columns: repeat(16, 30px); gap: var(--s1); }
+  .steps { display: grid; grid-template-columns: repeat(var(--n, 16), 30px); gap: var(--s1); }
+  .step.bar { margin-left: var(--s2); }
   /* The channel's sound picker stays beside its name while the steps scroll. */
   .row :global([data-daw="sound"]) { position: sticky; left: calc(110px + var(--s2)); z-index: 1; background: var(--surface, transparent); }
   .step {
@@ -238,8 +256,10 @@
     border-color: var(--accent);
   }
   .step span { position: absolute; inset: 0; display: grid; place-items: center; mix-blend-mode: normal; text-shadow: 0 0 2px var(--bg, transparent); }
+  /* Notes that can't be one step: dashed, with a mark, and left alone. */
+  .step.jumble { border: 1px dashed var(--accent); color: var(--accent); }
   .step.now { outline: 2px solid var(--text); outline-offset: -2px; }
   .none { color: var(--text-3); font-size: var(--t-sm); margin: 0; }
-  @media (pointer: coarse) { .step { height: 40px; } .steps { grid-template-columns: repeat(16, 34px); } }
+  @media (pointer: coarse) { .step { height: 40px; } .steps { grid-template-columns: repeat(var(--n, 16), 34px); } }
   @media (prefers-reduced-motion: no-preference) { .step { transition: background-color 0.12s; } }
 </style>

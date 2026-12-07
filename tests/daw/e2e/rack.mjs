@@ -1,4 +1,5 @@
-// The Drumroll in #/daw (?v=rack): steps by mouse, keys and touch, velocity and pitch lanes, patterns, swing, the playing step.
+// The Drumroll in #/daw (?v=rack): a 16th grid over the Roll's notes (song format 12): cells by mouse, keys and touch, velocity and pitch lanes,
+// a jumbled cell left alone, patterns, swing, the playing step. The seed is a version 11 file (steps), so it also checks they open as notes.
 // Part of node tests/daw/e2e.mjs; alone: node tests/daw/e2e/rack.mjs (env in setup.mjs).
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { spawn } from "node:child_process"; import { pathToFileURL } from "node:url";
@@ -37,7 +38,7 @@ try {
   const kick = (i) => (i % 4 === 0 ? { velocity: 100, pitch: 36 } : null), none = () => null;
   const mk = (n, key, f) => ({ name: n, instrument: "drums", key, notes: [], steps: Array.from({ length: 16 }, (_, i) => f(i)), volume: 0.8 });
   const project = JSON.stringify({ format: "jriter-daw", version: 11, bpm: 128, bars: 1, tracks: [mk("Kick", 36, kick), mk("Snare", 38, none)],
-    patterns: [{ name: "One", tracks: [{ notes: [], steps: Array.from({ length: 16 }, (_, i) => kick(i)) }, { notes: [], steps: Array.from({ length: 16 }, none) }] }, { name: "Two", tracks: [{ notes: [], steps: Array.from({ length: 16 }, none) }, { notes: [], steps: Array.from({ length: 16 }, none) }] }] });
+    patterns: [{ name: "One", tracks: [{ notes: [{ pitch: 36, start: 3.75, length: 0.25, velocity: 100 }, { pitch: 38, start: 3.75, length: 0.5, velocity: 100 }], steps: Array.from({ length: 16 }, (_, i) => kick(i)) }, { notes: [], steps: Array.from({ length: 16 }, none) }] }, { name: "Two", tracks: [{ notes: [], steps: Array.from({ length: 16 }, none) }, { notes: [], steps: Array.from({ length: 16 }, none) }] }] });
   const go = async (hash, theme, w, h, mobile) => {
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
     await send("Page.navigate", { url: "about:blank" }); await sleep(200);
@@ -53,7 +54,14 @@ try {
     const hits = []; for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { if (bs[i].contains(bs[j]) || bs[j].contains(bs[i])) continue; const a = bs[i].getBoundingClientRect(), b = bs[j].getBoundingClientRect();
     if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push((bs[i].ariaLabel||bs[i].textContent.trim()).slice(0,20) + " x " + (bs[j].ariaLabel||bs[j].textContent.trim()).slice(0,20)); } return hits; })()`);
   const stored = async () => JSON.parse(await js(`localStorage.getItem("jriter-daw:song:${songId}")`));
-  const stepsOf = async (t) => { const s = await stored(); return s.patterns[s.pattern || 0].tracks[t].steps; };
+  // The Drumroll's cells as the saved notes make them: a cell is on when ONE note of a sixteenth starts exactly on it.
+  const stepsOf = async (t) => {
+    const s = await stored(), ns = s.patterns[s.pattern || 0].tracks[t].notes, cells = Array(16).fill(null), cnt = {};
+    for (const n of ns) { const k = Math.floor(n.start / 0.25 + 1e-6); cnt[k] = (cnt[k] || 0) + 1; }
+    for (const n of ns) { const k = Math.round(n.start / 0.25); if (k < 16 && cnt[k] === 1 && Math.abs(n.length - 0.25) < 1e-6 && Math.abs(n.start - k * 0.25) < 1e-6) cells[k] = n; }
+    return cells;
+  };
+  const notesAt = async (t, beat) => { const s = await stored(); return s.patterns[s.pattern || 0].tracks[t].notes.filter((n) => Math.abs(n.start - beat) < 1e-6).length; };
   const lit = async (t) => (await stepsOf(t)).map((s, i) => s ? i : -1).filter((i) => i >= 0);
   const xy = (t, i) => js(`(() => { const r = document.querySelector('.rack [data-t="${t}"][data-i="${i}"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   const mouse = (type, x, y, button = "left", buttons = 1) => send("Input.dispatchMouseEvent", { type, x, y, button, buttons, clickCount: 1 });
@@ -69,6 +77,7 @@ try {
     const tag = `${theme}-${w}`;
     ok(`${tag}: rack shows 2 rows of 16 steps`, await js(`document.querySelectorAll('.rack [data-daw=step]').length === 32`));
     ok(`${tag}: kick steps lit from the project`, await js(`document.querySelectorAll('.rack [data-t="0"][aria-pressed=true]').length === 4`));
+    ok(`${tag}: the old steps are notes and the 2 notes in one cell show the jumbled mark`, await js(`(() => { const c = document.querySelector('.rack [data-t="0"][data-i="15"]'); return c.classList.contains("jumble") && c.getAttribute("aria-pressed") === "false" && !!c.querySelector("svg"); })()`));
     const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
     ok(`${tag}: every channel has its sound picker beside its name`, await js(`(() => { const rows = [...document.querySelectorAll(".rack .row")]; return rows.length > 0 && rows.every((r) => { const b = r.querySelector("[data-daw=sound]"), n = r.querySelector("[data-daw=chname]"); if (!b || !n) return false; const a = b.getBoundingClientRect(), m = n.getBoundingClientRect(); return a.width >= 24 && a.left >= m.right - 1 && a.right <= innerWidth; }); })()`));
     ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
@@ -79,6 +88,11 @@ try {
   ok("tap lights a step and saves it", (await lit(1)).join() === "4", (await lit(1)).join());
   await click(p.x, p.y);
   ok("tap again turns it off", (await lit(1)).length === 0);
+  p = await xy(0, 15); await click(p.x, p.y);
+  ok("tapping a jumbled cell changes nothing", (await notesAt(0, 3.75)) === 2);
+  ok("...and offers the Roll", await js(`document.body.innerText.includes("fit one step")`));
+  await click(p.x, p.y, "right");
+  ok("right click leaves a jumbled cell alone", (await notesAt(0, 3.75)) === 2);
   p = await xy(0, 0); await click(p.x, p.y, "right");
   ok("right click clears a lit step", !(await lit(0)).includes(0));
   await drag(await xy(0, 4), 30);

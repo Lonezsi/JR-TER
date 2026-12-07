@@ -2,12 +2,13 @@
 import type { DawSong } from "./preview";
 export interface RackStep { velocity: number; pitch: number }
 export interface RackNote extends RackStep { start: number; length: number }
-export type RackCell = { note: RackNote } | { jumbled: number } | null;
+/** A cell that is on has note; one that holds notes that are not one step has jumbled (how many). */
+export interface RackCell { note?: RackNote; jumbled?: number }
 export interface RackTrack { key: number; notes: RackNote[] }
 export function cellCount(song: unknown): number;
 export function noteName(p: number): string;
 export function stepFill(step: RackStep | null, lane: "velocity" | "pitch"): number;
-export function cellsOf(track: { notes: RackNote[] }, count: number): RackCell[];
+export function cellsOf(track: { notes: RackNote[] }, count: number): (RackCell | null)[];
 export function toggleCell(track: RackTrack, i: number, count: number): RackNote | null | "jumbled";
 export function gridNotes(track: { notes: RackNote[] }, count: number): RackNote[];
 export function clearGrid(track: { notes: RackNote[] }, count: number): number;
