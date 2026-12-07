@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+<!-- JR!TER's mark: a quarter rest (play nothing) beside a "!" (the loudest punctuation), cut
+     out of the accent tile. Light: pink tile, dark ink; dark: dark tile, pink ink. The same
+     paths are drawn inline by ui/src/ui/Mark.svelte and the rest by the sidebar wordmark;
+     tests/daw/logo.test.mjs keeps them identical. The DAW's sibling is daw-mark.svg. -->
+<style>.g{fill:#FAA8B8}.i{fill:#1A0E12}.r{stroke:#1A0E12}@media (prefers-color-scheme: dark){.g{fill:#1A0E12}.i{fill:#FAA8B8}.r{stroke:#FAA8B8}}</style>
+<rect class="g" width="32" height="32" rx="7"/>
+<g class="r" transform="translate(4 3.2) scale(.85)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8.5 2 L3.5 9.5 L8.5 15 L3.5 21" fill="none" stroke-width="2.6"/>
+<path d="M3.5 21c3.2.6 4.9 2.4 4.9 4.6 0 1.6-1 2.6-2.4 2.6" fill="none" stroke-width="2.2"/>
+</g>
+<g class="i"><rect x="18.5" y="5" width="5" height="15" rx="2.5"/><circle cx="21" cy="25.5" r="2.8"/></g>
+</svg>
