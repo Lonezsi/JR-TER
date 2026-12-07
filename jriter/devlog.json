@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.74.0",
+  "date": "2026-12-07",
+  "name": "JR!TER",
+  "title": "One Roll: piano roll and drum grid",
+  "notes": [
+   "The Drumroll tab is gone. The Roll has a switch at its top right that flips between the piano roll and the drum grid.",
+   "Each track remembers which one it shows, and the choice is saved in the song file. Drum channels and one-shot samples open on the grid.",
+   "In the drum grid you can set a cell's velocity or pitch by dragging it with the mouse or a finger. Undo brings the old view back.",
+   "Old links to the Drumroll still work: they open the Roll on your first drum channel."
+  ]
+ }, {
   "version": "4.73.0",
   "date": "2026-12-07",
   "name": "JR!TER",
