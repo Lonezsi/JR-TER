@@ -234,8 +234,9 @@
   {/if}
 
   <div class="line foot">
-    <button class="btn sm" aria-pressed={hearing} data-daw="hear" onclick={hear}><Icon name={hearing ? "stop" : "play"} size={14} /> {hearing ? "Stop" : "Hear it"}</button>
-    <Dropdown size="sm" label="Where the notes go" bind:value={target} options={[{ value: "new", label: "New track “Chords”" }, { value: "selected", label: "The selected track" }]} />
+    <!-- In the dialog (SheetHost focuses [autofocus] first), focus starts on Hear it, not the chord field, which would raise a phone's keyboard. -->
+    <button class="btn sm" aria-pressed={hearing} data-daw="hear" {@attach (n) => n.setAttribute("autofocus", "")} onclick={hear}><Icon name={hearing ? "stop" : "play"} size={14} /> {hearing ? "Stop" : "Hear it"}</button>
+    <span class="tgt"><Dropdown size="sm" label="Where the notes go" bind:value={target} options={[{ value: "new", label: "New track “Chords”" }, { value: "selected", label: "The selected track" }]} /></span>
     <button class="btn sm accent" data-daw="tomidi" title="Write the notes into the song and show them on the Roll. One way: they are plain notes afterwards, and the progression stays here" onclick={toMidi}>To MIDI</button>
   </div>
 </div>
@@ -261,6 +262,8 @@
   .lbl { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
   .parts { display: flex; }
   .foot { margin-top: var(--s2); }
+  .tgt { flex: 0 1 auto; min-width: 0; }
+  .tgt :global(.dropdown-field) { width: auto; }
   .err { min-height: 1.2em; color: var(--bad, #e5484d); font-size: var(--t-sm); }
   .btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
   .step { display: inline-flex; align-items: center; gap: var(--s1); color: var(--text-3); font-size: var(--t-sm); }

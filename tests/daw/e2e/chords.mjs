@@ -99,6 +99,7 @@ try {
   ok("chords: no dialog before the icon", !(await js(`!!document.querySelector("[role=dialog]")`)));
   await click("[data-daw=openchords]");
   ok("chords: the Roll's icon opens them in a dialog", await js(`!!document.querySelector("[role=dialog] .chords")`));
+  ok("chords: focus starts on Hear it, not the chord field (no phone keyboard)", await js(`document.activeElement?.dataset?.daw === "hear"`));
   ok("chords: one part at a time, Chord first", await js(`!!document.querySelector("[data-daw=root]") && !document.querySelector('[aria-label="Beats up"]') && !document.querySelector("[data-daw=progtext]")`));
   let syms = await symbols();
   ok("chords: the default progression shows", syms.join(" ") === "Cmaj9 Am9 Dm9 G13", syms.join(" "));
