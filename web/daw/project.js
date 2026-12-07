@@ -5,7 +5,6 @@
 import { songToText, textToSong } from "./midi.js";
 import { DEFAULT_PROGRESSION } from "./chords.js";
 import { defaultScripts } from "./script.js";
-import { emptySteps } from "./pattern.js";
 
 export const keyFor = (songId) => (songId ? "jriter-daw:song:" + songId : "jriter-daw");
 
@@ -13,7 +12,7 @@ export const keyFor = (songId) => (songId ? "jriter-daw:song:" + songId : "jrite
 export function defaultSong() {
   const notes = [];
   return { bpm: 120, bars: 4, swing: 0, pattern: 0, mode: "pattern", clips: [], automation: [], patterns: [{ name: "Pattern 1", tracks: [] }], chords: JSON.parse(JSON.stringify(DEFAULT_PROGRESSION)), scripts: defaultScripts(),
-    tracks: [{ name: "Piano", instrument: "piano", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes }] };
+    tracks: [{ name: "Piano", instrument: "piano", key: 60, volume: 0.8, mute: false, solo: false, notes }] };
 }
 
 // The saved project under `key`, or null when there is none or it can't be read.

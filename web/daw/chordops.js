@@ -1,7 +1,6 @@
 // chordops.js: the rules of the chord editor, with no screen in them. The app's Chords.svelte
 // (#/daw?v=chords) uses these, so a symbol splits, joins and lands
 // in a track the same way in both.
-import { emptySteps } from "./pattern.js";
 
 export const QUALITY = [["maj", ""], ["m", "m"], ["7", "7"], ["maj7", "maj7"], ["m7", "m7"], ["9", "9"], ["maj9", "maj9"], ["m9", "m9"],
   ["11", "11"], ["13", "13"], ["6", "6"], ["m6", "m6"], ["6/9", "6/9"], ["dim", "dim"], ["dim7", "dim7"], ["ø", "ø"], ["aug", "aug"],
@@ -34,7 +33,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function chordsToTrack(song, sel, notes, target) {
   let t = target === "selected" ? song.tracks[sel] : null;
   if (!t) {
-    t = { name: "Chords", instrument: "piano", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [] };
+    t = { name: "Chords", instrument: "piano", key: 60, volume: 0.8, mute: false, solo: false, notes: [] };
     song.tracks.push(t); sel = song.tracks.length - 1;
   }
   t.notes.push(...notes.map((n) => ({ ...n })));

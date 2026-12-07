@@ -1,14 +1,15 @@
 // pattern.js: patterns and the step sequencer's maths. Pure functions, no DOM (tests/daw).
 //
-// The model. A channel is a track. A track has `key` (the pitch a new step plays) and, for the
-// pattern being edited, `notes` (piano roll) and `steps` (16 entries, each null = off or
-// { velocity 1-127, pitch 0-127 }). A song has `patterns: [{ name, tracks: [{ notes, steps }] }]`
-// and `pattern`, the index being edited.
-// THE RULE: the pattern being edited lives in song.tracks[i].notes / .steps, so the roll, chords,
+// The model. A channel is a track. A track has `key` (the pitch a new Drumroll cell plays) and, for the
+// pattern being edited, `notes` (the Roll's and the Drumroll's one list). A song has
+// `patterns: [{ name, tracks: [{ notes }] }]` and `pattern`, the index being edited.
+// Since song format v12 there are no steps: the Drumroll is a 16th-grid view over the notes
+// (rackops.js), and the old steps are turned into notes when a file opens (stepsToNotes below).
+// THE RULE: the pattern being edited lives in song.tracks[i].notes, so the roll, chords,
 // scripts and MIDI export all keep editing track.notes. song.patterns[song.pattern] is stale in
 // memory; withPatterns() and usePattern() refresh it. A missing patterns[k].tracks[i] is empty.
-// One row of steps is one bar (16 sixteenths) and repeats over song.bars. Swing 0..1 delays the
-// odd steps (2nd, 4th, ...) by swing * 1/8 beat.
+// Swing 0..1 is a playback rule (swingNotes): a note that starts exactly on an odd sixteenth
+// (the 2nd, 4th, ... of a bar) plays swing * 1/8 beat late. The notes themselves stay on the grid.
 
 import { fixClipsAfterInsert, fixClipsAfterRemove } from "./playlist.js";
 import { fixAutomationAfterTrackRemove } from "./automation.js";
@@ -16,14 +17,14 @@ import { fixAutomationAfterTrackRemove } from "./automation.js";
 export const STEPS = 16;
 export const STEP_BEATS = 0.25;
 
-export const emptySteps = () => Array.from({ length: STEPS }, () => null);
 export const defaultKey = (instrument) => (instrument === "drums" ? 36 : 60);
 
 const copy = (x) => JSON.parse(JSON.stringify(x));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+// Old files only (song format < 12): a row of 16 steps, each null or { velocity, pitch }.
 export function cleanSteps(list) {
-  const out = emptySteps();
+  const out = Array.from({ length: STEPS }, () => null);
   if (!Array.isArray(list)) return out;
   for (let i = 0; i < STEPS; i++) {
     const s = list[i];
@@ -50,18 +51,27 @@ export function stepsToNotes(steps, swing = 0, bars = 1) {
   return out;
 }
 
-// Everything a channel plays: its roll notes plus its step notes.
+/** A copy of the notes as they play: those starting exactly on an odd sixteenth come swing * 1/8 beat late. */
+export function swingNotes(notes, swing = 0) {
+  const late = clamp(Number.isFinite(swing) ? swing : 0, 0, 1) * 0.125;
+  return notes.map((n) => {
+    const k = Math.round(n.start / STEP_BEATS);
+    const odd = late > 0 && k % 2 !== 0 && Math.abs(n.start - k * STEP_BEATS) < 1e-6;
+    return odd ? { ...n, start: n.start + late } : { ...n };
+  });
+}
+
+// Everything a channel plays: its notes, swung.
 export function allNotes(track, song) {
-  return [...track.notes, ...stepsToNotes(track.steps, song.swing || 0, song.bars)];
+  return swingNotes(track.notes, song.swing || 0);
 }
 
 export function ensureChannel(t) {
   if (!Number.isFinite(t.key)) t.key = defaultKey(t.instrument);
-  if (!Array.isArray(t.steps)) t.steps = emptySteps();
   return t;
 }
 
-const snapshot = (t) => ({ notes: copy(t.notes), steps: copy(t.steps || emptySteps()) });
+const snapshot = (t) => ({ notes: copy(t.notes) });
 
 // The patterns array with the one being edited refreshed from the tracks.
 export function withPatterns(song) {
@@ -76,7 +86,6 @@ function load(song, k) {
   song.tracks.forEach((t, i) => {
     const src = p.tracks[i];
     t.notes = src ? copy(src.notes) : [];
-    t.steps = src ? cleanSteps(src.steps) : emptySteps();
   });
   song.pattern = k;
 }
@@ -121,7 +130,7 @@ export function removeTrackEverywhere(song, i) {
   }
 }
 
-// A copy of a channel, its steps and notes in every pattern, added at the end (the rack's Ctrl+B).
+// A copy of a channel, its notes in every pattern, added at the end (the rack's Ctrl+B).
 export function cloneTrack(song, i) {
   const t = song.tracks[i];
   if (!t) return -1;
@@ -131,14 +140,9 @@ export function cloneTrack(song, i) {
   twin.mute = false; twin.solo = false;
   const at = song.tracks.length;
   for (const p of song.patterns) {
-    while (p.tracks.length < at) p.tracks.push({ notes: [], steps: emptySteps() });
-    p.tracks[at] = copy(p.tracks[i] || { notes: [], steps: emptySteps() });
+    while (p.tracks.length < at) p.tracks.push({ notes: [] });
+    p.tracks[at] = copy(p.tracks[i] || { notes: [] });
   }
   song.tracks.push(twin);
   return at;
-}
-/** Shift a row of steps by `by` places, round the bar (FL's step shift). */
-export function rotateSteps(steps, by) {
-  const n = steps.length, k = ((by % n) + n) % n;
-  return steps.slice(n - k).concat(steps.slice(0, n - k));
 }

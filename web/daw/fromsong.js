@@ -15,7 +15,6 @@
 
 import { songToText } from "./midi.js";
 import { cleanSample } from "./sampler.js";
-import { emptySteps } from "./pattern.js";
 import { DEFAULT_PROGRESSION } from "./chords.js";
 import { defaultScripts } from "./script.js";
 import { rackOf, takeChainOf } from "./rack.js";
@@ -59,7 +58,7 @@ export function vocalInserts(take) {
 }
 
 const sampleTrack = (name, sample, fx, mute) => ({
-  name: String(name).slice(0, 80), instrument: "sampler", key: 60, steps: emptySteps(), volume: 0.8, mute: !!mute, solo: false, notes: [], sample, fx,
+  name: String(name).slice(0, 80), instrument: "sampler", key: 60, volume: 0.8, mute: !!mute, solo: false, notes: [], sample, fx,
 });
 
 export function songFromLibrary({ title, versions = [], takes = [], arrangement = null, sound = null }) {
@@ -107,7 +106,7 @@ export function songFromLibrary({ title, versions = [], takes = [], arrangement 
     bpm, bars, swing: 0, pattern: 0, mode: "song", clips, automation: [],
     patterns: [{ name: "Pattern 1", tracks: [] }],
     chords: JSON.parse(JSON.stringify(DEFAULT_PROGRESSION)), scripts: defaultScripts(),
-    tracks: tracks.length ? tracks : [{ name: "Piano", instrument: "piano", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [] }],
+    tracks: tracks.length ? tracks : [{ name: "Piano", instrument: "piano", key: 60, volume: 0.8, mute: false, solo: false, notes: [] }],
   };
   return { text: songToText(song), left };
 }

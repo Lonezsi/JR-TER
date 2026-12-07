@@ -7,10 +7,9 @@
 //   matches(x, query, where): does a sound match the Browser's filter (name, folder, where it lives)
 //   soundTree(sounds, prefix, query): sounds nested by their " / " folder path, as data
 import { cleanSample } from "./sampler.js";
-import { emptySteps } from "./pattern.js";
 
 export const sampleOf = (sound) => cleanSample({ name: sound.name, src: sound.src, seconds: sound.seconds || 0, start: 0, end: 0, root: 60, slices: [], oneshot: sound.kind === "oneshot" });
-export const samplerTrack = (sound) => ({ name: sound.name, instrument: "sampler", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [], sample: sampleOf(sound) });
+export const samplerTrack = (sound) => ({ name: sound.name, instrument: "sampler", key: 60, volume: 0.8, mute: false, solo: false, notes: [], sample: sampleOf(sound) });
 
 export function addSamplerTo(song, sel, sound) {
   const at = song.tracks[sel];
