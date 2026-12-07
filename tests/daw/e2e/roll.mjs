@@ -65,6 +65,7 @@ try {
     ok(`${tag}: roll shown with a canvas`, await js(`!!document.querySelector('[data-daw=roll]')`) && g.w > 200 && g.h > 200, JSON.stringify(g));
     const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
     ok(`${tag}: the track's sound picker is on the bar`, await js(`(() => { const b = document.querySelector(".roll [data-daw=sound]"); const r = b && b.getBoundingClientRect(); return !!r && r.width > 20 && r.right <= innerWidth + 1; })()`));
+    ok(`${tag}: the switch is off and sits top right`, await js(`(() => { const b = document.querySelector('[data-daw=rollview]'), bar = document.querySelector('.roll .bar'); if (!b || !bar) return false; const r = b.getBoundingClientRect(), a = bar.getBoundingClientRect(); return b.getAttribute('aria-checked') === 'false' && r.right >= a.right - 2 && r.top < a.top + 48; })()`));
     ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
     await shot("roll-" + tag);
   }
@@ -130,6 +131,12 @@ try {
   await key("z", "KeyZ", 90, 2);
   ok("Ctrl+Z brings Piano back too", (await track0()).instrument === "piano", (await track0()).instrument);
   await shot("roll-sound");
+  // the switch: the drum grid for this track, and back
+  const centre = () => js(`(() => { const r = document.querySelector('[data-daw=rollview]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  p = await centre(); await click(p.x, p.y);
+  ok("the switch shows the drum grid and saves it on the track", await js(`!!document.querySelector('[data-daw=rack] [data-t="0"]') && document.querySelector('[data-daw=rollview]').getAttribute('aria-checked') === 'true'`) && (await stored()).tracks[0].roll === "drums");
+  p = await centre(); await click(p.x, p.y);
+  ok("pressing it again gives the piano roll back", await js(`!document.querySelector('[data-daw=rack]') && !!document.querySelector('[data-daw=roll-canvas]')`) && (await stored()).tracks[0].roll === "piano");
   // touch, phone
   await go(`#/daw/${songId}?v=roll`, "dark", 390, 844, true);
   g = await geo(); const t0 = (await notes()).length;
