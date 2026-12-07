@@ -1,0 +1,9 @@
+{
+ "bump": "minor",
+ "title": "JR!TER and the DAW have their own marks",
+ "notes": [
+  "JR!TER's mark (the quarter rest and the exclamation on the pink tile) is now a sharp SVG tab icon, light or dark to match your system.",
+  "The DAW has a sibling mark: the same tile and rest, with three piano-roll notes in place of the exclamation.",
+  "The DAW shows its mark and name at the top, and the browser tab wears the DAW mark and title while it is open."
+ ]
+}

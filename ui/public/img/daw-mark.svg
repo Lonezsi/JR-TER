@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+<!-- The JR!TER DAW's mark: JR!TER's tile and quarter rest (see jriter-mark.svg), with the "!"
+     traded for three piano-roll notes. Light: pink tile, dark ink; dark: dark tile, pink ink.
+     The same paths are drawn inline by ui/src/ui/Mark.svelte (kind "daw");
+     tests/daw/logo.test.mjs keeps them identical. -->
+<style>.g{fill:#FAA8B8}.i{fill:#1A0E12}.r{stroke:#1A0E12}@media (prefers-color-scheme: dark){.g{fill:#1A0E12}.i{fill:#FAA8B8}.r{stroke:#FAA8B8}}</style>
+<rect class="g" width="32" height="32" rx="7"/>
+<g class="r" transform="translate(4 3.2) scale(.85)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8.5 2 L3.5 9.5 L8.5 15 L3.5 21" fill="none" stroke-width="2.6"/>
+<path d="M3.5 21c3.2.6 4.9 2.4 4.9 4.6 0 1.6-1 2.6-2.4 2.6" fill="none" stroke-width="2.2"/>
+</g>
+<g class="i"><rect x="16.5" y="6.5" width="10" height="4.5" rx="2.25"/><rect x="20" y="13.75" width="8" height="4.5" rx="2.25"/><rect x="16.5" y="21" width="7" height="4.5" rx="2.25"/></g>
+</svg>

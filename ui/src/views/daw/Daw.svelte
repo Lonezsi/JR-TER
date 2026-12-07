@@ -13,6 +13,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import Icon from "$ui/Icon.svelte";
+  import Mark from "$ui/Mark.svelte";
   import Segmented from "$ui/Segmented.svelte";
   import { get, uFor } from "$lib/api";
   import { on } from "$lib/bus";
@@ -36,6 +37,14 @@
   const project = new DawProject(untrack(() => params.id), untrack(() => params.share));
   $effect(() => () => project.close());
   $effect(() => () => closeScript(project));
+  // The tab wears the DAW's mark and name while it is open, and JR!TER's again after.
+  $effect(() => {
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"][type="image/svg+xml"]');
+    const was = document.title;
+    if (icon) icon.href = "/img/daw-mark.svg";
+    document.title = "DAW · JR!TER";
+    return () => { if (icon) icon.href = "/img/jriter-mark.svg"; document.title = was; };
+  });
   // The app's sidebar shows this project's sounds, bounces and friends while it is open.
   $effect(() => { dawNow.project = project; return () => { if (dawNow.project === project) dawNow.project = null; }; });
   project.start(untrack(() => ({ version: params.version, from: params.from })));
@@ -95,9 +104,13 @@
 <svelte:window onkeydown={onkey} />
 
 <div class="page daw">
-  <a class="btn ghost sm uplink" href={songId ? (share ? href.guestSong(share, songId) : href.song(songId)) : href.library()} data-up>
-    <Icon name="chev-left" size={16} /> {songId ? title || "Song" : "Library"}
-  </a>
+  <header class="dawhead" data-daw="mark">
+    <Mark kind="daw" size={28} label="JR!TER DAW" />
+    <span class="dawname">DAW</span>
+    <a class="btn ghost sm uplink" href={songId ? (share ? href.guestSong(share, songId) : href.song(songId)) : href.library()} data-up>
+      <Icon name="chev-left" size={16} /> {songId ? title || "Song" : "Library"}
+    </a>
+  </header>
 
   <section class="card transport" aria-label="Transport">
     <button class="play-btn accent" onclick={() => project.toggle()} data-daw="play"
@@ -147,7 +160,9 @@
 
 <style>
   .daw { gap: var(--s4); }
-  .uplink { align-self: flex-start; }
+  .dawhead { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+  .dawname { font: 800 var(--t-lg)/1 var(--display); letter-spacing: 0.02em; color: var(--text); margin-right: var(--s2); }
+  .uplink { min-width: 0; overflow: hidden; }
   .transport {
     display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3) var(--s4);
     padding: var(--s3) var(--s4);
