@@ -501,6 +501,12 @@
   .chd { flex: none; margin-left: auto; }
   .scr { flex: none; }
   .flip { flex: none; }
+  /* On a phone the three icons (chords, script, drum grid) get their own row at the top right and the
+     controls the full width under them, so the Highlight and Snap dropdowns keep their labels whole. */
+  @media (max-width: 600px) {
+    .bar { flex-wrap: wrap; }
+    .items { order: 1; flex-basis: 100%; }
+  }
   .flip.on { color: var(--accent); }
   .stage.off { display: none; }
   .grp { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; }
