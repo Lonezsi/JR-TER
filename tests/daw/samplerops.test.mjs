@@ -14,7 +14,7 @@ test("sampleOf and samplerTrack: a one-shot kind plays whole, a take does not", 
   const t = samplerTrack(snd("Snare"));
   assert.equal(t.instrument, "sampler");
   assert.equal(t.name, "Snare");
-  assert.equal(t.steps.length, 16);
+  assert.equal("steps" in t, false, "steps are notes since song format 12");
 });
 
 test("addSamplerTo fills the picked empty sampler, else adds a track and returns it", () => {

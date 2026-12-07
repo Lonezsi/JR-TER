@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { moveClips, pasteClips, duplicateClips, quantizeClips, removeClips, MAX_LANES } from "../../web/daw/playlist.js";
-import { cloneTrack, rotateSteps, emptySteps, usePattern } from "../../web/daw/pattern.js";
+import { cloneTrack, usePattern } from "../../web/daw/pattern.js";
+import { rotateNotes } from "../../web/daw/rackops.js";
 
 const clip = (lane, start, length = 1, pattern = 0) => ({ pattern, lane, start, length, offset: 0 });
 
@@ -31,20 +32,22 @@ test("quantize snaps clip starts to the grid", () => {
   assert.equal(a[0].start, 1.5);
 });
 
-test("a cloned channel carries its steps in every pattern", () => {
-  const steps = emptySteps(); steps[0] = { velocity: 100, pitch: 36 };
-  const song = { pattern: 0, bars: 1, tracks: [{ name: "Kick", key: 36, notes: [], steps, mute: true }],
-    patterns: [{ name: "A", tracks: [] }, { name: "B", tracks: [{ notes: [], steps: emptySteps().map((x, i) => (i === 4 ? { velocity: 90, pitch: 36 } : null)) }] }] };
+test("a cloned channel carries its notes in every pattern", () => {
+  const song = { pattern: 0, bars: 1, tracks: [{ name: "Kick", key: 36, notes: [{ pitch: 36, start: 0, length: 0.25, velocity: 100 }], mute: true }],
+    patterns: [{ name: "A", tracks: [] }, { name: "B", tracks: [{ notes: [{ pitch: 36, start: 1, length: 0.25, velocity: 90 }] }] }] };
   const i = cloneTrack(song, 0);
   assert.equal(i, 1);
   assert.equal(song.tracks[1].name, "Kick 2");
   assert.equal(song.tracks[1].mute, false);
-  assert.ok(song.tracks[1].steps[0]);
+  assert.equal(song.tracks[1].notes.length, 1);
   usePattern(song, 1);
-  assert.ok(song.tracks[1].steps[4], "pattern B's steps came along");
+  assert.equal(song.tracks[1].notes[0].start, 1, "pattern B's notes came along");
 });
 
-test("steps shift round the bar", () => {
-  assert.deepEqual(rotateSteps([1, 2, 3, 4], 1), [4, 1, 2, 3]);
-  assert.deepEqual(rotateSteps([1, 2, 3, 4], -1), [2, 3, 4, 1]);
+test("notes shift round the pattern, a sixteenth at a time", () => {
+  const t = { notes: [{ pitch: 36, start: 0, length: 0.25, velocity: 100 }, { pitch: 36, start: 3.75, length: 0.25, velocity: 100 }] };
+  rotateNotes(t, 1, 16);
+  assert.deepEqual(t.notes.map((n) => n.start), [0.25, 0]);
+  rotateNotes(t, -1, 16);
+  assert.deepEqual(t.notes.map((n) => n.start), [0, 3.75]);
 });

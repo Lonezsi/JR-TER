@@ -8,7 +8,7 @@
 // A pattern is song.bars long. A clip longer than that plays the pattern again (repeat-drag).
 // song.mode is "pattern" (Play loops the pattern being edited) or "song" (Play runs the clips).
 // song.loop (optional) = { from, to } in bars: in song mode Play loops that range.
-import { withPatterns, stepsToNotes } from "./pattern.js";
+import { withPatterns, swingNotes } from "./pattern.js";
 
 export const MAX_LANES = 16;
 export const MAX_BARS = 256;
@@ -91,7 +91,7 @@ export function songNotes(song) {
     song.tracks.forEach((_, i) => {
       const src = p.tracks[i];
       if (!src) return;
-      const base = [...src.notes, ...stepsToNotes(src.steps, song.swing || 0, song.bars)];
+      const base = swingNotes(src.notes, song.swing || 0);
       for (let r = 0; r * patLen < (c.offset + c.length) * 4 + patLen; r++) {
         for (const n of base) {
           if (n.start >= patLen) continue;

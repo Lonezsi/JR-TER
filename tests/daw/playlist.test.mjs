@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { songNotes, songBars, addClip, moveClip, resizeClip, trimClipStart, splitClip, removeClip, cleanClips, cleanLoop, setLoop, moveLoop, inSpan } from "../../web/daw/playlist.js";
 import { songToText, textToSong, TEXT_VERSION } from "../../web/daw/midi.js";
-import { addPattern, removePattern, emptySteps } from "../../web/daw/pattern.js";
+import { addPattern, removePattern } from "../../web/daw/pattern.js";
 
 const mk = () => ({
   bars: 2, swing: 0, pattern: 0, clips: [], patterns: [{ name: "Pattern 1", tracks: [] }],
-  tracks: [{ name: "P", instrument: "piano", key: 60, steps: emptySteps(), notes: [{ pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 64, start: 4, length: 1, velocity: 90 }] }],
+  tracks: [{ name: "P", instrument: "piano", key: 60, notes: [{ pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 64, start: 4, length: 1, velocity: 90 }] }],
 });
 
 test("a clip places the pattern's notes at its start bar", () => {
@@ -104,7 +104,7 @@ test("the loop is saved in the text, and the format version stays 11", () => {
   assert.deepEqual(j.loop, { from: 1, to: 3 });
   delete s.loop;
   assert.equal("loop" in JSON.parse(songToText(s)), false);
-  assert.equal(TEXT_VERSION, 11);
+  assert.equal(TEXT_VERSION, 12);
 });
 
 test("trimming a clip from the left moves start and offset, and the end stays", () => {

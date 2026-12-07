@@ -5,7 +5,7 @@
 //                           notes: [{ pitch 0-127, start, length, velocity 1-127 }] }] }
 
 export const TEXT_FORMAT = "jriter-daw";
-export const TEXT_VERSION = 11; // 2 added chords and scripts, 3 patterns, steps and swing, 4 clips and mode, 5 the mixer, 6 samples and audio clips, 7 automation, 8 clips at sixteenths of a bar and one-shot samples, 9 sample tempo and stretch, 10 routing (any number of buses, out, a send per bus), 11 rack effects (comp, drive, delay, reverb in rack.js units: ms, %, dB); older files still open
+export const TEXT_VERSION = 12; // 2 added chords and scripts, 3 patterns, steps and swing, 4 clips and mode, 5 the mixer, 6 samples and audio clips, 7 automation, 8 clips at sixteenths of a bar and one-shot samples, 9 sample tempo and stretch, 10 routing (any number of buses, out, a send per bus), 11 rack effects (comp, drive, delay, reverb in rack.js units: ms, %, dB), 12 no steps (the Drumroll is a grid over the notes; swing is a playback rule on notes on odd sixteenths); older files still open
 
 import { cleanAutomation } from "./automation.js";
 import { DEFAULT_PROGRESSION } from "./chords.js";
@@ -14,7 +14,7 @@ import { cleanSample } from "./sampler.js";
 import { cleanJsynth } from "./jsynth.js";
 import { cleanClips, cleanLoop } from "./playlist.js";
 import { cleanTrackMix, cleanMixer, defaultMixer, upgradeOldFx } from "./mixer.js";
-import { withPatterns, cleanSteps, emptySteps, defaultKey } from "./pattern.js";
+import { withPatterns, cleanSteps, stepsToNotes, STEP_BEATS, defaultKey } from "./pattern.js";
 
 export function parseMidi(buf) {
   const d = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
@@ -114,12 +114,12 @@ export function songToText(song) {
   return JSON.stringify({
     format: TEXT_FORMAT,
     version: TEXT_VERSION,
-    about: "A JR!TER DAW song. bpm = tempo; bars = loop length (4 beats each); swing 0-1 delays every " +
-      "second sixteenth step. tracks are the channels: instrument (piano, pad, bass, pluck, drums, jsynth, sampler), " +
-      "key = the pitch a new step plays, volume 0-1. patterns hold the music: each pattern has, per " +
+    about: "A JR!TER DAW song. bpm = tempo; bars = loop length (4 beats each); swing 0-1 delays every note that " +
+      "starts exactly on an odd sixteenth (the 2nd, 4th, ... of a bar) by swing times an eighth of a beat when it plays; the notes stay on the grid. tracks are the channels: instrument (piano, pad, bass, pluck, drums, jsynth, sampler), " +
+      "key = the pitch a new Drumroll cell plays, volume 0-1. patterns hold the music: each pattern has, per " +
       "track in the same order, notes (pitch is a MIDI number, 60 = middle C; start and length are in " +
-      "beats; velocity 1-127) and steps (16 entries, one bar of sixteenths: null = off, or " +
-      "{velocity, pitch}; the bar repeats over the loop). pattern = the index of the pattern open in " +
+      "beats; velocity 1-127). The Drumroll is a grid of sixteenths over these same notes: one note, a sixteenth long, " +
+      "starting on the grid is one lit cell (versions before 12 had steps too; they open as notes). pattern = the index of the pattern open in " +
       "the editor. clips place patterns on the song timeline: pattern (index), lane, start, length and offset, all in bars (down to a sixteenth of a bar); " +
       "a clip longer than its pattern repeats it; mode is song or pattern, what Play plays; loop (optional) is the Layout's loop range, from and to in bars, and in song mode Play loops it (older versions of the DAW ignore it). Edit it by hand and open it again in the DAW (#/daw, More, Open a song file). chords is the chord editor's " +
       "progression (symbols like Cmaj9 or G13/B, beats each, how to voice them); it is only a way to " +
@@ -187,22 +187,33 @@ export function textToSong(text) {
         key: Math.min(127, Math.max(0, Math.round(num(t.key, defaultKey(instrument))))),
         volume: Math.min(1, Math.max(0, num(t.volume, 0.8))),
         mute: !!t.mute, solo: !!t.solo, ...cleanTrackMix(t, cleanMixer(j.mixer).buses.length),
-        notes: [], steps: emptySteps(),
+        notes: [],
         ...(cleanSample(t.sample) ? { sample: cleanSample(t.sample) } : {}),
         ...(instrument === "jsynth" ? { synth: cleanJsynth(t.synth) } : {}),
       };
     }),
   };
+  // Before version 12 a pattern track also had steps (16 sixteenths, repeated over the loop, swung). They
+  // open as notes. Roll notes sitting exactly on an odd sixteenth were never swung then, but would be now,
+  // so with swing on they move 1/1024 beat later (off the grid, about 0.5 ms): the sound stays the same.
+  const old = (j.version ?? 1) < 12;
+  const readTrack = (t) => {
+    const notes = readNotes(t && t.notes);
+    if (!old) return { notes };
+    if (song.swing > 0) for (const n of notes) { const k = Math.round(n.start / STEP_BEATS); if (k % 2 !== 0 && Math.abs(n.start - k * STEP_BEATS) < 1e-6) n.start += 1 / 1024; }
+    notes.push(...stepsToNotes(cleanSteps(t && t.steps), 0, song.bars));
+    return { notes };
+  };
   if (Array.isArray(j.patterns) && j.patterns.length) {
     song.patterns = j.patterns.map((p, k) => ({
       name: String((p && p.name) ?? "Pattern " + (k + 1)),
-      tracks: (p && Array.isArray(p.tracks) ? p.tracks : []).map((t) => ({ notes: readNotes(t && t.notes), steps: cleanSteps(t && t.steps) })),
+      tracks: (p && Array.isArray(p.tracks) ? p.tracks : []).map(readTrack),
     }));
     song.pattern = Math.min(song.patterns.length - 1, Math.max(0, Math.round(num(j.pattern, 0))));
   } else { // version 1 or 2: the notes sit in the tracks, and that is one pattern
     song.patterns = [{ name: "Pattern 1", tracks: [] }];
     song.pattern = 0;
-    song.patterns[0].tracks = rawTracks.map((t) => ({ notes: readNotes(t && t.notes), steps: emptySteps() }));
+    song.patterns[0].tracks = rawTracks.map((t) => ({ notes: readNotes(t && t.notes) }));
   }
   song.mode = j.mode === "song" ? "song" : "pattern";
   song.clips = cleanClips(j.clips, song.patterns.length, song.tracks.length);
@@ -211,7 +222,7 @@ export function textToSong(text) {
   const cur = song.patterns[song.pattern];
   song.tracks.forEach((t, i) => {
     const src = cur.tracks[i];
-    if (src) { t.notes = src.notes.map((n) => ({ ...n })); t.steps = src.steps.map((x) => (x ? { ...x } : null)); }
+    if (src) t.notes = src.notes.map((n) => ({ ...n }));
   });
   return song;
 }
@@ -238,7 +249,7 @@ export function midiToSong(m, instrumentFor) {
       name: t.name || "Track " + (i + 1),
       instrument: instrumentFor(t.program, t.channel),
       channel: t.channel, program: t.program, volume: 0.8, mute: false, solo: false,
-      key: defaultKey(instrumentFor(t.program, t.channel)), steps: emptySteps(), ...cleanTrackMix({}),
+      key: defaultKey(instrumentFor(t.program, t.channel)), ...cleanTrackMix({}),
       notes: t.notes,
     })),
   };

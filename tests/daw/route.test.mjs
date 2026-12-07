@@ -178,7 +178,7 @@ test("the Drumroll lives in #/daw: Rack.svelte on rackops.js", () => {
   assert.match(d, /view === "rack"\}\s*<Rack \{project\}/);
   const r = read("ui/src/views/daw/Rack.svelte");
   assert.match(r, /web\/daw\/rackops\.js/);
-  for (const f of ["usePattern", "addPattern", "removePattern", "cloneTrack", "rotateSteps"]) assert.ok(r.includes(f + "("), f);
+  for (const f of ["usePattern", "addPattern", "removePattern", "cloneTrack", "rotateNotes", "cellsOf", "toggleCell"]) assert.ok(r.includes(f + "("), f);
   assert.match(r, /project\.removing\("Pattern deleted\."/, "a deleted pattern comes back with Undo");
   assert.match(r, /project\.removing\("Steps cleared\."/, "cleared steps come back with Undo");
   assert.ok(!/innerHTML/.test(r), "no string-built DOM");

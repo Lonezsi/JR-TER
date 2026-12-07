@@ -5,7 +5,6 @@ import { SYNTHS, JSYNTHS, soundOf, setSound, jsynthTrack } from "../../web/daw/s
 import { songToText, textToSong } from "../../web/daw/midi.js";
 import { createSynth } from "../../web/daw/synth.js";
 import { previewOf, due } from "../../web/daw/preview.js";
-import { emptySteps } from "../../web/daw/pattern.js";
 
 // A context that only remembers what was made and connected.
 function fakeCtx() {
@@ -185,7 +184,7 @@ test("the sound picker: presets as choices, swapping keeps notes and mixer, goin
   assert.equal(JSYNTHS.length, 6);
   assert.deepEqual(JSYNTHS.map((x) => x.preset), PRESETS.map((p) => p.name));
   assert.ok(SYNTHS.every((x) => x.kind === "synth"));
-  const song = { tracks: [{ name: "Piano", instrument: "piano", key: 60, steps: emptySteps(), volume: 0.4, pan: 0.2, mute: false, solo: false, fx: [], sends: [], notes: [{ pitch: 60, start: 0, length: 1, velocity: 90 }] }], clips: [] };
+  const song = { tracks: [{ name: "Piano", instrument: "piano", key: 60, volume: 0.4, pan: 0.2, mute: false, solo: false, fx: [], sends: [], notes: [{ pitch: 60, start: 0, length: 1, velocity: 90 }] }], clips: [] };
   assert.equal(setSound(song, 0, { kind: "jsynth", preset: "Rubber bass" }), true);
   const t = song.tracks[0];
   assert.equal(t.instrument, "jsynth"); assert.equal(t.name, "Rubber bass");
@@ -203,7 +202,7 @@ test("the sound picker: presets as choices, swapping keeps notes and mixer, goin
 });
 
 test("the song file keeps a jsynth track's settings as text and reads them back", () => {
-  const song = textToSong(songToText({ bpm: 100, bars: 1, tracks: [jsynthTrack("Wobble"), { name: "P", instrument: "piano", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [] }], patterns: [], clips: [] }));
+  const song = textToSong(songToText({ bpm: 100, bars: 1, tracks: [jsynthTrack("Wobble"), { name: "P", instrument: "piano", key: 60, volume: 0.8, mute: false, solo: false, notes: [] }], patterns: [], clips: [] }));
   assert.deepEqual(song.tracks[0].synth, presetSynth("Wobble"));
   assert.equal(song.tracks[1].synth, undefined);
   const j = JSON.parse(songToText(song));

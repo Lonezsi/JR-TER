@@ -3,15 +3,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { cleanSample, chop, addSlice, removeSliceNear, sliceFor, clipBars, songAudio, peaks } from "../../web/daw/sampler.js";
 import { addAudioClip, addClip, splitClip, cleanClips, songNotes } from "../../web/daw/playlist.js";
-import { removeTrackEverywhere, emptySteps } from "../../web/daw/pattern.js";
+import { removeTrackEverywhere } from "../../web/daw/pattern.js";
 import { songToText, textToSong } from "../../web/daw/midi.js";
 
 const smp = (o = {}) => cleanSample({ name: "Loop", src: "/api/versions/1/audio", seconds: 8, ...o });
 const mk = () => ({
   bpm: 120, bars: 2, swing: 0, pattern: 0, mode: "song", clips: [], patterns: [{ name: "Pattern 1", tracks: [] }],
   tracks: [
-    { name: "P", instrument: "piano", key: 60, steps: emptySteps(), notes: [{ pitch: 60, start: 0, length: 1, velocity: 90 }] },
-    { name: "Loop", instrument: "sampler", key: 60, steps: emptySteps(), notes: [], sample: smp() },
+    { name: "P", instrument: "piano", key: 60, notes: [{ pitch: 60, start: 0, length: 1, velocity: 90 }] },
+    { name: "Loop", instrument: "sampler", key: 60, notes: [], sample: smp() },
   ],
 });
 
@@ -82,7 +82,7 @@ test("splitting an audio clip keeps its track and moves the offset", () => {
 
 test("deleting a track drops its audio clips and renumbers later ones", () => {
   const s = mk();
-  s.tracks.push({ name: "B", instrument: "sampler", key: 60, steps: emptySteps(), notes: [], sample: smp() });
+  s.tracks.push({ name: "B", instrument: "sampler", key: 60, notes: [], sample: smp() });
   addAudioClip(s, 1, 0, 0, 1); addAudioClip(s, 2, 1, 0, 1);
   removeTrackEverywhere(s, 1);
   assert.equal(s.clips.length, 1);

@@ -24,7 +24,7 @@ import { isPc, keepPcSound } from "../../../../web/daw/thispc.js";
 import { encodeWav } from "../../../../web/daw/bounce.js";
 import { parseMidi, writeMidi, songToText, textToSong, midiToSong } from "../../../../web/daw/midi.js";
 import { addPattern, allNotes } from "../../../../web/daw/pattern.js";
-import { rackStep } from "../../../../web/daw/rackops.js";
+import { rackStep, cellCount } from "../../../../web/daw/rackops.js";
 import { chordsToTrack } from "../../../../web/daw/chordops.js";
 import { runOnTrack, type DawScript } from "../../../../web/daw/scriptops.js";
 import type { ChordNote } from "../../../../web/daw/chords.js";
@@ -162,7 +162,7 @@ export class DawProject {
     this.pos = this.tp.position();
     this.levels = this.tp.mix ? this.tp.mix.levels() : null;
     this.head = this.tp.songBeat();
-    this.step = rackStep(this.tp.curBeat());
+    this.step = rackStep(this.tp.curBeat(), cellCount(this.song));
     this.raf = requestAnimationFrame(this.frame);
   };
 
@@ -398,7 +398,7 @@ export class DawProject {
       addPattern(s, false);
       const pats = s.patterns as { name?: string }[];
       pats[s.pattern as number].name = String(sound.name).slice(0, 40);
-      if (!s.tracks[this.sel]) { s.tracks.push({ name: `Track ${s.tracks.length + 1}`, instrument: "piano", key: 60, steps: Array(16).fill(null), volume: 0.8, mute: false, solo: false, notes: [] }); this.sel = s.tracks.length - 1; }
+      if (!s.tracks[this.sel]) { s.tracks.push({ name: `Track ${s.tracks.length + 1}`, instrument: "piano", key: 60, volume: 0.8, mute: false, solo: false, notes: [] }); this.sel = s.tracks.length - 1; }
       const track = s.tracks[this.sel] as unknown as { notes: typeof notes };
       track.notes.push(...notes);
       track.notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);

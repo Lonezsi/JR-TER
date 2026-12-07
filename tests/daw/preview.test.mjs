@@ -26,9 +26,12 @@ test("times follow the tempo and notes are sorted", () => {
   assert.ok(p.low <= 34 && p.high >= 66);
 });
 
-test("step notes count too", () => {
-  const s = base();
-  s.tracks[0].steps = s.tracks[0].steps.map((x, i) => (i === 0 ? { pitch: 72, velocity: 100 } : x));
+test("a version 11 file's steps count too: they open as notes", () => {
+  const s = textToSong(JSON.stringify({
+    format: "jriter-daw", version: 11, bpm: 120, bars: 1, tracks: [{ name: "Lead", instrument: "piano" }],
+    patterns: [{ name: "P", tracks: [{ notes: [], steps: [{ pitch: 72, velocity: 100 }] }] }],
+  }));
+  assert.equal("steps" in s.tracks[0], false);
   const per = notesPerTrack(s);
   assert.ok(per[0].some((n) => n.pitch === 72));
 });

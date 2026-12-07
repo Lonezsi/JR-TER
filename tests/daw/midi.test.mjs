@@ -58,7 +58,7 @@ test("text format rejects other files and newer versions", () => {
 test("chords and scripts are saved with the song (version 7)", () => {
   const text = songToText({ ...song, chords: { chords: [{ symbol: "Dm9", beats: 2 }], voiceLead: false, strumMs: 10, velocity: 80 },
     scripts: [{ name: "Mine", code: "each note:\n  pitch += 1", values: { x: 3 } }] });
-  assert.equal(JSON.parse(text).version, 11);
+  assert.equal(JSON.parse(text).version, 12);
   const back = textToSong(text);
   assert.equal(back.chords.chords[0].symbol, "Dm9");
   assert.equal(back.chords.voiceLead, false);
@@ -73,18 +73,20 @@ test("a version 1 file still opens, with the default chords and scripts", () => 
   assert.equal(s.scripts.length, 9);
 });
 
-test("patterns, steps, swing and key round trip (version 3)", () => {
-  const step = { velocity: 90, pitch: 36 };
-  const steps = Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? step : null));
+test("patterns, swing and key round trip (version 12)", () => {
+  const notes = [0, 1, 2, 3].map((i) => ({ pitch: 36, start: i, length: 0.25, velocity: 90 }));
   const s = { bpm: 120, bars: 2, swing: 0.4, pattern: 1, scripts: [], chords: null,
-    patterns: [{ name: "A", tracks: [{ notes: [{ pitch: 60, start: 0, length: 1, velocity: 80 }], steps: Array(16).fill(null) }] }, { name: "B", tracks: [] }],
-    tracks: [{ name: "Kick", instrument: "drums", key: 36, volume: 0.8, notes: [], steps }] };
+    patterns: [{ name: "A", tracks: [{ notes: [{ pitch: 60, start: 0, length: 1, velocity: 80 }] }] }, { name: "B", tracks: [] }],
+    tracks: [{ name: "Kick", instrument: "drums", key: 36, volume: 0.8, notes }] };
   const back = textToSong(songToText(s));
   assert.equal(back.swing, 0.4);
   assert.equal(back.pattern, 1);
   assert.equal(back.patterns.length, 2);
   assert.equal(back.tracks[0].key, 36);
-  assert.deepEqual(back.tracks[0].steps[4], step);
+  assert.deepEqual(back.tracks[0].notes, notes);
+  assert.equal("steps" in back.tracks[0], false);
+  assert.equal(JSON.parse(songToText(back)).version, 12);
+  assert.ok(!songToText(back).includes('"steps"'), "no steps in the saved text");
   assert.equal(back.patterns[0].tracks[0].notes.length, 1);
 });
 
@@ -93,13 +95,13 @@ test("a version 2 file opens as one pattern with its notes", () => {
   const s = textToSong(old);
   assert.equal(s.patterns.length, 1);
   assert.equal(s.tracks[0].notes.length, 1);
-  assert.equal(s.tracks[0].steps.length, 16);
+  assert.equal("steps" in s.tracks[0], false);
   assert.equal(s.tracks[0].key, 60);
 });
 
 import { songToText as _toText, textToSong as _fromText } from "../../web/daw/midi.js";
 test("song format v4 keeps clips and mode; a v3 file opens with none", () => {
-  const s = _fromText(_toText({ bpm: 120, bars: 2, swing: 0, pattern: 0, patterns: [{ name: "A", tracks: [] }], tracks: [{ name: "T", instrument: "piano", notes: [], steps: [] }] }));
+  const s = _fromText(_toText({ bpm: 120, bars: 2, swing: 0, pattern: 0, patterns: [{ name: "A", tracks: [] }], tracks: [{ name: "T", instrument: "piano", notes: [] }] }));
   s.clips = [{ pattern: 0, lane: 1, start: 2, length: 3, offset: 0 }]; s.mode = "song";
   const back = _fromText(_toText(s));
   assert.deepEqual(back.clips, s.clips);
@@ -108,4 +110,66 @@ test("song format v4 keeps clips and mode; a v3 file opens with none", () => {
   const o = _fromText(JSON.stringify(old));
   assert.deepEqual(o.clips, []);
   assert.equal(o.mode, "pattern");
+});
+
+// ---- song format 12: steps are notes, swing is a playback rule ----
+import { allNotes as _allNotes, stepsToNotes as _stepsToNotes, cleanSteps as _cleanSteps } from "../../web/daw/pattern.js";
+
+const v11 = (swing) => ({
+  format: "jriter-daw", version: 11, bpm: 120, bars: 2, swing, pattern: 1,
+  tracks: [{ name: "Kick", instrument: "drums", key: 36 }, { name: "Lead", instrument: "piano" }],
+  patterns: [
+    { name: "A", tracks: [{ notes: [], steps: [{ velocity: 100, pitch: 36 }] }, { notes: [] }] },
+    { name: "B", tracks: [
+      { notes: [{ pitch: 40, start: 0.25, length: 0.5, velocity: 90 }, { pitch: 41, start: 1, length: 1, velocity: 90 }],
+        steps: [{ velocity: 100, pitch: 36 }, { velocity: 70, pitch: 38 }, null, null, { velocity: 90, pitch: 42 }] },
+      { notes: [{ pitch: 60, start: 0, length: 1, velocity: 100 }], steps: [] },
+    ] },
+  ],
+});
+// What a version 11 file played: its roll notes as they are, its steps repeated over the bars and swung.
+const oldPlay = (raw, p, t, swing) => {
+  const tr = raw.patterns[p].tracks[t];
+  return [...tr.notes, ..._stepsToNotes(_cleanSteps(tr.steps), swing, raw.bars)];
+};
+const sortNotes = (l) => l.map((n) => [n.start, n.pitch, n.length, n.velocity]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+
+test("a version 11 file opens with its steps as notes, and plays the same", () => {
+  for (const swing of [0, 0.5]) {
+    const raw = v11(swing);
+    const song = textToSong(JSON.stringify(raw));
+    assert.equal(song.tracks.some((t) => "steps" in t), false);
+    assert.equal(song.patterns.some((p) => p.tracks.some((t) => "steps" in t)), false, "patterns carry no steps");
+    // pattern B is the open one: playback of its tracks matches the old way, to under a millisecond (0.002 beat at 120 bpm)
+    for (const t of [0, 1]) {
+      const was = sortNotes(oldPlay(raw, 1, t, swing)), now = sortNotes(_allNotes(song.tracks[t], song));
+      assert.equal(now.length, was.length);
+      now.forEach((n, i) => { assert.ok(Math.abs(n[0] - was[i][0]) < 0.002, `swing ${swing} track ${t} note ${i}: ${n[0]} vs ${was[i][0]}`); assert.deepEqual(n.slice(1), was[i].slice(1)); });
+    }
+    // pattern A (not open) was converted too
+    const a = song.patterns[0].tracks[0].notes;
+    assert.deepEqual(a.map((n) => n.start), [0, 4]);
+  }
+});
+
+test("a version 11 roll note on an odd sixteenth is not swung by the new rule (it never was)", () => {
+  const raw = v11(1);
+  raw.patterns[1].tracks[0].notes = [{ pitch: 40, start: 0.25, length: 0.5, velocity: 90 }];
+  raw.patterns[1].tracks[0].steps = [];
+  const song = textToSong(JSON.stringify(raw));
+  const played = _allNotes(song.tracks[0], song)[0].start;
+  assert.ok(Math.abs(played - 0.25) < 0.002, String(played));
+  const kept = song.tracks[0].notes[0].start;
+  assert.ok(kept > 0.25 && kept - 0.25 < 0.001, "moved off the grid by 1/1024 beat: " + kept);
+});
+
+test("a version 12 file round trips with nothing changed and no steps", () => {
+  const song = textToSong(JSON.stringify(v11(0.3)));
+  const text = songToText(song);
+  assert.equal(JSON.parse(text).version, 12);
+  assert.ok(!text.includes('"steps"'));
+  const back = textToSong(text);
+  assert.deepEqual(back.tracks.map((t) => t.notes), song.tracks.map((t) => t.notes));
+  assert.deepEqual(back.patterns, song.patterns);
+  assert.equal(songToText(back), text);
 });

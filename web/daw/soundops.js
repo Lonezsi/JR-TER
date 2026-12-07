@@ -10,14 +10,13 @@
 //   setSound(song, i, choice) give track i another sound; choice is { kind: "synth", name },
 //                             { kind: "jsynth", preset } or { kind: "sample", sample }. Gives true when something changed.
 //
-// A swap changes the sound and nothing else: notes, steps, the key, the pattern notes and every
+// A swap changes the sound and nothing else: notes, the key, the pattern notes and every
 // mixer setting (volume, pan, mute, solo, out, sends, fx) stay. A track still called by its old
 // sound ("Piano", the old sample's name, "Track 3") takes the new sound's name; a name of your own
 // stays. Going to a synth drops the sample, unless audio clips on the Layout still play it.
 import { INSTRUMENTS } from "./synth.js";
 import { cleanSample } from "./sampler.js";
 import { PRESETS, presetSynth } from "./jsynth.js";
-import { emptySteps } from "./pattern.js";
 
 const title = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -27,7 +26,7 @@ export const JSYNTHS = PRESETS.map((p) => ({ kind: "jsynth", preset: p.name, lab
 export function jsynthTrack(preset) {
   const synth = presetSynth(preset);
   if (!synth) return null;
-  return { name: synth.name, instrument: "jsynth", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [], synth };
+  return { name: synth.name, instrument: "jsynth", key: 60, volume: 0.8, mute: false, solo: false, notes: [], synth };
 }
 
 export function soundOf(track) {

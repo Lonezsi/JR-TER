@@ -4,20 +4,18 @@ import { SYNTHS, soundOf, songSounds, setSound } from "../../web/daw/soundops.js
 import { parseMidi, writeMidi, midiToSong, songToText, textToSong } from "../../web/daw/midi.js";
 import { instrumentFor } from "../../web/daw/synth.js";
 import { createHistory } from "../../web/daw/history.js";
-import { emptySteps } from "../../web/daw/pattern.js";
 
 const kick = { name: "Kick 808", src: "/api/samples/1/audio", seconds: 0.5, start: 0, end: 0, root: 60, slices: [] };
 const snare = { name: "Snare", src: "/api/samples/2/audio", seconds: 0.4, start: 0, end: 0, root: 60, slices: [] };
 function song() {
-  const steps = emptySteps(); steps[0] = { velocity: 100, pitch: 60 }; steps[8] = { velocity: 70, pitch: 62 };
   return {
     bpm: 120, bars: 2,
     tracks: [
-      { name: "Piano", instrument: "piano", key: 60, steps, volume: 0.6, pan: -0.3, mute: false, solo: true, out: "b1", sends: [0.2, 0], fx: [{ id: "eq", type: "eq", on: true, bands: [] }],
+      { name: "Piano", instrument: "piano", key: 60, volume: 0.6, pan: -0.3, mute: false, solo: true, out: "b1", sends: [0.2, 0], fx: [{ id: "eq", type: "eq", on: true, bands: [] }],
         notes: [{ pitch: 60, start: 0, length: 1, velocity: 100 }, { pitch: 64, start: 1, length: 0.5, velocity: 80 }] },
-      { name: "Track 2", instrument: "sampler", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [], sample: { ...kick } },
-      { name: "Lead", instrument: "pad", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [] },
-      { name: "Snare", instrument: "sampler", key: 60, steps: emptySteps(), volume: 0.8, mute: false, solo: false, notes: [], sample: { ...snare } },
+      { name: "Track 2", instrument: "sampler", key: 60, volume: 0.8, mute: false, solo: false, notes: [], sample: { ...kick } },
+      { name: "Lead", instrument: "pad", key: 60, volume: 0.8, mute: false, solo: false, notes: [] },
+      { name: "Snare", instrument: "sampler", key: 60, volume: 0.8, mute: false, solo: false, notes: [], sample: { ...snare } },
     ],
     patterns: [{ name: "P", tracks: [{ notes: [{ pitch: 67, start: 2, length: 1, velocity: 90 }] }, { notes: [] }, { notes: [] }, { notes: [] }] }],
     clips: [],
@@ -30,7 +28,7 @@ test("the synth's sounds are the picker's synth choices", () => {
   assert.equal(SYNTHS[2].label, "Bass");
 });
 
-test("swapping a synth keeps notes, steps, key and every mixer setting", () => {
+test("swapping a synth keeps notes, key and every mixer setting", () => {
   const s = song(), before = keep(s.tracks[0]), pats = JSON.stringify(s.patterns);
   assert.equal(setSound(s, 0, { kind: "synth", name: "bass" }), true);
   assert.equal(s.tracks[0].instrument, "bass");
