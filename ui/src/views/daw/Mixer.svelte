@@ -506,7 +506,7 @@
   .pan { width: 60px; height: 22px; }
   /* A track strip's sound picker; master and buses keep the same gap so the faders line up. */
   .snd { height: 30px; display: grid; place-items: center; }
-  .mid { display: flex; align-items: stretch; gap: 6px; height: 150px; }
+  .mid { display: flex; align-items: stretch; gap: var(--s2); height: 150px; }
   .meter { width: 6px; border-radius: 3px; background: var(--line-2); position: relative; overflow: hidden; }
   .meter i {
     position: absolute; left: 0; right: 0; bottom: 0; border-radius: 3px;

@@ -62,24 +62,23 @@
 
 <div class="render" data-daw="render">
   <div class="grid">
-    <section class="opt" aria-label="What to render">
+    <section class="opt full" aria-label="What to render">
       <h3>What</h3>
       <Segmented size="sm" label="What to render" value={what} options={whatOptions} grow
                  onchange={(v) => project.setRender({ what: v as "pattern" | "song" | "loop" })} />
     </section>
-    <section class="opt" aria-label="Where it goes">
+    <section class="opt full" aria-label="Where it goes">
       <h3>Where</h3>
       <Segmented size="sm" label="Where the render goes" value={r.where} options={whereOptions} grow
                  onchange={(v) => project.setRender({ where: v as "keep" | "download" })} />
     </section>
     <section class="opt" aria-label="Tail">
       <h3>Tail</h3>
-      <div class="tail">
+      <div class="tail" title="Room after the end for reverb and delay">
         <button class="icon-btn" onclick={() => setTail(r.tail - 0.5)} disabled={r.tail <= 0} aria-label="Shorter tail" title="Shorter tail"><Icon name="minus" size={16} /></button>
         <output class="val" aria-label="Tail in seconds" data-daw="tail">{r.tail.toFixed(1)} s</output>
         <button class="icon-btn" onclick={() => setTail(r.tail + 0.5)} disabled={r.tail >= 8} aria-label="Longer tail" title="Longer tail"><Icon name="plus" size={16} /></button>
       </div>
-      <p class="hint">Room after the end for reverb and delay.</p>
     </section>
     <section class="opt" aria-label="Options">
       <h3>Options</h3>
@@ -113,14 +112,17 @@
 
 <style>
   .render { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; max-width: 760px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s4); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s4); }
+  .full { grid-column: 1 / -1; }
   .opt { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
   h3 { margin: 0; font-size: var(--t-xs); font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
   .tail { display: flex; align-items: center; gap: var(--s2); }
   .val { min-width: 5ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
   .hint { margin: 0; font-size: var(--t-xs); color: var(--text-3); }
   .line { display: flex; align-items: center; gap: var(--s3); min-height: 40px; cursor: pointer; }
-  .line small { color: var(--text-3); font-size: var(--t-xs); margin-left: var(--s1); }
+  .line span { display: flex; flex-direction: column; min-width: 0; }
+  .line small { color: var(--text-3); font-size: var(--t-xs); }
+  @media (hover: none) { .go .hint { display: none; } }
   .go { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
   .big { min-height: 44px; padding-inline: var(--s5); }
   .result { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); }

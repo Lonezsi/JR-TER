@@ -25,7 +25,7 @@
   import { openChords } from "./chordSheet";
   import type { DawProject, DawView } from "./project.svelte";
 
-  let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
+  let { project, onedit, facts = "" }: { project: DawProject; onedit: (view: DawView) => void; facts?: string } = $props();
 
   // Piano roll or drum grid: each track remembers its own choice (track.roll, rackops.rollViewOf).
   // With no track yet the choice just lives here.
@@ -462,6 +462,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="roll" role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey} use:dropTarget={zoneTarget(project, "roll")}>
   <div class="bar">
+   <p class="rfacts">{facts}</p>
    <div class="items">
     {#if tracks.length}
       <span class="trk"><Dropdown size="sm" label="Track" value={project.sel} options={tracks} onchange={(v) => (project.sel = Number(v))} /></span>
@@ -529,11 +530,14 @@
   .bar { display: flex; align-items: flex-start; gap: var(--s3); min-width: 0; }
   .items { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; flex: 1; }
   .trio { margin-left: auto; }
+  .rfacts { display: none; }
   /* On a phone the three icons (chords, script, drum grid) get their own row at the top right and the
      controls the full width under them, so the Highlight and Snap dropdowns keep their labels whole. */
   @media (max-width: 600px) {
     .bar { flex-wrap: wrap; }
     .items { order: 1; flex-basis: 100%; }
+    /* The facts line shares the icons' row (Daw.svelte hides its own copy on the Roll). */
+    .rfacts { display: block; flex: 1 1 auto; margin: 0; align-self: center; min-width: 0; color: var(--text-3); font-size: var(--t-sm); }
   }
   .flip.on { color: var(--accent); }
   .stage.off { display: none; }

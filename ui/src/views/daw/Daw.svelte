@@ -129,6 +129,7 @@
   let bpmText = $state(String(project.bpm));
   $effect(() => { bpmText = String(project.bpm); });
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const facts = $derived(`${plural(project.tracks, "track")} · ${plural(project.bars, "bar")}${project.clips ? ` · ${plural(project.clips, "clip")} on the layout` : ""}`);
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -187,13 +188,13 @@
   </nav>
 
   <section class="card pane" aria-label={viewLabel} data-daw-view={view}>
-    <p class="facts" data-daw="facts">{plural(project.tracks, "track")} · {plural(project.bars, "bar")}{project.clips ? ` · ${plural(project.clips, "clip")} on the layout` : ""}</p>
+    <p class="facts" class:inroll={view === "roll"} data-daw="facts">{facts}</p>
     {#if view === "mixer"}
       <Mixer {project} />
     {:else if view === "song"}
       <Layout {project} onedit={pickView} />
     {:else if view === "roll"}
-      <Roll {project} onedit={pickView} />
+      <Roll {project} onedit={pickView} {facts} />
     {:else if view === "render"}
       <Render {project} />
     {/if}
@@ -231,5 +232,6 @@
     /* Two rows on a phone: play, where, tempo, loop; then what Play plays and the project tray. */
     .brk { display: block; flex-basis: 100%; height: 0; }
     .bpm span { display: none; }
+    .facts.inroll { display: none; }
   }
 </style>
