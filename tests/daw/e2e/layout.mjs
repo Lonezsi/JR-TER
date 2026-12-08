@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { ROOT, WEB, OUT, JAR, JAVA, EDGE } from "./setup.mjs";
 
 const imp = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
-const { makeProfile } = await imp("tests/daw/profile.mjs");
+const { makeProfile, startJar, startBrowser } = await imp("tests/daw/profile.mjs");
 const { defaultSong } = await imp("web/daw/project.js");
 const { songToText } = await imp("web/daw/midi.js");
 
@@ -22,25 +22,17 @@ song.automation = [{ target: "master.volume", points: [{ beat: 0, value: 0.2 }, 
 const SEED = songToText(song);
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-layout-"));
-const port = 7960 + Math.floor(Math.random() * 30);
-const SITE = "http://127.0.0.1:" + port;
-const jar = spawn(JAVA, ["-jar", JAR], { stdio: "ignore", env: { ...process.env, JRITER_DATA: path.join(tmp, "data"), JRITER_WEB: WEB, JRITER_PORT: String(port), JRITER_FOYER: "", JRITER_HOME: ROOT } });
-for (let i = 0; i < 80; i++) { try { if ((await fetch(SITE + "/api/health")).ok) break; } catch {} await sleep(500); }
+const { site: SITE, proc: jar } = await startJar({ java: JAVA, jar: JAR, web: WEB, root: ROOT, data: path.join(tmp, "data") });
 const post = (u, body, h = {}) => fetch(SITE + u, { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(body) });
 await post("/api/auth/setup", { code: "x", password: "pw" });
 const code = fs.readFileSync(path.join(tmp, "data", "setup-code.txt"), "utf8").trim();
 const made = await post("/api/auth/setup", { code, password: "pw" });
 const cookie = made.headers.get("set-cookie").split(";")[0];
 
-const dbg = 9300 + Math.floor(Math.random() * 500);
 const profile = makeProfile("layout-");
-const edge = spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--remote-debugging-port=" + dbg, "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
-let ws, session, nextId = 1;
+const { proc: edge, ws } = await startBrowser({ edge: EDGE, profile, args: ["--autoplay-policy=no-user-gesture-required"] });
+let session, nextId = 1;
 const waiting = new Map(), errors = [];
-for (let i = 0; i < 60 && !ws; i++) {
-  try { const v = await (await fetch(`http://127.0.0.1:${dbg}/json/version`)).json(); ws = new WebSocket(v.webSocketDebuggerUrl); await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = bad; }); }
-  catch { ws = null; await sleep(250); }
-}
 ws.onmessage = (m) => {
   const d = JSON.parse(m.data);
   if (d.id && waiting.has(d.id)) { const w = waiting.get(d.id); waiting.delete(d.id); d.error ? w.bad(new Error(d.error.message)) : w.ok(d.result); }

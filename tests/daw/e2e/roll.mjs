@@ -3,16 +3,15 @@
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { spawn } from "node:child_process"; import { pathToFileURL } from "node:url";
 import { ROOT, WEB, OUT, JAR, JAVA, EDGE } from "./setup.mjs";
-const { makeProfile, closeBrowser } = await import(pathToFileURL(path.join(ROOT, "tests/daw/profile.mjs")).href);
+const { makeProfile, closeBrowser, startJar, startBrowser } = await import(pathToFileURL(path.join(ROOT, "tests/daw/profile.mjs")).href);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-dawnext-"));
-const port = 7950 + Math.floor(Math.random() * 40), SITE = "http://127.0.0.1:" + port;
-const jar = spawn(JAVA, ["-jar", JAR], { stdio: "ignore", env: { ...process.env, JRITER_DATA: path.join(tmp, "data"), JRITER_WEB: WEB, JRITER_PORT: String(port), JRITER_FOYER: "", JRITER_HOME: ROOT } });
+let jar, SITE;
 const results = [], errors = [];
 const ok = (name, cond, extra = "") => { results.push((cond ? "PASS " : "FAIL ") + name + (extra ? "  " + extra : "")); };
 let edge, profile;
 try {
-  for (let i = 0; i < 80; i++) { try { if ((await fetch(SITE + "/api/health")).ok) break; } catch {} await sleep(500); }
+  ({ site: SITE, proc: jar } = await startJar({ java: JAVA, jar: JAR, web: WEB, root: ROOT, data: path.join(tmp, "data") }));
   const post = (u, body, h = {}) => fetch(SITE + u, { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(body) });
   await post("/api/auth/setup", { code: "x", password: "pw" });
   const code = fs.readFileSync(path.join(tmp, "data", "setup-code.txt"), "utf8").trim();
@@ -21,9 +20,7 @@ try {
   const sj = await (await post("/api/songs", { title: "Check song" }, { cookie })).json();
   const songId = sj.song?.id ?? sj.id;
   profile = makeProfile("daw-e2e-");
-  const dbg = 9300 + Math.floor(Math.random() * 500);
-  edge = spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--remote-debugging-port=" + dbg, "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
-  let ws; for (let i = 0; i < 60; i++) { try { const v = await (await fetch(`http://127.0.0.1:${dbg}/json/version`)).json(); ws = new WebSocket(v.webSocketDebuggerUrl); await new Promise((a, b) => { ws.onopen = a; ws.onerror = b; }); break; } catch { ws = null; await sleep(250); } }
+  let ws; ({ proc: edge, ws } = await startBrowser({ edge: EDGE, profile, args: ["--autoplay-policy=no-user-gesture-required"] }));
   let id = 1, session; const wait = new Map();
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && wait.has(d.id)) { const w = wait.get(d.id); wait.delete(d.id); d.error ? w.bad(new Error(d.error.message)) : w.ok(d.result); }
     else if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); };
@@ -147,7 +144,7 @@ try {
 } catch (e) { results.push("ERROR " + (e.stack || e)); }
 finally {
   if (edge) await closeBrowser(edge, profile).catch(() => {});
-  try { jar.kill(); spawn("taskkill", ["/F", "/T", "/PID", String(jar.pid)], { stdio: "ignore" }); } catch {}
+  try { if (jar) { jar.kill(); spawn("taskkill", ["/F", "/T", "/PID", String(jar.pid)], { stdio: "ignore" }); } } catch {}
   console.log(results.join("\n"));
   process.exit(results.length && results.every((r) => r.startsWith("PASS")) ? 0 : 1);
 }
