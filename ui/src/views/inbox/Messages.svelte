@@ -87,7 +87,10 @@
   .messages { gap: var(--s4); }
   .msg { display: flex; align-items: center; gap: var(--s3); }
   .msg a { min-width: 0; color: inherit; text-decoration: none; }
-  .msg a:hover .t, .msg a:focus-visible .t { text-decoration: underline; }
+  .msg a:focus-visible .t { text-decoration: underline; }
+  @media (hover: hover) {
+    .msg a:hover .t { text-decoration: underline; }
+  }
   .kind { display: inline-flex; color: var(--text-2); }
   .msg.fresh .kind { color: var(--accent-text); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }

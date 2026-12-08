@@ -347,7 +347,10 @@
     border: 1px solid var(--line); border-radius: var(--r-md); background: var(--well); padding: var(--s1);
   }
   .line { display: flex; align-items: center; gap: var(--s1); min-height: 32px; padding-left: calc(var(--depth) * var(--s4)); border-radius: var(--r-sm); }
-  .line:hover, .line:focus-within { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .line:focus-within { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  @media (hover: hover) {
+    .line:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  }
   .main {
     flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2); height: 32px; padding: 0 var(--s2);
     background: none; border: 0; color: var(--text); font: inherit; font-size: var(--t-sm); text-align: left; cursor: pointer;
@@ -362,7 +365,10 @@
   .count, .len { color: var(--text-3); font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
   .ic { display: inline-flex; width: 18px; justify-content: center; color: var(--text-3); }
   .acts { display: inline-flex; gap: var(--s1); opacity: 0; transition: opacity var(--fast); }
-  .line:hover .acts, .line:focus-within .acts, .acts.on { opacity: 1; }
+  .line:focus-within .acts, .acts.on { opacity: 1; }
+  @media (hover: hover) {
+    .line:hover .acts { opacity: 1; }
+  }
   @media (pointer: coarse) { .acts { opacity: 1; } .main, .line { min-height: 40px; height: 40px; } }
   @media (pointer: fine) {
     .acts :global(.btn.sm) { height: 26px; padding: 0 var(--s2); }

@@ -32,3 +32,13 @@ def test_no_hover_rule_outside_a_hover_media_query():
             _, unguarded, _ = hg.process_file_text(fh.read(), f)
         bad += ["%s:%d %s" % (os.path.relpath(f, ROOT), ln, sel) for ln, sel in unguarded]
     assert not bad, "unguarded :hover (sticks on touch):\n" + "\n".join(bad)
+
+
+def test_a_mixed_selector_list_is_caught():
+    sample = "<div></div>\n<style>\n  .a { color: red; }\n  .a:hover, .a:focus-visible { color: blue; }\n</style>\n"
+    new, unguarded, _ = hg.process_file_text(sample, "Sample.svelte")
+    assert unguarded == [(4, ".a:hover")]
+    assert ".a:focus-visible { color: blue; }" in new
+    assert "@media (hover: hover)" in new
+    _, again, _ = hg.process_file_text(new, "Sample.svelte")
+    assert again == []
