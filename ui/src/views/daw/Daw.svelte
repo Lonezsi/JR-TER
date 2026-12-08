@@ -233,7 +233,14 @@
     .brk { display: block; flex-basis: 100%; height: 0; }
     .bpm span { display: none; }
     .facts.inroll { display: none; }
+    /* the spacer would take a gap of its own; a margin pushes the tray right without it */
+    .grow { display: none; }
+    .acts { margin-left: auto; }
   }
   /* A finger needs 40px: the tempo box grows on a touch screen (16px text stops iOS zooming). */
-  @media (pointer: coarse) { .bpm .field { height: 40px; font-size: 16px; } }
+  @media (pointer: coarse) {
+    .bpm .field { height: 40px; font-size: 16px; }
+    /* 40px, not the usual 44: five of them and Pattern or Song still share a 375px row. */
+    .acts .icon-btn { width: 40px; height: 40px; }
+  }
 </style>

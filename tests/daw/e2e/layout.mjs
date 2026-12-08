@@ -214,7 +214,8 @@ for (const v of ["song", "roll", "mixer", "render"]) {
 }
 check(await js(`matchMedia("(pointer: coarse)").matches`), "touch emulation makes the pointer coarse");
 await open();
-check((await js(`[...document.querySelectorAll(".transport > button, .transport > output, .transport .bpm, .transport .acts, .transport [role=radiogroup]")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`)) === 2, "with 40 px targets the transport is still two rows at 375 px");
+const touchRows = await js(`[...document.querySelectorAll(".transport > button, .transport > output, .transport .bpm, .transport .acts, .transport [role=radiogroup]")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`);
+check(touchRows === 2, "with 40 px targets the transport is still two rows at 375 px", String(touchRows) + " " + await js(`[...document.querySelectorAll(".transport > *")].filter((e) => e.offsetParent).map((e) => e.className.split(" ")[0] + "@" + Math.round(e.getBoundingClientRect().left) + "," + Math.round(e.getBoundingClientRect().top) + "/" + Math.round(e.getBoundingClientRect().width)).join(" ")`));
 check(await js(`document.documentElement.scrollWidth <= innerWidth`), "with 40 px targets nothing scrolls sideways at 375 px");check(errors.length === 0, "no page errors", errors.join(" | ").slice(0, 400));
 
 for (const [ok, n] of results) console.log((ok ? "PASS " : "FAIL ") + n);
