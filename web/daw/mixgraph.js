@@ -9,7 +9,8 @@
 //   mix.plugins()  [{ fx, status: "loading"|"on"|"blocked"|"failed", error, inst }] for the plugin effects now in the graph
 //   mix.levels()   { tracks: [dB...], buses: [dB...], master: dB } for the meters
 //
-// Every effect but a plugin is built by rack.js (buildUnit).
+// Every effect but a plugin or a sound script is built by rack.js (buildUnit). A sound script ("dsp") runs dsp.js
+// in an AudioWorklet; the same file is the worklet module, loaded once per audio context (Bounce's too).
 // Track: input -> inserts -> pan -> fader -> meter -> its out (the master or a bus), and
 //        fader -> one send gain per bus -> that bus.
 // Bus:   input -> inserts -> pan -> volume -> meter -> its out (the master or another bus), and
@@ -19,6 +20,13 @@
 import { FX, MASTER_LIMITER, ensureMix, trackGain, level, chainKey } from "./mixer.js";
 import { allowed, loadPlugin, sitesReady } from "./wamhost.js";
 import { buildUnit } from "./rack.js";
+
+// dsp.js as the worklet module, added once per audio context.
+const dspLoads = new WeakMap();
+function dspModule(ctx) {
+  if (!dspLoads.has(ctx)) dspLoads.set(ctx, ctx.audioWorklet.addModule(new URL("./dsp.js", import.meta.url).href));
+  return dspLoads.get(ctx);
+}
 
 export function createMixer(ctx) {
   const gain = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; };
@@ -52,8 +60,44 @@ export function createMixer(ctx) {
       if (st.inst) { try { st.inst.node.disconnect(); } catch { /* gone */ } st.inst.destroy(); st.inst = null; }
     } };
   }
+  // A sound script: sound passes straight through until the worklet is ready, and if the script doesn't compile.
+  function script(fx) {
+    const inp = gain(1), out = gain(1);
+    inp.connect(out);
+    const st = { fx, status: "loading", error: "", inst: null };
+    live.add(st);
+    let node = null, sent = { code: fx.code || "", values: JSON.stringify(fx.values || {}) };
+    if (!ctx.audioWorklet || typeof AudioWorkletNode !== "function") { st.status = "failed"; st.error = "This browser can't run sound scripts."; }
+    else {
+      const job = dspModule(ctx).then(() => {
+        if (!live.has(st)) return;
+        node = new AudioWorkletNode(ctx, "jriter-dsp", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+          processorOptions: { code: st.fx.code || "", values: st.fx.values || {} } });
+        sent = { code: st.fx.code || "", values: JSON.stringify(st.fx.values || {}) };
+        node.port.onmessage = (e) => {
+          const d = e.data || {};
+          if (d.error) { st.status = "failed"; st.error = d.error; } else if (d.ok) { st.status = "on"; st.error = ""; }
+        };
+        st.status = "on";
+        inp.disconnect(); inp.connect(node); node.connect(out);
+      }, (e) => { st.status = "failed"; st.error = (e && e.message) || "The script engine would not load."; }).finally(() => pending.delete(job));
+      pending.add(job);
+    }
+    return { in: inp, out, set: (f) => {
+      st.fx = f;
+      if (!node) return;
+      const code = f.code || "", values = JSON.stringify(f.values || {});
+      if (code === sent.code && values === sent.values) return;
+      sent = { code, values };
+      node.port.postMessage({ code, values: f.values || {} });
+    }, destroy: () => {
+      live.delete(st);
+      if (node) { try { node.disconnect(); } catch { /* gone */ } node.port.onmessage = null; node = null; }
+    } };
+  }
   function build(fx) {
     if (fx.type === "wam") return plugin(fx);
+    if (fx.type === "dsp") return script(fx);
     if (fx.type === "eq") {
       const u = buildUnit(ctx, { id: "eq", kind: "eq", on: true }, { bands: fx.bands });
       return { in: u.input, out: u.output, set: (p) => u.set(null, { bands: p.bands }) };

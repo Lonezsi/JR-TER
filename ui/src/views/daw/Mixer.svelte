@@ -9,7 +9,7 @@
      A route that would go round in a loop is never offered.
 
      Beside the strips, the picked strip: where it goes, its plugins (Web Audio Modules, by their
-     address) and its effects. The effects are FxChain, the one effects editor the whole app uses;
+     address), its sound scripts (DspCard, web/daw/dsp.js) and its effects. The effects are FxChain, the one effects editor the whole app uses;
      web/daw/fxops.js is the DAW's side of it. Model and maths: web/daw/mixer.js.
 
      Keys, as FL's mixer: Left and Right (or h and l) step through the strips; Ctrl+C and Ctrl+V
@@ -21,10 +21,13 @@
   import Switch from "$ui/Switch.svelte";
   import Dropdown from "$ui/Dropdown.svelte";
   import FxChain from "$lib/fx/FxChain.svelte";
+  import { showMenu } from "$lib/menu.svelte";
+  import { DSP_PRESETS } from "../../../../web/daw/dsp.js";
+  import DspCard from "./DspCard.svelte";
   import type { SoundData } from "$lib/types";
   import { toast } from "$lib/toast.svelte";
   import { chainData, chainOps } from "../../../../web/daw/fxops.js";
-  import { FX, MAX_FX, MAX_BUSES, WAM_STATE_MAX, newFx, moveFx, ensureMix, addBus, removeBus, loops, wamUrl, pluginOrigin,
+  import { FX, MAX_FX, MAX_BUSES, WAM_STATE_MAX, newFx, moveFx, ensureMix, addBus, removeBus, loops, wamUrl, pluginOrigin, ownCard,
            type MixFx, type Mixer as MixModel, type MixTrack } from "../../../../web/daw/mixer.js";
   import { allowed, allow, forget, sitesReady } from "../../../../web/daw/wamhost.js";
   import type { PluginStatus } from "../../../../web/daw/transport.js";
@@ -121,7 +124,11 @@
                blocked: sitesKnown && !!f.url && !allowed(f.url), trusted: sitesKnown && !!pluginOrigin(f.url) && allowed(f.url),
                host: pluginOrigin(f.url).replace(/^https?:\/\//, "") };
     });
-    return { strips, from, outs, plugins, buses: song.mixer.buses.length, full: from.obj.fx.length >= MAX_FX,
+    const scripts = from.obj.fx.map((f, i) => ({ f, i })).filter(({ f }) => f.type === "dsp").map(({ f, i }) => {
+      const x = project.plugins().find((p) => p.fx.type === "dsp" && p.fx.id === f.id);
+      return { f, i, problem: x && x.status === "failed" ? x.error : "" };
+    });
+    return { strips, from, outs, plugins, scripts, buses: song.mixer.buses.length, full: from.obj.fx.length >= MAX_FX,
              data: chainData(from.obj.fx) as unknown as SoundData };
   });
 
@@ -210,6 +217,29 @@
   }
   const dropPlugin = (i: number) =>
     project.removing("Plugin removed.", () => { const w = who(mixed(), cur); w?.obj.fx.splice(i, 1); ensureMix(mixed()); });
+  // ---- sound scripts ------------------------------------------------------------------------------
+  function addScript(anchor: Element) {
+    const add = (name: string, code: string) => edit(cur, (w) => {
+      const l = w.obj.fx;
+      if (l.length >= MAX_FX) return;
+      l.splice(l.filter(ownCard).length, 0, { ...newFx("dsp"), name, code });
+    });
+    showMenu([{ group: "Start from" }, ...DSP_PRESETS.map((p) => ({ label: p.name, sub: p.code.split("\n")[0].replace(/^#\s*/, ""), run: () => add(p.name, p.code) })),
+              { divider: true }, { label: "Empty script", icon: "plus", run: () => add("Script", "# out = in * 0.5\n") }], { anchor });
+  }
+  function editScript(i: number, fn: (f: MixFx) => void, said?: string) {
+    const before = said ? project.snap() : "";
+    fxAt(i, (f) => fn(f));
+    if (said) toast(said, "", { label: "Undo", run: () => project.restore(before) });
+  }
+  function moveScript(n: number, by: -1 | 1) {
+    const a = view.scripts[n], b = view.scripts[n + by];
+    if (!a || !b) return;
+    edit(cur, (w) => { const l = w.obj.fx; [l[a.i], l[b.i]] = [l[b.i], l[a.i]]; });
+  }
+  const dropScript = (i: number) =>
+    project.removing("Script removed.", () => { const w = who(mixed(), cur); w?.obj.fx.splice(i, 1); ensureMix(mixed()); });
+
   // A page's security policy is fixed when it loads and the server adds the approved sites to it, so approving
   // (or forgetting) a site reloads the page; the project is kept first.
   async function trustSite(url: string, host: string, yes: boolean) {
@@ -408,8 +438,20 @@
         {/each}
       </ul>
     {/if}
-    <button class="btn sm ghost addwam" onclick={addPlugin} disabled={view.full}
-            title="Add a plugin (a Web Audio Module, by its address)"><Icon name="plug" size={14} /> Plugin</button>
+    {#if view.scripts.length}
+      <ul class="plugins" aria-label="Sound scripts">
+        {#each view.scripts as s, n (s.f.id)}
+          <DspCard f={s.f} {n} count={view.scripts.length} problem={s.problem}
+                   onedit={(fn, said) => editScript(s.i, fn, said)} onmove={(by) => moveScript(n, by)} ondrop={() => dropScript(s.i)} />
+        {/each}
+      </ul>
+    {/if}
+    <div class="adds">
+      <button class="btn sm ghost" onclick={addPlugin} disabled={view.full}
+              title="Add a plugin (a Web Audio Module, by its address)"><Icon name="plug" size={14} /> Plugin</button>
+      <button class="btn sm ghost" data-daw="adddsp" onclick={(e) => addScript(e.currentTarget)} disabled={view.full}
+              title="Add a sound script: a few lines that change or make the sound"><Icon name="doc" size={14} /> Script</button>
+    </div>
 
     <div class="chain">
       {#key cur}
@@ -510,7 +552,7 @@
   .pst { font-size: var(--t-sm); color: var(--text-3); }
   .pst[data-st="on"] { color: var(--text-2); }
   .pst[data-st="failed"] { color: var(--bad); }
-  .addwam { align-self: flex-start; }
+  .adds { display: flex; gap: var(--s2); }
 
   .scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0, 0, 0, 0.35); }
   .plugwin { max-width: min(92vw, 900px); max-height: 86vh; overflow: auto; padding: var(--s3) var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
