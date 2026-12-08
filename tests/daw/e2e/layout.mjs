@@ -191,6 +191,9 @@ check(await js(`document.querySelector("[data-daw=head]").hidden`), "the playhea
 await open();
 check((await clipCount()) === 3, "after a reload the clips are kept", String(await clipCount()));
 check((await ptCount()) === 3, "after a reload the automation points are kept", String(await ptCount()));
+// 9/9 polish: on a wide window the transport is one row.
+const deskRows = await js(`[...document.querySelectorAll(".transport > button, .transport > output, .transport .bpm, .transport .acts")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`);
+check(deskRows === 1, "on a wide window the transport is one row", String(deskRows));
 
 await js(`localStorage.setItem("jriter.theme", "light"); true`); await open(); await shot("desktop-light");
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
@@ -199,6 +202,14 @@ await js(`localStorage.setItem("jriter.theme", "dark"); true`); await open(); aw
 // nothing overlaps in the tools row on a phone
 const overlap = await js(`(() => { const bs = [...document.querySelectorAll(".layout .tools button, .al-head button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width); for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const a = bs[i], b = bs[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return true; } return false; })()`);
 check(!overlap, "no tool buttons overlap on a phone");
+// 9/9 polish, at 375 px: no sideways scroll, the transport in two rows, each button tray on one row.
+await send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
+await open();
+check(await js(`document.documentElement.scrollWidth <= innerWidth`), "no sideways scroll at 375 px", String(await js(`document.documentElement.scrollWidth`)));
+const phoneRows = await js(`[...document.querySelectorAll(".transport > button, .transport > output, .transport .bpm, .transport .acts, .transport [role=radiogroup]")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`);
+check(phoneRows === 2, "at 375 px the transport is two rows", String(phoneRows));
+check((await js(`[...document.querySelectorAll(".transport .acts button")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`)) === 1, "at 375 px Undo, Redo, Bounce and More share one row");
+check((await js(`[...document.querySelectorAll(".layout .tools .tray button")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`)) === 1, "at 375 px the Layout's clip tools share one row");
 check(errors.length === 0, "no page errors", errors.join(" | ").slice(0, 400));
 
 for (const [ok, n] of results) console.log((ok ? "PASS " : "FAIL ") + n);
