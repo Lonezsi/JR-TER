@@ -216,7 +216,33 @@ check(await js(`matchMedia("(pointer: coarse)").matches`), "touch emulation make
 await open();
 const touchRows = await js(`[...document.querySelectorAll(".transport > button, .transport > output, .transport .bpm, .transport .acts, .transport [role=radiogroup]")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`);
 check(touchRows === 2, "with 40 px targets the transport is still two rows at 375 px", String(touchRows) + " " + await js(`[...document.querySelectorAll(".transport > *")].filter((e) => e.offsetParent).map((e) => e.className.split(" ")[0] + "@" + Math.round(e.getBoundingClientRect().left) + "," + Math.round(e.getBoundingClientRect().top) + "/" + Math.round(e.getBoundingClientRect().width)).join(" ")`));
-check(await js(`document.documentElement.scrollWidth <= innerWidth`), "with 40 px targets nothing scrolls sideways at 375 px");check(errors.length === 0, "no page errors", errors.join(" | ").slice(0, 400));
+check(await js(`document.documentElement.scrollWidth <= innerWidth`), "with 40 px targets nothing scrolls sideways at 375 px");
+// One view bar: at 375 px with touch on, every view (Roll, drum grid, Layout, Mixer) starts with exactly one .vbar
+// at the same height in its pane, its trays on the first row at the right, nothing sideways, no buttons on top of each other.
+const VBAR = `(() => { const pane = document.querySelector(".pane"), bars = pane ? pane.querySelectorAll(".vbar") : [];
+  if (!pane || bars.length !== 1) return { n: bars.length }; const b = bars[0], pr = pane.getBoundingClientRect(), br = b.getBoundingClientRect();
+  const end = b.querySelector(":scope > .vend"), er = end && end.getBoundingClientRect();
+  const wide = [...pane.querySelectorAll("*")].filter((e) => e.offsetParent && !e.closest(".rows, .scroll, .strips, .stage, .views") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && e.clientWidth > 0).map((e) => e.className || e.tagName).slice(0, 4);
+  const bs = [...b.querySelectorAll("button")].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()); let over = false;
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const p = bs[i], q = bs[j]; if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) over = true; }
+  return { n: 1, top: Math.round(br.top - pr.top), end: er ? { top: Math.round(er.top - br.top), right: Math.round(br.right - er.right) } : null, wide, over, page: document.documentElement.scrollWidth <= innerWidth };
+})()`;
+let barTop = null;
+for (const v of ["roll", "rack", "song", "mixer"]) {
+  await send("Page.navigate", { url: "about:blank" }); await sleep(300); await send("Page.navigate", { url: SITE + "/#/daw?v=" + (v === "rack" ? "roll" : v) }); await sleep(2500);
+  await js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); true`); await sleep(300);
+  if (v === "rack") { await js(`document.querySelector("[data-daw=rollview]")?.click(); true`); await sleep(600); }
+  if (v === "rack") check(await js(`!!document.querySelector("[data-daw=rack]")`), "the drum grid shows after the switch");
+  const r = await js(VBAR);
+  check(r.n === 1, `at 375 px the ${v} view has exactly one view bar`, String(r.n));
+  if (barTop === null) barTop = r.top;
+  check(r.n === 1 && Math.abs(r.top - barTop) <= 1, `at 375 px the ${v} view bar sits where the Roll's does`, `${r.top} vs ${barTop}`);
+  if (r.end) check(r.end.top <= 2 && r.end.right <= 2, `at 375 px the ${v} bar's trays are on its first row at the right`, JSON.stringify(r.end));
+  check(r.page && r.wide && !r.wide.length, `at 375 px nothing in the ${v} view scrolls sideways`, JSON.stringify(r.wide));
+  check(!r.over, `at 375 px no ${v} bar buttons overlap`);
+  await shot("phone-vbar-" + v);
+}
+check(errors.length === 0, "no page errors", errors.join(" | ").slice(0, 400));
 
 for (const [ok, n] of results) console.log((ok ? "PASS " : "FAIL ") + n);
 try { ws.close(); } catch {}

@@ -534,7 +534,7 @@
   @media (max-width: 640px) {
     .items { order: 1; flex-basis: 100%; }
     /* The facts line shares the icons' row (Daw.svelte hides its own copy on the Roll). */
-    .rfacts { display: block; flex: 1 1 auto; margin: 0; align-self: center; min-width: 0; color: var(--text-3); font-size: var(--t-sm); }
+    .rfacts { display: block; margin: 0; align-self: center; min-width: 0; color: var(--text-3); font-size: var(--t-sm); }
   }
   .flip.on { color: var(--accent); }
   .stage.off { display: none; }
