@@ -5,10 +5,22 @@
 import { sheet, sheets } from "$lib/dialog.svelte";
 import AddWindow from "./AddWindow.svelte";
 import InstrumentWindow from "./InstrumentWindow.svelte";
+import InstrumentMark from "./InstrumentMark.svelte";
+import { soundOf, trackHue, instrumentGlyph } from "../../../../web/daw/soundops.js";
 import { FX } from "../../../../web/daw/mixer.js";
 import type { DawProject } from "./project.svelte";
 
 const ours = (project: DawProject, body: unknown) => sheets.stack.filter((s) => s.body === body && s.props?.project === project);
+
+// The instrument mark before the title: the track's own, or for a sound or preset being added, the
+// mark of the track it would become (the next one).
+const markFor = (hue: number, glyph: string) => ({ body: InstrumentMark, props: { hue, glyph, size: "lg" } });
+function addLead(project: DawProject) {
+  const p = project.adding;
+  if (p?.kind === "sound") return markFor(trackHue(project.song.tracks.length), "inst-sample");
+  if (p?.kind === "jsynth") return markFor(trackHue(project.song.tracks.length), "inst-jsynth");
+  return undefined;
+}
 
 function addTitle(project: DawProject): { title: string; sub: string } {
   const p = project.adding;
@@ -21,7 +33,7 @@ function addTitle(project: DawProject): { title: string; sub: string } {
 export function openAddSheet(project: DawProject) {
   if (ours(project, AddWindow).length) return;
   const { title, sub } = addTitle(project);
-  sheet({ title, sub, confirm: "", cancel: "Close", keyplay: true, tag: "add-sheet", body: AddWindow, props: { project } })
+  sheet({ title, sub, lead: addLead(project), confirm: "", cancel: "Close", keyplay: true, tag: "add-sheet", body: AddWindow, props: { project } })
     .then(() => { if (project.adding) project.closeAdd(); });
 }
 export function closeAddSheet(project: DawProject) { for (const s of ours(project, AddWindow)) s.resolve(null); }
@@ -32,8 +44,8 @@ export function openInstrumentSheet(project: DawProject, i: number) {
   if (!t) return;
   if (ours(project, InstrumentWindow).some((s) => s.props?.track === i)) return;
   closeInstrumentSheet(project);
-  const synth = t.instrument === "jsynth";
-  sheet({ title: String(t.name), sub: synth ? "JR!TER synth" : "Sampler", wide: true, confirm: "", cancel: "Close", keyplay: true, tag: "instrument-sheet", body: InstrumentWindow, props: { project, track: i } })
+  const sound = soundOf(t), kind = t.instrument === "jsynth" ? "JR!TER synth" : "Sampler";
+  sheet({ title: String(t.name), sub: sound.kind === "none" ? kind : `${sound.label} · ${kind}`, lead: markFor(trackHue(i), instrumentGlyph(sound)), wide: true, confirm: "", cancel: "Close", keyplay: true, tag: "instrument-sheet", body: InstrumentWindow, props: { project, track: i } })
     .then(() => { if (project.editing === i) project.editing = null; });
 }
 export function closeInstrumentSheet(project: DawProject) { for (const s of ours(project, InstrumentWindow)) s.resolve(null); }

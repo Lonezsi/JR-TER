@@ -148,7 +148,7 @@
       <LensLight />
       <div class="grab" aria-hidden="true"><span></span></div>
       <div class="head">
-        <div class="titlerow"><button class="icon-btn sm backbtn" onclick={() => close(sheet, null)} aria-label="Back"><Icon name="chev-left" size={18} /></button><h2>{sheet.title}</h2></div>
+        <div class="titlerow"><button class="icon-btn sm backbtn" onclick={() => close(sheet, null)} aria-label="Back"><Icon name="chev-left" size={18} /></button>{#if sheet.lead}<span class="lead"><sheet.lead.body {...sheet.lead.props} /></span>{/if}<h2>{sheet.title}</h2></div>
         {#if sheet.sub}<p class="sub">{sheet.sub}</p>{/if}
       </div>
       <div class="body">
@@ -238,4 +238,5 @@
   .backbtn { display: none; }
   :global(html[data-narrow]) .backbtn { display: inline-grid; }
   .titlerow { display: flex; align-items: center; gap: var(--s2); }
+  .lead { flex: none; display: inline-grid; place-items: center; }
 </style>

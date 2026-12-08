@@ -34,6 +34,9 @@ export interface SheetSpec {
    *  and whatever is in `props`. */
   body?: Component<any>;
   props?: Record<string, unknown>;
+  /** A small picture before the title, drawn by a component with these props: the DAW's
+   *  instrument windows show the track's instrument mark here (InstrumentMark.svelte). */
+  lead?: { body: Component<any>; props?: Record<string, unknown> };
   /** The DAW's computer-keyboard playing carries on while this one is open (data-keyplay). */
   keyplay?: boolean;
   /** A `data-daw` hook on the sheet, for tests. */

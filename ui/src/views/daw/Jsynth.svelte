@@ -62,8 +62,6 @@
 
 <section class="js" aria-label="JR!TER synth" data-daw="jsynth">
   <header class="top">
-    <span class="kind">JR!TER synth</span>
-    <b class="tname">{track?.name}</b>
     <span class="gap"></span>
     {#if synths.length > 1}<span class="dd"><Dropdown size="sm" label="JR!TER synth tracks in this song" value={project.sel} options={synths} onchange={(v) => (project.sel = v)} /></span>{/if}
     <span class="dd"><Dropdown size="sm" label="Load a preset" value="" options={presets} placeholder="Load a preset" onchange={(v) => project.setSound(project.sel, { kind: "jsynth", preset: v })} /></span>
@@ -99,8 +97,6 @@
 <style>
   .js { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
   .top { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
-  .kind { color: var(--accent-text); font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 0.06em; }
-  .tname { font-size: var(--t-md); }
   .gap { flex: 1; }
   .dd { flex: none; width: 10rem; max-width: 100%; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--s4); }
