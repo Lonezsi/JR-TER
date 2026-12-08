@@ -103,15 +103,15 @@
   .key {
     position: absolute; left: calc(var(--x) * var(--w)); bottom: 0; width: calc(var(--w) - 2px); height: 44px;
     display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3px; box-sizing: border-box;
-    border: 1px solid var(--line); border-radius: 0 0 4px 4px; background: color-mix(in srgb, var(--text) 10%, transparent);
-    color: var(--text-2); font: 600 10px/1 var(--mono);
+    border: 1px solid var(--line); border-radius: 0 0 4px 4px; background: #eceae6;
+    color: #3a3640; font: 600 10px/1 var(--mono);
     transition: background-color 0.08s ease, color 0.08s ease;
   }
   .key.black {
     top: 0; bottom: auto; height: 26px; width: calc(var(--w) * 0.6); z-index: 1; padding-bottom: 2px;
-    background: color-mix(in srgb, var(--text) 55%, var(--bg)); color: var(--bg); border-color: transparent;
+    background: #1d1b20; color: #d8d4dc; border-color: #1d1b20;
   }
-  .key.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .key.on { background: var(--accent); color: #1d1b20; border-color: var(--accent); }
   .reads { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
   .read { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   kbd {

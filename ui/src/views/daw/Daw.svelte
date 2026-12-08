@@ -105,7 +105,7 @@
   }
 
   // The computer keyboard as a piano: desktop only, off until switched on, remembered.
-  const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+  const fine = !matchMedia("(pointer: coarse)").matches;
   let keysOn = $state(localStorage.getItem("jriter-daw:keys") === "1");
   function toggleKeys() {
     keysOn = !keysOn;
