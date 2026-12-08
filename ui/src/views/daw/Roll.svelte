@@ -8,6 +8,8 @@
      file draws, turns pointer events into cells, and every edit goes through project.change(). -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
+  import { dropTarget } from "$lib/dragdrop.svelte";
+  import { zoneTarget } from "./drops";
   import Segmented from "$ui/Segmented.svelte";
   import Dropdown from "$ui/Dropdown.svelte";
   import { toast } from "$lib/toast.svelte";
@@ -458,7 +460,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="roll" role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey}>
+<div class="roll" role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey} use:dropTarget={zoneTarget(project, "roll")}>
   <div class="bar">
    <div class="items">
     {#if tracks.length}

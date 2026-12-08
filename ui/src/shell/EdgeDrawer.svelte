@@ -118,6 +118,8 @@
     };
     const move = (e: PointerEvent) => {
       if (!drag || e.pointerId !== drag.id) return;
+      // A sound picked up in the DAW Browser (lib/dragdrop.svelte.ts) is being carried: the swipe is not the drawer's.
+      if (document.documentElement.hasAttribute("data-carrying")) { drag = null; return; }
       const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
       if (!drag.axis) {
         if (Math.abs(dy) >= LOCK && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }

@@ -5,18 +5,22 @@
      This PC (only in the JRITER desktop window: the folder you linked, nothing uploaded) and
      Samples (waiting renders, and each song's takes and vocals). A folder opens with a click and
      is fetched the first time; the filter looks through everything fetched. Add files or a folder
-     (or drop them here), hear a sound, add it as an instrument ("Inst") or a drum grid channel
-     ("Drum"), arrange your one-shots (rename, delete: Undo brings them back).
+     (or drop them here), arrange your one-shots (rename, delete: Undo brings them back).
 
-     JR!TER synth (always first, nothing to load) lists the six synth presets: hear one, or add it as a
-     track ("Inst"); Jsynth.svelte then edits it beside this list.
+     A row is something to carry: hold it (a mouse: just drag) and drop it where it belongs, on the drum
+     grid, the Roll, the Layout, an instrument chip (replaces its sound) or a mixer strip (an effect);
+     lib/dragdrop.svelte.ts does the carrying. A tap opens the Add window (SoundDialogs.svelte):
+     hear it, add it as an instrument or to the layout.
+
+     JR!TER synth (always first, nothing to load) lists the six synth presets; Effects lists the
+     mixer's effects, the sound scripts and an empty plugin slot. Jsynth.svelte edits a synth beside this list.
 
      A friend in the owner's song (project.share) sees only that song's takes and vocals, as
      "This song", and adds nothing: their own one-shots, renders and This PC are not part of it.
 
      It only needs a DawProject, so the app's sidebar shows the same list.
      Not here yet: dragging a sound or folder onto a folder to move it (rename does the same by
-     typing a path), hearing a MIDI file (the Roll's slice). -->
+     typing a path). -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import { toast } from "$lib/toast.svelte";
@@ -25,6 +29,10 @@
   import { soundTree, matches, type SoundNode } from "../../../../web/daw/samplerops.js";
   import { apiPrefix } from "../../../../web/daw/together.js";
   import { PRESETS } from "../../../../web/daw/jsynth.js";
+  import { FX } from "../../../../web/daw/mixer.js";
+  import { DAW_ADDABLE } from "$lib/audio/rack";
+  import { DSP_PRESETS } from "../../../../web/daw/dsp.js";
+  import { dragSource, type Payload } from "$lib/dragdrop.svelte";
   import type { DawProject } from "./project.svelte";
 
   let { project }: { project: DawProject } = $props();
@@ -92,7 +100,16 @@
     | { t: "dir"; key: string; name: string; depth: number; n: number | null; open: boolean; shot: boolean }
     | { t: "sound"; x: LibSound; depth: number; mine: boolean }
     | { t: "note"; text: string; depth: number }
-    | { t: "preset"; name: string; depth: number };
+    | { t: "preset"; name: string; depth: number }
+    | { t: "fx"; name: string; icon: string; what: { type: string; name?: string; code?: string }; depth: number };
+
+  // Effects: the mixer's own, the sound scripts, and an empty plugin slot. Nothing to fetch.
+  const EFFECTS = [
+    ...DAW_ADDABLE.filter((k) => FX[k]).map((k) => ({ name: FX[k].label, icon: "eq", what: { type: k as string } })),
+    ...DSP_PRESETS.map((d) => ({ name: d.name, icon: "bolt", what: { type: "dsp", name: d.name, code: d.code } })),
+    { name: "Plugin (web address)", icon: "plug", what: { type: "wam" } },
+  ];
+  const payloadOf = (x: LibSound): Payload => (x.kind === "midi" ? { kind: "midi", sound: x } : { kind: "sound", sound: x });
 
   const rows = $derived.by<Row[]>(() => {
     const out: Row[] = [];
@@ -114,6 +131,11 @@
     const synthOpen = isOpen("jsynth") || (!!q && hits.length > 0);
     out.push({ t: "dir", key: "jsynth", name: "JR!TER synth", depth: 0, n: hits.length, open: synthOpen, shot: false });
     if (synthOpen) for (const p of hits) out.push({ t: "preset", name: p.name, depth: 1 });
+    // Effects
+    const fxHits = EFFECTS.filter((e) => matches({ name: e.name } as LibSound, q, "Effects"));
+    const fxOpen = isOpen("fx") || (!!q && fxHits.length > 0);
+    out.push({ t: "dir", key: "fx", name: "Effects", depth: 0, n: fxHits.length, open: fxOpen, shot: false });
+    if (fxOpen) for (const e of fxHits) out.push({ t: "fx", name: e.name, icon: e.icon, what: e.what, depth: 1 });
     // One-shots
     const shotsOpen = isOpen("oneshots") || !!q;
     if (!share) out.push({ t: "dir", key: "oneshots", name: "One-shots", depth: 0, n: shots ? shots.length : null, open: shotsOpen, shot: false });
@@ -269,7 +291,7 @@
 
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="tree" role="tree" aria-label="Sounds" bind:this={box} onkeydown={treeKey} tabindex="-1">
-    {#each rows as r, k (r.t === "dir" ? "d" + r.key : r.t === "sound" ? "s" + k + r.x.src : r.t === "preset" ? "p" + r.name : "n" + k)}
+    {#each rows as r, k (r.t === "dir" ? "d" + r.key : r.t === "sound" ? "s" + k + r.x.src : r.t === "preset" ? "p" + r.name : r.t === "fx" ? "f" + k + r.name : "n" + k)}
       {#if r.t === "dir"}
         {@const arrange = editing && r.shot}
         {#if renaming === r.key}
@@ -301,20 +323,13 @@
         {:else}
           <div class="line sound" style="--depth:{r.depth}">
             <span class="ic" aria-hidden="true"><Icon name={KIND_ICON[x.kind] || "songs"} size={14} /></span>
-            <button class="main snd" role="treeitem" aria-selected="false" disabled={midi}
-                    onclick={() => project.hear(x.src)} title={midi ? "A MIDI file: make a pattern from it" : "Hear it"} aria-label="Hear {x.name}">{x.name}</button>
+            <button class="main snd" role="treeitem" aria-selected="false" use:dragSource={{ payload: () => payloadOf(x), label: x.name, icon: KIND_ICON[x.kind] || "wave" }}
+                    onclick={() => project.tryOut(payloadOf(x))} title={midi ? "A MIDI file: tap to make a pattern, or drag it onto the Roll" : "Tap to hear and add it, or hold and drag it where it should go"} aria-label="{x.name}: add or hear" data-daw="sound-row">{x.name}</button>
             <span class="len">{midi ? "MIDI" : mmss(x.seconds)}</span>
             {#if arrange}
               <span class="acts on">
                 <button class="icon-btn sm" onclick={() => startRename(`sound:${x.id}`)} title="Rename" aria-label="Rename {x.name}"><Icon name="edit" size={14} /></button>
                 <button class="icon-btn sm" onclick={() => deleteSound(x)} title="Delete (Undo brings it back)" aria-label="Delete {x.name}"><Icon name="trash" size={14} /></button>
-              </span>
-            {:else if midi}
-              <span class="acts"><button class="btn sm" onclick={() => project.midiToPattern(x)} title="A new pattern with these notes, on the selected track" aria-label="Make a pattern from {x.name}">Pattern</button></span>
-            {:else}
-              <span class="acts">
-                <button class="btn sm" onclick={() => project.addSampler(x)} title="Add as a sampler instrument" aria-label="Add {x.name} as an instrument" data-daw="add-inst">Inst</button>
-                {#if r.mine || x.pc}<button class="btn sm" onclick={() => project.addSampler(x, { rack: true })} title="Add as a drum grid channel" aria-label="Add {x.name} to the drum grid">Drum</button>{/if}
               </span>
             {/if}
           </div>
@@ -322,8 +337,14 @@
       {:else if r.t === "preset"}
         <div class="line sound" style="--depth:{r.depth}">
           <span class="ic" aria-hidden="true"><Icon name="eq" size={14} /></span>
-          <button class="main snd" role="treeitem" aria-selected="false" onclick={() => project.hearPreset(r.name)} title="Hear it" aria-label="Hear {r.name}">{r.name}</button>
-          <span class="acts"><button class="btn sm" onclick={() => project.addJsynth(r.name)} title="Add as a JR!TER synth track" aria-label="Add {r.name} as an instrument" data-daw="add-jsynth">Inst</button></span>
+          <button class="main snd" role="treeitem" aria-selected="false" use:dragSource={{ payload: () => ({ kind: "jsynth", preset: r.name }), label: r.name, icon: "eq" }}
+                  onclick={() => { project.hearPreset(r.name); project.tryOut({ kind: "jsynth", preset: r.name }); }} title="Tap to hear and add it, or hold and drag it where it should go" aria-label="{r.name}: add or hear" data-daw="preset-row">{r.name}</button>
+        </div>
+      {:else if r.t === "fx"}
+        <div class="line sound" style="--depth:{r.depth}">
+          <span class="ic" aria-hidden="true"><Icon name={r.icon} size={14} /></span>
+          <button class="main snd" role="treeitem" aria-selected="false" use:dragSource={{ payload: () => ({ kind: "fx", ...r.what }), label: r.name, icon: r.icon }}
+                  onclick={() => project.tryOut({ kind: "fx", ...r.what })} title="Tap to add it to the picked track, or hold and drag it onto a mixer strip" aria-label="{r.name}: add" data-daw="fx-row">{r.name}</button>
         </div>
       {:else}
         <p class="doc note" style="--depth:{r.depth}">{r.text}</p>
@@ -357,6 +378,7 @@
     border-radius: var(--r-sm);
   }
   .main:disabled { cursor: default; color: var(--text-2); }
+  .snd { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .main.dir { font-weight: 600; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

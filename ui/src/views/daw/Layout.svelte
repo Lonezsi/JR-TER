@@ -12,6 +12,8 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import Icon from "$ui/Icon.svelte";
+  import { dropTarget } from "$lib/dragdrop.svelte";
+  import { zoneTarget } from "./drops";
   import Dropdown from "$ui/Dropdown.svelte";
   import { addClip, addAudioClip, moveClip, resizeClip, trimClipStart, splitClip, removeClip, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS, QB, type Clip } from "../../../../web/daw/playlist.js";
   import { SONG_STEPS, stepFor, snapFloor, snapRound, loadSnap, saveSnap, label as snapLabel } from "../../../../web/daw/snap.js";
@@ -273,7 +275,7 @@
   function pickSnap(v: string) { snapSetting = v; saveSnap(localStorage, { song: v }); }
 </script>
 
-<div class="layout" data-daw="layout">
+<div class="layout" data-daw="layout" use:dropTarget={zoneTarget(project, "layout")}>
   <div class="row" role="group" aria-label="Paint with">
     <span class="lbl" title="Paint with: the pattern a click places"><Icon name="palette" size={16} /></span>
     {#each view.paint as name, k (k)}

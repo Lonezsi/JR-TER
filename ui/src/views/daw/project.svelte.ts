@@ -15,7 +15,9 @@ import type { ProjectEntry, BinEntry } from "../../../../web/daw/projects.js";
 import { fileList, fileGet, filePost, filePut, fileDelete, graveRestore, graveForget, remoteId, isRemote } from "./projectFiles";
 import { me, isGuest } from "$lib/app.svelte";
 import type { DawSong } from "../../../../web/daw/preview";
-import { ensureMix } from "../../../../web/daw/mixer.js";
+import { ensureMix, FX, type MixFx } from "../../../../web/daw/mixer.js";
+import { addFxTo } from "../../../../web/daw/fxops.js";
+import type { Payload } from "$lib/dragdrop.svelte";
 import { loopLen } from "../../../../web/daw/transport.js";
 import { recordedNote, stepOf } from "../../../../web/daw/keyplay.js";
 import { loadSnap } from "../../../../web/daw/snap.js";
@@ -42,6 +44,7 @@ import { instrumentFor } from "../../../../web/daw/synth.js";
 import { songNotes } from "../../../../web/daw/playlist.js";
 import { emit } from "$lib/bus";
 import { go, href } from "$lib/router.svelte";
+import { shell } from "../../shell/state.svelte";
 
 /** The DAW's views, in their order (old ?view= links name them), with the app's icon for each.
  *  The Script is a dialog on the Roll since revamp 6/9 (scriptSheet.ts); ?v=script opens it there.
@@ -123,6 +126,12 @@ export class DawProject {
   pendingRack = false;
   /** Set by the screen: opens a DAW view (the Browser jumps to the Roll's drum grid after "Drum"). */
   onview: ((view: string) => void) | null = null;
+  /** What the Add dialog is open on (AddSound.svelte): a sound, a MIDI file, a synth preset or an effect. */
+  adding = $state<Payload | null>(null);
+  /** The track whose instrument window is open (InstrumentDialog.svelte), null when it is shut. */
+  editing = $state<number | null>(null);
+  /** While a dialog tries a sound that is not in the song yet, the computer keyboard plays this instead of the picked track. */
+  keyTrack: Record<string, unknown> | null = null;
   cue = 0;
   /** The meters while the music plays (dB, -60 is silence), null when it doesn't. */
   levels = $state.raw<Levels | null>(null);
@@ -403,12 +412,12 @@ export class DawProject {
   }
   /** A key held on the computer keyboard: the picked track's sound until the returned release. */
   keyOn(pitch: number, velocity: number): () => void {
-    const tp = this.tp, i = this.sel, t = this.song.tracks[i];
+    const tp = this.tp, i = this.sel, loose = this.keyTrack, t = loose || this.song.tracks[i];
     if (!t) return () => {};
     tp.audio(); tp.syncGains();
     if (!tp.ctx || !tp.mix) return () => {};
     const ctx = tp.ctx, gain = ctx.createGain();
-    gain.connect(tp.mix.input(i));
+    gain.connect(loose ? tp.mix.master() : tp.mix.input(i));
     tp.voice(t, { pitch, velocity }, ctx.currentTime, 8, gain);
     let done = false;
     return () => {
@@ -544,6 +553,61 @@ export class DawProject {
     const before = this.snap(), was = this.sel;
     this.change((s) => { s.tracks.push(t); this.sel = s.tracks.length - 1; });
     toast(`Added ${preset}. Draw notes for it, or turn its knobs in the Browser.`, "", { label: "Undo", run: () => { this.restore(before); this.sel = Math.min(was, this.song.tracks.length - 1); } });
+  }
+  /** Open the Add dialog on something, and let the computer keyboard try it (a sound or a synth preset). */
+  async tryOut(p: Payload | null) {
+    this.adding = p;
+    this.keyTrack = null;
+    if (!p) return;
+    shell.drawer = false;   // on a phone the Browser is in the drawer: the window must open over the room, not under it
+    if (p.kind === "jsynth") this.keyTrack = jsynthTrack(p.preset) as Record<string, unknown> | null;
+    else if (p.kind === "sound") {
+      const s = sampleOf(p.sound);
+      if (!s) return;
+      try { await this.tp.bufferOf(p.sound.src); } catch { return; }
+      if (this.adding?.kind === "sound" && this.adding.sound === p.sound) this.keyTrack = { name: s.name, instrument: "sampler", key: 60, volume: 0.8, mute: false, solo: false, notes: [], sample: s };
+    }
+  }
+  closeAdd() { this.adding = null; this.keyTrack = null; }
+  /** Hear whatever the Add dialog is on (a sound's first seconds, a preset's chord). */
+  hearAdding() {
+    const p = this.adding;
+    if (p?.kind === "sound") this.hear(p.sound.src);
+    else if (p?.kind === "jsynth") this.hearPreset(p.preset);
+  }
+  /** Open track i's instrument window (sampler or JR!TER synth); the keyboard plays that track meanwhile. */
+  openInstrument(i: number) {
+    const t = this.song.tracks[i];
+    if (!t) return;
+    this.sel = i;
+    this.keyTrack = null;
+    this.editing = i;
+  }
+  /** Add something dropped or chosen to the Layout: a sound or preset becomes an instrument you can paint with. */
+  async addToLayout(p: Payload) {
+    if (p.kind === "sound") { await this.addSampler(p.sound); this.paintWith = `t${this.sel}`; }
+    else if (p.kind === "jsynth") this.addJsynth(p.preset);
+    else if (p.kind === "midi") { await this.midiToPattern(p.sound); }
+    this.onview?.("song");
+  }
+  /** Put an effect on a mixer strip ("t3", "b0", "m"): from a drop on the strip or the Add dialog. */
+  addEffect(strip: string, p: { type: string; name?: string; code?: string }) {
+    let said = "";
+    const before = this.snap();
+    this.change((s) => {
+      const mix = ensureMix(s) as unknown as { master: { fx: MixFx[] }; buses: { fx: MixFx[] }[] };
+      const i = +strip.slice(1);
+      const list = strip === "m" ? mix.master.fx : strip[0] === "b" ? mix.buses[i]?.fx : (s.tracks[i] as unknown as { fx: MixFx[] } | undefined)?.fx;
+      said = list ? addFxTo(list, p) : "That strip is gone.";
+      if (!said) ensureMix(s);
+    });
+    toast(said || `Added ${p.name || FX[p.type]?.label || (p.type === "wam" ? "a plugin" : "the effect")}.`, "", said ? undefined : { label: "Undo", run: () => this.restore(before) });
+  }
+  /** A library sound replaces track i's instrument (a drop on its chip); a This PC sound is kept in one-shots first. */
+  async replaceWith(i: number, sound: LibSound) {
+    this.swapTo = i;
+    await this.addSampler(sound);
+    if (this.swapTo === i) this.swapTo = null;
   }
   /** Give track i another sound (the sound picker): notes, steps and its mixer strip stay (soundops.js). */
   setSound(i: number, choice: SoundChoice) {

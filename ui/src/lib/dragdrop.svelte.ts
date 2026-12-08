@@ -1,0 +1,162 @@
+/* Pick a thing up and drop it where it makes sense, with a mouse or a thumb.
+ *
+ * The browser's own drag and drop does nothing on a touch screen, so this one is pointer based.
+ *   use:dragSource={{ payload, label, icon }}   a row you can carry: a mouse drags after a few pixels,
+ *                                               a finger after holding it still for a moment (a quick
+ *                                               move first is the list scrolling). A press that never
+ *                                               drags is a plain click, left to the element.
+ *   use:dropTarget={{ accepts, drop }}          a place that takes some payloads. While something is
+ *                                               carried, every place that takes it is marked
+ *                                               (data-drop-ok) and the one under the pointer lights up
+ *                                               (data-drop-over); DragGhost.svelte draws the outlines
+ *                                               and the chip that follows the pointer.
+ * Escape puts the thing back. The phone's drawer closes when something is picked up, so the room
+ * underneath can be reached. The deciding (scroll or drag) is web/daw/dragpick.js. */
+import { decide, holdOver, HOLD_MS } from "../../../web/daw/dragpick.js";
+import type { LibSound } from "../../../web/daw/library.js";
+import { shell } from "../shell/state.svelte";
+
+export type Payload =
+  | { kind: "sound"; sound: LibSound }
+  | { kind: "midi"; sound: LibSound }
+  | { kind: "jsynth"; preset: string }
+  | { kind: "fx"; type: string; name?: string; code?: string };
+
+export interface Carried { payload: Payload; label: string; icon: string }
+
+/** What is being carried right now, and where the pointer is. */
+export const carrying = $state<{ now: Carried | null; x: number; y: number }>({ now: null, x: 0, y: 0 });
+
+interface Target { accepts(p: Payload): boolean; drop(p: Payload, at: { x: number; y: number }): void }
+const targets = new Map<HTMLElement, Target>();
+
+/** The innermost target under a point that takes this payload. */
+function targetAt(x: number, y: number, p: Payload): HTMLElement | null {
+  for (let el = document.elementFromPoint(x, y) as HTMLElement | null; el; el = el.parentElement) {
+    const t = targets.get(el);
+    if (t && t.accepts(p)) return el;
+  }
+  return null;
+}
+
+let lit: HTMLElement | null = null;
+function light(el: HTMLElement | null) {
+  if (lit === el) return;
+  lit?.removeAttribute("data-drop-over");
+  lit = el;
+  lit?.setAttribute("data-drop-over", "");
+}
+function mark(p: Payload | null) {
+  for (const [el, t] of targets) {
+    if (p && t.accepts(p)) el.setAttribute("data-drop-ok", ""); else el.removeAttribute("data-drop-ok");
+  }
+  if (!p) light(null);
+}
+
+export function dropTarget(node: HTMLElement, opts: Target) {
+  targets.set(node, opts);
+  return {
+    update(next: Target) { targets.set(node, next); },
+    destroy() { targets.delete(node); node.removeAttribute("data-drop-ok"); node.removeAttribute("data-drop-over"); if (lit === node) lit = null; },
+  };
+}
+
+interface Source { payload: () => Payload | null; label: string; icon: string }
+
+export function dragSource(node: HTMLElement, opts: Source) {
+  let cur = opts;
+  let id = -1, pointer = "mouse", x0 = 0, y0 = 0, t0 = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let held = false, on = false, payload: Payload | null = null;
+
+  const vibrate = () => { try { navigator.vibrate?.(10); } catch { /* refused */ } };
+  function end() {
+    clearTimeout(timer);
+    if (on) {
+      on = false;
+      carrying.now = null;
+      document.documentElement.removeAttribute("data-carrying");
+      mark(null);
+      window.removeEventListener("keydown", esc, true);
+    }
+    held = false; id = -1; payload = null;
+    node.removeAttribute("data-held");
+  }
+  const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); swallowClick(); end(); } };
+  function swallowClick() {
+    const eat = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
+    window.addEventListener("click", eat, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 400);
+  }
+  function start(e: PointerEvent) {
+    payload = cur.payload();
+    if (!payload) { end(); return; }
+    on = true;
+    carrying.now = { payload, label: cur.label, icon: cur.icon };
+    carrying.x = e.clientX; carrying.y = e.clientY;
+    document.documentElement.setAttribute("data-carrying", "");
+    shell.drawer = false;
+    try { node.setPointerCapture(e.pointerId); } catch { /* it ends with the press anyway */ }
+    window.addEventListener("keydown", esc, true);
+    mark(payload);
+    if (!held) vibrate();
+  }
+
+  const down = (e: PointerEvent) => {
+    if (e.button !== 0 || id !== -1) return;
+    id = e.pointerId; pointer = e.pointerType; x0 = e.clientX; y0 = e.clientY; t0 = e.timeStamp;
+    held = false;
+    // The moves must keep coming to this row once the pointer has left it (a touch has this already).
+    try { node.setPointerCapture(e.pointerId); } catch { /* the press still works without it */ }
+    if (pointer !== "mouse") {
+      timer = setTimeout(() => { held = true; node.setAttribute("data-held", ""); vibrate(); }, HOLD_MS);
+    }
+  };
+  const move = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    if (on) {
+      carrying.x = e.clientX; carrying.y = e.clientY;
+      if (payload) light(targetAt(e.clientX, e.clientY, payload));
+      return;
+    }
+    const ms = e.timeStamp - t0;
+    const what = decide({ pointer, dx: e.clientX - x0, dy: e.clientY - y0, ms });
+    if (what === "scroll") { end(); return; }
+    if (what === "drag") { held = holdOver(ms); start(e); }
+  };
+  const up = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    if (on && payload) {
+      const hit = targetAt(e.clientX, e.clientY, payload);
+      const p = payload;
+      swallowClick();
+      end();
+      if (hit) targets.get(hit)?.drop(p, { x: e.clientX, y: e.clientY });
+      return;
+    }
+    end();
+  };
+  const cancel = (e: PointerEvent) => { if (e.pointerId === id) end(); };
+  // A held finger must not scroll the list or open the browser's own menu.
+  const touchMove = (e: TouchEvent) => { if (held || on) e.preventDefault(); };
+  const menu = (e: Event) => { if (held || on) e.preventDefault(); };
+
+  node.addEventListener("pointerdown", down);
+  node.addEventListener("pointermove", move);
+  node.addEventListener("pointerup", up);
+  node.addEventListener("pointercancel", cancel);
+  node.addEventListener("touchmove", touchMove, { passive: false });
+  node.addEventListener("contextmenu", menu);
+  return {
+    update(next: Source) { cur = next; },
+    destroy() {
+      end();
+      node.removeEventListener("pointerdown", down);
+      node.removeEventListener("pointermove", move);
+      node.removeEventListener("pointerup", up);
+      node.removeEventListener("pointercancel", cancel);
+      node.removeEventListener("touchmove", touchMove);
+      node.removeEventListener("contextmenu", menu);
+    },
+  };
+}

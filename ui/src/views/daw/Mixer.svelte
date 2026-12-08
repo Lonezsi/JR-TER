@@ -17,6 +17,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "$ui/Icon.svelte";
+  import { dropTarget } from "$lib/dragdrop.svelte";
+  import { zoneTarget } from "./drops";
   import Slider from "$ui/Slider.svelte";
   import Switch from "$ui/Switch.svelte";
   import Dropdown from "$ui/Dropdown.svelte";
@@ -336,7 +338,7 @@
   <div class="strips" role="listbox" aria-label="Strips" aria-orientation="horizontal">
     {#each view.strips as s (s.id)}
       <div class="strip" class:sel={s.id === cur} class:master={s.kind === "m"} class:bus={s.kind === "b"} class:dest={!!s.route}
-           data-strip={s.id}>
+           data-strip={s.id} use:dropTarget={zoneTarget(project, "strip", s.id)}>
         <button class="mx-name" role="option" aria-selected={s.id === cur} onclick={() => pickStrip(s.id)}
                 title={s.label + (s.feeds ? " → " + s.feeds : "")}>
           <span class="num">{s.num}</span><span class="label">{s.label}</span>
@@ -388,7 +390,7 @@
     {/each}
   </div>
 
-  <aside class="side" aria-label="{view.from.label}: routing and effects">
+  <aside class="side" aria-label="{view.from.label}: routing and effects" use:dropTarget={zoneTarget(project, "strip", cur)}>
     <header class="who">
       <b>{view.from.label}</b>
       <span class="gap"></span>
@@ -465,7 +467,7 @@
 {#if win}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" onpointerdown={(e) => { if (e.target === e.currentTarget) closePlugin(); }}>
-    <div class="card plugwin" role="dialog" aria-modal="true" aria-label="Plugin: {win.inst.name}" tabindex="-1">
+    <div class="card plugwin" role="dialog" aria-modal="true" aria-label="Plugin: {win.inst.name}" tabindex="-1" data-keyplay>
       <header class="who"><span class="kind">Plugin</span><b>{win.inst.name}</b><span class="gap"></span>
         <button class="icon-btn sm" bind:this={winClose} onclick={closePlugin} aria-label="Close" title="Close (Escape)"><Icon name="close" size={16} /></button>
       </header>

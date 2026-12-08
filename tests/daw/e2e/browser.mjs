@@ -80,10 +80,11 @@ try {
   ok("the filter shows Zap only", await js(`(() => { const s = [...document.querySelectorAll('[data-daw=sampler] .tree .snd')].map(b => b.textContent.trim()); return s.length === 1 && s[0] === 'Zap'; })()`));
   await setNum('[data-daw=sampler] [data-daw=browser-search]', "");
   await sleep(300);
-  // hear (no instrument yet)
+  // a tap on a row opens the Add window; there are no Inst or Drum buttons on the rows
+  ok("the rows have no Inst or Drum buttons", !(await js(`!!document.querySelector('.tree .line .acts .btn')`)));
   await click(".tree .snd", "Kick"); await sleep(500);
-  // Inst
-  await js(`[...document.querySelectorAll('.tree .line')].find(l => l.querySelector('.snd')?.textContent.trim() === 'Kick').querySelector('[data-daw=add-inst]').click(); true`);
+  ok("a tap opens the Add window with both buttons", await js(`!!document.querySelector('[data-daw=add-dialog] [data-daw=add-inst]') && !!document.querySelector('[data-daw=add-dialog] [data-daw=add-layout]')`));
+  await js(`document.querySelector('[data-daw=add-dialog] [data-daw=add-inst]').click(); true`);
   await sleep(1200);
   let st = await stored();
   ok("Inst adds a sampler track", st.tracks.length === 2 && st.tracks[1].instrument === "sampler" && st.tracks[1].sample.src.includes("/api/samples/"), JSON.stringify(st.tracks[1]?.sample?.src));
@@ -94,7 +95,8 @@ try {
   ok("the waveform is drawn", ink > 500, String(ink));
   await shot("browser-dark-1400");
   // Undo of the add
-  await js(`[...document.querySelectorAll('.tree .line')].find(l => l.querySelector('.snd')?.textContent.trim() === 'Kick').querySelector('[data-daw=add-inst]').click(); true`); await sleep(700);
+  await click(".tree .snd", "Kick"); await sleep(400);
+  await js(`document.querySelector('[data-daw=add-dialog] [data-daw=add-inst]').click(); true`); await sleep(700);
   ok("a second Inst makes a third track", (await stored()).tracks.length === 3);
   await undo(); await sleep(600);
   ok("Undo takes it away again", (await stored()).tracks.length === 2);
@@ -203,17 +205,19 @@ try {
   const lastSynth = async () => { const t = (await tracksNow()).filter((x) => x.instrument === "jsynth"); return t[t.length - 1]; };
   const addPreset = async (name) => {
     if (!(await js(`[...document.querySelectorAll('.tree .snd')].some(b => b.textContent.trim() === ${JSON.stringify(name)})`))) { await click(".tree .dir", "JR!TER synth"); await sleep(300); }
-    await js(`[...document.querySelectorAll('.tree .line')].find(l => l.querySelector('.snd')?.textContent.trim() === ${JSON.stringify(name)}).querySelector('[data-daw=add-jsynth]').click(); true`);
+    await click(".tree .snd", name); await sleep(400);
+    await js(`document.querySelector('[data-daw=add-dialog] [data-daw=add-inst]').click(); true`);
     await sleep(800);
   };
   await go(`#/daw/${songId}?v=sampler`, "dark", 1400, 900, false);
   ok("the Browser has a JR!TER synth folder", await js(`[...document.querySelectorAll('.tree .dir')].some(b => b.textContent.includes('JR!TER synth'))`));
   await click(".tree .dir", "JR!TER synth"); await sleep(300);
-  ok("it lists the six presets", await js(`document.querySelectorAll('[data-daw=add-jsynth]').length === 6`));
+  ok("it lists the six presets", await js(`document.querySelectorAll('[data-daw=preset-row]').length === 6`));
   await setNum('[data-daw=browser-search]', "wobb"); await sleep(300);
-  ok("the filter finds a preset by name", await js(`document.querySelectorAll('[data-daw=add-jsynth]').length === 1`));
+  ok("the filter finds a preset by name", await js(`document.querySelectorAll('[data-daw=preset-row]').length === 1`));
   await setNum('[data-daw=browser-search]', ""); await sleep(300);
   await click(".tree .snd", "Velvet pad"); await sleep(400);
+  await js(`document.querySelector('[data-daw=add-dialog] [aria-label=Close]').click(); true`); await sleep(300);
   const nBefore = (await tracksNow()).length;
   await addPreset("Velvet pad");
   let js1 = await lastSynth();
@@ -243,7 +247,8 @@ try {
   await js(`document.querySelector('[data-daw=play]').click(); true`);
   // the sound picker (the Roll's) offers the presets too
   await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
-  await js(`document.querySelector('[data-daw=sound]').click(); true`); await sleep(400);
+  // the picked track is a JR!TER synth now: a tap opens its window, a hold (or right click) the replace menu
+  await js(`document.querySelector('[data-daw=sound]').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })); true`); await sleep(400);
   ok("the sound picker lists the presets", await js(`['Velvet pad', 'Glass pluck', 'Rubber bass', 'Neon lead', 'Wobble', 'Air'].every(n => [...document.querySelectorAll('[role=menu] [role=menuitem]')].some(b => b.textContent.trim() === n))`));
   await js(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(b => b.textContent.trim() === 'Glass pluck').click(); true`); await sleep(600);
   ok("picking one gives the picked track the synth, notes kept", (await tracksNow()).some((t) => t.instrument === "jsynth" && t.synth.name === "Glass pluck"));

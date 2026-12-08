@@ -1,23 +1,27 @@
 <!-- Draws the context menu. Placed where it was asked for and then nudged to stay on
      screen. Arrow keys walk it, Enter runs, Escape closes; a letter jumps to the first
-     item starting with it. One level of submenu, opened to the side. -->
+     item starting with it. Submenus open to the side, to any depth; one with `load` is fetched
+     when it opens (a spinner line meanwhile) and kept while the menu stays open. ArrowRight opens
+     one and moves into it, ArrowLeft or Escape closes the innermost. -->
 <script lang="ts">
   import { overlay } from "$lib/glass/glass.svelte";
-  import { menu, closeMenu, type MenuItem } from "$lib/menu.svelte";
+  import { menu, closeMenu, clean, type MenuItem } from "$lib/menu.svelte";
   import Icon from "./Icon.svelte";
   import { tick } from "svelte";
 
   type Item = Exclude<MenuItem, null | undefined | false>;
   let node = $state<HTMLElement>();
   let at = $state({ x: 0, y: 0 });
-  let sub = $state<{ items: Item[]; x: number; y: number } | null>(null);
+  type Level = { items: Item[]; x: number; y: number; loading: boolean; failed: boolean; from: Item };
+  let stack = $state<Level[]>([]);
   let cameFrom: Element | null = null;
+  const loaded = new Map<object, Item[]>();
 
   const runnable = (item: Item): item is Extract<Item, { label: string }> => "label" in item;
 
   $effect(() => {
     const open = menu.open;
-    sub = null;
+    stack = []; loaded.clear();
     if (!open) return;
     cameFrom = document.activeElement;
     at = { x: open.x, y: open.y };
@@ -41,18 +45,55 @@
     if (restore && cameFrom instanceof HTMLElement && cameFrom.isConnected) cameFrom.focus({ preventScroll: true });
   }
 
+  const placeY = (top: number, n: number) => Math.max(8, Math.min(top - 6, innerHeight - Math.max(n, 1) * 36 - 16));
+
+  /** Open a submenu beside the row, as level `depth` (0 is the first submenu); deeper ones are dropped. */
+  async function openSub(item: Extract<Item, { label: string }>, row: HTMLElement, depth: number, focusIt: boolean) {
+    const rect = row.getBoundingClientRect();
+    const width = 230;
+    const x = rect.right + width > innerWidth ? rect.left - width : rect.right - 4;
+    const level: Level = { items: clean(item.items ?? []), x, y: placeY(rect.top, item.items?.length ?? 1), loading: false, failed: false, from: item };
+    stack = [...stack.slice(0, depth), level];
+    const mine = stack[depth];
+    const known = loaded.get(item);
+    if (item.load && known) mine.items = known;
+    else if (item.load) {
+      mine.loading = true;
+      try {
+        const got = clean(await item.load());
+        loaded.set(item, got);
+        if (stack[depth] === mine) { mine.items = got; mine.y = placeY(rect.top, got.length); }
+      } catch { if (stack[depth] === mine) mine.failed = true; }
+      if (stack[depth] === mine) mine.loading = false;
+    }
+    if (focusIt) {
+      await tick();
+      const lists = document.querySelectorAll<HTMLElement>(".menu");
+      lists[depth + 1]?.querySelector<HTMLElement>("[role=menuitem]:not([disabled])")?.focus({ preventScroll: true });
+    }
+  }
+  /** Which level (0 the main list) an element is in. */
+  const levelOf = (el: Element | null) => Array.from(document.querySelectorAll(".menu")).indexOf(el?.closest(".menu") as Element);
+
   async function run(item: Extract<Item, { label: string }>, event: MouseEvent | KeyboardEvent) {
     if (item.disabled) return;
-    if (item.items) {
-      const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-      const kept = item.items.filter(Boolean) as Item[];
-      const width = 230;
-      sub = { items: kept, x: rect.right + width > innerWidth ? rect.left - width : rect.right - 4,
-              y: Math.min(rect.top - 6, innerHeight - kept.length * 36 - 16) };
-      return;
+    if (item.items || item.load) {
+      const row = event.currentTarget as HTMLElement;
+      return openSub(item, row, levelOf(row), event instanceof KeyboardEvent);
     }
     close();
     await item.run?.();
+  }
+
+  /** Close the innermost submenu and give the focus back to the row that opened it. */
+  function closeInner() {
+    const lists = document.querySelectorAll<HTMLElement>(".menu");
+    const at = Math.max(0, stack.length - 1);
+    stack = stack.slice(0, -1);
+    requestAnimationFrame(() => {
+      const parent = lists[at];
+      ((parent?.querySelector("[role=menuitem][data-open]") ?? parent?.querySelector("[role=menuitem]:not([disabled])")) as HTMLElement | null)?.focus({ preventScroll: true });
+    });
   }
 
   function onkey(e: KeyboardEvent) {
@@ -60,12 +101,12 @@
     const scope = (e.target as HTMLElement).closest(".menu") || node;
     const items = Array.from(scope?.querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])") || []);
     const i = items.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (sub) sub = null; else close(); return; }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (stack.length) closeInner(); else close(); return; }
     if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length]?.focus(); return; }
     if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus(); return; }
     if (e.key === "Home") { e.preventDefault(); items[0]?.focus(); return; }
     if (e.key === "End") { e.preventDefault(); items[items.length - 1]?.focus(); return; }
-    if (e.key === "ArrowLeft" && sub) { e.preventDefault(); sub = null; return; }
+    if (e.key === "ArrowLeft" && stack.length) { e.preventDefault(); closeInner(); return; }
     if (e.key === "Tab") { e.preventDefault(); close(); return; }
     if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
       const hit = items.find((n) => n.textContent?.trim().toLowerCase().startsWith(e.key.toLowerCase()));
@@ -76,7 +117,7 @@
 
 <svelte:window onkeydowncapture={onkey} onresize={() => close(false)} onblur={() => close(false)} />
 
-{#snippet list(items: Item[])}
+{#snippet list(items: Item[], depth: number)}
   {#each items as item}
     {#if "divider" in item}
       <div class="divider" role="separator"></div>
@@ -85,12 +126,13 @@
     {:else if runnable(item)}
       <button role="menuitem" class="entry" class:danger={item.danger} disabled={item.disabled}
               onclick={(e) => run(item, e)}
-              onkeydown={(e) => { if (e.key === "ArrowRight" && item.items) run(item, e); }}>
+              data-open={stack[depth]?.from === item ? "" : undefined}
+              onkeydown={(e) => { if (e.key === "ArrowRight" && (item.items || item.load)) run(item, e); }}>
         <span class="mark">
           {#if item.checked}<Icon name="check" size={15} />{:else if item.icon}<Icon name={item.icon} size={15} />{/if}
         </span>
         <span class="label">{item.label}{#if item.sub}<span class="sub">{item.sub}</span>{/if}</span>
-        {#if item.items}<Icon name="chev-right" size={14} />{:else if item.hint}<span class="hint">{item.hint}</span>{/if}
+        {#if item.items || item.load}<Icon name="chev-right" size={14} />{:else if item.hint}<span class="hint">{item.hint}</span>{/if}
       </button>
     {/if}
   {/each}
@@ -100,13 +142,16 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" onpointerdown={() => close(false)} oncontextmenu={(e) => { e.preventDefault(); close(false); }}></div>
   <div class="menu glass-2" use:overlay role="menu" bind:this={node} style:left="{at.x}px" style:top="{at.y}px">
-    {@render list(menu.open.items)}
+    {@render list(menu.open.items, 0)}
   </div>
-  {#if sub}
-    <div class="menu glass-2" use:overlay role="menu" style:left="{sub.x}px" style:top="{sub.y}px">
-      {@render list(sub.items)}
+  {#each stack as level, d}
+    <div class="menu glass-2" use:overlay role="menu" style:left="{level.x}px" style:top="{level.y}px">
+      {#if level.loading}<div class="group" role="status">Loading…</div>
+      {:else if level.failed}<div class="group">Could not load this.</div>
+      {:else if !level.items.length}<div class="group">Nothing here.</div>
+      {:else}{@render list(level.items, d + 1)}{/if}
     </div>
-  {/if}
+  {/each}
 {/if}
 
 <style>

@@ -1,0 +1,11 @@
+{
+ "bump": "minor",
+ "title": "Drag sounds and effects where they go",
+ "notes": [
+  "The Inst and Drum buttons are gone from the Browser. Hold a sound (or drag it with a mouse) and drop it on the drum grid, the Roll, the Layout, or on an instrument to swap its sound. Drop an effect from the new Effects folder on a mixer strip.",
+  "Tap a sound to open a small window: hear it, then Add as instrument or Add to layout. MIDI files offer Make a pattern.",
+  "Every instrument is the same pill everywhere: tap opens its sampler or synth, hold (or right click) for other sounds, drop a sound on it to replace it.",
+  "The Keys switch now sits next to the tempo, and the computer keyboard also plays in the sound, instrument and plugin windows, so you can try them.",
+  "Menus open folders as you go, so your whole sound library is in the instrument menu without loading it all at once."
+ ]
+}

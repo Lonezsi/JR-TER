@@ -8,7 +8,10 @@ export type MenuItem =
   | { label: string; icon?: string; hint?: string; run?: () => unknown;
       /** A second, smaller line under the label: what it is, not a shortcut. */
       sub?: string;
-      danger?: boolean; disabled?: boolean; checked?: boolean; items?: MenuItem[] }
+      danger?: boolean; disabled?: boolean; checked?: boolean; items?: MenuItem[];
+      /** A submenu fetched when it is opened, so a tree (folders of folders) never has to be loaded whole.
+       *  Its items may have `load` too: any depth. The result is kept while the menu stays open. */
+      load?: () => Promise<MenuItem[]> }
   | { divider: true }
   | { group: string }
   | null | undefined | false;
@@ -23,7 +26,7 @@ export interface OpenMenu {
 
 export const menu = $state<{ open: OpenMenu | null }>({ open: null });
 
-const clean = (items: MenuItem[]) => {
+export const clean = (items: MenuItem[]) => {
   const kept = items.filter(Boolean) as Exclude<MenuItem, null | undefined | false>[];
   // No divider first, last, or twice in a row: optional entries leave those behind.
   return kept.filter((item, i) => {

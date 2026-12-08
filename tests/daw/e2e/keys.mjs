@@ -55,7 +55,7 @@ try {
 
   // desktop: the switch is off at first, and on shows the key map
   await go(`#/daw/${songId}?v=mixer`, "dark", 1400, 900, false);
-  ok("desktop: the Keys switch is in the header", await has("[data-daw=keys]"));
+  ok("desktop: the Keys switch is beside the tempo", await has("[data-daw=keys]"));
   ok("the key map is hidden until Keys is on", !(await has("[data-daw=keymap]")));
   await js(`document.querySelector('[data-daw=keys]').click(); true`); await sleep(400);
   ok("Keys on shows the key map with two rows, octave, velocity and Rec", await has("[data-daw=keymap]") && (await js(`document.querySelectorAll('[data-daw=keymap] .kb').length`)) === 2 && await has("[data-daw=rec]") && /Octave C3/.test(await text("[data-daw=octave]")));

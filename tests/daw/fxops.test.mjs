@@ -68,3 +68,17 @@ test("a pick (the ring modulator's sync) is set when allowed and ignored when no
   assert.equal(s.fx[0].sync, "1/16");
   assert.ok(s.ops.addUnit("softclip"));
 });
+
+test("addFxTo: plugins and scripts go first, effects last, one EQ, a cap", async () => {
+  const { addFxTo } = await import("../../web/daw/fxops.js");
+  const { MAX_FX } = await import("../../web/daw/mixer.js");
+  const l = cleanFx([{ type: "comp", id: "c" }]);
+  assert.equal(addFxTo(l, { type: "wam" }), "");
+  assert.equal(addFxTo(l, { type: "dsp", name: "Half", code: "# out = in * 0.5\n" }), "");
+  assert.deepEqual(l.map((f) => f.type), ["wam", "dsp", "comp"]);
+  assert.equal(addFxTo(l, { type: "eq" }), "");
+  assert.match(addFxTo(l, { type: "eq" }), /already/);
+  assert.match(addFxTo(l, { type: "nope" }), /not an effect/);
+  while (l.length < MAX_FX) l.push({ type: "gain", id: "g" + l.length });
+  assert.match(addFxTo(l, { type: "wam" }), /max/);
+});

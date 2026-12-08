@@ -17,6 +17,8 @@
      move along. Velocity and pitch drag with a mouse or a finger. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
+  import { dropTarget } from "$lib/dragdrop.svelte";
+  import { zoneTarget } from "./drops";
   import Slider from "$ui/Slider.svelte";
   import Segmented from "$ui/Segmented.svelte";
   import { toast } from "$lib/toast.svelte";
@@ -77,7 +79,7 @@
   const addDrums = () => project.change((s) => { project.sel = addDrumKit(s); });
   function addSample() {
     project.pendingRack = true;
-    toast("Pick a sound: Drum (or Inst) adds it as a channel.");
+    toast("Tap a sound in the Browser, or drag it onto the drum grid.");
     onedit("sampler");
   }
 
@@ -172,7 +174,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="rack" role="group" aria-label="Drum grid" data-daw="rack" onkeydown={onkey}>
+<div class="rack" role="group" aria-label="Drum grid" data-daw="rack" onkeydown={onkey} use:dropTarget={zoneTarget(project, "rack")}>
   <div class="bar" role="group" aria-label="Patterns">
     {#each view.pats as p, i}
       <button class="btn sm" class:on={i === view.k} aria-pressed={i === view.k} title={p} aria-label={p} data-daw="pattern" onclick={() => pickPattern(i)}>{i + 1}</button>

@@ -31,6 +31,19 @@ can feed (click: send, double-click: main output), pan and sends are knobs. The 
 the open pattern, a dropped-on pattern number (`.rk-pats [data-pat]`) or a fresh pattern. The roll has a
 runway of two bars past the pattern (`roomLen`, `grow`). User-facing names: Rack is the Roll's drum grid, Song the Layout.
 
+**Carry, tap, hold.** Browser rows have no buttons. A row is carried with `ui/src/lib/dragdrop.svelte.ts` (`dragSource`,
+`dropTarget`; pointer based so a thumb works): a mouse drags after 8px, a finger after a 350 ms hold (`web/daw/dragpick.js`
+decides scroll or drag, tested in `tests/daw/dragpick.test.mjs`). The drop zones are in `views/daw/drops.ts`: the drum grid
+and Roll and Layout take sounds, synths and MIDI files, a mixer strip takes effects, an instrument chip takes a sound and
+replaces its instrument. A tap on a row opens `SoundDialogs.svelte` (Add as instrument, Add to layout; a MIDI file: Make a
+pattern; an effect: add to the picked track); `project.tryOut` also hands the computer keyboard a throwaway track
+(`project.keyTrack`). The Browser's Effects folder lists the mixer's effects, the sound scripts and an empty plugin slot;
+`addFxTo` in `fxops.js` puts them on a strip. `SoundPicker.svelte` is the one instrument chip (Roll, drum grid, Layout,
+Mixer): drop replaces, tap opens the sampler or synth window, hold or right click opens the replace menu. Menus take
+`load` on an item (`lib/menu.svelte.ts`, drawn by `ui/MenuHost.svelte`): a submenu fetched when it opens, any depth, which
+`soundMenu.ts` uses for One-shots, This PC and Samples. The Keys switch sits beside the tempo; a window with `data-keyplay`
+(the Add and instrument windows, the plugin window) lets `KeyPlay.svelte` keep playing. Test: `tests/daw/e2e/drag.mjs`.
+
 **JR!TER's controls and the browser (4.18.0).** `web/daw/ui.js` fits the app's own controls onto the plain
 HTML the views write: every `<select>` gets JR!TER's dropdown (the real select stays underneath, so `.value`
 and `change` work as before), number fields get a stepper instead of the browser's spinners, sliders get the

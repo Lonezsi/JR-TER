@@ -10,13 +10,14 @@
      open the Roll with them, and a new empty project opens on the Roll with the Chords open.
      New (starts an empty project, keeping the old one), Undo and Redo (Ctrl+Z, Ctrl+Y), Bounce (Ctrl+R) and More (open and save .mid and .json,
      From the song) sit in the transport; the sounds, the song's bounces and the friends in it
-     are in the app's sidebar (DawRail.svelte). On a desktop, the header's Keys switch plays the
-     picked track from the computer keyboard and shows the key map (KeyPlay.svelte). -->
+     are in the app's sidebar (DawRail.svelte). On a desktop, the Keys switch beside the tempo plays the
+     picked track from the computer keyboard (and the sound in an open Add or instrument window) and shows the key map (KeyPlay.svelte). -->
 <script lang="ts">
   import { untrack } from "svelte";
   import Icon from "$ui/Icon.svelte";
   import Mark from "$ui/Mark.svelte";
   import Segmented from "$ui/Segmented.svelte";
+  import Switch from "$ui/Switch.svelte";
   import { get, uFor } from "$lib/api";
   import { on } from "$lib/bus";
   import { href, replace } from "$lib/router.svelte";
@@ -27,6 +28,8 @@
   import Roll from "./Roll.svelte";
   import Sampler from "./Sampler.svelte";
   import KeyPlay from "./KeyPlay.svelte";
+  import SoundDialogs from "./SoundDialogs.svelte";
+  import DragGhost from "./DragGhost.svelte";
   import { openScript, closeScript } from "./scriptSheet";
   import { openChords, closeChords } from "./chordSheet";
   import { openProjects, closeProjects } from "./projectsSheet";
@@ -136,8 +139,6 @@
              onchange={() => project.renameTo(project.name)} onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
       <button class="icon-btn" onclick={showProjects} title="Projects: open, duplicate or delete" aria-label="Projects" data-daw="projects"><Icon name="folder" size={18} /></button>
     {:else}<span class="dawname">DAW</span>{/if}
-    {#if fine}<button class="icon-btn" class:on={keysOn} aria-pressed={keysOn} onclick={toggleKeys} data-daw="keys"
-            title="Keys: play the picked track from the computer keyboard" aria-label="Play from the keyboard"><Icon name="piano" size={18} /></button>{/if}
     <a class="btn ghost sm uplink" href={songId ? (share ? href.guestSong(share, songId) : href.song(songId)) : href.library()} data-up>
       <Icon name="chev-left" size={16} /> {songId ? title || "Song" : "Library"}
     </a>
@@ -154,6 +155,12 @@
              onchange={() => project.setBpm(Number(bpmText))} aria-label="Tempo" data-daw="bpm" />
       <span>BPM</span>
     </label>
+    {#if fine}
+      <label class="keysw" title="Play notes with the computer keyboard: the picked track, and the sound or instrument in an open window" data-daw="keys">
+        <Icon name="piano" size={16} />
+        <Switch checked={keysOn} label="Play notes with the computer keyboard" onchange={toggleKeys} />
+      </label>
+    {/if}
     <button class="icon-btn" class:on={project.looping} aria-pressed={project.looping} onclick={() => project.setLooping(!project.looping)}
             title="Loop" aria-label="Loop"><Icon name="repeat" size={18} /></button>
     <span class="brk" aria-hidden="true"></span>
@@ -191,6 +198,9 @@
   </section>
 </div>
 
+<SoundDialogs {project} />
+<DragGhost />
+
 <style>
   .daw { gap: var(--s4); }
   .dawhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
@@ -208,6 +218,7 @@
   .grow { flex: 1 1 auto; }
   .brk { display: none; }
   .bpm { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
+  .keysw { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); cursor: pointer; }
   .bpm .field { width: 72px; height: 32px; padding: 0 var(--s2); text-align: center; font-variant-numeric: tabular-nums; }
   .views { min-width: 0; overflow-x: auto; }
   .pane { padding: var(--s4); min-height: 320px; display: flex; flex-direction: column; gap: var(--s3); }

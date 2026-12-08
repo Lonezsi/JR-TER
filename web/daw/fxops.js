@@ -31,6 +31,29 @@ function reorder(list, chain) {
   list.splice(0, list.length, ...own, ...chain);
 }
 
+/**
+ * Put an effect onto a strip's list from a drop or the Add dialog: { type: "wam" } an empty plugin slot,
+ * { type: "dsp", name, code } a sound script, { type: <built-in> } an effect. Plugins and scripts go
+ * after the ones already there (before the chain), as the Mixer's own buttons do.
+ * Returns "" when it was added, otherwise the reason in plain words.
+ */
+export function addFxTo(list, what) {
+  if (!what || typeof what.type !== "string") return "That is not an effect.";
+  if (list.length >= MAX_FX) return `That's the max, ${MAX_FX} effects on a strip.`;
+  if (what.type === "wam") {
+    list.splice(list.filter((f) => f.type === "wam").length, 0, newFx("wam"));
+    return "";
+  }
+  if (what.type === "dsp") {
+    list.splice(list.filter(ownCard).length, 0, { ...newFx("dsp"), name: String(what.name || "Script").slice(0, 40), code: String(what.code || "# out = in\n") });
+    return "";
+  }
+  if (!FX[what.type]) return "That is not an effect.";
+  if (what.type === "eq" && list.some((f) => f.type === "eq")) return "There's already an equaliser in here.";
+  list.push(newFx(what.type));
+  return "";
+}
+
 export function chainOps({ list, change, toast }) {
   const find = (id) => list().find((f) => f.id === id && !ownCard(f));
   return {

@@ -27,8 +27,9 @@
   function busy(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return true;
     const t = e.target as HTMLElement | null;
-    if (t?.closest?.("input, textarea, select, [contenteditable], [role=dialog]")) return true;
-    return !!document.querySelector("[role=dialog][aria-modal=true], .palette");
+    // A dialog that says data-keyplay (the Add and instrument windows, the plugin window) is one to play in.
+    if (t?.closest?.("input, textarea, select, [contenteditable], [role=dialog]:not([data-keyplay])")) return true;
+    return !!document.querySelector("[role=dialog][aria-modal=true]:not([data-keyplay]), .palette");
   }
   function down(e: KeyboardEvent) {
     if (busy(e)) return;
