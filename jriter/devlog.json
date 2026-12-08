@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.88.0",
+  "date": "2026-12-08",
+  "name": "JR!TER",
+  "title": "DAW: the sampler opens in the app's glass sheet, even empty",
+  "notes": [
+   "The sampler and the Add window are now the same glass sheet as Chords and Script: Escape or Back closes them, and the page behind waits.",
+   "A sampler track with no sound opens too: an empty well with Pick a sound and From the Browser, and the Trim, Play and Envelope tabs shown but off until a sound arrives.",
+   "The sheet is named after the track you opened, and the plugin window in the Mixer now looks like the other DAW windows."
+  ]
+ }, {
   "version": "4.87.3",
   "date": "2026-12-08",
   "name": "JR!TER",
