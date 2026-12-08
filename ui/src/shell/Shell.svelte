@@ -6,7 +6,7 @@
      under the player, where a thumb already is. -->
 <script lang="ts">
   import type { Component } from "svelte";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { fade, fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
 
@@ -184,7 +184,8 @@
   }
   $effect(() => {
     if (!shell.keys) return;
-    sheet({ title: "Keyboard", sub: "Anywhere that is not a text field.", confirm: "", cancel: "Close", wide: true, body: KeysSheet })
+    // untrack: opening the sheet reads the sheet stack, and tracking that looped the effect.
+    untrack(() => sheet({ title: "Keyboard", sub: "Anywhere that is not a text field.", confirm: "", cancel: "Close", wide: true, body: KeysSheet }))
       .then(() => { shell.keys = false; });
   });
 

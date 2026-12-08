@@ -1,0 +1,8 @@
+{
+ "bump": "patch",
+ "title": "A tidier front page",
+ "notes": [
+  "The Keys link at the foot of the sidebar is a bigger target, so it is easier to hit, and the shortcuts sheet it opens no longer trips an error.",
+  "On a phone the page no longer opens squeezed and then slides out to full width: it starts at full width."
+ ]
+}

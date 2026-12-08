@@ -487,6 +487,8 @@
     .meta a:hover, .meta button:hover { color: var(--text); }
   }
   .meta button { font-size: inherit; color: inherit; }
+  /* A 32px target that keeps the footer row its own height. */
+  .keyslink { min-width: 32px; min-height: 32px; margin-block: -8px; padding: 0 var(--s1); display: inline-grid; place-items: center; }
   .binlink { display: grid; place-items: center; width: 22px; height: 22px; margin: -4px; border-radius: var(--r-sm); color: inherit; transition: background var(--fast), color var(--fast); }
   .binlink.on { color: var(--accent-text); background: var(--hover); }
   .version { font-variant-numeric: tabular-nums; }

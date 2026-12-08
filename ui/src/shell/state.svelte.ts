@@ -18,7 +18,8 @@ export const shell = $state({
   /** The queue and A/B panel over the player. */
   nowPlaying: false,
   keys: false,
-  narrow: false,
+  /* The real answer from the first frame: starting false laid a phone out wide, then slid it in. */
+  narrow: typeof window !== "undefined" && (window.innerWidth <= 900 || matchMedia("(max-width: 900px)").matches),
   waiting: 0,
   /** The inbox's notification: renders that arrived since you last opened the inbox. */
   fresh: 0,
@@ -34,6 +35,7 @@ export const shell = $state({
   updateReady: false,
   updateNote: "",
 });
+if (typeof document !== "undefined") document.documentElement.toggleAttribute("data-narrow", shell.narrow);
 
 /* Is this a phone sized window. One answer, asked of the window itself and written on
  * <html> for the stylesheet, so the layout numbers and the components always agree.
