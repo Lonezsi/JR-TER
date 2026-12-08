@@ -124,6 +124,7 @@
     {#if loose}
       <input class="field projname" type="text" maxlength="80" bind:value={project.name} aria-label="Project name" title="Rename this project" data-daw="name"
              onchange={() => project.renameTo(project.name)} onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      <button class="icon-btn" onclick={showProjects} title="Projects: open, duplicate or delete" aria-label="Projects" data-daw="projects"><Icon name="folder" size={18} /></button>
     {:else}<span class="dawname">DAW</span>{/if}
     <a class="btn ghost sm uplink" href={songId ? (share ? href.guestSong(share, songId) : href.song(songId)) : href.library()} data-up>
       <Icon name="chev-left" size={16} /> {songId ? title || "Song" : "Library"}
@@ -150,7 +151,6 @@
     <span class="grow"></span>
     <div class="acts tray" role="group" aria-label="Project">
       {#if !share}<button class="icon-btn" onclick={() => project.newProject()} title="New: start an empty project (the old one is kept)" aria-label="New project" data-daw="new"><Icon name="plus" size={18} /></button>{/if}
-      {#if loose}<button class="icon-btn" onclick={showProjects} title="Projects: open, duplicate or delete" aria-label="Projects" data-daw="projects"><Icon name="folder" size={18} /></button>{/if}
       <button class="icon-btn" onclick={() => project.undo()} disabled={!project.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo" data-daw="undo"><Icon name="undo" size={18} /></button>
       <button class="icon-btn" onclick={() => project.redo()} disabled={!project.canRedo} title="Redo (Ctrl+Y)" aria-label="Redo" data-daw="redo"><Icon name="redo" size={18} /></button>
       <button class="icon-btn" onclick={() => project.bounce()} disabled={project.bouncing} title={songId ? "Bounce: render to audio as a new version of the song (Ctrl+R)" : "Bounce: render to audio, into the Inbox (Ctrl+R)"} aria-label="Bounce" data-daw="bounce"><Icon name="album" size={18} /></button>
@@ -179,9 +179,9 @@
 
 <style>
   .daw { gap: var(--s4); }
-  .dawhead { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+  .dawhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
   .dawname { font: 800 var(--t-lg)/1 var(--display); letter-spacing: 0.02em; color: var(--text); margin-right: var(--s2); }
-  .uplink { min-width: 0; overflow: hidden; }
+  .uplink { flex: none; min-width: 0; max-width: 100%; overflow: hidden; }
   .projname { flex: 0 1 18ch; min-width: 8ch; font-weight: 700; }
   .transport {
     display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3) var(--s4);
