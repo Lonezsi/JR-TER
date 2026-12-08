@@ -10,7 +10,8 @@
      open the Roll with them, and a new empty project opens on the Roll with the Chords open.
      New (starts an empty project, keeping the old one), Undo and Redo (Ctrl+Z, Ctrl+Y), Bounce (Ctrl+R) and More (open and save .mid and .json,
      From the song) sit in the transport; the sounds, the song's bounces and the friends in it
-     are in the app's sidebar (DawRail.svelte). -->
+     are in the app's sidebar (DawRail.svelte). On a desktop, the header's Keys switch plays the
+     picked track from the computer keyboard and shows the key map (KeyPlay.svelte). -->
 <script lang="ts">
   import { untrack } from "svelte";
   import Icon from "$ui/Icon.svelte";
@@ -25,6 +26,7 @@
   import Layout from "./Layout.svelte";
   import Roll from "./Roll.svelte";
   import Sampler from "./Sampler.svelte";
+  import KeyPlay from "./KeyPlay.svelte";
   import { openScript, closeScript } from "./scriptSheet";
   import { openChords, closeChords } from "./chordSheet";
   import { openProjects, closeProjects } from "./projectsSheet";
@@ -102,6 +104,14 @@
     else if (k === "r" && !e.shiftKey) { e.preventDefault(); project.bounce(); }
   }
 
+  // The computer keyboard as a piano: desktop only, off until switched on, remembered.
+  const fine = !matchMedia("(pointer: coarse)").matches;
+  let keysOn = $state(localStorage.getItem("jriter-daw:keys") === "1");
+  function toggleKeys() {
+    keysOn = !keysOn;
+    try { localStorage.setItem("jriter-daw:keys", keysOn ? "1" : "0"); } catch { /* storage off: it stays for this visit */ }
+  }
+
   let title = $state("");
   $effect(() => {
     // Guest mode (api.ts) starts in App's onMount, after this effect: name the share here.
@@ -126,6 +136,8 @@
              onchange={() => project.renameTo(project.name)} onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
       <button class="icon-btn" onclick={showProjects} title="Projects: open, duplicate or delete" aria-label="Projects" data-daw="projects"><Icon name="folder" size={18} /></button>
     {:else}<span class="dawname">DAW</span>{/if}
+    {#if fine}<button class="icon-btn" class:on={keysOn} aria-pressed={keysOn} onclick={toggleKeys} data-daw="keys"
+            title="Keys: play the picked track from the computer keyboard" aria-label="Play from the keyboard"><Icon name="piano" size={18} /></button>{/if}
     <a class="btn ghost sm uplink" href={songId ? (share ? href.guestSong(share, songId) : href.song(songId)) : href.library()} data-up>
       <Icon name="chev-left" size={16} /> {songId ? title || "Song" : "Library"}
     </a>
@@ -158,6 +170,8 @@
     </div>
     <input bind:this={fileInput} type="file" accept=".mid,.midi,.json,.txt" hidden onchange={opened} data-daw="file" />
   </section>
+
+  {#if fine && keysOn}<KeyPlay {project} />{/if}
 
   <nav class="views" aria-label="DAW views">
     <Segmented label="DAW views" value={view} options={VIEWS.map((v) => ({ ...v }))} onchange={pickView} stack={!wide} grow />

@@ -110,7 +110,7 @@ test("the Layout lives in #/daw: Layout.svelte on playlist.js, shown for the son
   assert.match(p, /this\.head = this\.tp\.songBeat\(\)/);
 });
 
-const TYPED = ["Layout.svelte", "AutoLanes.svelte", "DawRail.svelte", "Daw.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "Rack.svelte", "Chords.svelte", "Script.svelte", "project.svelte.ts"];
+const TYPED = ["Layout.svelte", "AutoLanes.svelte", "DawRail.svelte", "Daw.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "Rack.svelte", "Chords.svelte", "Script.svelte", "KeyPlay.svelte", "project.svelte.ts"];
 test("every name the Layout, the Browser and the project take from web/daw is exported by the .js and typed in its .d.ts", () => {
   const l = TYPED.map((f) => read("ui/src/views/daw/" + f)).join("\n");
   const imports = [...l.matchAll(/import \{([^}]+)\} from "\.\.\/\.\.\/\.\.\/\.\.\/web\/daw\/(\w+)\.js"/g)];
