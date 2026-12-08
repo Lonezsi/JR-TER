@@ -1,0 +1,8 @@
+{
+ "bump": "patch",
+ "title": "Long titles show in full on hover",
+ "notes": [
+  "A song title too long for the sidebar or the player bar is cut short with dots; point at it and the whole title now shows in a tooltip.",
+  "Library, song page, Inbox and Settings were checked at phone and desktop width, light and dark."
+ ]
+}

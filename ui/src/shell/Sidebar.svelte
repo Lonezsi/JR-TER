@@ -264,7 +264,7 @@
               ondragover={(e) => over(e, inFolder, row.key)} ondrop={(e) => drop(e, inFolder, row.key)}
               use:contextMenu={() => [...renderMenu(row.render), folderItem(row.node, inFolder)]}>
         <span class="wave" class:playing={sounding && player.playing} style:--wave-hue={hue(row.title)}><Icon name={sounding && player.playing ? "pause" : "wave"} size={15} /></span>
-        <span class="truncate"><span class="t truncate">{row.title}</span><span class="s truncate">{row.sub}</span></span>
+        <span class="truncate"><span class="t truncate" title={row.title}>{row.title}</span><span class="s truncate">{row.sub}</span></span>
       </button>
     {:else}
       <a class="short" href={row.href} onclick={onnavigate} style:--depth={depth}
@@ -275,7 +275,7 @@
         {#if row.playlist}<PlaylistArt title={row.title} behind={behindOf(row.playlist)} size={30} radius="var(--r-sm)" />
         {:else if row.album}<AlbumArt album={row.album} url={row.cover} title={row.title} size={30} small />
         {:else}<Cover url={row.cover} title={row.title} size={30} />{/if}
-        <span class="truncate"><span class="t truncate">{row.title}</span><span class="s truncate">{row.sub}</span></span>
+        <span class="truncate"><span class="t truncate" title={row.title}>{row.title}</span><span class="s truncate">{row.sub}</span></span>
       </a>
     {/if}
   {/snippet}
