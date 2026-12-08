@@ -65,7 +65,7 @@ try {
     ok(`${tag}: roll shown with a canvas`, await js(`!!document.querySelector('[data-daw=roll]')`) && g.w > 200 && g.h > 200, JSON.stringify(g));
     const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
     ok(`${tag}: the track's sound picker is on the bar`, await js(`(() => { const b = document.querySelector(".roll [data-daw=sound]"); const r = b && b.getBoundingClientRect(); return !!r && r.width > 20 && r.right <= innerWidth + 1; })()`));
-    ok(`${tag}: the switch is off and sits top right`, await js(`(() => { const b = document.querySelector('[data-daw=rollview]'), bar = document.querySelector('.roll .bar'); if (!b || !bar) return false; const r = b.getBoundingClientRect(), a = bar.getBoundingClientRect(); return b.getAttribute('aria-checked') === 'false' && r.right >= a.right - 2 && r.top < a.top + 48; })()`));
+    ok(`${tag}: the switch is off and sits top right`, await js(`(() => { const b = document.querySelector('[data-daw=rollview]'), bar = document.querySelector('.roll .bar'); if (!b || !bar) return false; const r = (b.closest('.tray') || b).getBoundingClientRect(), a = bar.getBoundingClientRect(); return b.getAttribute('aria-checked') === 'false' && r.right >= a.right - 2 && r.top < a.top + 48; })()`));
     ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
     await shot("roll-" + tag);
   }
