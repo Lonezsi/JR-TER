@@ -345,3 +345,13 @@ def test_no_page_asks_google_for_a_font_and_the_fonts_are_ours():
     for rel in ("web/index.html", "ui/index.html"):
         with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
             assert "/fonts/fonts.css" in f.read(), rel
+
+
+def test_the_two_notices_are_the_same_file():
+    """Live serves ui/public/legal.html, these tests read web/legal.html: if they drift, the
+    checks above pass on a page nobody sees."""
+    def norm(rel):
+        with open(os.path.join(ROOT, *rel.split("/")), "rb") as f:
+            return f.read().replace(b"\r\n", b"\n")
+    assert norm("web/legal.html") == norm("ui/public/legal.html"), (
+        "web/legal.html and ui/public/legal.html differ: edit both the same way")
