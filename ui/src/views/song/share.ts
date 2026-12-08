@@ -13,8 +13,7 @@ export async function shareSong(song: SongStore) {
   if (!state) return;
   const answer = await sheet<{ handle: string; as_name: string; listen?: boolean; expires_at?: number }>({
     title: `Share ${song.song.title}`,
-    sub: "Give them the song to work on, or a link that only lets anyone listen. Nothing else of yours is open, "
-       + "and what a friend edits becomes their own copy rather than changing yours.",
+    sub: "They can listen, or work on the sound and the words. Nothing else of yours, and edits become their own copy.",
     confirm: "", cancel: "",
     body: ShareSheet, props: { people: state.people || [], already: state.shares || [] },
   });

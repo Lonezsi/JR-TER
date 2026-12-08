@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.83.1",
+  "date": "2026-12-08",
+  "name": "JR!TER",
+  "title": "Share sheet fits on a phone again",
+  "notes": [
+   "The Share sheet's intro is shorter, so Share it stays in reach on a small screen."
+  ]
+ }, {
   "version": "4.83.0",
   "date": "2026-12-08",
   "name": "JR!TER",
