@@ -111,6 +111,30 @@ try {
   ok("Keys off hides the key map", !(await has("[data-daw=keymap]")));
   await shot("keys-roll");
 
+  // Space always plays and pauses: from the Roll canvas, a focused button, an open sheet; not in a text field
+  const playing = () => js(`document.querySelector('[data-daw=play]').ariaLabel === "Stop"`);
+  const spaceKey = async () => { await keyEv("keyDown", " ", "Space", 32); await keyEv("keyUp", " ", "Space", 32); await sleep(400); };
+  await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
+  await js(`document.querySelector('canvas[tabindex="0"], [tabindex="0"]')?.focus(); true`);
+  await spaceKey();
+  ok("Space plays with the Roll focused", await playing());
+  await spaceKey();
+  ok("Space pauses again", !(await playing()));
+  await js(`document.querySelector('[data-daw=bpm]').blur(); document.querySelector('[data-daw=openchords]').focus(); true`);
+  await spaceKey();
+  ok("Space plays with a button focused (it does not press it)", await playing() && !(await has(".sheet")));
+  await spaceKey();
+  await js(`document.querySelector('[data-daw=openchords]').click(); true`); await sleep(600);
+  const sheetUp = await has(".sheet");
+  await spaceKey();
+  ok("Space plays over an open sheet", sheetUp && await playing());
+  await spaceKey();
+  await key("Escape", "Escape", 27); await sleep(300);
+  const nm = await js(`(() => { const i = document.querySelector('[data-daw=browser-search]'); if (!i) return false; i.focus(); return true; })()`);
+  await spaceKey();
+  ok("Space in a text field types and does not play", nm && !(await playing()));
+  await js(`document.activeElement && document.activeElement.blur(); true`);
+
   // phone: none of it
   await go(`#/daw/${songId}?v=roll`, "dark", 390, 844, true);
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });

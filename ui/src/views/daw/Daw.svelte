@@ -109,6 +109,24 @@
     else if (k === "r" && !e.shiftKey) { e.preventDefault(); project.bounce(); }
   }
 
+  // Space always plays and pauses here, whatever has focus (a button, the Roll, a sheet or a menu);
+  // only text entry keeps it. Capture phase, so nothing underneath presses or toggles first.
+  const TEXTY = new Set(["", "text", "search", "password", "email", "url"]);
+  function spaceKey(e: KeyboardEvent) {
+    if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest?.("textarea, [contenteditable]:not([contenteditable=false])")) return false;
+    if (t instanceof HTMLInputElement && TEXTY.has(t.type)) return false;
+    return true;
+  }
+  function space(e: KeyboardEvent) {
+    if (!spaceKey(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.target instanceof HTMLInputElement) e.target.blur();
+    if (!e.repeat) project.toggle();
+  }
+  function spaceUp(e: KeyboardEvent) { if (spaceKey(e)) { e.preventDefault(); e.stopPropagation(); } }
+
   // The computer keyboard as a piano: desktop only, off until switched on, remembered.
   const fine = !matchMedia("(pointer: coarse)").matches;
   let keysOn = $state(localStorage.getItem("jriter-daw:keys") === "1");
@@ -132,7 +150,7 @@
   const facts = $derived(`${plural(project.tracks, "track")} · ${plural(project.bars, "bar")}${project.clips ? ` · ${plural(project.clips, "clip")} on the layout` : ""}`);
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={onkey} onkeydowncapture={space} onkeyupcapture={spaceUp} />
 
 <div class="page daw">
   <header class="dawhead" data-daw="mark">

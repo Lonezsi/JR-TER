@@ -66,6 +66,13 @@
   let kids = $state.raw<Record<string, LibSound[]>>({});
   let asking = $state<string[]>([]);
   let over = $state(false);
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  let heardKey = $state<string | number | null>(null);   // phone: the one-shot just heard, which shows its "+"
+  // A phone tap on a one-shot plays it and leaves the drawer open; the "+" adds it. Everything else opens the Add window.
+  function tapSound(x: LibSound, oneshot: boolean) {
+    if (coarse && (x.kind === "oneshot" || oneshot)) { heardKey = x.id ?? null; project.hear(x.src); return; }
+    project.tryOut(payloadOf(x));
+  }
   let box: HTMLDivElement | undefined = $state();
   let fileInput: HTMLInputElement | undefined = $state();
   let dirInput: HTMLInputElement | undefined = $state();
@@ -335,7 +342,7 @@
           <div class="line sound" style="--depth:{r.depth}" use:seen={x}>
             <span class="ic" aria-hidden="true"><Icon name={KIND_ICON[x.kind] || "songs"} size={14} /></span>
             <button class="main snd" role="treeitem" aria-selected="false" use:dragSource={{ payload: () => payloadOf(x), label: x.name, icon: KIND_ICON[x.kind] || "wave" }}
-                    onclick={() => project.tryOut(payloadOf(x))} title={midi ? "A MIDI file: tap to make a pattern, or drag it onto the Roll" : "Tap to hear and add it, or hold and drag it where it should go"} aria-label="{x.name}: add or hear" data-daw="sound-row">{x.name}</button>
+                    onclick={() => tapSound(x, rd?.type === "oneshot")} title={midi ? "A MIDI file: tap to make a pattern, or drag it onto the Roll" : "Tap to hear and add it, or hold and drag it where it should go"} aria-label="{x.name}: add or hear" data-daw="sound-row">{x.name}</button>
             {#if rd?.type === "oneshot"}
               <span class="read note" data-daw="sound-read" style="opacity:{opacityOf(rd.fit)}" title="One-shot. Sounds like {rd.name}{rd.cents ? `, ${Math.abs(rd.cents)} cents ${rd.cents > 0 ? "sharp" : "flat"}` : ""}">{rd.name}</span>
             {:else if rd?.type === "loop"}
@@ -343,6 +350,9 @@
               <span class="read bpm" data-daw="sound-read" style="opacity:{opacityOf(rd.bpmFit)}" title="About {rd.bpm} BPM">{rd.bpm}</span>
             {/if}
             <span class="len">{midi ? "MIDI" : mmss(x.seconds)}</span>
+            {#if heardKey === x.id}
+              <button class="icon-btn sm" onclick={() => project.tryOut(payloadOf(x))} title="Add it" aria-label="Add {x.name}…" data-daw="sound-add"><Icon name="plus" size={14} /></button>
+            {/if}
             {#if arrange}
               <span class="acts on">
                 <button class="icon-btn sm" onclick={() => startRename(`sound:${x.id}`)} title="Rename" aria-label="Rename {x.name}"><Icon name="edit" size={14} /></button>
