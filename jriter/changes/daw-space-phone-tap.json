@@ -1,8 +1,0 @@
-{
- "bump": "patch",
- "title": "DAW: Space always plays, a phone tap plays a one-shot",
- "notes": [
-  "In the DAW, Space now always plays and pauses, even with a button, the Roll, a menu or a window in focus. Text fields still take a space.",
-  "On a phone, tapping a one-shot in the Browser plays it and leaves the drawer open. A plus button then shows on that row to add it."
- ]
-}
