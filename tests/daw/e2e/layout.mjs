@@ -82,11 +82,11 @@ await shot("desktop-dark");
 
 // place a clip: lane 3, bar 7
 const lanes = await rectOf(".lanes");
-const before = await js(`localStorage.getItem("jriter-daw")`);
+const before = await js(`localStorage.getItem("jriter-daw:p:" + localStorage.getItem("jriter-daw:open"))`);
 await click(lanes.x + 6.5 * 36, lanes.y + 2.5 * 40);
 check((await clipCount()) === 3, "a click on an empty spot places a clip", String(await clipCount()));
 await sleep(500);
-check((await js(`localStorage.getItem("jriter-daw")`)) !== before, "the project is saved after placing");
+check((await js(`localStorage.getItem("jriter-daw:p:" + localStorage.getItem("jriter-daw:open"))`)) !== before, "the project is saved after placing");
 check(await js(`[...document.querySelectorAll("[data-daw-clip]")].some((e) => /bar 7, 4 bars/.test(e.getAttribute("aria-label")))`), "placed clip at bar 7");
 
 // drag clip 0 one bar right
@@ -129,7 +129,7 @@ check(!(await js(`!!document.querySelector("[data-daw=loop]")`)), "Delete on the
 
 // automation lanes: the seeded one shows its two points; a click adds one, a drag moves one, right click deletes
 const ptCount = () => js(`document.querySelectorAll(".al-pt").length`);
-const saved = () => js(`(() => { try { return JSON.parse(localStorage.getItem("jriter-daw")).automation; } catch { return null; } })()`);
+const saved = () => js(`(() => { try { return JSON.parse(localStorage.getItem("jriter-daw:p:" + localStorage.getItem("jriter-daw:open"))).automation; } catch { return null; } })()`);
 check((await js(`document.querySelectorAll("[data-daw=autolane]").length`)) === 1 && (await ptCount()) === 2, "the seeded automation lane shows with two points", String(await ptCount()));
 let al = await rectOf("[data-daw=autolane]");
 const polyOk = await js(`(document.querySelector("[data-daw=autolane] polyline")?.getAttribute("points") || "").split(" ").length === 4`);

@@ -101,10 +101,10 @@ try {
   for (const f of fs.readdirSync(dl)) fs.rmSync(path.join(dl, f));
   await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dl }, false);
   await q("[data-daw=more]"); await sleep(500);
-  ok("More opens a menu with Save as .json", await byText("Save as .json"));
-  let saved = null; for (let i = 0; i < 20 && !saved; i++) { await sleep(300); if (fs.existsSync(path.join(dl, "song.json"))) saved = fs.readFileSync(path.join(dl, "song.json"), "utf8"); }
+  ok("More opens a menu with Export .txt", await byText("Export .txt"));
+  let saved = null; for (let i = 0; i < 20 && !saved; i++) { await sleep(300); if (fs.existsSync(path.join(dl, "song.txt"))) saved = fs.readFileSync(path.join(dl, "song.txt"), "utf8"); }
   let back = null; try { back = textToSong(saved); } catch {}
-  ok("Save as .json downloads a project textToSong reads", !!back && back.bpm === 140, back ? String(back.bpm) : "no file");
+  ok("Export .txt downloads a project textToSong reads", !!back && back.bpm === 140, back ? String(back.bpm) : "no file");
   await q("[data-daw=more]"); await sleep(500);
   ok("More has Save as .mid", await byText("Save as .mid"));
   let mid = null; for (let i = 0; i < 20 && !mid; i++) { await sleep(300); if (fs.existsSync(path.join(dl, "song.mid"))) mid = fs.readFileSync(path.join(dl, "song.mid")); }

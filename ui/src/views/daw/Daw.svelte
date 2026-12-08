@@ -27,6 +27,7 @@
   import Sampler from "./Sampler.svelte";
   import { openScript, closeScript } from "./scriptSheet";
   import { openChords, closeChords } from "./chordSheet";
+  import { openProjects, closeProjects } from "./projectsSheet";
   import { DawProject, VIEWS, isView, barBeat, dawNow, type DawView } from "./project.svelte";
   import { rollViewOf } from "../../../../web/daw/rackops.js";
 
@@ -48,10 +49,16 @@
     return () => { if (icon) icon.href = "/img/jriter-mark.svg"; document.title = was; };
   });
   $effect(() => () => closeChords(project));
+  $effect(() => () => closeProjects(project));
   // The app's sidebar shows this project's sounds, bounces and friends while it is open.
   $effect(() => { dawNow.project = project; return () => { if (dawNow.project === project) dawNow.project = null; }; });
   project.start(untrack(() => ({ version: params.version, from: params.from })));
-  useCommands(() => share ? [] : [{ id: "daw.new", group: "DAW", title: "New DAW project", sub: "starts empty, the old one is kept", icon: "plus", keywords: "empty fresh start blank", run: () => project.newProject() }]);
+  const loose = !params.id;
+  const showProjects = () => openProjects(project, () => fileInput?.click());
+  useCommands(() => share ? [] : [
+    { id: "daw.new", group: "DAW", title: "New DAW project", sub: songId ? "starts empty, the old one is kept" : "a new empty project beside the others", icon: "plus", keywords: "empty fresh start blank", run: () => project.newProject() },
+    ...(loose ? [{ id: "daw.projects", group: "DAW", title: "DAW projects", sub: "open, duplicate or delete a project", icon: "folder", keywords: "open list save projects rename", run: showProjects }] : []),
+  ]);
   $effect(() => on("daw:toggle", () => project.toggle()));
   $effect(() => { project.onview = (v) => { if (isView(v)) pickView(v); }; return () => { project.onview = null; }; });
 
@@ -78,9 +85,9 @@
   }
   function more(e: MouseEvent) {
     showMenu([
-      { label: "Open a song file", sub: ".mid or .json", icon: "upload", run: () => fileInput?.click() },
+      { label: loose ? "Import a project" : "Open a song file", sub: ".txt, .json or .mid", icon: "upload", run: () => fileInput?.click() },
       { label: "Save as .mid", icon: "download", run: () => project.saveMid() },
-      { label: "Save as .json", sub: "the whole project, as text", icon: "doc", run: () => project.saveJson() },
+      { label: "Export .txt", sub: "the whole project, as plain text", icon: "doc", run: () => project.exportText() },
       songId && !share ? { divider: true } : null,
       songId && !share ? { label: "From the song", sub: "its arrangement as clips, each vocal take a track", icon: "songs", run: () => project.fromSong() } : null,
     ], { anchor: e.currentTarget as Element });
@@ -114,7 +121,10 @@
 <div class="page daw">
   <header class="dawhead" data-daw="mark">
     <Mark kind="daw" size={28} label="JR!TER DAW" />
-    <span class="dawname">DAW</span>
+    {#if loose}
+      <input class="field projname" type="text" maxlength="80" bind:value={project.name} aria-label="Project name" title="Rename this project" data-daw="name"
+             onchange={() => project.renameTo(project.name)} onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+    {:else}<span class="dawname">DAW</span>{/if}
     <a class="btn ghost sm uplink" href={songId ? (share ? href.guestSong(share, songId) : href.song(songId)) : href.library()} data-up>
       <Icon name="chev-left" size={16} /> {songId ? title || "Song" : "Library"}
     </a>
@@ -140,6 +150,7 @@
     <span class="grow"></span>
     <div class="acts tray" role="group" aria-label="Project">
       {#if !share}<button class="icon-btn" onclick={() => project.newProject()} title="New: start an empty project (the old one is kept)" aria-label="New project" data-daw="new"><Icon name="plus" size={18} /></button>{/if}
+      {#if loose}<button class="icon-btn" onclick={showProjects} title="Projects: open, duplicate or delete" aria-label="Projects" data-daw="projects"><Icon name="folder" size={18} /></button>{/if}
       <button class="icon-btn" onclick={() => project.undo()} disabled={!project.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo" data-daw="undo"><Icon name="undo" size={18} /></button>
       <button class="icon-btn" onclick={() => project.redo()} disabled={!project.canRedo} title="Redo (Ctrl+Y)" aria-label="Redo" data-daw="redo"><Icon name="redo" size={18} /></button>
       <button class="icon-btn" onclick={() => project.bounce()} disabled={project.bouncing} title={songId ? "Bounce: render to audio as a new version of the song (Ctrl+R)" : "Bounce: render to audio, into the Inbox (Ctrl+R)"} aria-label="Bounce" data-daw="bounce"><Icon name="album" size={18} /></button>
@@ -171,6 +182,7 @@
   .dawhead { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
   .dawname { font: 800 var(--t-lg)/1 var(--display); letter-spacing: 0.02em; color: var(--text); margin-right: var(--s2); }
   .uplink { min-width: 0; overflow: hidden; }
+  .projname { flex: 0 1 18ch; min-width: 8ch; font-weight: 700; }
   .transport {
     display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3) var(--s4);
     padding: var(--s3) var(--s4);

@@ -265,7 +265,7 @@ test("8/9: every way into the DAW from the app opens #/daw", () => {
 
 test("8/9: undo and redo, files and bounce in #/daw, the render in bouncer.js", () => {
   const p = read("ui/src/views/daw/project.svelte.ts");
-  for (const f of ["undo()", "redo()", "openFile(", "saveMid()", "saveJson()", "bounce()", "fromSong()", "openVersion(", "startTogether("]) assert.ok(p.includes(f), f);
+  for (const f of ["undo()", "redo()", "openFile(", "saveMid()", "exportText()", "bounce()", "fromSong()", "openVersion(", "startTogether("]) assert.ok(p.includes(f), f);
   assert.match(p, /this\.history\.record\(this\.snap\(\)/, "every change is an undo step");
   assert.match(p, /from "..\/..\/..\/..\/web\/daw\/bouncer\.js"/);
   assert.match(p, /from "..\/..\/..\/..\/web\/daw\/history\.js"/);

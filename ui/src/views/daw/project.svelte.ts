@@ -10,6 +10,10 @@
  */
 import { createTransport, type Transport } from "../../../../web/daw/transport.js";
 import { keyFor, defaultSong, loadProject, saveProject, keepProject } from "../../../../web/daw/project.js";
+import { listProjects, createProject, renameProject, touchProject, duplicateProject, deleteProject, restoreProject, forgetDeleted, binList, projectKey, openId, setOpen, migrate, uniqueName } from "../../../../web/daw/projects.js";
+import type { ProjectEntry, BinEntry } from "../../../../web/daw/projects.js";
+import { fileList, fileGet, filePost, filePut, fileDelete, graveRestore, graveForget, remoteId, isRemote } from "./projectFiles";
+import { me, isGuest } from "$lib/app.svelte";
 import type { DawSong } from "../../../../web/daw/preview";
 import { ensureMix } from "../../../../web/daw/mixer.js";
 import { loopLen } from "../../../../web/daw/transport.js";
@@ -67,7 +71,19 @@ function download(name: string, data: BlobPart, type: string) {
 }
 
 export class DawProject {
-  readonly key: string;
+  /** Where the open project's working copy is kept in this browser. */
+  key = "";
+  /** The loose DAW's open project ("l<ms>" in this browser, "s<n>" on the account); null for a library song's. */
+  fileId: string | null = null;
+  /** Its name, editable in the header. */
+  name = $state("");
+  /** The loose DAW's projects (the Projects list) and, for a guest, the browser's bin. */
+  files = $state.raw<ProjectEntry[]>([]);
+  bin = $state.raw<BinEntry[]>([]);
+  /** Signed in: the loose DAW's projects live on the account, the browser keeps a copy. */
+  private remote = false;
+  private pushTimer: ReturnType<typeof setTimeout> | 0 = 0;
+  private pushFailed = false;
   /** The library song this is the project of, or undefined for the loose project. */
   readonly songId: string | undefined;
   /** Set when a friend works on the owner's song through that share (#/shared/SHARE/daw/ID). */
@@ -121,8 +137,13 @@ export class DawProject {
     this.songId = songId || undefined;
     this.share = (songId && share) || undefined;
     // A friend's copy is kept apart from a song of their own with the same number.
-    this.key = this.share ? `${keyFor(songId)}:share:${this.share}` : keyFor(songId);
-    this.song = loadProject(localStorage, this.key) ?? defaultSong();
+    if (this.songId) {
+      this.key = this.share ? `${keyFor(songId)}:share:${this.share}` : keyFor(songId);
+      this.song = loadProject(localStorage, this.key) ?? defaultSong();
+    } else {
+      this.remote = !isGuest() && !!me();
+      this.pickLoose();
+    }
     this.history.reset(this.snap());
     this.tp = createTransport({
       song: () => this.song,
@@ -155,6 +176,148 @@ export class DawProject {
     }
   }
 
+  // ---- the loose DAW's named projects ------------------------------------------------------------
+  /** Open the project this browser had open (or the newest, or a new one), without waiting for the server. */
+  private pickLoose() {
+    let id: string | null = null;
+    try {
+      migrate(localStorage);
+      const list = listProjects(localStorage), open = openId(localStorage);
+      id = open && (list.some((p) => p.id === open) || (isRemote(open) && localStorage.getItem(projectKey(open)) !== null)) ? open : list[0]?.id ?? null;
+      if (!id && !this.remote) id = createProject(localStorage, "", "").id;
+    } catch { /* storage is off or full: the project stays in memory */ }
+    if (id) this.attach(id);
+    else this.key = projectKey("unsaved");
+  }
+  private attach(id: string) {
+    this.fileId = id; this.key = projectKey(id);
+    this.song = loadProject(localStorage, this.key) ?? defaultSong();
+    this.name = listProjects(localStorage).find((p) => p.id === id)?.name ?? this.name;
+    setOpen(localStorage, id);
+  }
+  /** Signed in: bring this browser's projects to the account once, then show what the account has. */
+  private async boot() {
+    let moved = 0;
+    try {
+      for (const p of listProjects(localStorage)) {
+        const text = localStorage.getItem(projectKey(p.id)) || "";
+        if (!text && p.id !== this.fileId) { deleteProject(localStorage, p.id); forgetDeleted(localStorage, p.id); continue; }
+        const f = await filePost(p.name, text);
+        const nid = remoteId(f.id);
+        try { localStorage.setItem(projectKey(nid), text); } catch { /* the account has it */ }
+        deleteProject(localStorage, p.id); forgetDeleted(localStorage, p.id);
+        if (text) moved++;
+        if (this.fileId === p.id) { this.fileId = nid; this.key = projectKey(nid); setOpen(localStorage, nid); this.save(); }
+      }
+      await this.refreshFiles();
+      const rev0 = this.rev;
+      if (!this.fileId) {
+        const first = this.files[0];
+        if (first) await this.openProject(first.id);
+        else { const f = await filePost("Untitled", ""); this.attach(remoteId(f.id)); this.name = f.name; await this.refreshFiles(); }
+      } else if (isRemote(this.fileId)) {
+        const f = await fileGet(this.fileId);
+        if (f.text && this.rev === rev0 && f.text !== songToText(this.song)) { this.replace(textToSong(f.text), false); this.history.reset(this.snap()); this.told(); }
+        this.name = f.name;
+      }
+      if (moved) toast(`Moved ${moved} DAW project${moved === 1 ? "" : "s"} from this browser to your account.`);
+    } catch (e) {
+      this.remote = false;
+      if (!this.fileId) { try { this.attach(createProject(localStorage, "", "").id); } catch { /* in memory */ } }
+      toast("Could not reach your DAW projects on the account. This one stays in this browser.");
+    }
+  }
+  /** The Projects list, read again (from the account or the browser). */
+  async refreshFiles() {
+    if (this.songId) return;
+    if (this.remote) {
+      try { this.files = (await fileList()).map((f) => ({ id: remoteId(f.id), name: f.name, updated: f.updated_at * 1000 })); } catch { /* keep the last list */ }
+    } else { this.files = listProjects(localStorage); this.bin = binList(localStorage); }
+    const mine = this.files.find((f) => f.id === this.fileId);
+    if (mine) this.name = mine.name;
+  }
+  private pushSoon() { clearTimeout(this.pushTimer || undefined); this.pushTimer = setTimeout(() => { void this.push(); }, 1500); }
+  private async push() {
+    clearTimeout(this.pushTimer || undefined); this.pushTimer = 0;
+    const id = this.fileId;
+    if (!this.remote || !isRemote(id)) return;
+    try { await filePut(id, { text: songToText(this.song) }); this.pushFailed = false; }
+    catch { if (!this.pushFailed) toast("Could not keep the project on your account. It stays in this browser.", "bad"); this.pushFailed = true; }
+  }
+  /** Make a project; answers its id. */
+  async makeProject(name = "", text = ""): Promise<string | null> {
+    try {
+      await this.refreshFiles();
+      const n = name.trim() || uniqueName(this.files);
+      const id = this.remote ? remoteId((await filePost(n, text)).id) : createProject(localStorage, n, text).id;
+      await this.refreshFiles();
+      return id;
+    } catch (e) { toast(e instanceof Error && e.message ? e.message : "Could not make a project."); return null; }
+  }
+  /** Switch to another project, saving this one first. */
+  async openProject(id: string) {
+    if (this.songId || id === this.fileId) return;
+    this.stop();
+    this.save(); await this.push();
+    let text: string | null;
+    try {
+      if (isRemote(id)) { text = (await fileGet(id)).text ?? ""; try { localStorage.setItem(projectKey(id), text); } catch { /* cache only */ } }
+      else text = localStorage.getItem(projectKey(id));
+      const s = text ? textToSong(text) : defaultSong();
+      this.fileId = id; this.key = projectKey(id); setOpen(localStorage, id);
+      this.replace(s, false); this.sel = 0; this.history.reset(this.snap()); this.told();
+    } catch (e) { toast(e instanceof Error && e.message ? e.message : "Could not open that project."); return; }
+    await this.refreshFiles();
+  }
+  async renameTo(name: string) {
+    const n = name.trim().slice(0, 80), id = this.fileId;
+    if (!id || !n) { this.name = this.files.find((f) => f.id === id)?.name ?? this.name; return; }
+    this.name = n;
+    try { if (isRemote(id)) await filePut(id, { name: n }); else renameProject(localStorage, id, n); } catch { toast("Could not rename the project."); }
+    await this.refreshFiles();
+  }
+  async duplicate(id: string) {
+    try {
+      const entry = this.files.find((f) => f.id === id);
+      if (id === this.fileId) { this.save(); await this.push(); }
+      if (isRemote(id)) await filePost(uniqueName(this.files, (entry?.name ?? "Project") + " copy"), (await fileGet(id)).text ?? "");
+      else duplicateProject(localStorage, id);
+      toast("Duplicated.");
+    } catch { toast("Could not duplicate that project."); }
+    await this.refreshFiles();
+  }
+  /** Delete a project into the bin; Undo brings it back. Deleting the open one opens the next. */
+  async removeProject(id: string) {
+    const entry = this.files.find((f) => f.id === id);
+    if (!entry) return;
+    if (id === this.fileId) {
+      const next = this.files.find((f) => f.id !== id)?.id ?? (await this.makeProject());
+      if (next) await this.openProject(next);
+      if (this.fileId === id) return;
+    }
+    try {
+      if (isRemote(id)) {
+        const g = await fileDelete(id);
+        try { localStorage.removeItem(projectKey(id)); } catch { /* cache only */ }
+        toast(`Deleted "${entry.name}". It is in the Bin.`, "", { label: "Undo", run: async () => { try { await graveRestore(g); } catch { toast("Could not bring it back."); } await this.refreshFiles(); } });
+      } else {
+        deleteProject(localStorage, id);
+        toast(`Deleted "${entry.name}".`, "", { label: "Undo", run: () => { restoreProject(localStorage, id); void this.refreshFiles(); } });
+      }
+    } catch { toast("Could not delete that project."); }
+    await this.refreshFiles();
+  }
+  /** A guest's deleted project, back from the browser's bin. */
+  async restoreDeleted(id: string) { restoreProject(localStorage, id); await this.refreshFiles(); }
+  /** Gone for good (no bin): the Undo of a project that was only just made. */
+  private async dropForever(id: string) {
+    try {
+      if (isRemote(id)) { await graveForget(await fileDelete(id)); try { localStorage.removeItem(projectKey(id)); } catch { /* cache */ } }
+      else { deleteProject(localStorage, id); forgetDeleted(localStorage, id); }
+    } catch { /* it stays in the list */ }
+    await this.refreshFiles();
+  }
+
   private frame = () => {
     cancelAnimationFrame(this.raf);
     if (!this.tp.playing) return;
@@ -178,6 +341,7 @@ export class DawProject {
   save() {
     clearTimeout(this.saveTimer); this.saveTimer = 0;
     if (!saveProject(localStorage, this.key, this.song)) toast("Could not keep the project in this browser.", "bad");
+    if (this.fileId) { if (this.remote && isRemote(this.fileId)) this.pushSoon(); else if (!isRemote(this.fileId)) touchProject(localStorage, this.fileId); }
     this.together?.saved();
   }
   /** Put another song in place without it being an edit of its own (Undo, Redo, a friend's save). */
@@ -466,7 +630,8 @@ export class DawProject {
   start(asked: { version?: string; from?: string }) {
     if (this.started) return;
     this.started = true; this.asked = asked;
-    if (!this.together || this.ready) this.openAsked();
+    if (this.remote) void this.boot().then(() => this.openAsked());
+    else if (!this.together || this.ready) this.openAsked();
   }
   private openAsked() {
     const a = this.asked;
@@ -484,6 +649,7 @@ export class DawProject {
   /** DAW New: an empty project in place of this one. The old one is kept in this browser first; Undo brings it back. */
   newProject() {
     if (this.isEmpty()) { toast("This project is already empty."); return; }
+    if (!this.songId) { void this.newLoose(); return; }
     const kept = keepProject(localStorage, this.song);
     if (!kept) { toast("Could not keep this project in the browser, so it stays open. Save it as .json first.", "bad"); return; }
     this.stop();
@@ -491,6 +657,13 @@ export class DawProject {
     this.change(() => { this.song = defaultSong(); });
     this.sel = 0;
     toast("New empty project. The old one is kept in this browser.", "", { label: "Undo", run: () => { this.restore(before); try { localStorage.removeItem(kept); } catch { /* keep it */ } } });
+  }
+  /** A new empty named project beside this one, opened; Undo goes back and drops it. */
+  private async newLoose() {
+    const prev = this.fileId, id = await this.makeProject();
+    if (!id) return;
+    await this.openProject(id);
+    toast("New empty project. The old one is in the Projects list.", "", { label: "Undo", run: async () => { if (prev) await this.openProject(prev); await this.dropForever(id); } });
   }
   /** Put a whole other song in, as one edit: Undo (the toast's, or Ctrl+Z) brings yours back. */
   private takeSong(s: DawSong, said: string) {
@@ -529,7 +702,10 @@ export class DawProject {
   openFile(name: string, bytes: Uint8Array) {
     try {
       let s: DawSong;
-      if (/\.(json|txt)$/i.test(name)) s = textToSong(new TextDecoder().decode(bytes));
+      if (/\.(json|txt)$/i.test(name)) {
+        s = textToSong(new TextDecoder().decode(bytes));
+        if (!this.songId) { void this.makeProject(name.replace(/\.(json|txt)$/i, ""), songToText(s)).then(async (id) => { if (id) await this.openProject(id); }).then(() => toast(`Opened ${name} as a new project.`)); return; }
+      }
       else {
         s = midiToSong(parseMidi(bytes), instrumentFor);
         s.chords = this.song.chords; s.scripts = this.song.scripts;
@@ -543,8 +719,8 @@ export class DawProject {
     const s = this.song, all = s.mode === "song" && ((s.clips as unknown[]) || []).length ? songNotes(s) : null;
     download("song.mid", writeMidi({ ...s, tracks: s.tracks.map((t, i) => ({ ...t, notes: all ? all[i] : allNotes(t, s) })) }) as BlobPart, "audio/midi");
   }
-  /** The whole project as its text file, which opens again here. */
-  saveJson() { download("song.json", songToText(this.song), "application/json"); }
+  /** The whole project as its plain text file (songToText), which opens again here with Open. */
+  exportText() { download((this.songId ? "song" : (this.name || "project").replace(/[\\/:*?"<>|]+/g, "-")) + ".txt", songToText(this.song), "text/plain"); }
   /** Render the song to audio: a new version of the library song (with this project kept beside
    *  it), or a render waiting in the Inbox for the loose project. Not saved: it downloads. */
   async bounce() {
@@ -572,6 +748,7 @@ export class DawProject {
     this.stopHear();
     this.stopNotes();
     if (this.saveTimer) this.save();
+    if (this.pushTimer) void this.push();
     this.unlisten();
     this.tp.ctx?.close?.().catch(() => {});
   }
