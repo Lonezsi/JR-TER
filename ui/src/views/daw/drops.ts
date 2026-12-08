@@ -21,6 +21,12 @@ const takes = (zone: Zone, p: Payload) =>
 export function zoneTarget(project: DawProject, zone: Zone, arg?: string | number) {
   return {
     accepts: (p: Payload) => takes(zone, p),
+    label: (p: Payload) =>
+      zone === "rack" ? "Drum grid: new drum"
+      : zone === "roll" ? (p.kind === "midi" ? "Roll: new pattern" : "Roll: new instrument")
+      : zone === "layout" ? "Layout: place it"
+      : zone === "strip" ? "Add to this strip"
+      : "Swap its sound",
     drop(p: Payload) {
       if (zone === "rack" && p.kind === "sound") { project.swapTo = null; void project.addSampler(p.sound, { rack: true }); }
       else if (zone === "layout") void project.addToLayout(p);

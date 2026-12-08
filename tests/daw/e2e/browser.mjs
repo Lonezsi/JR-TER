@@ -61,6 +61,7 @@ try {
     if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push((bs[i].ariaLabel||bs[i].textContent.trim()).slice(0,20) + " x " + (bs[j].ariaLabel||bs[j].textContent.trim()).slice(0,20)); } return hits; })()`);
   // The instrument lives in a window over the Roll; the sounds are in the sidebar. Only one at a time is used.
   const openInst = async () => { if (!(await js(`!!document.querySelector("[data-daw=instrument-dialog]")`))) { await js(`document.querySelector("[data-daw=openinstrument]").click(); true`); await sleep(500); } };
+  const tab = async (name) => { await js(`[...document.querySelectorAll('[aria-label="Part of the sampler"] button')].find(b => b.textContent.trim() === ${JSON.stringify(name)})?.click(); true`); await sleep(250); };
   const closeInst = async () => { if (await js(`!!document.querySelector("[data-daw=instrument-dialog]")`)) { await js(`document.querySelector("[data-daw=instrument-dialog] [aria-label=Close]")?.click(); true`); await sleep(400); } };
   const stored = async () => JSON.parse(await js(`localStorage.getItem("jriter-daw:song:${songId}")`));
   const click = (sel, text) => js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find(b => ${text ? `b.textContent.includes(${JSON.stringify(text)})` : "true"}); if (!e) return false; e.click(); return true; })()`);
@@ -93,6 +94,10 @@ try {
   ok("the rows have no Inst or Drum buttons", !(await js(`!!document.querySelector('.tree .line .acts .btn')`)));
   await click(".tree .snd", "Kick"); await sleep(500);
   ok("a tap opens the Add window with both buttons", await js(`!!document.querySelector('[data-daw=add-dialog] [data-daw=add-inst]') && !!document.querySelector('[data-daw=add-dialog] [data-daw=add-layout]')`));
+  await sleep(900);
+  const addInk = await js(`(() => { const c = document.querySelector('[data-daw=add-dialog] [data-daw=add-wave]'); if (!c) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()`);
+  ok("the Add window draws the sound's waveform", addInk > 500, String(addInk));
+  ok("the Add window is glass (blurred behind)", await js(`(() => { const w = document.querySelector('[data-daw=add-dialog]'); const f = getComputedStyle(w).backdropFilter; return !!f && f !== 'none'; })()`));
   await js(`document.querySelector('[data-daw=add-dialog] [data-daw=add-inst]').click(); true`);
   await sleep(1200);
   await openInst();
@@ -106,14 +111,22 @@ try {
   await shot("browser-dark-1400");
   // Undo of the add
   await closeInst();
-  await click(".tree .snd", "Kick"); await sleep(400);
+  await click(".tree .snd", "Kick"); await sleep(1200);
+  { // trim it in the Add window first: the trim goes with the sound
+    const w = await rectOf("[data-daw=add-wave]");
+    await mouse("mousePressed", w.x + 3, w.y + w.h / 2, 1);
+    for (const f of [0.05, 0.1, 0.2]) await mouse("mouseMoved", w.x + w.w * f, w.y + w.h / 2, 1);
+    await mouse("mouseReleased", w.x + w.w * 0.2, w.y + w.h / 2, 0); await sleep(400);
+  }
   await js(`document.querySelector('[data-daw=add-dialog] [data-daw=add-inst]').click(); true`); await sleep(700);
   ok("a second Inst makes a third track", (await stored()).tracks.length === 3);
+  ok("what was trimmed in the Add window comes with the sound", (await stored()).tracks[2].sample.start > 0.05, String((await stored()).tracks[2].sample.start));
   await undo(); await sleep(600);
   ok("Undo takes it away again", (await stored()).tracks.length === 2);
   await openInst();
   await js(`document.querySelector('[data-daw=instrument]') && true`);
   // chop
+  await tab("Trim");
   await click("[data-daw=chop4]"); await sleep(500);
   ok("Chop 4 saves three cuts", (await stored()).tracks[1].sample.slices.length === 3);
   await click("button", "Clear cuts"); await sleep(400);
@@ -145,6 +158,7 @@ try {
   await sleep(600);
   ok("period nudges the start", (await stored()).tracks[1].sample.start > before);
   // switches
+  await tab("Play");
   await js(`document.querySelector('[role=switch][aria-label="One-shot"]').click(); true`); await sleep(500);
   ok("One-shot switch saves", (await stored()).tracks[1].sample.oneshot === false);
   await js(`document.querySelector('[role=switch][aria-label="Cut itself"]').click(); true`); await sleep(500);
@@ -153,6 +167,7 @@ try {
   await setNum('input[aria-label="Pitch in semitones"]', 5); await sleep(600);
   ok("Pitch slider saves", (await stored()).tracks[1].sample.pitch === 5);
   ok("Pitch readout follows", /\+5 st/.test(await js(`document.querySelector('[data-daw=instrument]').textContent`)));
+  await tab("Envelope");
   await setNum('input[aria-label="Attack"]', 0.25); await sleep(600);
   ok("Attack slider saves", Math.abs((await stored()).tracks[1].sample.env.a - 0.25) < 0.01, JSON.stringify((await stored()).tracks[1].sample.env));
   // drag on the drawn envelope
@@ -163,11 +178,13 @@ try {
   await mouse("mouseReleased", r.x + r.w * 0.45, r.y + r.h * 0.4, 0); await sleep(600);
   ok("dragging the curve changes the envelope", JSON.stringify((await stored()).tracks[1].sample.env) !== envBefore);
   // root and tempo
+  await tab("Trim");
   await setNum('input[aria-label="Root key"]', 48); await sleep(500);
   ok("Root saves", (await stored()).tracks[1].sample.root === 48);
   await setNum('input[aria-label="Tempo of the sound in BPM"]', 90); await sleep(500);
   ok("Tempo saves", (await stored()).tracks[1].sample.bpm === 90);
   // stretch + play (the engine must cope)
+  await tab("Play");
   await setNum('input[aria-label="Stretch, keeping the pitch"]', 1.5); await sleep(900);
   ok("Stretch saves", (await stored()).tracks[1].sample.stretch === 1.5);
   await js(`document.querySelector('[data-daw=play]').click(); true`); await sleep(1500);

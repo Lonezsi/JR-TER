@@ -24,10 +24,12 @@ export type Payload =
 
 export interface Carried { payload: Payload; label: string; icon: string }
 
-/** What is being carried right now, and where the pointer is. */
-export const carrying = $state<{ now: Carried | null; x: number; y: number }>({ now: null, x: 0, y: 0 });
+export interface Zone { x: number; y: number; w: number; h: number; r: string; over: boolean; label: string }
 
-interface Target { accepts(p: Payload): boolean; drop(p: Payload, at: { x: number; y: number }): void }
+/** What is being carried right now, where the pointer is, and the places that take it (drawn by DragGhost). */
+export const carrying = $state<{ now: Carried | null; x: number; y: number; zones: Zone[]; over: string }>({ now: null, x: 0, y: 0, zones: [], over: "" });
+
+interface Target { accepts(p: Payload): boolean; drop(p: Payload, at: { x: number; y: number }): void; label?(p: Payload): string }
 const targets = new Map<HTMLElement, Target>();
 
 /** The innermost target under a point that takes this payload. */
@@ -40,17 +42,61 @@ function targetAt(x: number, y: number, p: Payload): HTMLElement | null {
 }
 
 let lit: HTMLElement | null = null;
+let held: Payload | null = null;
+let frame = 0;
+
+/** Where a target really shows: its box cut to every ancestor that clips it, and to the screen. */
+function visibleRect(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  let l = Math.max(0, r.left), t = Math.max(0, r.top), rt = Math.min(innerWidth, r.right), b = Math.min(innerHeight, r.bottom);
+  for (let up = el.parentElement; up; up = up.parentElement) {
+    const o = getComputedStyle(up);
+    if (o.overflowX === "visible" && o.overflowY === "visible") continue;
+    const c = up.getBoundingClientRect();
+    l = Math.max(l, c.left); t = Math.max(t, c.top); rt = Math.min(rt, c.right); b = Math.min(b, c.bottom);
+  }
+  return rt - l > 8 && b - t > 8 ? { x: l, y: t, w: rt - l, h: b - t } : null;
+}
+/** The outlines are drawn from these boxes, on a layer above the page, so nothing can cut them off. */
+function measure() {
+  frame = 0;
+  const zones: Zone[] = [];
+  let over = "";
+  if (held) for (const [el, t] of targets) {
+    if (!t.accepts(held) || !el.isConnected) continue;
+    const v = visibleRect(el);
+    if (!v) continue;
+    const label = t.label?.(held) ?? "", isOver = el === lit;
+    if (isOver) over = label;
+    zones.push({ ...v, r: getComputedStyle(el).borderRadius || "8px", over: isOver, label });
+  }
+  carrying.zones = zones;
+  carrying.over = over;
+}
+function remeasure() { if (held && !frame) frame = requestAnimationFrame(measure); }
 function light(el: HTMLElement | null) {
   if (lit === el) return;
   lit?.removeAttribute("data-drop-over");
   lit = el;
   lit?.setAttribute("data-drop-over", "");
+  measure();
 }
 function mark(p: Payload | null) {
+  held = p;
   for (const [el, t] of targets) {
     if (p && t.accepts(p)) el.setAttribute("data-drop-ok", ""); else el.removeAttribute("data-drop-ok");
   }
-  if (!p) light(null);
+  if (p) {
+    window.addEventListener("scroll", remeasure, true);
+    window.addEventListener("resize", remeasure);
+    measure();
+  } else {
+    window.removeEventListener("scroll", remeasure, true);
+    window.removeEventListener("resize", remeasure);
+    cancelAnimationFrame(frame); frame = 0;
+    carrying.zones = []; carrying.over = "";
+    light(null);
+  }
 }
 
 export function dropTarget(node: HTMLElement, opts: Target) {

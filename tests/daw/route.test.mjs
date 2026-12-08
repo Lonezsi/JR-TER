@@ -161,7 +161,11 @@ test("the sounds are in the sidebar and the instrument in a dialog, on the one p
   assert.match(b, /jriter-daw-open/, "open folders are kept under the key they always were");
   assert.match(b, /toast\(`Deleted \$\{x\.name\}\.`, "", \{ label: "Undo"/, "a deleted sound comes back with Undo");
   const i = read("ui/src/views/daw/Instrument.svelte");
-  for (const f of ["chop", "addSlice", "removeSliceNear", "guessBpm"]) assert.ok(i.includes(f + "("), f);
+  for (const f of ["chop", "guessBpm"]) assert.ok(i.includes(f + "("), f);
+  const w = read("ui/src/views/daw/SampleWave.svelte");
+  for (const f of ["addSlice", "removeSliceNear"]) assert.ok(w.includes(f + "("), f);
+  assert.match(i, /<SampleWave /, "the sampler and the Add window share one waveform");
+  assert.match(s, /<SampleWave /, "the Add window shows the sound's waveform");
   assert.match(i, /project\.change\(/, "edits go through the project (saved, synced to the sound)");
   assert.match(i, /project\.paintWith = /, "Place on the Layout hands the sound to the Layout");
   assert.match(read("ui/src/views/daw/Layout.svelte"), /project\.takePaint\(\)/);

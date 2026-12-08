@@ -100,7 +100,12 @@ try {
   const kickRow = await centre("[data-daw=browser] .tree .snd", "Kick"), roll = await centre(".roll [data-daw=rollview]");
   if (kickRow && roll) {
     const k0 = await kicks();
-    await mouseDrag(kickRow, roll);
+    await mouse("mouseMoved", kickRow.x, kickRow.y, 0); await mouse("mousePressed", kickRow.x, kickRow.y);
+    for (let i = 1; i <= 6; i++) { await mouse("mouseMoved", kickRow.x + ((roll.x - kickRow.x) * i) / 6, kickRow.y + ((roll.y - kickRow.y) * i) / 6); await sleep(40); }
+    await sleep(200);
+    ok("while carrying, the places that take it are outlined and the one under the pointer says what a drop does", await js(`(() => { const z = document.querySelectorAll('.zone'); const t = document.querySelector('.zone.over .tag'); return z.length > 0 && !!t && t.textContent.trim().length > 3; })()`));
+    await mouse("mouseReleased", roll.x, roll.y, 0); await sleep(1500);
+    ok("after the drop no outlines remain", !(await has(".zone")));
     ok("dropping Kick on the Roll adds one sampler instrument", (await kicks()) === k0 + 1, `${k0} -> ${await kicks()}`);
     ok("the drop left nothing carried or marked", !(await has("html[data-carrying]")) && !(await has("[data-drop-ok]")));
   } else ok("found the Kick row and the Roll", false, JSON.stringify({ kickRow, roll }));

@@ -83,6 +83,12 @@ function loadRender(): RenderSettings {
   } catch { return d; }
 }
 /** 160 peak bars of a channel, 0..1, for the little waveform. */
+/** What you trimmed in the Add window comes with the sound onto its new track. */
+function keepTrim(to: Sample | undefined, from?: Sample | null) {
+  if (!to || !from) return;
+  to.start = from.start; to.end = from.end; to.slices = [...from.slices];
+  if (from.seconds && !to.seconds) to.seconds = from.seconds;
+}
 function waveOf(ch: Float32Array, n = 160): number[] {
   const out: number[] = [], step = Math.max(1, Math.floor(ch.length / n));
   for (let i = 0; i < n; i++) { let p = 0; for (let j = i * step, e = Math.min(ch.length, j + step); j < e; j++) { const a = Math.abs(ch[j]); if (a > p) p = a; } out.push(Math.min(1, p)); }
@@ -150,11 +156,13 @@ export class DawProject {
   /** Set by the screen: opens a DAW view (the sidebar jumps to the Roll's drum grid after "Drum"). */
   onview: ((view: string) => void) | null = null;
   /** What the Add dialog is open on (AddSound.svelte): a sound, a MIDI file, a synth preset or an effect. */
-  adding = $state<Payload | null>(null);
+  adding = $state.raw<Payload | null>(null);
   /** The track whose instrument window is open (InstrumentDialog.svelte), null when it is shut. */
   editing = $state<number | null>(null);
   /** While a dialog tries a sound that is not in the song yet, the computer keyboard plays this instead of the picked track. */
   keyTrack: Record<string, unknown> | null = null;
+  /** The sound the Add window is on, as a sample you can trim before adding (the same object keyTrack plays). */
+  draft = $state.raw<Sample | null>(null);
   cue = 0;
   /** The meters while the music plays (dB, -60 is silence), null when it doesn't. */
   levels = $state.raw<Levels | null>(null);
@@ -529,7 +537,7 @@ export class DawProject {
     }).catch(() => {});
   }
   /** A library sound becomes a sampler instrument (on the picked empty one, or a new track). */
-  async addSampler(sound: LibSound, opts: { rack?: boolean } = {}): Promise<void> {
+  async addSampler(sound: LibSound, opts: { rack?: boolean; draft?: Sample | null } = {}): Promise<void> {
     if (isPc(sound.src)) { // a sound on this PC is kept in one-shots first: the song must play anywhere
       toast(`Adding ${sound.name} to your one-shots…`);
       try { const kept = await keepPcSound(sound, await mySamples()); if (kept) await this.addSampler(kept, opts); }
@@ -539,7 +547,7 @@ export class DawProject {
     if (this.swapTo !== null && this.song.tracks[this.swapTo]) {
       const i = this.swapTo, smp = sampleOf(sound, reads.get(sound.src));
       this.swapTo = null;
-      if (smp) { this.setSound(i, { kind: "sample", sample: smp }); this.sel = i; }
+      if (smp) { keepTrim(smp, opts.draft); this.setSound(i, { kind: "sample", sample: smp }); this.sel = i; }
       return;
     }
     this.swapTo = null;
@@ -548,6 +556,7 @@ export class DawProject {
     const before = this.snap(), was = this.sel;
     this.change((s) => {
       this.sel = addSamplerTo(s, this.sel, sound, reads.get(sound.src));
+      keepTrim(s.tracks[this.sel].sample as Sample | undefined, opts.draft);
       // A one-shot opens on the drum grid by default; "Inst" asks for the piano roll, "Drum" for the grid.
       const t = s.tracks[this.sel] as unknown as { roll?: string };
       const want = rack ? "drums" : "piano";
@@ -581,6 +590,7 @@ export class DawProject {
   async tryOut(p: Payload | null) {
     this.adding = p;
     this.keyTrack = null;
+    this.draft = null;
     if (!p) return;
     shell.drawer = false;   // on a phone the Browser is in the drawer: the window must open over the room, not under it
     if (p.kind === "jsynth") this.keyTrack = jsynthTrack(p.preset) as Record<string, unknown> | null;
@@ -588,10 +598,20 @@ export class DawProject {
       const s = sampleOf(p.sound, reads.get(p.sound.src));
       if (!s) return;
       try { readBuffer(p.sound.src, p.sound.name, await this.tp.bufferOf(p.sound.src)); } catch { return; }
-      if (this.adding?.kind === "sound" && this.adding.sound === p.sound) this.keyTrack = { name: s.name, instrument: "sampler", key: 60, volume: 0.8, mute: false, solo: false, notes: [], sample: s };
+      if (this.adding?.kind === "sound" && this.adding.sound === p.sound) { this.draft = s; this.keyTrack = { name: s.name, instrument: "sampler", key: 60, volume: 0.8, mute: false, solo: false, notes: [], sample: s }; }
     }
   }
-  closeAdd() { this.adding = null; this.keyTrack = null; }
+  closeAdd() { this.adding = null; this.keyTrack = null; this.draft = null; }
+  /** Hear the Add window's sound from `from` to `to` seconds (a tap on its waveform). */
+  hearDraft(from: number, to: number) {
+    const d = this.draft, tp = this.tp;
+    if (!d) return;
+    tp.audio(); tp.syncGains();
+    tp.bufferOf(d.src).then((buf) => {
+      this.stopHear();
+      if (tp.ctx && tp.mix) this.lastHear = playSlice(tp.ctx, buf, { from, to, rate: 1 }, tp.ctx.currentTime + 0.02, 0, 100, tp.mix.master());
+    }).catch(() => {});
+  }
   /** Hear whatever the Add dialog is on (a sound's first seconds, a preset's chord). */
   hearAdding() {
     const p = this.adding;
@@ -607,8 +627,8 @@ export class DawProject {
     this.editing = i;
   }
   /** Add something dropped or chosen to the Layout: a sound or preset becomes an instrument you can paint with. */
-  async addToLayout(p: Payload) {
-    if (p.kind === "sound") { await this.addSampler(p.sound); this.paintWith = `t${this.sel}`; }
+  async addToLayout(p: Payload, draft?: Sample | null) {
+    if (p.kind === "sound") { await this.addSampler(p.sound, { draft }); this.paintWith = `t${this.sel}`; }
     else if (p.kind === "jsynth") this.addJsynth(p.preset);
     else if (p.kind === "midi") { await this.midiToPattern(p.sound); }
     this.onview?.("song");
