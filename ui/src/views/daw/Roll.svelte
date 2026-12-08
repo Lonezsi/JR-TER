@@ -498,10 +498,6 @@
             onclick={() => openChords(project)}>
       <Icon name="songs" size={18} />
     </button>
-    <button class="icon-btn ins" aria-label="Instrument" title="Instrument: edit the sound of this track" data-daw="openinstrument"
-            onclick={() => project.openInstrument(project.sel)}>
-      <Icon name="bolt" size={18} />
-    </button>
     <button class="icon-btn scr" aria-label="Script" title="Script: run or edit a note script on this track" data-daw="openscript"
             onclick={() => openScript(project)}>
       <Icon name="doc" size={18} />

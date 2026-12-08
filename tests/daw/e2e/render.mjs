@@ -57,7 +57,7 @@ try {
     const hits = []; for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { if (bs[i].contains(bs[j]) || bs[j].contains(bs[i])) continue; const a = bs[i].getBoundingClientRect(), b = bs[j].getBoundingClientRect();
     if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push((bs[i].ariaLabel||bs[i].textContent.trim()).slice(0,20) + " x " + (bs[j].ariaLabel||bs[j].textContent.trim()).slice(0,20)); } return hits; })()`);
   // The instrument lives in a dialog over the Roll; the sounds are in the sidebar. Only one at a time is used.
-  const openInst = async () => { if (!(await js(`!!document.querySelector("[data-daw=instrument], [data-daw=jsynth]")`))) { await js(`document.querySelector("[data-daw=openinstrument]").click(); true`); await sleep(500); } };
+  const openInst = async () => { if (!(await js(`!!document.querySelector("[data-daw=instrument], [data-daw=jsynth]")`))) { await js(`document.querySelector(".roll [data-daw=sound]").click(); true`); await sleep(500); } };
   const closeInst = async () => { if (await js(`!!document.querySelector("[data-daw=instrument], [data-daw=jsynth]")`)) { await js(`[...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Close").pop()?.click(); true`); await sleep(400); } };
   const stored = async () => JSON.parse(await js(`localStorage.getItem("jriter-daw:song:${songId}")`));
   const click = (sel, text) => js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find(b => ${text ? `b.textContent.includes(${JSON.stringify(text)})` : "true"}); if (!e) return false; e.click(); return true; })()`);

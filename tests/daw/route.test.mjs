@@ -155,7 +155,8 @@ test("the sounds are in the sidebar and the instrument in a dialog, on the one p
   const w0 = read("ui/src/views/daw/InstrumentWindow.svelte");
   assert.match(w0, /<Instrument \{project\}/);
   assert.match(w0, /<Jsynth \{project\}/);
-  assert.match(read("ui/src/views/daw/Roll.svelte"), /openInstrument\(project\.sel\)/);
+  assert.ok(!read("ui/src/views/daw/Roll.svelte").includes('data-daw="openinstrument"'), "no bolt button: the instrument chip opens the instrument");
+  assert.match(read("ui/src/views/daw/SoundPicker.svelte"), /project\.openInstrument\(track\)/);
   const b = read("ui/src/views/daw/SoundBrowser.svelte");
   for (const f of ["mySamples", "soundsOf", "waitingRenders", "uploadSamples", "changeSample", "removeSample", "restoreSample", "soundTree"]) assert.ok(b.includes(f + "("), f);
   assert.match(b, /jriter-daw-open/, "open folders are kept under the key they always were");
