@@ -9,6 +9,8 @@
 //   songSounds(song, except)  the samples on the song's other tracks, one per src: [{ label, sample }]
 //   setSound(song, i, choice) give track i another sound; choice is { kind: "synth", name },
 //                             { kind: "jsynth", preset } or { kind: "sample", sample }. Gives true when something changed.
+//   trackHue(i)               track i's hue (0-359), the colour of its instrument mark and its Layout clips
+//   instrumentGlyph(sound)    the mark's icon for a soundOf() result: inst-sample|inst-jsynth|inst-keys|inst-drums|inst-none
 //
 // A swap changes the sound and nothing else: notes, the key, the pattern notes and every
 // mixer setting (volume, pan, mute, solo, out, sends, fx) stay. A track still called by its old
@@ -35,6 +37,17 @@ export function soundOf(track) {
   if (track.instrument === "jsynth") return { kind: "jsynth", name: "jsynth", label: String((track.synth && track.synth.name) || "JR!TER synth") };
   const name = String(track.instrument || "piano");
   return { kind: "synth", name, label: title(name) };
+}
+
+// The instrument mark (ui/src/views/daw/InstrumentMark.svelte): a disc in the track's hue with a
+// glyph used only for instruments. The Layout colours a track's clips with the same hue.
+export function trackHue(i) { return (((Number(i) || 0) * 67 + 200) % 360 + 360) % 360; }
+export function instrumentGlyph(sound) {
+  const k = sound && sound.kind;
+  if (k === "sample") return "inst-sample";
+  if (k === "jsynth") return "inst-jsynth";
+  if (k === "synth") return sound.name === "drums" ? "inst-drums" : "inst-keys";
+  return "inst-none";
 }
 
 export function songSounds(song, except = -1) {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SYNTHS, soundOf, songSounds, setSound } from "../../web/daw/soundops.js";
+import { SYNTHS, soundOf, songSounds, setSound, trackHue, instrumentGlyph } from "../../web/daw/soundops.js";
 import { parseMidi, writeMidi, midiToSong, songToText, textToSong } from "../../web/daw/midi.js";
 import { instrumentFor } from "../../web/daw/synth.js";
 import { createHistory } from "../../web/daw/history.js";
@@ -100,4 +100,16 @@ test("soundOf and songSounds", () => {
   assert.deepEqual(songSounds(s).map((x) => x.label), ["Kick 808", "Snare"], "one per src");
   assert.deepEqual(songSounds(s, 1).map((x) => x.label), ["Kick 808", "Snare"], "track 2 has the kick too");
   assert.deepEqual(songSounds(s, 3).map((x) => x.label), ["Kick 808"]);
+});
+
+test("the instrument mark: a hue per track and a glyph per kind of sound", () => {
+  assert.equal(trackHue(0), 200);
+  assert.equal(trackHue(3), 41);
+  assert.ok([0, 1, 2, 3, 4, 5, 6].every((i) => trackHue(i) >= 0 && trackHue(i) < 360));
+  assert.equal(instrumentGlyph(soundOf({ instrument: "sampler", sample: { name: "Kick" } })), "inst-sample");
+  assert.equal(instrumentGlyph(soundOf({ instrument: "jsynth", synth: { name: "Pluck" } })), "inst-jsynth");
+  assert.equal(instrumentGlyph(soundOf({ instrument: "drums" })), "inst-drums");
+  assert.equal(instrumentGlyph(soundOf({ instrument: "piano" })), "inst-keys");
+  assert.equal(instrumentGlyph(soundOf({ instrument: "sampler" })), "inst-none");
+  assert.equal(instrumentGlyph(soundOf(null)), "inst-none");
 });

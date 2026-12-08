@@ -23,6 +23,7 @@
   import { showMenu } from "$lib/menu.svelte";
   import AutoLanes from "./AutoLanes.svelte";
   import SoundPicker from "./SoundPicker.svelte";
+  import { trackHue } from "../../../../web/daw/soundops.js";
   import type { DawProject, DawView } from "./project.svelte";
 
   let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
@@ -57,7 +58,7 @@
     const clips: Shown[] = raw.map((c, i) => ({
       ...c, i,
       name: c.track != null ? String(song.tracks[c.track]?.name ?? "Audio") : `${(c.pattern ?? 0) + 1}. ${patName(c.pattern ?? 0)}`,
-      hue: c.track != null ? (c.track * 67 + 200) % 360 : ((c.pattern ?? 0) * 67) % 360,
+      hue: c.track != null ? trackHue(c.track) : ((c.pattern ?? 0) * 67) % 360,
     }));
     return {
       clips,

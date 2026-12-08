@@ -10,12 +10,14 @@
      Ctrl+Z) brings the old sound back (web/daw/soundops.js).
 
        <SoundPicker {project} track={i} />           a chip with the sound's name
-       <SoundPicker {project} track={i} compact />   an icon chip, for narrow rows -->
+       <SoundPicker {project} track={i} compact />   only the instrument mark, for narrow rows
+     Both wear the instrument mark (InstrumentMark.svelte): the track's hue and a glyph for its kind of sound. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
+  import InstrumentMark from "./InstrumentMark.svelte";
   import { showMenu, contextMenu, type MenuItem } from "$lib/menu.svelte";
   import { dropTarget } from "$lib/dragdrop.svelte";
-  import { soundOf } from "../../../../web/daw/soundops.js";
+  import { soundOf, trackHue, instrumentGlyph } from "../../../../web/daw/soundops.js";
   import type { DawProject } from "./project.svelte";
   import { zoneTarget } from "./drops";
   import { instrumentMenu } from "./soundMenu";
@@ -27,7 +29,8 @@
     const t = project.song.tracks[track];
     return { name: t ? String(t.name) : "Track", sound: soundOf(t) };
   });
-  const icon = $derived(now.sound.kind === "jsynth" ? "eq" : now.sound.kind === "synth" ? (now.sound.name === "drums" ? "grid" : "piano") : "wave");
+  const hue = $derived(trackHue(track));
+  const glyph = $derived(instrumentGlyph(now.sound));
 
   const items = (): MenuItem[] => instrumentMenu(project, track);
   function menuAt(e: MouseEvent) { e.stopPropagation(); showMenu(items(), { anchor: e.currentTarget as Element }); }
@@ -44,24 +47,26 @@
 </script>
 
 {#if compact}
-  <button type="button" class="icon-btn sm pick chip" aria-haspopup="menu" data-daw="sound" use:contextMenu={() => items()} use:dropTarget={target}
+  <button type="button" class="icon-btn sm pick chip round" style:--h={hue} aria-haspopup="menu" data-daw="sound" use:contextMenu={() => items()} use:dropTarget={target}
           aria-label="Instrument of {now.name}: {now.sound.label}" title="{now.sound.label}: tap to open, hold for other sounds, drop a sound here to replace it"
           onclick={tap} onkeydown={key}>
-    <Icon name={icon} size={14} />
+    <InstrumentMark {hue} {glyph} />
   </button>
 {:else}
-  <button type="button" class="field dropdown-field sm pick chip wide" aria-haspopup="menu" data-daw="sound" use:contextMenu={() => items()} use:dropTarget={target}
+  <button type="button" class="field dropdown-field sm pick chip wide" style:--h={hue} aria-haspopup="menu" data-daw="sound" use:contextMenu={() => items()} use:dropTarget={target}
           aria-label="Instrument of {now.name}: {now.sound.label}" title="{now.sound.label}: tap to open, hold for other sounds, drop a sound here to replace it"
           onclick={tap} onkeydown={key}>
-    <Icon name={icon} size={13} /><span class="truncate">{now.sound.label}</span><Icon name="chev-down" size={13} />
+    <InstrumentMark {hue} {glyph} /><span class="truncate">{now.sound.label}</span><Icon name="chev-down" size={13} />
   </button>
 {/if}
 
 <style>
   .wide { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; width: auto; max-width: 9rem; text-align: left; cursor: pointer; }
   .wide .truncate { min-width: 0; }
-  .wide :global(svg) { flex: none; color: var(--text-3); }
+  .wide { padding-left: 3px; }
+  .wide > :global(svg) { flex: none; color: var(--text-3); }
   .pick { flex: none; }
-  /* An instrument chip is a pill with an accent edge, so it reads as the instrument wherever it sits. */
-  .chip { border-radius: 999px; box-shadow: inset 0 0 0 1px var(--accent-line, var(--line-2)); }
+  /* An instrument chip is a pill edged in its track's hue, so it reads as that instrument wherever it sits. */
+  .chip { border-radius: 999px; box-shadow: inset 0 0 0 1px hsl(var(--h, 200) 60% 55% / 0.6); }
+  .round { padding: 0; }
 </style>
