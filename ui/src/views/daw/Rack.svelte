@@ -174,24 +174,18 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="rack" role="group" aria-label="Drum grid" data-daw="rack" onkeydown={onkey} use:dropTarget={zoneTarget(project, "rack")}>
-  <div class="bar" role="group" aria-label="Patterns">
+  <div class="rbar" role="group" aria-label="Pattern tools">
     {#each view.pats as p, i}
       <button class="btn sm" class:on={i === view.k} aria-pressed={i === view.k} title={p} aria-label={p} data-daw="pattern" onclick={() => pickPattern(i)}>{i + 1}</button>
     {/each}
     <button class="btn sm" title="New pattern" aria-label="New pattern" data-daw="newpat" onclick={() => newPattern(false)}><Icon name="plus" size={14} /> New</button>
     <button class="btn sm" title="Duplicate this pattern" aria-label="Duplicate this pattern" onclick={() => newPattern(true)}>Duplicate</button>
     <button class="btn sm" title="Delete this pattern" aria-label="Delete this pattern" data-daw="delpat" disabled={view.pats.length < 2} onclick={dropPattern}>Delete</button>
-  </div>
-
-  <div class="bar">
-    <label class="lbl">Name <input class="field" type="text" value={view.name} onchange={rename} aria-label="Pattern name" data-daw="patname" /></label>
+    <label class="lbl">Name <input class="field sm" type="text" value={view.name} onchange={rename} aria-label="Pattern name" data-daw="patname" /></label>
     <label class="lbl">Swing
       <span class="sw"><Slider value={view.swing} min={0} max={100} step={1} reset={0} label="Swing" oninput={swing} onchange={() => project.change(() => {})} /></span>
       <output>{view.swing}%</output>
     </label>
-  </div>
-
-  <div class="bar">
     <Segmented size="sm" label="What a drag changes" value={lane} options={[
       { value: "velocity", label: "Velocity", title: "Drag a lit step up or down to set how hard it hits" },
       { value: "pitch", label: "Pitch", title: "Drag a lit step up or down to set its note" },
@@ -232,10 +226,10 @@
 
 <style>
   .rack { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-  .bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+  .rbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); }
   .btn.on { background: var(--accent-soft, color-mix(in srgb, var(--accent) 18%, transparent)); color: var(--accent); }
   .lbl { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
-  .lbl .field { width: 160px; height: 32px; padding: 0 var(--s2); }
+  .lbl .field { width: 160px; }
   .sw { display: inline-flex; width: 140px; }
   .lbl output { min-width: 4ch; font-variant-numeric: tabular-nums; color: var(--text-2); }
   .rows { display: flex; flex-direction: column; gap: var(--s1); overflow-x: auto; padding-bottom: var(--s1); }

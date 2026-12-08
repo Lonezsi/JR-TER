@@ -72,7 +72,7 @@ try {
   await js(`document.querySelector('[data-strip=t1] .msb').click(); true`); await sleep(500);
   ok("mute saved", (await stored()).tracks[1].mute === true);
   // add an insert
-  await js(`[...document.querySelectorAll('.mixer .side button')].find(b => /Insert/.test(b.textContent)).click(); true`); await sleep(500);
+  await js(`[...document.querySelectorAll('.mixer .mbar button')].find(b => /Insert/.test(b.textContent)).click(); true`); await sleep(500);
   ok("Insert adds a bus and picks it", (await strips()) === "m,t0,t1,t2,b0,b1,b2" && (await js(`document.querySelector('[data-strip=b2]').classList.contains('sel')`)));
   ok("new bus saved", (await stored()).mixer.buses.length === 3);
   // route track 1 to it (double-click its arrow)
@@ -118,7 +118,7 @@ try {
   ok("Undo puts the bus back", (await stored()).mixer.buses.length === 3 && (await strips()).includes("b2"));
   // plugin row
   await js(`document.querySelector('[data-strip=t0] .mx-name').click(); true`); await sleep(300);
-  await js(`[...document.querySelectorAll('.mixer .side button')].find(b => /Plugin/.test(b.textContent)).click(); true`); await sleep(500);
+  await js(`[...document.querySelectorAll('.mixer .mbar button')].find(b => /Plugin/.test(b.textContent)).click(); true`); await sleep(500);
   ok("+ Plugin adds a plugin slot first", (await stored()).tracks[0].fx[0].type === "wam" && await js(`!!document.querySelector('.mixer .plugin .url')`));
   // a sound script: Script > Tremolo, its card with sliders, an error with its line, Undo
   await js(`document.querySelector('[data-daw=adddsp]').click(); true`); await sleep(400);

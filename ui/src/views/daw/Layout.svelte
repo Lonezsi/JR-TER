@@ -276,6 +276,25 @@
 </script>
 
 <div class="layout" data-daw="layout" use:dropTarget={zoneTarget(project, "layout")}>
+  <div class="vbar tools" role="toolbar" aria-label="Clip tools">
+    {#if project.tracks > 0}<div class="tset"><SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} /></div>{/if}
+    <span class="snap" title="Snap: where clips land"><Dropdown size="sm" label="Snap" value={snapSetting} options={snapChoices} onchange={pickSnap} /></span>
+    <div class="vend">
+      <div class="tset tray">
+        <button class="icon-btn sm" disabled={!sel} onclick={() => edit(selected)} title="Edit this clip's pattern (Enter)" aria-label="Edit the clip"><Icon name="edit" size={16} /></button>
+        <button class="icon-btn sm" disabled={!sel || sel.length < 2 / QB} onclick={split} title="Cut the clip in half" aria-label="Split the clip"><Icon name="crop" size={16} /></button>
+        <button class="icon-btn sm" disabled={!sel} onclick={() => remove(selected)} title="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
+      </div>
+      <div class="tset tray">
+        <button class="icon-btn sm" disabled={zoom <= ZOOMS[0]} onclick={() => zoomBy(-1)} title="Zoom out (Ctrl+wheel)" aria-label="Zoom out"><Icon name="zoom-out" size={16} /></button>
+        <button class="icon-btn sm" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => zoomBy(1)} title="Zoom in (Ctrl+wheel)" aria-label="Zoom in"><Icon name="zoom-in" size={16} /></button>
+      </div>
+      <div class="tset tray">
+        <button class="icon-btn sm" data-daw="automate" onclick={automate} title="Automate a knob over time" aria-label="Automate a knob" aria-haspopup="menu"><Icon name="eq" size={16} /></button>
+      </div>
+    </div>
+  </div>
+
   <div class="row" role="group" aria-label="Paint with">
     <span class="lbl" title="Paint with: the pattern a click places"><Icon name="palette" size={16} /></span>
     {#each view.paint as name, k (k)}
@@ -286,23 +305,6 @@
       <button class="chip" class:on={paint === `t${t.i}`} aria-pressed={paint === `t${t.i}`} title="Audio: {t.name}" aria-label="Paint audio {t.name}"
               onclick={() => (brush = `t${t.i}`)}><Icon name="wave" size={14} />{t.name}</button>
     {/each}
-  </div>
-
-  <div class="row tools" role="toolbar" aria-label="Clip tools">
-    <div class="tset tray">
-      <button class="icon-btn sm" disabled={!sel} onclick={() => edit(selected)} title="Edit this clip's pattern (Enter)" aria-label="Edit the clip"><Icon name="edit" size={16} /></button>
-      <button class="icon-btn sm" disabled={!sel || sel.length < 2 / QB} onclick={split} title="Cut the clip in half" aria-label="Split the clip"><Icon name="crop" size={16} /></button>
-      <button class="icon-btn sm" disabled={!sel} onclick={() => remove(selected)} title="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
-    </div>
-    <div class="tset tray">
-      <button class="icon-btn sm" disabled={zoom <= ZOOMS[0]} onclick={() => zoomBy(-1)} title="Zoom out (Ctrl+wheel)" aria-label="Zoom out"><Icon name="zoom-out" size={16} /></button>
-      <button class="icon-btn sm" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => zoomBy(1)} title="Zoom in (Ctrl+wheel)" aria-label="Zoom in"><Icon name="zoom-in" size={16} /></button>
-    </div>
-    <div class="tset tray">
-      <button class="icon-btn sm" data-daw="automate" onclick={automate} title="Automate a knob over time" aria-label="Automate a knob" aria-haspopup="menu"><Icon name="eq" size={16} /></button>
-    </div>
-    {#if project.tracks > 0}<div class="tset"><SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} /></div>{/if}
-    <span class="snap" title="Snap: where clips land"><Dropdown size="sm" label="Snap" value={snapSetting} options={snapChoices} onchange={pickSnap} /></span>
   </div>
 
   <div class="scroll" bind:this={scroller}>
@@ -350,9 +352,8 @@
   .lbl { color: var(--text-3); font-size: var(--t-sm); display: inline-grid; place-items: center; }
   .row .chip { min-width: 28px; justify-content: center; }
   @media (pointer: coarse) { .row .chip { min-width: 40px; } }
-  .tools { gap: var(--s3); }
   .tset { display: inline-flex; align-items: center; gap: 2px; }
-  .snap { display: inline-flex; align-items: center; gap: var(--s2); margin-left: auto; }
+  .snap { display: inline-flex; align-items: center; gap: var(--s2); }
 
   .scroll {
     overflow: auto; max-height: 60vh; border-radius: var(--r-md);

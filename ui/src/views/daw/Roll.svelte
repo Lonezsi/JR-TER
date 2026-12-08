@@ -461,8 +461,8 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="roll" role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey} use:dropTarget={zoneTarget(project, "roll")}>
-  <div class="bar">
-   <p class="rfacts">{facts}</p>
+  <div class="vbar">
+   <p class="rfacts lead">{facts}</p>
    <div class="items">
     {#if tracks.length}
       <span class="trk"><Dropdown size="sm" label="Track" value={project.sel} options={tracks} onchange={(v) => (project.sel = Number(v))} /></span>
@@ -493,7 +493,7 @@
     {/if}
     {/if}
    </div>
-   <div class="tray trio">
+   <div class="vend"><div class="tray trio">
     <button class="icon-btn chd" aria-label="Chords" title="Chords: build a progression and write it into a track" data-daw="openchords"
             onclick={() => openChords(project)}>
       <Icon name="songs" size={18} />
@@ -510,7 +510,7 @@
             title={drums ? "Drum grid: switch to the piano roll" : "Piano roll: switch to the drum grid"} onclick={flip}>
       <Icon name={drums ? "grid" : "piano"} size={18} />
     </button>
-   </div>
+   </div></div>
   </div>
   <div class="stage" class:off={drums} bind:this={stage}>
     <canvas bind:this={cv} tabindex="0" aria-label="Notes: click a square to add one" data-daw="roll-canvas"
@@ -527,14 +527,11 @@
 
 <style>
   .roll { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; flex: 1; }
-  .bar { display: flex; align-items: flex-start; gap: var(--s3); min-width: 0; }
-  .items { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; flex: 1; }
-  .trio { margin-left: auto; }
+  .items { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; flex: 1 1 0; }
   .rfacts { display: none; }
   /* On a phone the three icons (chords, script, drum grid) get their own row at the top right and the
      controls the full width under them, so the Highlight and Snap dropdowns keep their labels whole. */
-  @media (max-width: 600px) {
-    .bar { flex-wrap: wrap; }
+  @media (max-width: 640px) {
     .items { order: 1; flex-basis: 100%; }
     /* The facts line shares the icons' row (Daw.svelte hides its own copy on the Roll). */
     .rfacts { display: block; flex: 1 1 auto; margin: 0; align-self: center; min-width: 0; color: var(--text-3); font-size: var(--t-sm); }

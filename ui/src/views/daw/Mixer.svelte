@@ -351,6 +351,11 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="mixer" role="group" aria-label="Mixer" onkeydown={onkey} data-daw="mixer">
+  <div class="vbar mbar">
+    <b class="lead">{view.from.label}</b>
+    <button class="btn sm ghost ins" onclick={newBus} disabled={view.buses >= MAX_BUSES}
+            title="Add an insert (a bus) to group tracks or send to"><Icon name="plus" size={14} /> Insert</button>
+  </div>
   <div class="strips" role="listbox" aria-label="Strips" aria-orientation="horizontal">
     {#each view.strips as s (s.id)}
       <div class="strip" class:sel={s.id === cur} class:master={s.kind === "m"} class:bus={s.kind === "b"} class:dest={!!s.route}
@@ -407,12 +412,6 @@
   </div>
 
   <aside class="side" aria-label="{view.from.label}: routing and effects" use:dropTarget={zoneTarget(project, "strip", cur)}>
-    <header class="who">
-      <b>{view.from.label}</b>
-      <span class="gap"></span>
-      <button class="btn sm ghost" onclick={newBus} disabled={view.buses >= MAX_BUSES}
-              title="Add an insert (a bus) to group tracks or send to"><Icon name="plus" size={14} /> Insert</button>
-    </header>
     {#if view.from.kind !== "m"}
       <div class="row">
         <span class="lbl">Out</span>
@@ -524,7 +523,7 @@
 
   .pan { width: 60px; height: 22px; }
   /* A track strip's sound picker; master and buses keep the same gap so the faders line up. */
-  .snd { height: 30px; display: grid; place-items: center; }
+  .snd { min-height: 30px; display: grid; place-items: center; }
   .mid { display: flex; align-items: stretch; gap: var(--s2); height: 150px; }
   .meter { width: 6px; border-radius: 3px; background: var(--line-2); position: relative; overflow: hidden; }
   .meter i {
@@ -567,17 +566,20 @@
   .send { width: 60px; }
 
   .side { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+  .mbar { grid-column: 1 / -1; }
+  .mbar b { font-size: var(--t-md, 14px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mbar .ins { margin-left: auto; }
   .who { display: flex; align-items: center; gap: var(--s2); }
   .who b { font-size: var(--t-md, 14px); }
   .gap { flex: 1; }
   .row { display: flex; align-items: center; gap: var(--s2); }
-  .row .field { flex: 1; min-width: 0; height: 30px; }
+  .row .field { flex: 1; min-width: 0; }
   .lbl { color: var(--text-3); font-size: var(--t-sm); }
   .plugins { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
   .plugin { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2); border-radius: 10px; background: color-mix(in srgb, var(--text) 4%, transparent); }
   .plugin.off { opacity: 0.6; }
   .prow { display: flex; align-items: center; gap: var(--s2); }
-  .url { flex: 1; min-width: 0; height: 30px; }
+  .url { flex: 1; min-width: 0; }
   .pst { font-size: var(--t-sm); color: var(--text-3); }
   .pst[data-st="on"] { color: var(--text-2); }
   .pst[data-st="failed"] { color: var(--bad); }

@@ -245,11 +245,14 @@
   .pane { padding: var(--s4); min-height: 320px; display: flex; flex-direction: column; gap: var(--s3); }
   .facts { color: var(--text-3); font-size: var(--t-sm); margin: 0; }
   .pane .empty { flex: 1; }
-  @media (max-width: 600px) {
+  @media (max-width: 640px) {
+    .pane { padding: var(--s3); }
     .transport { gap: var(--s2) var(--s3); padding: var(--s2) var(--s3); }
     /* Two rows on a phone: play, where, tempo, loop; then what Play plays and the project tray. */
     .brk { display: block; flex-basis: 100%; height: 0; }
     .bpm span { display: none; }
+    /* the view bar comes first in every pane; the facts line drops to the bottom (the Roll has its own) */
+    .facts { order: 1; }
     .facts.inroll { display: none; }
     /* the spacer would take a gap of its own; a margin pushes the tray right without it */
     .grow { display: none; }
