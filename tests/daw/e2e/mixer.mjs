@@ -59,6 +59,8 @@ try {
     const s = await strips();
     ok(`${tag}: strips M, 3 tracks, 2 buses`, s === "m,t0,t1,t2,b0,b1", s);
     ok(`${tag}: effects chain shown`, await js(`!!document.querySelector('.mixer .chain .addfx')`));
+    const fill = await js(`(() => { const a = document.querySelector('.mixer .chain .addfx').getBoundingClientRect(), c = document.querySelector('.mixer .chain').getBoundingClientRect(); return [Math.round(a.width), Math.round(c.width)].join("/"); })()`);
+    ok(`${tag}: Add an effect spans the chain's width`, (([a, c]) => Math.abs(a - c) <= 1)(fill.split("/").map(Number)), fill);
     const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
     ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
     await shot("mixer-" + tag);

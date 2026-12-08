@@ -1,0 +1,8 @@
+{
+ "bump": "patch",
+ "title": "Mixer: Add an effect fills its space",
+ "notes": [
+  "In the DAW Mixer the Add an effect button now spans the whole width of the effects panel, so it is easy to hit on a phone too.",
+  "The song's Effects tab gets the same full-width button."
+ ]
+}

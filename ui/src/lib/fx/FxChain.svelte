@@ -346,7 +346,7 @@
   .fxwork.locked { pointer-events: none; touch-action: pan-y; filter: saturate(0.6); }
   .editfx { gap: var(--s1); }
   .addfx {
-    display: flex; align-items: center; justify-content: center; gap: var(--s2); height: 44px; border-radius: var(--r-lg);
+    display: flex; width: 100%; box-sizing: border-box; align-items: center; justify-content: center; gap: var(--s2); height: 44px; border-radius: var(--r-lg);
     border: 1px dashed var(--line-2); color: var(--text-2); font-size: var(--t-sm);
     transition: color var(--fast), border-color var(--fast), background var(--fast);
   }
