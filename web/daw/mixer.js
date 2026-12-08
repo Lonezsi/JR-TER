@@ -18,6 +18,7 @@
 // The "eq" type is rack.js's parametric EQ: { bands: [ {id, type, freq, gain, q, on} ] }, up to 24, as a song's Sound tab.
 // An old 3-band EQ (low, mid, high) opens as a low shelf 200 Hz, a bell 1 kHz Q 0.8 and a high shelf 5 kHz.
 // The "wam" type is a plugin: { url, name, state } (state is the plugin's own saved settings, at most 64 KB of JSON).
+// softclip and ringmod ({ drive, ceiling, knee, mix } and { sync, freq, depth, rate, mix }) are rack.js's as well; sync is a word.
 // comp, drive, delay, reverb are rack.js's too (its units: ms, %, dB, Hz). Song files older than version 11 had
 // their own (seconds, 0..1, "dist"); upgradeOldFx converts them when a file opens.
 // Old song files (v1-v4) have none of this and open with defaults.
@@ -30,6 +31,9 @@ export const MAX_BUSES = 16;
 // An effect's knobs as [min, max, default, unit], read off rack.js so there is one set of numbers.
 const fromRack = (kind) => Object.fromEntries(UNITS[kind].knobs.map((k) => [k.key, [k.min, k.max, k.value, k.unit]]));
 
+// A pick (a choice from a list) as [allowed values, default], read off rack.js too.
+const picksFromRack = (kind) => Object.fromEntries((UNITS[kind].picks || []).map((p) => [p.key, [p.options.map((o) => o[0]), p.value]]));
+
 export const FX = {
   // The EQ is rack.js's parametric EQ: no knobs here, its bands are in fx.bands.
   eq:     { label: "EQ",     params: {} },
@@ -39,6 +43,9 @@ export const FX = {
   reverb: { label: "Reverb", params: fromRack("reverb") },
   width:  { label: "Width",  params: fromRack("width") },
   gain:   { label: "Gain",   params: fromRack("gain") },
+  // Only the DAW mixer has these two (rack.js DAW_ADDABLE). Ring mod's sync is a pick: "off" or a note value of the tempo.
+  softclip: { label: "Softclip", params: fromRack("softclip") },
+  ringmod: { label: "Ring mod", params: fromRack("ringmod"), picks: picksFromRack("ringmod") },
   // rack.js's limiter; its knobs (ranges, defaults) are read off rack.js, so there is one set of numbers.
   limiter: { label: "Limiter", params: fromRack("limiter") },
   // A Web Audio Module (WAM 2) plugin loaded from an address: { url, name, state }. No knobs here; the plugin has its own window.
@@ -46,7 +53,7 @@ export const FX = {
   // A sound script (dsp.js): { name, code, values }. Its sliders are the script's own param lines, kept in values.
   dsp:    { label: "Script", params: {} },
 };
-export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter", "wam", "dsp"];
+export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter", "softclip", "ringmod", "wam", "dsp"];
 // Plugins and sound scripts have their own cards above the effects chain, and come first on a strip.
 export const ownCard = (f) => !!f && (f.type === "wam" || f.type === "dsp");
 export const DSP_CODE_MAX = 4000;
@@ -65,6 +72,7 @@ export function newFx(type) {
   if (!spec) throw new Error("Unknown effect " + type);
   const fx = { id: newUnit(type === "wam" || type === "dsp" ? "gain" : type).id, type, on: true };
   for (const [k, [, , d]] of Object.entries(spec.params)) fx[k] = d;
+  for (const [k, [, d]] of Object.entries(spec.picks || {})) fx[k] = d;
   if (type === "wam") Object.assign(fx, { url: "", name: "", state: null });
   if (type === "dsp") Object.assign(fx, { name: "Script", code: "", values: {} });
   if (type === "eq") fx.bands = [];
@@ -110,6 +118,7 @@ export function cleanFx(list) {
     const fx = { id, type: x.type, on: x.on !== false };
     if (x.fold === true) fx.fold = true; // folded in the mixer: only its header shows
     for (const [k, [lo, hi, d]] of Object.entries(FX[x.type].params)) fx[k] = clamp(num(x[k], d), lo, hi);
+    for (const [k, [allowed, d]] of Object.entries(FX[x.type].picks || {})) fx[k] = allowed.includes(x[k]) ? x[k] : d;
     if (x.type === "eq") fx.bands = Array.isArray(x.bands) ? cleanBands(x.bands) : oldEqBands(x);
     if (x.type === "wam") {
       fx.url = wamUrl(x.url);

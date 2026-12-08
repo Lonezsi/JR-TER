@@ -1,6 +1,6 @@
 // Types for rack.js (plain JS): the one effects engine, shared by the DAW and the ui app
 // (ui/src/lib/audio/rack.ts and eq.ts re-export it). The shapes match ui/src/lib/types.ts.
-export type UnitKind = "eq" | "comp" | "drive" | "delay" | "reverb" | "width" | "gain" | "limiter" | "autotune" | "sidechain";
+export type UnitKind = "eq" | "comp" | "drive" | "delay" | "reverb" | "width" | "gain" | "limiter" | "softclip" | "ringmod" | "autotune" | "sidechain";
 export interface Band { id: string | number; type: BiquadFilterType; freq: number; gain: number; q: number; on: boolean }
 export interface LimiterSettings { on: boolean; threshold?: number; ceiling?: number; release?: number; attack?: number }
 export interface RackUnit { id: string; kind: UnitKind; on: boolean; [key: string]: unknown }
@@ -15,6 +15,8 @@ export interface BuiltUnit {
   input: AudioNode; output: AudioNode; nodes: AudioNode[];
   set(unit: RackUnit, data: RackData): void;
   reduction?: () => number;
+  /** Stops what runs on its own (the ring modulator's oscillators). */
+  stop?: () => void;
 }
 export interface Size { width: number; height: number }
 
@@ -22,6 +24,10 @@ export interface Size { width: number; height: number }
 export const UNITS: Record<UnitKind, UnitDef>;
 export const ADDABLE: UnitKind[];
 export const VOCAL_ADDABLE: UnitKind[];
+export const DAW_ADDABLE: UnitKind[];
+export function softclip(x: number, driveDb: number, ceilingDb: number, knee: number): number;
+export function softclipCurve(driveDb: number, ceilingDb: number, knee: number): Float32Array<ArrayBuffer>;
+export function ringHz(unit: { sync?: unknown; [key: string]: unknown }, bpm?: number): number;
 export function takeChainOf(chain: unknown): TakeEffect[];
 export function oldVocalEqBands(effect: Record<string, unknown>): Band[];
 export const MAX_UNITS: number;

@@ -26,6 +26,8 @@
 //   buildUnit(ctx, unit, data)   -> { input, output, nodes, set(unit, data), reduction? }
 //   rackImpulse(ctx, seconds)    the reverb's tail (fixed seed, so bounce = live)
 //   driveCurve(amount) dbToGain(db)
+//   softclip(x, drive, ceiling, knee) softclipCurve(drive, ceiling, knee) ringHz(unit, bpm)   the Softclipper's and Ring modulator's maths
+//   DAW_ADDABLE                  ADDABLE plus the DAW mixer's own softclip and ringmod
 //  A vocal take's chain
 //   takeChainOf(chain)           old or new take chain -> [{ id, type, on, ...knobs }], EQ bands on the EQ
 //   oldVocalEqBands(effect)      an old fixed take EQ as bands
@@ -67,6 +69,27 @@ export const UNITS = {
       { key: "amount", label: "Drive", min: 0, max: 100, step: 1, unit: "%", value: 25 },
       { key: "mix", label: "Mix", min: 0, max: 100, step: 1, unit: "%", value: 100 },
       { key: "output", label: "Output", min: -18, max: 6, step: 0.1, unit: "dB", value: 0 },
+    ],
+  },
+  softclip: {
+    name: "Softclipper", blurb: "Rounds peaks off under a ceiling",
+    knobs: [
+      { key: "drive", label: "Drive", min: 0, max: 24, step: 0.1, unit: "dB", value: 6 },
+      { key: "ceiling", label: "Ceiling", min: -24, max: 0, step: 0.1, unit: "dB", value: -1 },
+      { key: "knee", label: "Knee", min: 0, max: 100, step: 1, unit: "%", value: 50 },
+      { key: "mix", label: "Mix", min: 0, max: 100, step: 1, unit: "%", value: 100 },
+    ],
+  },
+  ringmod: {
+    name: "Ring modulator", blurb: "Metallic, bell-like tones",
+    picks: [
+      { key: "sync", label: "Sync", value: "off", options: [["off", "Free (Hz)"], ["1/4", "1/4 note"], ["1/8", "1/8 note"], ["1/16", "1/16 note"], ["1/32", "1/32 note"], ["1/64", "1/64 note"]] },
+    ],
+    knobs: [
+      { key: "freq", label: "Carrier", min: 1, max: 5000, step: 1, unit: "Hz", value: 440 },
+      { key: "depth", label: "LFO depth", min: 0, max: 100, step: 1, unit: "%", value: 0 },
+      { key: "rate", label: "LFO rate", min: 0.05, max: 20, step: 0.05, unit: "Hz", value: 0.5 },
+      { key: "mix", label: "Mix", min: 0, max: 100, step: 1, unit: "%", value: 50 },
     ],
   },
   delay: {
@@ -136,6 +159,8 @@ export const UNITS = {
 export const ADDABLE = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter"];
 /** What a vocal take's chain offers: everything, and the two that only a voice has. */
 export const VOCAL_ADDABLE = [...ADDABLE, "autotune", "sidechain"];
+/** What the DAW mixer offers: everything a song's chain has, plus two effects only the mixer has. */
+export const DAW_ADDABLE = [...ADDABLE, "softclip", "ringmod"];
 export const MAX_UNITS = 16;
 
 let unitCounter = 0;
@@ -181,6 +206,8 @@ export function summary(unit, data) {
     case "eq": { const n = (data.bands || []).length; return n ? `${n} band${n === 1 ? "" : "s"}` : "flat"; }
     case "comp": return `${fmt(v("threshold"), "dB")} · ${fmt(v("ratio"), ":1")}`;
     case "drive": return `${fmt(v("amount"), "%")} drive`;
+    case "softclip": return `${fmt(v("ceiling"), "dB")} ceiling`;
+    case "ringmod": return unit.sync && unit.sync !== "off" ? `${unit.sync} sync` : fmt(v("freq"), "Hz");
     case "delay": return `${fmt(v("time"), "ms")} · ${fmt(v("mix"), "%")} wet`;
     case "reverb": return `${fmt(v("size"), "s")} · ${fmt(v("mix"), "%")} wet`;
     case "width": return fmt(v("width"), "%");
@@ -243,6 +270,33 @@ export function driveCurve(amount) {
   const norm = Math.tanh(k);
   for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.tanh(k * x) / norm; }
   return curve;
+}
+
+/** The Softclipper's transfer function. Linear up to the knee's start, then a tanh that settles on the ceiling
+ *  and never passes it. knee 0 is a hard clip, 100 starts bending at once. */
+export function softclip(x, driveDb, ceilingDb, knee) {
+  const c = dbToGain(ceilingDb), t = c * (1 - clamp(knee, 0, 100) / 100);
+  const v = Math.abs(x) * dbToGain(driveDb);
+  let y;
+  if (v <= t) y = v;
+  else if (c - t < 1e-6) y = c;
+  else y = t + (c - t) * Math.tanh((v - t) / (c - t));
+  return x < 0 ? -y : y;
+}
+
+export function softclipCurve(driveDb, ceilingDb, knee) {
+  const n = 2048, curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) curve[i] = softclip((i / (n - 1)) * 2 - 1, driveDb, ceilingDb, knee);
+  return curve;
+}
+
+/** The ring modulator's carrier in Hz: its own number, or one note value of the tempo when synced. */
+export function ringHz(unit, bpm) {
+  const m = /^1\/(4|8|16|32|64)$/.exec(String(unit.sync || ""));
+  const den = m ? Number(m[1]) : 0;
+  if (!den) return valueOf(unit, "freq");
+  const b = Number.isFinite(bpm) && bpm > 0 ? bpm : 120;
+  return clamp((b / 60) * (den / 4), 0.01, 20000);
 }
 
 export function buildUnit(ctx, unit, data) {
@@ -314,6 +368,38 @@ export function buildUnit(ctx, unit, data) {
       };
       set(unit);
       return { input: b.input, output: out, nodes: [...b.nodes, shaper, out], set };
+    }
+    case "softclip": {
+      const b = blend(ctx), shaper = ctx.createWaveShaper();
+      shaper.oversample = "4x";
+      b.input.connect(shaper); shaper.connect(b.wet);
+      let last = "";
+      const set = (u) => {
+        const d = valueOf(u, "drive"), c = valueOf(u, "ceiling"), k = valueOf(u, "knee");
+        const key = d + "/" + c + "/" + k;
+        if (key !== last) { shaper.curve = softclipCurve(d, c, k); last = key; }
+        b.mix(valueOf(u, "mix"));
+      };
+      set(unit);
+      return { input: b.input, output: b.output, nodes: [...b.nodes, shaper], set };
+    }
+    case "ringmod": {
+      const b = blend(ctx), ring = ctx.createGain(), carrier = ctx.createOscillator(), lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
+      ring.gain.value = 0;
+      carrier.type = "sine"; lfo.type = "sine";
+      carrier.connect(ring.gain); lfo.connect(lfoGain); lfoGain.connect(carrier.frequency);
+      b.input.connect(ring); ring.connect(b.wet);
+      carrier.start(); lfo.start();
+      const set = (u, d) => {
+        const hz = ringHz(u, d && d.bpm);
+        carrier.frequency.value = hz;
+        lfo.frequency.value = valueOf(u, "rate");
+        lfoGain.gain.value = hz * valueOf(u, "depth") / 100;
+        b.mix(valueOf(u, "mix"));
+      };
+      set(unit, data);
+      const stop = () => { for (const o of [carrier, lfo]) { try { o.stop(); } catch { /* already stopped */ } } };
+      return { input: b.input, output: b.output, nodes: [...b.nodes, ring, carrier, lfo, lfoGain], set, stop };
     }
     case "delay": {
       const b = blend(ctx), delay = ctx.createDelay(2.5), feedback = ctx.createGain(), tone = ctx.createBiquadFilter();

@@ -96,6 +96,7 @@ export function createMixer(ctx) {
       if (node) { try { node.disconnect(); } catch { /* gone */ } node.port.onmessage = null; node = null; }
     } };
   }
+  let bpm = 120; // the song's tempo: a synced ring modulator's carrier follows it
   function build(fx) {
     if (fx.type === "wam") return plugin(fx);
     if (fx.type === "dsp") return script(fx);
@@ -103,9 +104,9 @@ export function createMixer(ctx) {
       const u = buildUnit(ctx, { id: "eq", kind: "eq", on: true }, { bands: fx.bands });
       return { in: u.input, out: u.output, set: (p) => u.set(null, { bands: p.bands }) };
     }
-    // comp, drive, delay, reverb, limiter: rack.js builds them all.
-    const u = buildUnit(ctx, { ...fx, kind: fx.type }, {});
-    return { in: u.input, out: u.output, set: (p) => u.set({ ...p, kind: p.type }) };
+    // comp, drive, delay, reverb, limiter, softclip, ringmod: rack.js builds them all.
+    const u = buildUnit(ctx, { ...fx, kind: fx.type }, { bpm });
+    return { in: u.input, out: u.output, set: (p) => u.set({ ...p, kind: p.type }, { bpm }), destroy: u.stop };
   }
 
   // A chain sits between `head` and `tail`. rebuild() rewires when effects were added/removed/bypassed.
@@ -177,6 +178,7 @@ export function createMixer(ctx) {
     master: () => direct,
     sync(song) {
       ensureMix(song);
+      if (Number.isFinite(song.bpm) && song.bpm > 0) bpm = song.bpm;
       const nb = song.mixer.buses.length;
       while (buses.length < nb) addBus();
       // Fewer buses than before: the extra ones go quiet and are unhooked, everything is re-pointed below.

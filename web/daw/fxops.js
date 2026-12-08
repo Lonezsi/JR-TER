@@ -66,7 +66,12 @@ export function chainOps({ list, change, toast }) {
     },
     toggleUnit(id) { change(() => { const f = find(id); if (f) f.on = !f.on; }, "shape"); },
     setUnit(id, key, value) {
-      change(() => { const f = find(id); if (f && key in FX[f.type].params) { f[key] = value; f.on = true; } }, "value");
+      change(() => {
+        const f = find(id);
+        if (!f) return;
+        const pick = (FX[f.type].picks || {})[key];
+        if (key in FX[f.type].params || (pick && pick[0].includes(value))) { f[key] = value; f.on = true; }
+      }, "value");
     },
     editUnit(id, fn) {
       change(() => {
