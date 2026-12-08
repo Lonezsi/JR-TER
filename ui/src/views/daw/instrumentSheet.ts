@@ -45,7 +45,7 @@ export function openInstrumentSheet(project: DawProject, i: number) {
   if (ours(project, InstrumentWindow).some((s) => s.props?.track === i)) return;
   closeInstrumentSheet(project);
   const sound = soundOf(t), kind = t.instrument === "jsynth" ? "JR!TER synth" : "Sampler";
-  sheet({ title: String(t.name), sub: sound.kind === "none" ? kind : `${sound.label} · ${kind}`, lead: markFor(trackHue(i), instrumentGlyph(sound)), wide: true, confirm: "", cancel: "Close", keyplay: true, tag: "instrument-sheet", body: InstrumentWindow, props: { project, track: i } })
+  sheet({ title: String(t.name), sub: sound.kind === "sample" || sound.kind === "jsynth" ? `${sound.label} · ${kind}` : kind, lead: markFor(trackHue(i), instrumentGlyph(sound)), wide: true, confirm: "", cancel: "Close", keyplay: true, tag: "instrument-sheet", body: InstrumentWindow, props: { project, track: i } })
     .then(() => { if (project.editing === i) project.editing = null; });
 }
 export function closeInstrumentSheet(project: DawProject) { for (const s of ours(project, InstrumentWindow)) s.resolve(null); }

@@ -68,7 +68,12 @@ try {
     await js(`[...document.querySelectorAll('[role=menuitem],[role=option]')].find((b) => b.textContent.trim().replace(/^[0-9]+[.] */, "").startsWith(${JSON.stringify(label)}))?.click(); true`); await sleep(500);
     if (await js(`!!document.querySelector('[role=menuitem],[role=option]')`)) { await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(300); }
   };
-  const openInst = async (track = null) => { if (!(await js(`!!document.querySelector("[data-daw=instrument-dialog]")`))) { if (track) await pickTrack(track); await js(`document.querySelector(".roll [data-daw=sound]").click(); true`); await sleep(500); } };
+  const openInst = async (track = null) => { if (!(await js(`!!document.querySelector("[data-daw=instrument-dialog]")`))) { if (track) await pickTrack(track); await js(`document.querySelector(".roll [data-daw=sound]").click(); true`); await sleep(500);
+    // A built-in synth's chip opens its menu (it has no window): the ?v=sampler link opens the empty sampler instead.
+    if (!(await js(`!!document.querySelector("[data-daw=instrument-dialog]")`))) {
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(300);
+      await js(`location.hash = "#/daw/${songId}?v=roll"; true`); await sleep(300); await js(`location.hash = "#/daw/${songId}?v=sampler"; true`); await sleep(800);
+    } } };
   const tab = async (name) => { await js(`[...document.querySelectorAll('[aria-label="Part of the sampler"] button')].find(b => b.textContent.trim() === ${JSON.stringify(name)})?.click(); true`); await sleep(250); };
   const closeInst = async () => { if (await js(`!!document.querySelector("[data-daw=instrument-dialog]")`)) { await js(`document.querySelector("[data-daw=instrument-sheet] [data-cancel]")?.click(); true`); await sleep(400); } };
   const stored = async () => JSON.parse(await js(`localStorage.getItem("jriter-daw:song:${songId}")`));
