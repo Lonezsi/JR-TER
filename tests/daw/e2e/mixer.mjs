@@ -114,6 +114,17 @@ try {
   await js(`document.querySelector('[data-strip=t0] .mx-name').click(); true`); await sleep(300);
   await js(`[...document.querySelectorAll('.mixer .side button')].find(b => /Plugin/.test(b.textContent)).click(); true`); await sleep(500);
   ok("+ Plugin adds a plugin slot first", (await stored()).tracks[0].fx[0].type === "wam" && await js(`!!document.querySelector('.mixer .plugin .url')`));
+  // a sound script: Script > Tremolo, its card with sliders, an error with its line, Undo
+  await js(`document.querySelector('[data-daw=adddsp]').click(); true`); await sleep(400);
+  await js(`[...document.querySelectorAll('[role=menuitem]')].find(b => /Tremolo/.test(b.textContent)).click(); true`); await sleep(700);
+  const dsp = () => stored().then((s) => s.tracks[0].fx.find((f) => f.type === "dsp"));
+  ok("Script > Tremolo adds a script card", !!(await dsp()) && (await dsp()).name === "Tremolo" && await js(`!!document.querySelector('[data-daw=dsp] textarea')`));
+  ok("its params are sliders", (await js(`document.querySelectorAll('[data-daw=dsp] .params input[type=range], [data-daw=dsp] .params [role=slider]').length`)) === 2);
+  await js(`(() => { const t = document.querySelector('[data-daw=dsp] textarea'); t.value = "out = ("; t.dispatchEvent(new Event("input", {bubbles:true})); t.dispatchEvent(new Event("change", {bubbles:true})); return true; })()`); await sleep(600);
+  ok("a broken script shows its line", /^line 1:/.test(await js(`document.querySelector('[data-daw=dsp] .err')?.textContent || ""`)));
+  ok("the broken text is kept", (await dsp()).code === "out = (");
+  await js(`[...document.querySelectorAll("button")].filter(b => b.textContent.trim() === "Undo").pop().click(); true`); await sleep(600);
+  ok("Undo brings the old script back", /osc\(rate\)/.test((await dsp()).code) && !(await js(`!!document.querySelector('[data-daw=dsp] .err')`)));
   // play: meters exist, levels read
   await js(`document.querySelector('[data-daw=play]').click(); true`); await sleep(1500);
   ok("levels while playing", await js(`document.querySelectorAll('.mixer .meter i').length === 7`));
