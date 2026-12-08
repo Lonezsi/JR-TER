@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.78.1",
+  "date": "2026-12-08",
+  "name": "JR!TER",
+  "title": "Mixer: Add an effect fills its space",
+  "notes": [
+   "In the DAW Mixer the Add an effect button now spans the whole width of the effects panel, so it is easy to hit on a phone too.",
+   "The song's Effects tab gets the same full-width button."
+  ]
+ }, {
   "version": "4.78.0",
   "date": "2026-12-08",
   "name": "JR!TER",
