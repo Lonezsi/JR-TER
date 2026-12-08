@@ -202,7 +202,20 @@ const phoneRows = await js(`[...document.querySelectorAll(".transport > button, 
 check(phoneRows === 2, "at 375 px the transport is two rows", String(phoneRows));
 check((await js(`[...document.querySelectorAll(".transport .acts button")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`)) === 1, "at 375 px Undo, Redo, Bounce and More share one row");
 check((await js(`[...document.querySelectorAll(".layout .tools .tray button")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`)) === 1, "at 375 px the Layout's clip tools share one row");
-check(errors.length === 0, "no page errors", errors.join(" | ").slice(0, 400));
+// Phone design pass: on a touch screen every button, box and switch in the DAW is at least 40 px each way
+// (sliders, the note grid, clip handles, automation points and checkboxes have their own touch rules; a switch inside a label is pressed through the whole label).
+await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+const SMALL = `[...document.querySelectorAll('.daw button, .daw input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=file]), .daw select, .daw [role=switch], .daw a.btn')].filter((e) => e.offsetParent && !e.matches('.al-pt') && getComputedStyle(e).pointerEvents !== 'none').map((e) => { const r = (e.closest('label') || e).getBoundingClientRect(); return [e.dataset.daw || e.getAttribute('aria-label') || e.title || e.className, Math.round(r.width), Math.round(r.height)]; }).filter(([, w, h]) => w < 40 || h < 40).map((a) => a.join(' ')).join('; ')`;
+for (const v of ["song", "roll", "mixer", "render"]) {
+  await send("Page.navigate", { url: "about:blank" }); await sleep(300); await send("Page.navigate", { url: SITE + "/#/daw?v=" + v }); await sleep(2500);
+  await js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); true`); await sleep(300);
+  const small = await js(SMALL);
+  check(small === "", `on a touch phone the ${v} view has no target under 40 px`, small.slice(0, 600));
+}
+check(await js(`matchMedia("(pointer: coarse)").matches`), "touch emulation makes the pointer coarse");
+await open();
+check((await js(`[...document.querySelectorAll(".transport > button, .transport > output, .transport .bpm, .transport .acts, .transport [role=radiogroup]")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`)) === 2, "with 40 px targets the transport is still two rows at 375 px");
+check(await js(`document.documentElement.scrollWidth <= innerWidth`), "with 40 px targets nothing scrolls sideways at 375 px");check(errors.length === 0, "no page errors", errors.join(" | ").slice(0, 400));
 
 for (const [ok, n] of results) console.log((ok ? "PASS " : "FAIL ") + n);
 try { ws.close(); } catch {}

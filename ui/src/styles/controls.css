@@ -296,7 +296,7 @@ input[type="color"].field { padding: var(--s1); width: 56px; cursor: pointer; }
   .field { height: 46px; font-size: 16px; }   /* 16px stops iOS zooming on focus */
   .field.sm { height: 42px; font-size: 16px; }
   .item { min-height: 56px; }
-  .chip { height: 38px; }
+  .chip { height: 40px; }
   .range { height: 32px; }   /* the hit area; the drawn track stays thin */
 }
 

@@ -234,4 +234,6 @@
     .bpm span { display: none; }
     .facts.inroll { display: none; }
   }
+  /* A finger needs 40px: the tempo box grows on a touch screen (16px text stops iOS zooming). */
+  @media (pointer: coarse) { .bpm .field { height: 40px; font-size: 16px; } }
 </style>

@@ -102,7 +102,7 @@
     .compact button { gap: 0; padding: 0 var(--s3); }
   }
   .badge { min-width: 17px; height: 17px; font-size: var(--t-xs); padding: 0 var(--s1); }
-  @media (pointer: coarse) { button { height: 40px; } .sm button { height: 36px; } .stack button { height: 50px; } }
+  @media (pointer: coarse) { button { height: 40px; } .sm button { height: 40px; } .compact button { min-width: 40px; justify-content: center; } .stack button { height: 50px; } }
   /* Light: a white track pressed into the page, and a white thumb standing up out of it. */
   :global(html[data-theme="light"]) .seg { background: #FAF9FB; border-color: transparent; box-shadow: var(--neu-in); }
   :global(html[data-theme="light"]) .thumb { background: #FFFFFF; border-color: transparent; box-shadow: var(--neu-out-sm); }

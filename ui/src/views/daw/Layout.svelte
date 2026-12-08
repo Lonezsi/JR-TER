@@ -349,6 +349,7 @@
   .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
   .lbl { color: var(--text-3); font-size: var(--t-sm); display: inline-grid; place-items: center; }
   .row .chip { min-width: 28px; justify-content: center; }
+  @media (pointer: coarse) { .row .chip { min-width: 40px; } }
   .tools { gap: var(--s3); }
   .tset { display: inline-flex; align-items: center; gap: 2px; }
   .snap { display: inline-flex; align-items: center; gap: var(--s2); margin-left: auto; }

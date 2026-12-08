@@ -544,6 +544,7 @@
   }
   .route.on { border-style: solid; color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent-line); }
   .route.main { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
+  @media (pointer: coarse) { .route { width: 40px; height: 40px; } }
   .send { width: 60px; }
 
   .side { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
