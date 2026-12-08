@@ -21,6 +21,7 @@ function fakeCtx(sampleRate = 48000) {
     createWaveShaper: () => node({ curve: null }),
     createDelay: () => node({ delayTime: param() }),
     createConvolver: () => node({ buffer: null }),
+    createOscillator: () => node({ type: "", frequency: param(), start() {}, stop() { this.stopped = true; } }),
     createChannelSplitter: () => node(),
     createChannelMerger: () => node(),
     createBuffer: (ch, length) => { const d = Array.from({ length: ch }, () => new Float32Array(length)); return { getChannelData: (i) => d[i] }; },
@@ -141,4 +142,49 @@ test("cleanBands follows the server's limits", () => {
 test("cleanBands keeps at most 24", () => {
   assert.equal(MAX_BANDS, 24);
   assert.equal(cleanBands(Array.from({ length: 40 }, () => ({}))).length, 24);
+});
+
+// ── Softclipper and Ring modulator ──────────────────────────────────────────
+import { softclip, softclipCurve, ringHz, DAW_ADDABLE } from "../../web/daw/rack.js";
+
+test("softclip never passes its ceiling, stays linear below the knee, and is a hard clip at knee 0", () => {
+  const c = dbToGain(-6);
+  for (let i = -100; i <= 100; i++) assert.ok(Math.abs(softclip(i / 100, 24, -6, 50)) <= c + 1e-9);
+  assert.ok(Math.abs(softclip(0.01, 0, -6, 50) - 0.01) < 1e-9);
+  assert.equal(softclip(1, 12, -6, 0), c);
+  assert.equal(softclip(-1, 12, -6, 0), -c);
+  assert.ok(softclip(1, 12, -6, 100) < c && softclip(1, 12, -6, 100) > c * 0.95);
+});
+
+test("the softclip curve is odd and only rises", () => {
+  const k = softclipCurve(12, -3, 50);
+  for (let i = 1; i < k.length; i++) assert.ok(k[i] >= k[i - 1]);
+  assert.ok(Math.abs(k[0] + k[k.length - 1]) < 1e-6);
+});
+
+test("ring modulator carrier: its own Hz, or a note of the tempo", () => {
+  assert.equal(ringHz({ kind: "ringmod", freq: 300, sync: "off" }, 90), 300);
+  assert.equal(ringHz({ kind: "ringmod", sync: "1/4" }, 120), 2);
+  assert.equal(ringHz({ kind: "ringmod", sync: "1/16" }, 120), 8);
+  assert.equal(ringHz({ kind: "ringmod", sync: "1/16" }, NaN), 8);
+  assert.equal(ringHz({ kind: "ringmod", sync: "1/3" }, 120), 440);
+});
+
+test("the two new effects are the DAW mixer's, not the song Sound tab's", () => {
+  assert.ok(DAW_ADDABLE.includes("softclip") && DAW_ADDABLE.includes("ringmod"));
+  assert.ok(!ADDABLE.includes("softclip") && !ADDABLE.includes("ringmod"));
+  assert.equal(newUnit("ringmod").sync, "off");
+  assert.equal(newUnit("softclip").ceiling, -1);
+  assert.match(summary(newUnit("softclip"), {}), /ceiling/);
+  assert.equal(summary({ ...newUnit("ringmod"), sync: "1/8" }, {}), "1/8 sync");
+});
+
+test("both build, take new numbers, and the ring modulator stops its oscillators", () => {
+  const ctx = fakeCtx();
+  for (const kind of ["softclip", "ringmod"]) {
+    const u = buildUnit(ctx, newUnit(kind), { bpm: 120 });
+    assert.ok(u.input && u.output);
+    u.set({ ...newUnit(kind), kind, mix: 40 }, { bpm: 90 });
+    if (kind === "ringmod") u.stop();
+  }
 });

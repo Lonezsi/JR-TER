@@ -21,6 +21,7 @@
   import Switch from "$ui/Switch.svelte";
   import Dropdown from "$ui/Dropdown.svelte";
   import FxChain from "$lib/fx/FxChain.svelte";
+  import { DAW_ADDABLE } from "$lib/audio/rack";
   import { showMenu } from "$lib/menu.svelte";
   import { DSP_PRESETS } from "../../../../web/daw/dsp.js";
   import DspCard from "./DspCard.svelte";
@@ -455,7 +456,7 @@
 
     <div class="chain">
       {#key cur}
-        <FxChain data={view.data} {ops} slot="A" focusKey={"jriter.daw.fx." + cur} />
+        <FxChain data={view.data} {ops} slot="A" addable={DAW_ADDABLE} focusKey={"jriter.daw.fx." + cur} />
       {/key}
     </div>
   </aside>

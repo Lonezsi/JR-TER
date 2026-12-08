@@ -59,3 +59,12 @@ test("sound scripts stay out of the effects chain, and keep their place first wh
   assert.deepEqual(list.map((f) => f.id), ["s1", "b", "a"]);
   assert.equal(ops.addUnit("dsp"), null, "the chain can't add a script");
 });
+
+test("a pick (the ring modulator's sync) is set when allowed and ignored when not", () => {
+  const s = strip([{ type: "ringmod", id: "r" }]);
+  s.ops.setUnit("r", "sync", "1/16");
+  assert.equal(s.fx[0].sync, "1/16");
+  s.ops.setUnit("r", "sync", "bogus");
+  assert.equal(s.fx[0].sync, "1/16");
+  assert.ok(s.ops.addUnit("softclip"));
+});

@@ -292,3 +292,17 @@ test("a sound script (dsp) keeps its name, code and values, cleaned, and comes f
   assert.deepEqual(out[2].values, {});
   assert.ok(FX_TYPES.includes("dsp"));
 });
+
+test("softclip and ringmod: defaults, clamps, a bad sync falls back, and the text keeps them", () => {
+  assert.deepEqual(["softclip", "ringmod"].filter((t) => !FX_TYPES.includes(t)), []);
+  const r = newFx("ringmod");
+  assert.deepEqual([r.sync, r.freq, r.depth, r.rate, r.mix], ["off", 440, 0, 0.5, 50]);
+  const [a, b] = cleanFx([{ type: "ringmod", sync: "1/8", freq: 9000 }, { type: "ringmod", sync: "1/3" }]);
+  assert.deepEqual([a.sync, a.freq, b.sync], ["1/8", 5000, "off"]);
+  const s = newFx("softclip");
+  assert.deepEqual([s.drive, s.ceiling, s.knee, s.mix], [6, -1, 50, 100]);
+  const song = textToSong(songToText({ bpm: 120, bars: 4, tracks: [{ name: "T", instrument: "piano", notes: [], fx: [{ ...s, drive: 18, knee: 20 }, { ...r, sync: "1/16", depth: 30 }] }] }));
+  const [x, y] = song.tracks[0].fx;
+  assert.deepEqual([x.type, x.drive, x.knee], ["softclip", 18, 20]);
+  assert.deepEqual([y.type, y.sync, y.depth], ["ringmod", "1/16", 30]);
+});

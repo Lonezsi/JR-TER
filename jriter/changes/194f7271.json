@@ -1,0 +1,9 @@
+{
+ "bump": "minor",
+ "title": "Softclipper and Ring modulator in the DAW mixer",
+ "notes": [
+  "The DAW mixer has two new effects. The Softclipper rounds peaks off under a ceiling, with drive, ceiling, knee and mix.",
+  "The Ring modulator multiplies the sound with a tone for metallic, bell-like colours: carrier in Hz or synced to the song's tempo, an LFO that wobbles the carrier, and mix.",
+  "Both are saved in the song text and also sound in a bounce."
+ ]
+}

@@ -9,7 +9,7 @@ export interface MixTrack { name: string; volume?: number; pan?: number; mute?: 
 export const MAX_FX: number;
 export const MAX_BUSES: number;
 export const WAM_STATE_MAX: number;
-export const FX: Record<string, { label: string; params: Record<string, [number, number, number, string]> }>;
+export const FX: Record<string, { label: string; params: Record<string, [number, number, number, string]>; picks?: Record<string, [(string | number)[], string | number]> }>;
 export function wamUrl(u: unknown): string;
 /** A plugin ("wam") or a sound script ("dsp"): its own card above the effects chain. */
 export function ownCard(f: { type: string } | null | undefined): boolean;
