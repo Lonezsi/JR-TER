@@ -1,7 +1,0 @@
-{
- "bump": "patch",
- "title": "No sticky highlight in the sound browser and messages",
- "notes": [
-  "On a phone, tapping a sound in the DAW browser or a message in the inbox no longer leaves it highlighted. Keyboard focus still shows it as before."
- ]
-}
