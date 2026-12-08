@@ -64,4 +64,6 @@
   .err { margin: 0; font-size: var(--t-sm); color: var(--bad); }
   .params { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s2) var(--s3); }
   .pname { font-size: var(--t-sm); color: var(--text-2); }
+  /* A finger needs a taller target than the drawn track. */
+  @media (pointer: coarse) { .params :global(input.range) { min-height: 32px; } }
 </style>
