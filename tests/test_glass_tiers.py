@@ -81,6 +81,19 @@ def _text_colour():
     return _hex(found.group(1))
 
 
+def _text_for(source, pos):
+    """The text colour the declaration block around `pos` sets, else the file's own.
+
+    A light palette pairs a white tint with dark text, so a tint is judged against the --text
+    of its own block; a block that sets none is judged against the file's first --text.
+    """
+    start = source.rfind("{", 0, pos)
+    end = source.find("}", pos)
+    block = source[start + 1:end if end >= 0 else len(source)]
+    found = re.search(r"--text:\s*(#[0-9A-Fa-f]{6})", block)
+    return _hex(found.group(1)) if found else _text_colour()
+
+
 def _blocks():
     """Each @supports condition in the file with the body of text under it.
 
@@ -116,11 +129,12 @@ def test_the_transparent_tint_is_only_asked_for_where_the_bend_renders():
     assert gated, "the Blink gate is gone from the tokens file"
 
     inside = "".join(gated)
-    text = _text_colour()
+    source = _strip_comments(_css())
 
     # Every low alpha tint in the file has to be inside that gate.
-    for found in re.finditer(r"--glass(?:-2)?:\s*(rgba\([^)]*\))", _strip_comments(_css())):
+    for found in re.finditer(r"--glass(?:-2)?:\s*(rgba\([^)]*\))", source):
         tint = _rgba(found.group(1))
+        text = _text_for(source, found.start())
         worst = _contrast(text, _over(tint, (255, 255, 255)))
         if worst >= AA:
             continue
