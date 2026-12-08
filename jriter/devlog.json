@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.86.0",
+  "date": "2026-12-08",
+  "name": "JR!TER",
+  "title": "The Browser hears what each sound is",
+  "notes": [
+   "Every sound in the DAW Browser is now listened to once. A short hit shows the note it sounds like, such as C#3. A loop shows its key and its tempo, such as Am and 124.",
+   "A label is drawn fainter the less sure the guess is: a clean, in-tune note is solid, noise or a drum loop with no key is almost see-through.",
+   "Tap a sound and the Add window says it in words. A sound you add comes in tuned to its note, or at its tempo, when the guess is sure.",
+   "The search box also takes note:C3, key:Am, bpm:124 and type:loop."
+  ]
+ }, {
   "version": "4.85.0",
   "date": "2026-12-08",
   "name": "JR!TER",
