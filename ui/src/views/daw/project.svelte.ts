@@ -17,6 +17,8 @@ import { me, isGuest } from "$lib/app.svelte";
 import type { DawSong } from "../../../../web/daw/preview";
 import { ensureMix } from "../../../../web/daw/mixer.js";
 import { loopLen } from "../../../../web/daw/transport.js";
+import { recordedNote, stepOf } from "../../../../web/daw/keyplay.js";
+import { loadSnap } from "../../../../web/daw/snap.js";
 import type { Levels, PluginStatus } from "../../../../web/daw/transport.js";
 import { toast } from "$lib/toast.svelte";
 import { playSlice, sampleEnd, type Sample } from "../../../../web/daw/sampler.js";
@@ -106,6 +108,8 @@ export class DawProject {
   /** Moves on with every change to the song, so the screen knows to read it again. */
   rev = $state(0);
   playing = $state(false);
+  /** Notes played on the computer keyboard go into the pattern (KeyPlay.svelte's Rec). */
+  recording = $state(false);
   looping = $state(true);
   /** The beat the readout shows: where Play starts, or where the music is. */
   pos = $state(0);
@@ -150,7 +154,7 @@ export class DawProject {
       shareId: this.share,
       toast: (text: string) => toast(text),
       onPlay: () => { this.playing = true; this.frame(); },
-      onStop: () => { this.playing = false; cancelAnimationFrame(this.raf); this.pos = this.cue; this.levels = null; this.head = -1; this.step = -1; },
+      onStop: () => { this.playing = false; this.recording = false; cancelAnimationFrame(this.raf); this.pos = this.cue; this.levels = null; this.head = -1; this.step = -1; },
     });
     // The same project open in another tab and saved there: show what it saved.
     const fromElsewhere = (e: StorageEvent) => {
@@ -396,6 +400,37 @@ export class DawProject {
     if (i < 0) return;
     this.tp.audio(); this.tp.syncGains();
     if (this.tp.ctx && this.tp.mix) this.tp.voice(track, note, this.tp.ctx.currentTime, 0.3, this.tp.mix.input(i));
+  }
+  /** A key held on the computer keyboard: the picked track's sound until the returned release. */
+  keyOn(pitch: number, velocity: number): () => void {
+    const tp = this.tp, i = this.sel, t = this.song.tracks[i];
+    if (!t) return () => {};
+    tp.audio(); tp.syncGains();
+    if (!tp.ctx || !tp.mix) return () => {};
+    const ctx = tp.ctx, gain = ctx.createGain();
+    gain.connect(tp.mix.input(i));
+    tp.voice(t, { pitch, velocity }, ctx.currentTime, 8, gain);
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      const now = ctx.currentTime;
+      try { gain.gain.setValueAtTime(gain.gain.value, now); gain.gain.linearRampToValueAtTime(0, now + 0.08); } catch { /* closed */ }
+      setTimeout(() => { try { gain.disconnect(); } catch { /* gone */ } }, 200);
+    };
+  }
+  /** A key played while recording becomes a note in the picked track's pattern, snapped to the Roll's grid. */
+  keyRecord(pitch: number, velocity: number, from: number, to: number) {
+    const t = this.song.tracks[this.sel];
+    if (!t || this.mode !== "pattern") return;
+    const note = recordedNote(from, to, stepOf(loadSnap(localStorage).roll), loopLen(this.song), pitch, velocity);
+    this.change(() => { ((t.notes as unknown[]) ||= []).push(note); });
+  }
+  /** Rec: on starts Play when it is stopped; Stop turns it off. Only the pattern records. */
+  setRecording(on: boolean) {
+    if (on && this.mode !== "pattern") { toast("Recording writes into the pattern: switch Play to Pattern."); return; }
+    this.recording = on;
+    if (on && !this.tp.playing) this.play();
   }
   /** Where the playhead is inside the pattern, in beats (only while playing). */
   get beat() { return this.tp.playing ? this.tp.curBeat() % loopLen(this.song) : -1; }
