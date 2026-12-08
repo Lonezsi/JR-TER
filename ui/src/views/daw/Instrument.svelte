@@ -1,4 +1,4 @@
-<!-- The sampler instrument in #/daw: the sound of the picked track, its trim and cuts, how it plays.
+<!-- The sampler instrument in #/daw: the sound of one track (the `track` prop; empty when it has none), its trim and cuts, how it plays.
 
      It opens in a dialog over the Roll (SoundDialogs.svelte, project.openInstrument).
      Everything edits the sample in place and goes through the
@@ -13,11 +13,13 @@
   import Dropdown from "$ui/Dropdown.svelte";
   import Segmented from "$ui/Segmented.svelte";
   import SampleWave from "./SampleWave.svelte";
+  import { showMenu } from "$lib/menu.svelte";
+  import { instrumentMenu } from "./soundMenu";
   import { toast } from "$lib/toast.svelte";
   import { chop, sampleEnd, guessBpm, clipRate, ENV, type Sample } from "../../../../web/daw/sampler.js";
   import type { DawProject, DawView } from "./project.svelte";
 
-  let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
+  let { project, track: ti, onedit }: { project: DawProject; track: number; onedit: (view: DawView) => void } = $props();
 
   const NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   const noteName = (m: number) => NOTE[m % 12] + (Math.floor(m / 12) - 1);
@@ -29,14 +31,12 @@
 
   // The picked track's sample, as a fresh object after every change (the song is edited in place).
   const s = $derived.by(() => {
-    const x = project.sampleOf(project.sel);
+    const x = project.sampleOf(ti);
     return x ? { ...x, slices: [...x.slices], env: { ...(x.env || { a: 0, d: 0, s: 1, r: 0.01 }) } } : null;
   });
-  const track = $derived.by(() => { void project.rev; return project.song.tracks[project.sel]; });
+  const track = $derived.by(() => { void project.rev; return project.song.tracks[ti]; });
   const samplers = $derived.by(() => { void project.rev; return project.song.tracks.map((t, i) => ({ value: i, label: String(t.name), sampler: !!t.sample })).filter((t) => t.sampler); });
-  // The picked track has no sampler sound but the song has some: show the first.
-  $effect(() => { if (!s && samplers.length) project.sel = samplers[0].value; });
-  const live = () => project.song.tracks[project.sel]?.sample as Sample | undefined;
+  const live = () => project.song.tracks[ti]?.sample as Sample | undefined;
 
   /** Edit the sample and keep it (a press, a key). */
   function edit(fn: (x: Sample) => void) { project.change(() => { const x = live(); if (x) fn(x); }); }
@@ -113,14 +113,14 @@
 
   // ---- the rest ----------------------------------------------------------------------------
   let resampling = $state(false);
-  async function resample() { resampling = true; try { await project.resample(project.sel); } finally { resampling = false; } }
+  async function resample() { resampling = true; try { await project.resample(ti); } finally { resampling = false; } }
   function guess() {
     const x = live(); if (!x) return;
     const g = guessBpm(x);
     if (!g) return void toast("Trim it to whole bars first.");
     edit((y) => { y.bpm = g; });
   }
-  function place() { project.paintWith = `t${project.sel}`; onedit("song"); }
+  function place() { project.paintWith = `t${ti}`; onedit("song"); }
   const sign = (n: number) => (n > 0 ? "+" : "") + n;
 </script>
 
@@ -128,24 +128,24 @@
 
 <section class="inst" aria-label="Sampler instrument" data-daw="instrument">
   {#if !s}
-    <div class="empty">
-      <Icon name="wave" size={28} />
-      <h3>No sampler picked</h3>
-      <p>Hold a sound in the sidebar and drop it on the Roll. It becomes an instrument you can play, chop and shape here.</p>
-      {#if samplers.length}
-        <Dropdown size="sm" label="Sampler instruments in this song" value={project.sel} options={samplers} placeholder="Pick a sampler" onchange={(v) => (project.sel = v)} />
-      {/if}
+    <div class="wavebox empty" data-daw="inst-empty">
+      <span class="hint"><Icon name="wave" size={22} /> No sound yet</span>
     </div>
+    <div class="line" role="group" aria-label="Give it a sound">
+      <button class="btn sm tint" onclick={(e) => showMenu(instrumentMenu(project, ti, () => { project.editing = null; }), { anchor: e.currentTarget as Element })} aria-haspopup="menu" data-daw="inst-pick"><Icon name="plus" size={14} /> Pick a sound</button>
+      <button class="btn sm" onclick={() => { project.swapTo = ti; project.sel = ti; project.editing = null; toast("Tap a sound in the Browser (the sidebar) to put it on this track."); }} data-daw="inst-browser"><Icon name="folder" size={14} /> From the Browser</button>
+      {#if samplers.length}<Dropdown size="sm" label="Sampler instruments in this song" value={ti} options={samplers} placeholder="Other samplers" onchange={(v) => project.openInstrument(v)} />{/if}
+    </div>
+    <p class="doc">Pick a sound, or hold one in the sidebar and drop it on this track's instrument chip. It becomes an instrument you can play, chop and shape here.</p>
   {:else}
     <header class="top">
-      <b class="tname">{track?.name}</b>
       <span class="sname">{s.name}</span>
       <span class="gap"></span>
-      {#if samplers.length > 1}<Dropdown size="sm" label="Sampler instruments in this song" value={project.sel} options={samplers} onchange={(v) => (project.sel = v)} />{/if}
-      <button class="icon-btn sm" onclick={() => project.audition(project.sel, s.start, sampleEnd(s as Sample))} title="Hear the whole sound" aria-label="Hear the sound" data-daw="inst-hear"><Icon name="play" size={16} /></button>
+      {#if samplers.length > 1}<Dropdown size="sm" label="Sampler instruments in this song" value={ti} options={samplers} onchange={(v) => project.openInstrument(v)} />{/if}
+      <button class="icon-btn sm" onclick={() => project.audition(ti, s.start, sampleEnd(s as Sample))} title="Hear the whole sound" aria-label="Hear the sound" data-daw="inst-hear"><Icon name="play" size={16} /></button>
     </header>
 
-    <SampleWave sample={s as Sample} load={(src) => project.tp.bufferOf(src)} {turn} {keep} {edit} hear={(a, b) => project.audition(project.sel, a, b)} />
+    <SampleWave sample={s as Sample} load={(src) => project.tp.bufferOf(src)} {turn} {keep} {edit} hear={(a, b) => project.audition(ti, a, b)} />
 
     <Segmented options={TABS} bind:value={tab} label="Part of the sampler" grow size="sm" />
 
@@ -178,7 +178,7 @@
           <Slider value={s.pitch} min={-24} max={24} step={1} reset={0} label="Pitch in semitones" oninput={(v) => turn((x) => { x.pitch = v; })} onchange={keep} />
           <output>{sign(s.pitch)} st</output></div>
         <div class="knob"><span>Stretch</span>
-          <Slider value={s.stretch} min={0.25} max={4} step={0.05} reset={1} label="Stretch, keeping the pitch" oninput={(v) => turn((x) => { x.stretch = v; })} onchange={() => { keep(); project.prepare(project.sel); }} />
+          <Slider value={s.stretch} min={0.25} max={4} step={0.05} reset={1} label="Stretch, keeping the pitch" oninput={(v) => turn((x) => { x.stretch = v; })} onchange={() => { keep(); project.prepare(ti); }} />
           <output>{s.stretch.toFixed(2)}x</output></div>
         <button class="btn sm" disabled={resampling} onclick={resample} title="Render the sound as you have set it into a new one-shot, and play that" aria-label="Resample">{resampling ? "Resampling…" : "Resample"}</button>
       {:else}
@@ -204,11 +204,9 @@
 
 <style>
   .inst { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-  .empty { display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; color: var(--text-3); padding: var(--s6) var(--s4); }
-  .empty h3 { margin: 0; color: var(--text); font-size: var(--t-md); }
-  .empty p { margin: 0; max-width: 40ch; font-size: var(--t-sm); }
+  .wavebox.empty { display: grid; place-items: center; height: clamp(96px, 22vh, 150px); border: 1px dashed var(--line-2); border-radius: var(--r-md); background: var(--well); }
+  .hint { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
   .top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
-  .tname { font-size: var(--t-md); }
   .sname { color: var(--text-3); font-size: var(--t-sm); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gap { flex: 1; }
   .panel { display: flex; flex-direction: column; gap: var(--s3); min-height: 11rem; min-width: 0; }

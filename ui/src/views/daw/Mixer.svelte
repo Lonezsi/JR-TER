@@ -16,6 +16,10 @@
      copy one strip's effects onto another; Delete empties the picked strip's effects. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { fade } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
+  import { overlay } from "$lib/glass/glass.svelte";
+  import LensLight from "$lib/glass/LensLight.svelte";
   import Icon from "$ui/Icon.svelte";
   import { dropTarget } from "$lib/dragdrop.svelte";
   import { zoneTarget } from "./drops";
@@ -329,6 +333,18 @@
       e.preventDefault();
     }
   }
+
+  // The plugin window arrives as the app's sheets do: it rises on a phone, scales in on a desktop.
+  function arrive(_node: Element, { out = false } = {}) {
+    const narrow = matchMedia("(max-width: 640px)").matches;
+    return {
+      duration: out ? 160 : 300,
+      easing: cubicOut,
+      css: (t: number) => narrow
+        ? `transform: translateY(${(1 - t) * 100}%);`
+        : `transform: translateY(${(1 - t) * 12}px) scale(${0.97 + t * 0.03}); opacity: ${t};`,
+    };
+  }
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === "Escape" && win) { e.preventDefault(); closePlugin(); } }} />
@@ -467,7 +483,10 @@
 {#if win}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" onpointerdown={(e) => { if (e.target === e.currentTarget) closePlugin(); }}>
-    <div class="card plugwin" role="dialog" aria-modal="true" aria-label="Plugin: {win.inst.name}" tabindex="-1" data-keyplay>
+    <div class="dim under-glass" transition:fade={{ duration: 160 }}></div>
+    <div class="glass modal plugwin" use:overlay role="dialog" aria-modal="true" aria-label="Plugin: {win.inst.name}" tabindex="-1" data-keyplay in:arrive out:arrive={{ out: true }}>
+      <LensLight />
+      <div class="grab" aria-hidden="true"><span></span></div>
       <header class="who"><span class="kind">Plugin</span><b>{win.inst.name}</b><span class="gap"></span>
         <button class="icon-btn sm" bind:this={winClose} onclick={closePlugin} aria-label="Close" title="Close (Escape)"><Icon name="close" size={16} /></button>
       </header>
@@ -564,8 +583,16 @@
   .pst[data-st="failed"] { color: var(--bad); }
   .adds { display: flex; gap: var(--s2); }
 
-  .scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0, 0, 0, 0.35); }
-  .plugwin { max-width: min(92vw, 900px); max-height: 86vh; overflow: auto; padding: var(--s3) var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
+  .scrim { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: var(--s4); }
+  .dim { position: absolute; inset: 0; pointer-events: none; }
+  .plugwin { max-width: min(92vw, 900px); max-height: min(88dvh, 760px); overflow: auto; padding: var(--s3) var(--s4); display: flex; flex-direction: column; gap: var(--s3); border-radius: var(--r-xl); }
+  .grab { display: none; }
+  @media (max-width: 640px) {
+    .scrim { place-items: end stretch; padding: 0; }
+    .plugwin { max-width: none; width: 100%; max-height: 92dvh; border-radius: var(--r-xl) var(--r-xl) 0 0; padding-bottom: calc(var(--s3) + var(--safe-b)); }
+    .grab { display: grid; place-items: center; }
+    .grab span { width: 38px; height: 5px; border-radius: 999px; background: var(--line-2); }
+  }
   .kind { font-size: var(--t-xs, 11px); color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
   .gui { color: var(--text-3); font-size: var(--t-sm); }
 

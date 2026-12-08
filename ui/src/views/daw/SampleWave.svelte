@@ -49,11 +49,7 @@
     const fg = css(c, "color", "#ddd"), acc = css(c, "--accent", "#FAA8B8");
     const bars = Math.max(8, Math.floor(cw / 3));
     g.clearRect(0, 0, cw, ch);
-    if (!shape) { // a skeleton until the sound has decoded
-      g.fillStyle = fg; g.globalAlpha = 0.2;
-      for (let i = 0; i < bars; i++) { const h = ch * (0.2 + 0.3 * Math.abs(Math.sin(i * 0.7))); g.fillRect(i * 3, (ch - h) / 2, 2, h); }
-      g.globalAlpha = 1; return;
-    }
+    if (!shape) return; // nothing is drawn until the sound has decoded
     const total = x.seconds || 1, end = sampleEnd(x as Sample), X = (t: number) => (t / total) * cw;
     g.fillStyle = fg;
     for (let i = 0; i < bars; i++) {

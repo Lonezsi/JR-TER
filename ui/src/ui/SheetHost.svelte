@@ -144,7 +144,7 @@
      panel carries its own fade. -->
     <div class="dim under-glass" transition:fade={{ duration: 180 }}></div>
     <div class="sheet glass modal" use:overlay class:wide={sheet.wide} role="dialog" aria-modal="true" aria-label={sheet.title}
-         tabindex="-1" use:mounted={sheet} in:arrive out:arrive={{ out: true }}>
+         tabindex="-1" data-keyplay={sheet.keyplay ? "" : undefined} data-daw={sheet.tag} use:mounted={sheet} in:arrive out:arrive={{ out: true }}>
       <LensLight />
       <div class="grab" aria-hidden="true"><span></span></div>
       <div class="head">
