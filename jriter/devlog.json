@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.87.0",
+  "date": "2026-12-08",
+  "name": "JR!TER",
+  "title": "A sampler you can see",
+  "notes": [
+   "While you carry a sound in the DAW, every place that takes it glows softly and the one under your finger says what a drop there does, such as Drum grid: new drum or Swap its sound. The old dashed outlines, which big areas cut off, are gone.",
+   "Tap a sound and the Add window now shows its waveform. Tap the wave to hear from there, drag its ends to trim, hold to add a cut. The trim goes with the sound onto its new track.",
+   "The Add window and the instrument window are glass now, like sheets, so you can read them over the Roll. On a phone they slide up from the bottom with the buttons at the foot.",
+   "The sampler is split into Trim, Play and Envelope, with the waveform always on top. It remembers the tab you used, and keys 1, 2 and 3 switch. Buttons and fields are bigger on a touch screen."
+  ]
+ }, {
   "version": "4.86.0",
   "date": "2026-12-08",
   "name": "JR!TER",
