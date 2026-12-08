@@ -14,11 +14,21 @@ import { songNotes } from "./playlist.js";
 import { allNotes } from "./pattern.js";
 import { songAudio, clipPlay, playSlice } from "./sampler.js";
 import { automated } from "./automation.js";
-import { encodeWav, bounceSeconds } from "./bounce.js";
-import { inSong, playLen } from "./transport.js";
+import { encodeWav, bounceSeconds, peakOf, toDb, normalizeGain, sliceBars } from "./bounce.js";
+import { inSong, playLen, loopSpan } from "./transport.js";
 
-export async function renderBounce(song, tp, say = () => {}) {
-  const beats = playLen(song), spb = 60 / song.bpm, secs = bounceSeconds(beats, song.bpm);
+// opts (all optional, no opts = what Bounce always did):
+//   mode "pattern"|"song"  what to render (default: what Play plays)
+//   range "all"|"loop"     "loop" keeps only the song's loop bars (song mode, when a loop is set)
+//   tail                   seconds of reverb and delay tail after the end (default 2)
+//   normalize              bring the peak to -1 dBFS
+//   solo                   a track index: render only that track (a stem)
+// -> { bytes, secs, peak (dBFS of the result), channels }
+export async function renderBounce(song, tp, say = () => {}, opts = {}) {
+  if (opts.mode && opts.mode !== song.mode) song = { ...song, mode: opts.mode };
+  if (opts.solo != null) song = { ...song, tracks: song.tracks.map((t, i) => ({ ...t, solo: i === opts.solo })) };
+  const tail = opts.tail == null ? 2 : Math.max(0, Math.min(8, Number(opts.tail) || 0));
+  const beats = playLen(song), spb = 60 / song.bpm, secs = bounceSeconds(beats, song.bpm, tail);
   const off = new OfflineAudioContext(2, Math.ceil(secs * 44100), 44100);
   const syn = createSynth(off), m = createMixer(off);
   m.sync(song);
@@ -50,7 +60,11 @@ export async function renderBounce(song, tp, say = () => {}) {
     } catch { /* renders without automation */ }
   }
   const out = await off.startRendering();
-  return { bytes: encodeWav([out.getChannelData(0), out.getChannelData(1)], 44100), secs };
+  let ch = [out.getChannelData(0), out.getChannelData(1)], outSecs = secs;
+  const span = opts.range === "loop" ? loopSpan(song) : null;
+  if (span) { ch = sliceBars(ch, 44100, song.bpm, span.from, span.to, tail); outSecs = ch[0].length / 44100; }
+  if (opts.normalize) { const g = normalizeGain(peakOf(ch)); if (g !== 1) ch = ch.map((c) => c.map((x) => x * g)); }
+  return { bytes: encodeWav(ch, 44100), secs: outSecs, peak: toDb(peakOf(ch)), channels: ch };
 }
 
 export async function keepBounce({ bytes, secs, songId, api = "/api", text = "" }) {
