@@ -41,7 +41,7 @@ replaces its instrument. A tap on a row opens `SoundDialogs.svelte` (Add as inst
 pattern; an effect: add to the picked track); `project.tryOut` also hands the computer keyboard a throwaway track
 (`project.keyTrack`). The Browser's Effects folder lists the mixer's effects, the sound scripts and an empty plugin slot;
 `addFxTo` in `fxops.js` puts them on a strip. `SoundPicker.svelte` is the one instrument chip (Roll, drum grid, Layout,
-Mixer): drop replaces, tap opens the sampler or synth window, hold or right click opens the replace menu. Menus take
+Mixer): drop replaces, tap opens the sampler or synth window, hold or right click opens the replace menu. Every instrument wears one mark (`InstrumentMark.svelte`): a disc in its track's hue (`trackHue` in `soundops.js`, the same hue as its Layout clips) with a glyph used only for instruments (`instrumentGlyph`: inst-sample, inst-jsynth, inst-keys, inst-drums, inst-none). The chip wears it, and the instrument and Add windows show it before their title through the sheet's `lead` slot (`lib/dialog.svelte.ts`). The chip is the way into the instrument; there is no separate Instrument button, and `?v=sampler` opens the picked track's window. Menus take
 `load` on an item (`lib/menu.svelte.ts`, drawn by `ui/MenuHost.svelte`): a submenu fetched when it opens, any depth, which
 `soundMenu.ts` uses for One-shots, This PC and Samples. The Keys switch sits beside the tempo; a window with `data-keyplay`
 (the Add and instrument windows, the plugin window) lets `KeyPlay.svelte` keep playing. Test: `tests/daw/e2e/drag.mjs`.

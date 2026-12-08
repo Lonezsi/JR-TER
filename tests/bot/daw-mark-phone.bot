@@ -1,0 +1,27 @@
+testerbot 1
+# The instrument mark on a phone: the Roll chip opens the window with the mark at its head, Back closes it,
+# and the drum grid's rows each wear a mark. Dark; run light with store jriter.theme light. A new song (POST /api/songs).
+view phone
+store jriter.theme dark
+go /#/daw/SONG?v=roll
+wait 2500ms
+key Escape
+wait 800ms
+expect theme dark
+expect .roll [data-daw=sound] .imark visible
+expect [data-daw=openinstrument] gone
+tap .roll [data-daw=sound]
+wait 500ms
+tap "text=Velvet pad"
+wait 800ms
+film open-instrument 900 tap .roll [data-daw=sound]
+expect [data-daw=instrument-sheet] .lead .imark visible
+shot instrument-sheet
+tap [data-daw=instrument-sheet] button[aria-label=Back]
+wait 800ms
+expect [data-daw=instrument-sheet] gone
+tap [data-daw=rollview]
+wait 800ms
+expect js (() => { const rows = [...document.querySelectorAll('.rack .row')]; return rows.length > 0 && rows.every((r) => r.querySelector('[data-daw=sound] .imark')); })()
+expect tidy .page.daw
+shot drum-grid

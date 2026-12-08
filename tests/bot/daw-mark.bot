@@ -1,0 +1,29 @@
+testerbot 1
+# The instrument mark (InstrumentMark.svelte): every instrument wears one disc in its track's hue with an
+# instrument-only glyph, on its chip in the Roll and the Mixer and at the head of its window; no bolt button.
+# Desktop, dark; run light with store jriter.theme light. Use a new song with one Piano track (POST /api/songs):
+# the chip turns it into a JR!TER synth. Throwaway jar: a line  cookie jriter_session VALUE  or --cookie.
+view desktop
+store jriter.theme dark
+go /#/daw/SONG?v=roll
+wait 2500ms
+key Escape
+wait 800ms
+expect theme dark
+expect .roll [data-daw=sound] .imark visible
+expect [data-daw=openinstrument] gone
+expect js document.querySelector('.roll [data-daw=sound] .imark').dataset.glyph === 'inst-keys'
+click .roll [data-daw=sound]
+wait 500ms
+click "text=Velvet pad"
+wait 800ms
+expect js document.querySelector('.roll [data-daw=sound] .imark').dataset.glyph === 'inst-jsynth'
+film open-instrument 900 click .roll [data-daw=sound]
+expect [data-daw=instrument-sheet] .lead .imark visible
+expect js document.querySelector('[data-daw=instrument-sheet] .lead .imark').dataset.hue === document.querySelector('.roll [data-daw=sound] .imark').dataset.hue
+shot instrument-sheet
+expect tidy [data-daw=instrument-sheet]
+key Escape
+wait 800ms
+expect tidy .page.daw
+shot roll
