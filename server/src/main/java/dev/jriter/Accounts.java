@@ -59,6 +59,14 @@ public class Accounts {
             + " owner INTEGER NOT NULL, digest TEXT NOT NULL, size INTEGER NOT NULL, created_at REAL NOT NULL)",
         "CREATE INDEX IF NOT EXISTS guest_uploads_guest ON guest_uploads(guest)",
         "CREATE INDEX IF NOT EXISTS guest_uploads_owner ON guest_uploads(owner)",
+        // Listen links: anyone with the token can hear one song, nothing else. Not a share (no person, no
+        // edit rights). The token is kept as is so the owner can copy the link again; it only opens one song
+        // for listening. expires_at 0 means forever.
+        "CREATE TABLE IF NOT EXISTS listen_links (id INTEGER PRIMARY KEY, from_account INTEGER NOT NULL,"
+            + " song_id INTEGER NOT NULL, token TEXT NOT NULL UNIQUE, created_at REAL NOT NULL,"
+            + " expires_at REAL NOT NULL DEFAULT 0, revoked_at REAL NOT NULL DEFAULT 0,"
+            + " plays INTEGER NOT NULL DEFAULT 0)",
+        "CREATE INDEX IF NOT EXISTS listen_links_from ON listen_links(from_account, song_id)",
     };
 
     private final Config config;
@@ -141,6 +149,8 @@ public class Accounts {
      */
     public int revokeSharesFor(long from, Long songId) {
         double now = now();
+        if (songId == null) run("UPDATE listen_links SET revoked_at = ? WHERE from_account = ? AND revoked_at = 0", now, from);
+        else run("UPDATE listen_links SET revoked_at = ? WHERE from_account = ? AND song_id = ? AND revoked_at = 0", now, from, songId);
         if (songId == null) {
             int n = query("SELECT id FROM shares WHERE from_account = ? AND revoked_at = 0", from).size();
             run("UPDATE shares SET revoked_at = ? WHERE from_account = ? AND revoked_at = 0", now, from);
@@ -197,6 +207,37 @@ public class Accounts {
     }
 
     public void revokeShare(long id) { run("UPDATE shares SET revoked_at = ? WHERE id = ?", now(), id); }
+
+    // -- listen links --------------------------------------------------------------------
+    public Object[] makeListenLink(long from, long songId, double expiresAt) {
+        String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(18));
+        long id = insert("INSERT INTO listen_links (from_account, song_id, token, created_at, expires_at)"
+                + " VALUES (?, ?, ?, ?, ?)", from, songId, raw, now(), expiresAt);
+        return new Object[] {id, raw};
+    }
+
+    /** The link this token opens, or null when unknown, taken back or run out. */
+    public Map<String, Object> liveListenLink(String token) {
+        if (token == null || token.isBlank()) return null;
+        Map<String, Object> row = one("SELECT * FROM listen_links WHERE token = ?", token.strip());
+        if (row == null || dbl(row.get("revoked_at")) != 0) return null;
+        double at = dbl(row.get("expires_at"));
+        if (at != 0 && at <= now()) return null;
+        return row;
+    }
+
+    public Map<String, Object> listenLink(long id) { return one("SELECT * FROM listen_links WHERE id = ?", id); }
+
+    public List<Map<String, Object>> listenLinksFrom(long from, long songId) {
+        return query("SELECT * FROM listen_links WHERE from_account = ? AND song_id = ? AND revoked_at = 0"
+                + " ORDER BY created_at DESC", from, songId);
+    }
+
+    public void setListenExpiry(long id, double at) { run("UPDATE listen_links SET expires_at = ? WHERE id = ?", at, id); }
+
+    public void revokeListenLink(long id) { run("UPDATE listen_links SET revoked_at = ? WHERE id = ?", now(), id); }
+
+    public void countListen(long id) { run("UPDATE listen_links SET plays = plays + 1 WHERE id = ?", id); }
 
     // -- passwords ---------------------------------------------------------------
     /** scrypt N=2^14 r=8 p=1 dkLen=32, base64: the same as hashlib.scrypt in Python. */

@@ -1,0 +1,10 @@
+{
+ "bump": "minor",
+ "title": "Listen links",
+ "notes": [
+  "Share a song with anyone to listen to: pick Anyone with the link, to listen only, and they can play that one song with no sign-in.",
+  "You pick how long the link stays open, from an hour to forever, or until a date.",
+  "In Sharing on the song you can copy the link again, change how long it lasts, or take it back. It shows how many times it was opened.",
+  "Nothing else of yours is open to them, and they can't edit anything."
+ ]
+}

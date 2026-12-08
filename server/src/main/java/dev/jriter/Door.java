@@ -29,7 +29,7 @@ public class Door extends OncePerRequestFilter {
     static final Set<String> OPEN_PAGES = Set.of("/login", "/legal", "/jriter.css", "/glass.css", "/favicon.ico");
     static final Set<String> OPEN_API = Set.of("/api/auth/state", "/api/auth/login", "/api/auth/setup",
             "/api/health", "/api/auth/signup", "/api/appearance/font", "/api/auth/foyer-login");
-    static final String[] OPEN_API_UNDER = {"/api/shares/invitation/"};
+    static final String[] OPEN_API_UNDER = {"/api/shares/invitation/", "/api/listen/"};
     /** The app itself, open to GET so a share link or guest mode can load it signed out. Same as SHELL in jriter/http.py. */
     static final Set<String> SHELL = Set.of("/", "/index.html", "/sw.js");
     static final String[] SHELL_UNDER = {"/assets/", "/lexicon/", "/img/", "/css/", "/daw/sounds/"};

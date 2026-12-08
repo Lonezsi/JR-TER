@@ -34,6 +34,7 @@
   import Settings from "../views/Settings.svelte";
   import Share from "../views/Share.svelte";
   import Join from "../views/Join.svelte";
+  import Listen from "../views/Listen.svelte";
   import Orarend from "../views/Orarend.svelte";
   import OwnServer from "../views/OwnServer.svelte";
   import Grave from "../views/Grave.svelte";
@@ -58,10 +59,10 @@
 
   const VIEWS: Partial<Record<View, Component<{ params: Record<string, string> }>>> = {
     library: Library, song: Song, album: Album, playlist: Playlist, inbox: Inbox,
-    settings: Settings, share: Share, join: Join, orarend: Orarend, own: OwnServer, grave: Grave, daw: Daw,
+    settings: Settings, share: Share, join: Join, listen: Listen, orarend: Orarend, own: OwnServer, grave: Grave, daw: Daw,
   };
   // Screens that want the whole width and nothing beside them.
-  const ROOMY: View[] = ["orarend", "join"];
+  const ROOMY: View[] = ["orarend", "join", "listen"];
 
   const route = $derived(router.route);
   const Screen = $derived(VIEWS[route.view]);

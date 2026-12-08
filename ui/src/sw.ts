@@ -19,7 +19,7 @@ import { isGuest, MODE } from "./guest/store";
 const sw = self as any;
 
 /** Always the server's, guest or not: the door, and what the door itself needs. */
-const SERVER = /^\/api\/(auth\/|health$|appearance\/font$|shares\/invitation\/)/;
+const SERVER = /^\/api\/(auth\/|health$|appearance\/font$|shares\/invitation\/|listen\/)/;
 
 let mode: "guest" | "off" | null = null;
 const known: Promise<"guest" | "off"> = isGuest()

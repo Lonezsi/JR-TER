@@ -2,6 +2,7 @@
      the interface assumes a module exists. -->
 <script lang="ts">
   import Shell from "./shell/Shell.svelte";
+  import Listen from "./views/Listen.svelte";
   import { app, loadState } from "$lib/app.svelte";
   import { startRouter, replace } from "$lib/router.svelte";
   import { startPlayer } from "$lib/player.svelte";
@@ -31,6 +32,8 @@
     savedBlur === "off" ? "off" : savedBlur === "browser" ? "native" : "gl");
 
   let retrying = $state(false);
+  // A listen link is a page for strangers: no guest library, no service worker, no library state.
+  const listenToken = /^#\/listen\/([\w-]+)$/.exec(location.hash)?.[1] ?? "";
 
   async function boot() {
     retrying = true;
@@ -77,7 +80,7 @@
     if (!app.guest) setTimeout(() => { void offerOnce(); }, 2500);
   }
 
-  boot();
+  if (!listenToken) boot();
 
   $effect(() => on("settings:changed", () => { accent.refresh(); applyLook(app.settings); reapplyGround(); }));
 
@@ -106,7 +109,9 @@
   });
 </script>
 
-{#if app.ready}
+{#if listenToken}
+  <Listen params={{ token: listenToken }} />
+{:else if app.ready}
   <Shell />
 {:else if app.stuck}
   <div class="down">

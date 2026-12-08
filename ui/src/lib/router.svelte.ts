@@ -14,7 +14,7 @@ import { changeScreen, startMorph } from "./morph";
 
 export type View =
   | "library" | "song" | "album" | "playlist" | "inbox" | "settings"
-  | "share" | "join" | "orarend" | "own" | "grave" | "daw" | "missing";
+  | "share" | "join" | "listen" | "orarend" | "own" | "grave" | "daw" | "missing";
 
 export interface Route {
   view: View;
@@ -64,6 +64,9 @@ export function parse(hash: string): Route {
   // A share link. The token is the address, and this is the one screen somebody may
   // reach before they have an account at all.
   if (head === "join" && a) return /^[\w-]+$/.test(a) ? route("join", { token: a }) : missing();
+
+  // A listen link: anyone with it can hear one song, signed out.
+  if (head === "listen" && a) return /^[\w-]+$/.test(a) ? route("listen", { token: a }) : missing();
 
   if (head === "inbox") return route("inbox", { tab: a });
   if (head === "renders") return route("inbox", { tab: "waiting" });
@@ -132,6 +135,7 @@ export const href = {
   album: (id: number | string) => `#/album/${id}`,
   playlist: (id: number | string) => `#/playlist/${id}`,
   share: (id: number | string) => `#/shared/${id}`,
+  listen: (token: string) => `#/listen/${token}`,
   inbox: (tab?: string) => `#/inbox${tab ? "/" + tab : ""}`,
   settings: (section?: string) => `#/settings${section ? "/" + section : ""}`,
   own: () => "#/own",
