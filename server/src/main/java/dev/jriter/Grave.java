@@ -24,11 +24,12 @@ public class Grave {
     static final int KEEP_DAYS = 30;
     static final List<String> ORDER = List.of("songs", "song_titles", "albums", "album_songs", "playlists", "versions",
             "renders", "lyric_sheets", "lyric_revisions", "artwork", "sound_presets", "arrangements", "playlist_items",
-            "vocal_takes", "youtube_posts");
+            "vocal_takes", "youtube_posts", "daw_files");
     static final Map<String, String> POINTS_AT = new LinkedHashMap<>();
     static final Map<String, List<String>> BLOB_COLUMNS = new LinkedHashMap<>();
     static final Map<String, String> KIND_SAID = Map.of("song", "Song", "album", "Album", "playlist", "Playlist",
-            "version", "Render", "sheet", "Words", "image", "Picture", "render", "Inbox render", "take", "Vocal take");
+            "version", "Render", "sheet", "Words", "image", "Picture", "render", "Inbox render", "take", "Vocal take",
+            "daw", "DAW project");
     static final String[][] POINTERS = {{"versions", "digest"}, {"renders", "digest"}, {"artwork", "digest"},
             {"vocal_takes", "digest"}, {"albums", "cover_digest"}};
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -145,6 +146,11 @@ public class Grave {
         return bury(db, account, "playlist", text(lists, "title"), map(
                 "playlists", lists,
                 "playlist_items", rows(db, "playlist_items", "playlist_id = ?", playlistId)));
+    }
+
+    public long buryDawFile(Library.Db db, long account, Object fileId) {
+        List<Map<String, Object>> f = rows(db, "daw_files", "id = ?", fileId);
+        return bury(db, account, "daw", text(f, "name"), map("daw_files", f));
     }
 
     public long buryVersion(Library.Db db, long account, Object versionId) {

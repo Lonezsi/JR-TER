@@ -133,6 +133,9 @@ public class Library {
             + " status TEXT NOT NULL DEFAULT 'published', note TEXT NOT NULL DEFAULT '',"
             + " created_at REAL NOT NULL, updated_at REAL NOT NULL)",
         "CREATE INDEX IF NOT EXISTS youtube_song ON youtube_posts(song_id)",
+        // named DAW projects of the loose DAW (DawFilesController)
+        "CREATE TABLE IF NOT EXISTS daw_files (id INTEGER PRIMARY KEY, name TEXT NOT NULL,"
+            + " text TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL, updated_at REAL NOT NULL)",
         // grave (grave.py)
         "CREATE TABLE IF NOT EXISTS grave (id INTEGER PRIMARY KEY, kind TEXT NOT NULL,"
             + " title TEXT NOT NULL DEFAULT '', deleted_at REAL NOT NULL, tables TEXT NOT NULL,"
