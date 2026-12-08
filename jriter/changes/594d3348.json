@@ -1,9 +1,0 @@
-{
- "bump": "patch",
- "title": "DAW on a phone: every button a finger can hit",
- "notes": [
-  "On a touch screen every button, box and switch in the DAW is now at least 40 px each way: the tempo box, Pattern or Song, the Roll's tools, the Render choices, the Layout's paint chips and the Mixer's routing dots.",
-  "The transport still fits in two rows on a 375 px phone, and nothing changes with a mouse.",
-  "A phone check now measures every DAW view so a small button can't come back."
- ]
-}
