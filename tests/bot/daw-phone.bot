@@ -1,0 +1,32 @@
+testerbot 1
+# The DAW on a phone: every view starts with one view bar (.vbar) at the same height, trays top right, tidy.
+# Light; run a dark copy with store jriter.theme dark. Needs a signed-in account: live with --cookie from
+# C:\foyer\tools\while_tester.py cookie, or a throwaway jar with a line: cookie jriter_session VALUE
+view phone
+store jriter.theme light
+go /#/daw?v=roll
+wait 1500ms
+key Escape
+wait 800ms
+expect theme light
+expect .pane .vbar count 1
+expect js (() => { const b = document.querySelector(".pane .vbar").getBoundingClientRect(), e = document.querySelector(".pane .vbar > .vend").getBoundingClientRect(); return Math.abs(e.top - b.top) <= 2 && Math.abs(e.right - b.right) <= 2; })()
+expect js (window.__vbarTop = Math.round(document.querySelector(".pane .vbar").getBoundingClientRect().top - document.querySelector(".pane").getBoundingClientRect().top)) > 0
+expect tidy .page.daw
+wait 1000ms
+expect js (document.querySelector("[data-daw=rack]") || document.querySelector("[data-daw=rollview]").click(), true)
+wait 800ms
+expect [data-daw=rack] visible
+expect .pane .vbar count 1
+expect tidy .page.daw
+go /#/daw?v=song
+wait 1500ms
+expect .pane .vbar count 1
+expect js (() => { const b = document.querySelector(".pane .vbar").getBoundingClientRect(), e = document.querySelector(".pane .vbar > .vend").getBoundingClientRect(); return Math.abs(e.top - b.top) <= 2 && Math.abs(e.right - b.right) <= 2; })()
+expect tidy .page.daw
+go /#/daw?v=mixer
+wait 1500ms
+expect .pane .vbar count 1
+expect .mbar button visible
+expect js (() => { const r = [...document.querySelectorAll(".mbar > *")].map((e) => e.getBoundingClientRect().top); return Math.abs(r[0] - r[1]) < 12; })()
+expect tidy .page.daw
