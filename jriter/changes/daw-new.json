@@ -1,0 +1,8 @@
+{
+ "bump": "minor",
+ "title": "New project in the DAW",
+ "notes": [
+  "The DAW has a New button (the plus in the transport, also New DAW project in the palette) that starts an empty project.",
+  "The old one is kept in this browser first, and Undo brings it straight back."
+ ]
+}

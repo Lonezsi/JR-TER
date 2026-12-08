@@ -291,3 +291,10 @@ test("automation lanes live in #/daw's Layout: AutoLanes.svelte on automation.js
   assert.match(a, /project\.removing\("Lane removed\."/);
   assert.ok(!/localStorage|fetch\(/.test(a), "lanes save only through the project");
 });
+
+test("DAW New: a button and a palette command, and the old project is kept before the new one goes in", () => {
+  const d = read("ui/src/views/daw/Daw.svelte"), p = read("ui/src/views/daw/project.svelte.ts");
+  assert.ok(d.includes('data-daw="new"') && d.includes("project.newProject()") && d.includes('id: "daw.new"'));
+  const body = p.slice(p.indexOf("newProject()"));
+  assert.ok(body.indexOf("keepProject(") > 0 && body.indexOf("keepProject(") < body.indexOf("defaultSong()"));
+});

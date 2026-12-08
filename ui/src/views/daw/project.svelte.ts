@@ -9,7 +9,7 @@
  * moves on.
  */
 import { createTransport, type Transport } from "../../../../web/daw/transport.js";
-import { keyFor, defaultSong, loadProject, saveProject } from "../../../../web/daw/project.js";
+import { keyFor, defaultSong, loadProject, saveProject, keepProject } from "../../../../web/daw/project.js";
 import type { DawSong } from "../../../../web/daw/preview";
 import { ensureMix } from "../../../../web/daw/mixer.js";
 import { loopLen } from "../../../../web/daw/transport.js";
@@ -480,6 +480,17 @@ export class DawProject {
   isEmpty() {
     const t = this.song.tracks;
     return t.length === 1 && !((t[0].notes as unknown[]) || []).length && !((this.song.clips as unknown[]) || []).length && !t[0].sample;
+  }
+  /** DAW New: an empty project in place of this one. The old one is kept in this browser first; Undo brings it back. */
+  newProject() {
+    if (this.isEmpty()) { toast("This project is already empty."); return; }
+    const kept = keepProject(localStorage, this.song);
+    if (!kept) { toast("Could not keep this project in the browser, so it stays open. Save it as .json first.", "bad"); return; }
+    this.stop();
+    const before = this.snap();
+    this.change(() => { this.song = defaultSong(); });
+    this.sel = 0;
+    toast("New empty project. The old one is kept in this browser.", "", { label: "Undo", run: () => { this.restore(before); try { localStorage.removeItem(kept); } catch { /* keep it */ } } });
   }
   /** Put a whole other song in, as one edit: Undo (the toast's, or Ctrl+Z) brings yours back. */
   private takeSong(s: DawSong, said: string) {

@@ -85,6 +85,17 @@ try {
   await q("[data-daw=redo]"); await sleep(800);
   ok("the Redo button redoes too", (await stored()).bpm === 140);
 
+  // ---- New: an empty project; on one that is already empty it only says so ----------------------
+  ok("the transport has a New button", await js(`!!document.querySelector("[data-daw=new]")`));
+  await q("[data-daw=new]"); await sleep(900);
+  const gotToast = await js(`document.body.textContent.includes("New empty project") || document.body.textContent.includes("already empty")`);
+  ok("New answers with a toast", gotToast);
+  if (await js(`document.body.textContent.includes("New empty project")`)) {
+    ok("New starts empty (BPM 120) and keeps the old one", (await stored()).bpm === 120 && await js(`Object.keys(localStorage).some((k) => k.startsWith("jriter-daw:kept:"))`));
+    await byText("Undo"); await sleep(900);
+    ok("the toast's Undo brings the old project back (BPM 140) and drops the kept copy", (await stored()).bpm === 140 && await js(`!Object.keys(localStorage).some((k) => k.startsWith("jriter-daw:kept:"))`));
+  } else ok("New on an empty project keeps it", (await stored()).bpm === 140);
+
   // ---- files ---------------------------------------------------------------------------------
   const dl = path.join(OUT, "dl"); fs.mkdirSync(dl, { recursive: true });
   for (const f of fs.readdirSync(dl)) fs.rmSync(path.join(dl, f));

@@ -8,7 +8,7 @@
      its top right) and, beside it, the icons that open the chord editor (Chords.svelte, chordSheet.ts)
      and the note scripts (Script.svelte, scriptSheet.ts) in the app's dialog; ?v=chords and ?v=script
      open the Roll with them, and a new empty project opens on the Roll with the Chords open.
-     Undo and Redo (Ctrl+Z, Ctrl+Y), Bounce (Ctrl+R) and More (open and save .mid and .json,
+     New (starts an empty project, keeping the old one), Undo and Redo (Ctrl+Z, Ctrl+Y), Bounce (Ctrl+R) and More (open and save .mid and .json,
      From the song) sit in the transport; the sounds, the song's bounces and the friends in it
      are in the app's sidebar (DawRail.svelte). -->
 <script lang="ts">
@@ -20,6 +20,7 @@
   import { on } from "$lib/bus";
   import { href, replace } from "$lib/router.svelte";
   import { showMenu } from "$lib/menu.svelte";
+  import { useCommands } from "$lib/commands";
   import Mixer from "./Mixer.svelte";
   import Layout from "./Layout.svelte";
   import Roll from "./Roll.svelte";
@@ -50,6 +51,7 @@
   // The app's sidebar shows this project's sounds, bounces and friends while it is open.
   $effect(() => { dawNow.project = project; return () => { if (dawNow.project === project) dawNow.project = null; }; });
   project.start(untrack(() => ({ version: params.version, from: params.from })));
+  useCommands(() => share ? [] : [{ id: "daw.new", group: "DAW", title: "New DAW project", sub: "starts empty, the old one is kept", icon: "plus", keywords: "empty fresh start blank", run: () => project.newProject() }]);
   $effect(() => on("daw:toggle", () => project.toggle()));
   $effect(() => { project.onview = (v) => { if (isView(v)) pickView(v); }; return () => { project.onview = null; }; });
 
@@ -137,6 +139,7 @@
                onchange={(m) => project.setMode(m)} />
     <span class="grow"></span>
     <div class="acts tray" role="group" aria-label="Project">
+      {#if !share}<button class="icon-btn" onclick={() => project.newProject()} title="New: start an empty project (the old one is kept)" aria-label="New project" data-daw="new"><Icon name="plus" size={18} /></button>{/if}
       <button class="icon-btn" onclick={() => project.undo()} disabled={!project.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo" data-daw="undo"><Icon name="undo" size={18} /></button>
       <button class="icon-btn" onclick={() => project.redo()} disabled={!project.canRedo} title="Redo (Ctrl+Y)" aria-label="Redo" data-daw="redo"><Icon name="redo" size={18} /></button>
       <button class="icon-btn" onclick={() => project.bounce()} disabled={project.bouncing} title={songId ? "Bounce: render to audio as a new version of the song (Ctrl+R)" : "Bounce: render to audio, into the Inbox (Ctrl+R)"} aria-label="Bounce" data-daw="bounce"><Icon name="album" size={18} /></button>

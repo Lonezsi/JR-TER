@@ -36,3 +36,14 @@ test("unreadable storage is no project, and a full one says so", () => {
   const full = { getItem: () => null, setItem: () => { throw new Error("quota"); } };
   assert.equal(saveProject(full, "jriter-daw", defaultSong()), false);
 });
+
+test("keepProject saves a copy under jriter-daw:kept:<time>, or null when storage is full", async () => {
+  const { keepProject } = await import("../../web/daw/project.js");
+  const st = memory(), s = defaultSong();
+  s.bpm = 88;
+  const key = keepProject(st, s, 5);
+  assert.equal(key, "jriter-daw:kept:5");
+  assert.equal(loadProject(st, key).bpm, 88);
+  const full = { getItem: () => null, setItem: () => { throw new Error("quota"); } };
+  assert.equal(keepProject(full, s), null);
+});
