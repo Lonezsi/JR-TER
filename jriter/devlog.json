@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.80.1",
+  "date": "2026-12-08",
+  "name": "JR!TER",
+  "title": "Browser checks start their own server safely",
+  "notes": [
+   "Every browser check now starts the test server and the headless browser the same way, on ports the system hands out.",
+   "A check stops at once with a clear message if its server dies or never answers, instead of talking to someone else's.",
+   "A new test fails if any check picks a port at random again."
+  ]
+ }, {
   "version": "4.80.0",
   "date": "2026-12-08",
   "name": "JR!TER",
