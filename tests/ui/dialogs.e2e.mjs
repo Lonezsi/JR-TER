@@ -21,7 +21,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { makeProfile, closeBrowser, freePort } from "../daw/profile.mjs";
+import { makeProfile, closeBrowser, startJar, startBrowser } from "../daw/profile.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..", "..");
@@ -36,26 +36,12 @@ if (!EDGE) { console.log("No Edge or Chrome found; set EDGE."); process.exit(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- the server -------------------------------------------------------------------------
-let jar = null, jarGone = null, tmp = null, SITE = process.env.TARGET || "", cookie = process.env.COOKIE || "";
+let jar = null, tmp = null, SITE = process.env.TARGET || "", cookie = process.env.COOKIE || "";
 async function startServer() {
   if (SITE) return;
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-dialogs-"));
-  const port = await freePort();
-  SITE = "http://127.0.0.1:" + port;
-  jar = spawn(JAVA, ["-jar", JAR], {
-    stdio: "ignore",
-    env: { ...process.env, JRITER_DATA: path.join(tmp, "data"), JRITER_WEB: WEB, JRITER_PORT: String(port),
-           JRITER_FOYER: "", JRITER_HOME: ROOT },
-  });
-  jar.on("exit", (c) => { jarGone = "exit code " + c; });
-  jar.on("error", (e) => { jarGone = e.message; });
-  let up = false;
-  for (let i = 0; i < 60 && !up; i++) {
-    if (jarGone) throw new Error("the jar exited before it answered (" + jarGone + "): port " + port + " taken, or the jar is broken");
-    try { if ((await fetch(SITE + "/api/health")).ok && jarGone === null) { up = true; break; } } catch { /* not up yet */ }
-    await sleep(500);
-  }
-  if (!up) throw new Error("the jar on port " + port + " never answered /api/health");
+  let port;
+  ({ site: SITE, port, proc: jar } = await startJar({ java: JAVA, jar: JAR, web: WEB, root: ROOT, data: path.join(tmp, "data"), tries: 60 }));
   const post = (u, body, h = {}) => fetch(SITE + u, { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(body) });
   await post("/api/auth/setup", { code: "x", password: "pw" }); // makes setup-code.txt
   const codeFile = path.join(tmp, "data", "setup-code.txt");
@@ -73,32 +59,13 @@ function stopServer() {
 
 // ---- the browser ------------------------------------------------------------------------
 const profile = makeProfile("daw-e2e-");
-let edge = null, edgeGone = null;
-// --remote-debugging-port=0: Edge binds a free port itself and writes it (with the browser's
-// socket path) into DevToolsActivePort in our own profile, so whatever we connect to is ours.
-// (With a fixed port Chromium writes no such file, and another run could answer.)
-function startBrowser() {
-  edge = spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0",
-    "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
-  edge.on("exit", (c) => { edgeGone = "exit code " + c; });
-  edge.on("error", (e) => { edgeGone = e.message; });
-}
+let edge = null;
 let ws, session, nextId = 1;
 const waiting = new Map();
 const pageErrors = [];
-async function connect() {
-  for (let i = 0; i < 60; i++) {
-    if (edgeGone) throw new Error("Edge exited before its debug port answered (" + edgeGone + ")");
-    try {
-      const [port, wsPath] = fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split(/\r?\n/).map((l) => l.trim());
-      if (!port || !wsPath) throw new Error("not written yet");
-      const sock = new WebSocket("ws://127.0.0.1:" + port + wsPath);
-      await new Promise((ok, bad) => { sock.onopen = ok; sock.onerror = bad; });
-      ws = sock;
-      break;
-    } catch { await sleep(250); }
-  }
-  if (!ws) throw new Error("Edge did not start (no DevToolsActivePort in its profile)");
+// Edge on --remote-debugging-port=0, read from DevToolsActivePort in our own profile (profile.mjs).
+async function openBrowser() {
+  ({ proc: edge, ws } = await startBrowser({ edge: EDGE, profile }));
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.id && waiting.has(d.id)) { const w = waiting.get(d.id); waiting.delete(d.id); d.error ? w.bad(new Error(d.error.message)) : w.ok(d.result); }
@@ -235,9 +202,8 @@ async function suite(label) {
 }
 
 try {
-  startBrowser();
   await startServer();
-  await connect();
+  await openBrowser();
   const t = await send("Target.createTarget", { url: "about:blank" }, false);
   session = (await send("Target.attachToTarget", { targetId: t.targetId, flatten: true }, false)).sessionId;
   await send("Runtime.enable"); await send("Page.enable"); await send("Log.enable"); await send("Network.enable");
