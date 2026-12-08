@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.82.0",
+  "date": "2026-12-08",
+  "name": "JR!TER",
+  "title": "Play the DAW from your keyboard",
+  "notes": [
+   "The DAW header has a Keys switch (desktop only). Turn it on and the two letter rows play the picked track: Z to M, and Q to P an octave higher, with the black keys on the row above each.",
+   "Comma and period move the octave, the square brackets change how hard the keys play. A held key keeps its note sounding.",
+   "Press Rec in the key map: the music starts and every key you play lands in the pattern at the playhead, snapped to the Roll's grid. Ctrl+Z takes a note back.",
+   "Typing in a field never plays notes, and while Keys is off every key works as before."
+  ]
+ }, {
   "version": "4.81.0",
   "date": "2026-12-08",
   "name": "JR!TER",
