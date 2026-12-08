@@ -1,0 +1,11 @@
+{
+ "bump": "patch",
+ "title": "DAW on a phone: every view starts with the same bar",
+ "notes": [
+  "The Roll, the drum grid, the Layout and the Mixer now each start with one bar, at the same height under the view tabs.",
+  "On a phone the tool trays (chords, script, drum grid; clip tools, zoom, automation) sit on the bar's first row at the right, and the rest wraps under them.",
+  "The drum grid's pattern buttons, name, swing and channel buttons are one wrapping row instead of three.",
+  "The Mixer's bar shows the picked strip and the Insert button above the strips.",
+  "Every DAW view switches to its phone layout at the same width, 640 px."
+ ]
+}

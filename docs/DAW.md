@@ -1,5 +1,7 @@
 # Where the DAW is going
 
+**Phone layout.** One breakpoint, `max-width: 640px`, for every view (the Mixer's 900px aside rule is a tablet rule). Every view starts with exactly one view bar, `.vbar` in `ui/src/styles/controls.css`: an optional `.lead` text, the view's controls, and `.vend` (its trays) at the right end. At 640px the `.lead` and `.vend` take the first row and the rest wraps under. The drum grid sits inside the Roll, so its own row is `.rbar`, not a second view bar. `tests/daw/e2e/layout.mjs` checks one bar per view at the same height at 375px.
+
 **The piano roll works as FL's (4.54.0).** Tools P draw, B paint, D delete, E select, in the roll's own toolbar (`#rolltools`, built by `renderRollTools` in `daw.js`) with the snap. `picked` (a Set of note objects of the selected track) is the selection; a grabbed picked note moves or stretches them all (`drag.group`), Shift+drag copies first. The right button deletes, right-drag sweeps. The velocity lane is the bottom `velH()` pixels of the canvas. FL's keys are `rollKey` (only while the roll is the view); the group operations themselves are pure, in `rollops.js` (tested in `tests/daw/rollops.test.mjs`). Bounce moved to Ctrl+R, FL's export key.
 
 **The sampler dialog (4.20.0).** A sample carries `cut`, `loop`, `env` {a,d,s,r} (`ENV` in `sampler.js`),
