@@ -26,3 +26,22 @@ export function encodeWav(channels, sampleRate) {
   }
   return new Uint8Array(buf);
 }
+
+// The loudest sample of any channel, 0..1+.
+export function peakOf(channels) {
+  let p = 0;
+  for (const c of channels) for (let i = 0; i < c.length; i++) { const a = Math.abs(c[i]); if (a > p) p = a; }
+  return p;
+}
+// Level in dBFS of a peak (-Infinity for silence).
+export const toDb = (peak) => (peak > 0 ? 20 * Math.log10(peak) : -Infinity);
+// The gain that brings `peak` to `targetDb` (default -1 dBFS); 1 for silence.
+export function normalizeGain(peak, targetDb = -1) {
+  return peak > 1e-6 ? Math.pow(10, targetDb / 20) / peak : 1;
+}
+// The part of the channels from bar `from` to bar `to` (4 beats a bar), plus `tailSecs` after it.
+export function sliceBars(channels, sampleRate, bpm, from, to, tailSecs = 0) {
+  const spBar = (240 / bpm) * sampleRate;
+  const a = Math.max(0, Math.floor(from * spBar)), b = Math.floor(to * spBar + tailSecs * sampleRate);
+  return channels.map((c) => c.slice(a, Math.min(c.length, Math.max(a, b))));
+}

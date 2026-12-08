@@ -28,3 +28,21 @@ test("encodeWav interleaves and clamps", () => {
   assert.equal(v.getInt16(48, true), -32768);
   assert.equal(v.getInt16(50, true), 0);
 });
+
+import { peakOf, toDb, normalizeGain, sliceBars } from "../../web/daw/bounce.js";
+test("peakOf, toDb and normalizeGain", () => {
+  const ch = [new Float32Array([0.1, -0.5]), new Float32Array([0.25, 0])];
+  assert.equal(peakOf(ch), 0.5);
+  assert.ok(Math.abs(toDb(0.5) + 6.0206) < 1e-3);
+  assert.equal(toDb(0), -Infinity);
+  assert.ok(Math.abs(toDb(0.5 * normalizeGain(0.5)) + 1) < 1e-9);
+  assert.equal(normalizeGain(0), 1);
+});
+test("sliceBars cuts a bar range and keeps a tail", () => {
+  const sr = 100, bpm = 240; // a bar is 1 second
+  const ch = [new Float32Array(1000).map((_, i) => i)];
+  const s = sliceBars(ch, sr, bpm, 2, 4, 0.5);
+  assert.equal(s[0].length, 250);
+  assert.equal(s[0][0], 200);
+  assert.equal(sliceBars(ch, sr, bpm, 9, 20, 5)[0].length, 100);
+});

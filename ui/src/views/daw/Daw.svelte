@@ -3,7 +3,7 @@
 
      The transport (play, tempo, where you are, pattern or song, loop), the view tabs, the Mixer, the
      Layout (Layout.svelte: clips, the loop range, the playhead), the Roll (Roll.svelte) and the
-     Browser (Sampler.svelte: the sounds, and the sampler instrument beside them), on the same
+     Render tab (Render.svelte: the project as audio), on the same
      project and sound engine (web/daw). The Roll holds the drum grid too (Rack.svelte, the switch at
      its top right) and, beside it, the icons that open the chord editor (Chords.svelte, chordSheet.ts)
      and the note scripts (Script.svelte, scriptSheet.ts) in the app's dialog; ?v=chords and ?v=script
@@ -26,7 +26,7 @@
   import Mixer from "./Mixer.svelte";
   import Layout from "./Layout.svelte";
   import Roll from "./Roll.svelte";
-  import Sampler from "./Sampler.svelte";
+  import Render from "./Render.svelte";
   import KeyPlay from "./KeyPlay.svelte";
   import SoundDialogs from "./SoundDialogs.svelte";
   import DragGhost from "./DragGhost.svelte";
@@ -73,13 +73,15 @@
   const fresh = untrack(() => !params.v && project.isEmpty());
   // The Drumroll tab is gone: an old ?v=rack link opens the Roll on the first drum channel.
   if (params.v === "rack") { const i = project.song.tracks.findIndex((t) => rollViewOf(t) === "drums"); if (i >= 0) project.sel = i; }
-  const view = $derived<DawView>(params.v === "rack" || params.v === "script" || params.v === "chords" ? "roll" : isView(params.v) ? params.v : fresh || !wide ? "roll" : "song");
+  const view = $derived<DawView>(params.v === "rack" || params.v === "script" || params.v === "chords" || params.v === "sampler" ? "roll" : isView(params.v) ? params.v : fresh || !wide ? "roll" : "song");
   const viewLabel = $derived(VIEWS.find((v) => v.value === view)?.label ?? "");
   function pickView(v: DawView) { replace(`${share && songId ? href.guestDaw(share, songId) : href.daw(songId)}?v=${v}`); }
   $effect(() => { project.view = view; });
   // The Script and Chords tabs are gone: an old ?v=script or ?v=chords link opens the Roll with that dialog over it.
   $effect(() => { if (params.v === "script") untrack(() => { openScript(project); pickView("roll"); }); });
   $effect(() => { if (params.v === "chords") untrack(() => { openChords(project); pickView("roll"); }); });
+  // The Browser tab is gone (the sounds are in the sidebar): an old ?v=sampler link opens the Roll with the instrument dialog over it.
+  $effect(() => { if (params.v === "sampler") untrack(() => { project.openInstrument(project.sel); pickView("roll"); }); });
   if (fresh) queueMicrotask(() => openChords(project));
 
   let fileInput: HTMLInputElement | undefined = $state();
@@ -172,7 +174,7 @@
       {#if !share}<button class="icon-btn" onclick={() => project.newProject()} title="New: start an empty project (the old one is kept)" aria-label="New project" data-daw="new"><Icon name="plus" size={18} /></button>{/if}
       <button class="icon-btn" onclick={() => project.undo()} disabled={!project.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo" data-daw="undo"><Icon name="undo" size={18} /></button>
       <button class="icon-btn" onclick={() => project.redo()} disabled={!project.canRedo} title="Redo (Ctrl+Y)" aria-label="Redo" data-daw="redo"><Icon name="redo" size={18} /></button>
-      <button class="icon-btn" onclick={() => project.bounce()} disabled={project.bouncing} title={songId ? "Bounce: render to audio as a new version of the song (Ctrl+R)" : "Bounce: render to audio, into the Inbox (Ctrl+R)"} aria-label="Bounce" data-daw="bounce"><Icon name="album" size={18} /></button>
+      <button class="icon-btn" onclick={() => project.bounce()} disabled={project.bouncing} title="Render to audio with the Render tab's settings (Ctrl+R)" aria-label="Render" data-daw="bounce"><Icon name="album" size={18} /></button>
       <button class="icon-btn" onclick={more} title="More: open and save files" aria-label="More" data-daw="more"><Icon name="more" size={18} /></button>
     </div>
     <input bind:this={fileInput} type="file" accept=".mid,.midi,.json,.txt" hidden onchange={opened} data-daw="file" />
@@ -192,8 +194,8 @@
       <Layout {project} onedit={pickView} />
     {:else if view === "roll"}
       <Roll {project} onedit={pickView} />
-    {:else if view === "sampler"}
-      <Sampler {project} onedit={pickView} />
+    {:else if view === "render"}
+      <Render {project} />
     {/if}
   </section>
 </div>

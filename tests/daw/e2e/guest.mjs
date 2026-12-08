@@ -59,7 +59,7 @@ try {
   const shot = async (name) => { const { data } = await send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(OUT, name + ".png"), Buffer.from(data, "base64")); };
   const until = async (expr, tries = 40) => { for (let i = 0; i < tries; i++) { if (await js(expr)) return true; await sleep(250); } return false; };
 
-  await send("Page.navigate", { url: SITE + `/#/shared/${share}/daw/${songId}?v=sampler` });
+  await send("Page.navigate", { url: SITE + `/#/shared/${share}/daw/${songId}?v=roll` });
   ok("the friend's DAW opens", await until(`!!document.querySelector("[data-daw=play]")`));
   ok("it shows the owner's project (111 BPM)", await until(`document.querySelector("[data-daw=bpm]")?.value === "111"`), String(await js(`document.querySelector("[data-daw=bpm]")?.value`)));
   ok("the way up is the shared song page", await js(`document.querySelector(".uplink")?.getAttribute("href") === "#/shared/${share}/edit/${songId}"`), String(await js(`document.querySelector(".uplink")?.getAttribute("href")`)));

@@ -1,6 +1,6 @@
 <!-- The sampler instrument in #/daw: the sound of the picked track, its trim and cuts, how it plays.
 
-     It sits beside the Browser (the classic daw.html opened it in a dialog over it).
+     It opens in a dialog over the Roll (SoundDialogs.svelte, project.openInstrument).
      Everything edits the sample in place and goes through the
      project, so it is saved and reaches the sound engine. Drag the ends of the waveform to trim
      (a tap hears from there, a long press adds or takes away a cut; , and . move the start,
@@ -208,7 +208,7 @@
     <div class="empty">
       <Icon name="wave" size={28} />
       <h3>No sampler picked</h3>
-      <p>Press Inst on a sound in the Browser. It becomes an instrument you can play, chop and shape here.</p>
+      <p>Press Inst on a sound in the sidebar. It becomes an instrument you can play, chop and shape here.</p>
       {#if samplers.length}
         <Dropdown size="sm" label="Sampler instruments in this song" value={project.sel} options={samplers} placeholder="Pick a sampler" onchange={(v) => (project.sel = v)} />
       {/if}

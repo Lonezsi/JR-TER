@@ -1,0 +1,10 @@
+{
+ "bump": "minor",
+ "title": "DAW: a Render tab, and the Browser tab is gone",
+ "notes": [
+  "The DAW has a new Render tab: pick the pattern, the song or just the loop, set the tail, switch on Normalize (peak to -1 dB) or Stems (one file per track), and choose whether it goes to the song, the Inbox or just a download. After a render you see its length, peak and waveform, and can hear it or download it.",
+  "The Browser tab is removed because the sounds are in the sidebar. The instrument editor for the picked track opens from the new bolt icon at the top of the Roll, and clicking an audio clip in the Layout opens it too.",
+  "The Render button in the transport and Ctrl+R use the Render tab's settings.",
+  "On a phone the Mixer's mute and solo buttons are now big enough for a finger."
+ ]
+}

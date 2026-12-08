@@ -117,7 +117,7 @@ try {
   };
   const before = JSON.stringify(await notes());
   const items = await pickSound("Pluck");
-  ok("sound picker lists the synth, the song's sounds and the Browser", ["Piano", "Bass", "Pluck", "Drums"].every((x) => items.includes(x)) && items.some((x) => x.startsWith("Pick from the Browser")), items.join(", "));
+  ok("sound picker lists the synth, the song's sounds and the sidebar", ["Piano", "Bass", "Pluck", "Drums"].every((x) => items.includes(x)) && items.some((x) => x.startsWith("Pick from the sidebar")), items.join(", "));
   let t0s = await track0();
   ok("picking Pluck swaps track A's sound and keeps its notes", t0s.instrument === "pluck" && JSON.stringify(await notes()) === before && t0s.volume === 0.8, t0s.instrument);
   ok("the picker shows the new sound", await js(`document.querySelector(".roll [data-daw=sound]").textContent.trim() === "Pluck"`));

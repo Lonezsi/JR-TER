@@ -161,7 +161,7 @@ try {
   p = await center("[data-daw=rollview]"); await click(p.x, p.y);
   ok("the switch back gives the drum grid again", await js(`!!document.querySelector('[data-daw=rack]')`) && (await stored()).tracks[0].roll === "drums");
   await q('[data-daw=sample]'); await sleep(900);
-  ok("Sample opens the Browser", await js(`location.hash.includes("v=sampler")`), await js(`location.hash`));
+  ok("Sample points to the sounds in the sidebar", await js(`document.body.innerText.includes("Tap a sound in the Browser")`));
   await go(`#/daw/${songId}?v=roll`, "dark", 390, 844, true);
   const before = (await lit(1)).length; p = await xy(1, 2); await tap(p.x, p.y);
   ok("touch: a tap lights a step", (await lit(1)).length === before + 1, (await lit(1)).join());

@@ -82,11 +82,11 @@ try {
   const kicks = async () => (await stored()).tracks.filter((t) => t.instrument === "sampler" && t.sample?.name === "Kick").length;
 
   // ---- desktop, the Browser view: no buttons on rows; a tap opens the Add window, the keyboard plays in it ----
-  await go(`#/daw/${songId}?v=sampler`, "dark", 1400, 900, false);
-  ok("the Browser's rows load", await openIn("[data-daw=sampler]", ["Kick", "Zap", "Reverb"]));
+  await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
+  ok("the Browser's rows load", await openIn("[data-daw=rail]", ["Kick", "Zap", "Reverb"]));
   ok("the Browser lists the Effects folder", await js(`[...document.querySelectorAll('.tree .dir')].some(b => b.textContent.includes('Effects'))`));
   ok("rows have no Inst or Drum buttons", !(await js(`!!document.querySelector('.tree .line .acts .btn')`)));
-  await click("[data-daw=sampler] .tree .snd", "Kick"); await sleep(500);
+  await click("[data-daw=rail] .tree .snd", "Kick"); await sleep(500);
   ok("a tap on a sound opens the Add window with both buttons", await has("[data-daw=add-dialog] [data-daw=add-inst]") && await has("[data-daw=add-dialog] [data-daw=add-layout]"));
   await press("z", "KeyZ", 90);
   ok("the Add window stays open while the keyboard plays", await has("[data-daw=add-dialog]"));

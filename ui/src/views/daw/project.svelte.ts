@@ -38,6 +38,7 @@ import { runOnTrack, type DawScript } from "../../../../web/daw/scriptops.js";
 import type { ChordNote } from "../../../../web/daw/chords.js";
 import { createHistory } from "../../../../web/daw/history.js";
 import { renderBounce, keepBounce } from "../../../../web/daw/bouncer.js";
+import type { RenderOpts } from "../../../../web/daw/bouncer.js";
 import { startTogether, apiPrefix, type Together, type Person } from "../../../../web/daw/together.js";
 import { songFromLibrary, fetchSongParts } from "../../../../web/daw/fromsong.js";
 import { instrumentFor } from "../../../../web/daw/synth.js";
@@ -53,7 +54,7 @@ export const VIEWS = [
   { value: "roll", label: "Roll", icon: "piano" },
   { value: "song", label: "Layout", icon: "timeline" },
   { value: "mixer", label: "Mixer", icon: "eq" },
-  { value: "sampler", label: "Browser", icon: "folder" },
+  { value: "render", label: "Render", icon: "wave" },
 ] as const;
 export type DawView = (typeof VIEWS)[number]["value"];
 export const isView = (v: string | undefined): v is DawView => VIEWS.some((x) => x.value === v);
@@ -68,6 +69,24 @@ export const barBeat = (beat: number) => {
 export const dawNow = $state<{ project: DawProject | null }>({ project: null });
 
 /** Save a file the browser offers as a download. */
+/** The Render tab's settings. */
+export type RenderSettings = { what: "pattern" | "song" | "loop"; tail: number; normalize: boolean; stems: boolean; where: "keep" | "download" };
+export type RenderResult = { bytes: Uint8Array; secs: number; peak: number; wave: number[]; at: number };
+const RENDER_KEY = "jriter-daw:render";
+function loadRender(): RenderSettings {
+  const d: RenderSettings = { what: "song", tail: 2, normalize: false, stems: false, where: "keep" };
+  try {
+    const j = JSON.parse(localStorage.getItem(RENDER_KEY) || "{}");
+    return { what: ["pattern", "song", "loop"].includes(j.what) ? j.what : d.what, tail: Number.isFinite(j.tail) ? Math.max(0, Math.min(8, j.tail)) : d.tail,
+      normalize: j.normalize === true, stems: j.stems === true, where: j.where === "download" ? "download" : "keep" };
+  } catch { return d; }
+}
+/** 160 peak bars of a channel, 0..1, for the little waveform. */
+function waveOf(ch: Float32Array, n = 160): number[] {
+  const out: number[] = [], step = Math.max(1, Math.floor(ch.length / n));
+  for (let i = 0; i < n; i++) { let p = 0; for (let j = i * step, e = Math.min(ch.length, j + step); j < e; j++) { const a = Math.abs(ch[j]); if (a > p) p = a; } out.push(Math.min(1, p)); }
+  return out;
+}
 function download(name: string, data: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement("a");
@@ -100,6 +119,9 @@ export class DawProject {
   people = $state.raw<Person[]>([]);
   offline = $state(false);
   bouncing = $state(false);
+  /** The Render tab's settings (remembered in this browser) and what the last render made. */
+  render = $state<RenderSettings>(loadRender());
+  last = $state.raw<RenderResult | null>(null);
   /** The view on screen, told to friends ("X is on the mixer"). Set by the screen. */
   view = "song";
   private history = createHistory();
@@ -120,11 +142,11 @@ export class DawProject {
   head = $state(-1);
   /** The drum grid's playing step (0-15), -1 while nothing plays. */
   step = $state(-1);
-  /** Set by the sound picker's "Pick from the Browser": the next sound added becomes that track's sound. */
+  /** Set by the sound picker's "Pick from the sidebar": the next sound added becomes that track's sound. */
   swapTo: number | null = null;
   /** Set by the drum grid's Sample button: the next sound added becomes a drum grid channel. */
   pendingRack = false;
-  /** Set by the screen: opens a DAW view (the Browser jumps to the Roll's drum grid after "Drum"). */
+  /** Set by the screen: opens a DAW view (the sidebar jumps to the Roll's drum grid after "Drum"). */
   onview: ((view: string) => void) | null = null;
   /** What the Add dialog is open on (AddSound.svelte): a sound, a MIDI file, a synth preset or an effect. */
   adding = $state<Payload | null>(null);
@@ -538,7 +560,7 @@ export class DawProject {
       if (s && !s.seconds) this.change(() => { s.seconds = buf.duration; });
     }).catch(() => {});
   }
-  /** A JR!TER synth preset becomes a new track (or the next sound of a track waiting on "Pick from the Browser"). */
+  /** A JR!TER synth preset becomes a new track (or the next sound of a track waiting on "Pick from the sidebar"). */
   addJsynth(preset: string) {
     const t = jsynthTrack(preset);
     if (!t) return;
@@ -552,7 +574,7 @@ export class DawProject {
     this.swapTo = null;
     const before = this.snap(), was = this.sel;
     this.change((s) => { s.tracks.push(t); this.sel = s.tracks.length - 1; });
-    toast(`Added ${preset}. Draw notes for it, or turn its knobs in the Browser.`, "", { label: "Undo", run: () => { this.restore(before); this.sel = Math.min(was, this.song.tracks.length - 1); } });
+    toast(`Added ${preset}. Draw notes for it, or turn its knobs with the bolt icon on the Roll.`, "", { label: "Undo", run: () => { this.restore(before); this.sel = Math.min(was, this.song.tracks.length - 1); } });
   }
   /** Open the Add dialog on something, and let the computer keyboard try it (a sound or a synth preset). */
   async tryOut(p: Payload | null) {
@@ -820,22 +842,55 @@ export class DawProject {
   }
   /** The whole project as its plain text file (songToText), which opens again here with Open. */
   exportText() { download((this.songId ? "song" : (this.name || "project").replace(/[\\/:*?"<>|]+/g, "-")) + ".txt", songToText(this.song), "text/plain"); }
-  /** Render the song to audio: a new version of the library song (with this project kept beside
-   *  it), or a render waiting in the Inbox for the loose project. Not saved: it downloads. */
+  /** Remember the Render tab's settings. */
+  setRender(patch: Partial<RenderSettings>) {
+    this.render = { ...this.render, ...patch };
+    try { localStorage.setItem(RENDER_KEY, JSON.stringify(this.render)); } catch { /* kept for this visit */ }
+  }
+  /** Render the song to audio with the Render tab's settings (Bounce and Ctrl+R use them too): a new
+   *  version of the library song (with this project kept beside it), or a render waiting in the Inbox
+   *  for the loose project; or only a download. With Stems on, one file per track instead. */
   async bounce() {
     if (this.bouncing) return;
-    this.bouncing = true; this.stop(); toast("Bouncing…");
+    const r = this.render;
+    const opts: RenderOpts = { mode: r.what === "pattern" ? "pattern" : "song", range: r.what === "loop" ? "loop" : "all", tail: r.tail, normalize: r.normalize };
+    this.bouncing = true; this.stop(); toast("Rendering…");
     try {
-      const { bytes, secs } = await renderBounce(this.song, this.tp, (text) => toast(text));
       const id = this.songId;
-      const j = await keepBounce({ bytes, secs, songId: id, api: apiPrefix(this.share), text: id ? songToText(this.song) : "" });
-      if (!j.saved) { download("daw-bounce.wav", bytes as BlobPart, "audio/wav"); toast("Could not save it to the library, so it downloaded instead."); }
-      else if (id) {
-        emit("versions:changed", { songId: id });
-        toast(j.duplicate ? (j.message || "Nothing new to add.") : `Saved as v${j.version ? j.version.n : "?"} of the song.`, "", { label: "Open", run: () => go(href.song(id)) });
-      } else { emit("renders:changed", undefined); toast("Bounced. It waits in the Inbox for a song."); }
-    } catch (e) { toast(e instanceof Error && e.message ? e.message : "Could not bounce."); }
+      if (r.stems) {
+        const names = this.song.tracks.map((t, i) => `${this.name || "Project"} - ${String(t.name || `Track ${i + 1}`).replace(/[\\/:*?"<>|]+/g, "-")}`.slice(0, 100));
+        let kept = 0;
+        for (let i = 0; i < names.length; i++) {
+          toast(`Rendering ${i + 1} of ${names.length}…`);
+          const o = await renderBounce(this.song, this.tp, (text) => toast(text), { ...opts, solo: i });
+          if (r.where === "keep" && await this.keepStem(names[i], o.bytes, o.secs)) kept++;
+          else download(names[i] + ".wav", o.bytes as BlobPart, "audio/wav");
+        }
+        if (kept) emit("renders:changed", undefined);
+        toast(kept ? `${kept} stems wait in the Inbox.` : `${names.length} stems downloaded.`);
+        this.bouncing = false;
+        return;
+      }
+      const o = await renderBounce(this.song, this.tp, (text) => toast(text), opts);
+      this.last = { bytes: o.bytes, secs: o.secs, peak: o.peak, wave: waveOf(o.channels[0]), at: Date.now() };
+      if (r.where === "download") { download((this.name || "daw-render") + ".wav", o.bytes as BlobPart, "audio/wav"); toast("Rendered and downloaded."); }
+      else {
+        const j = await keepBounce({ bytes: o.bytes, secs: o.secs, songId: id, api: apiPrefix(this.share), text: id ? songToText(this.song) : "" });
+        if (!j.saved) { download("daw-bounce.wav", o.bytes as BlobPart, "audio/wav"); toast("Could not save it to the library, so it downloaded instead."); }
+        else if (id) {
+          emit("versions:changed", { songId: id });
+          toast(j.duplicate ? (j.message || "Nothing new to add.") : `Saved as v${j.version ? j.version.n : "?"} of the song.`, "", { label: "Open", run: () => go(href.song(id)) });
+        } else { emit("renders:changed", undefined); toast("Rendered. It waits in the Inbox for a song."); }
+      }
+    } catch (e) { toast(e instanceof Error && e.message ? e.message : "Could not render."); }
     this.bouncing = false;
+  }
+  private async keepStem(name: string, bytes: Uint8Array, secs: number): Promise<boolean> {
+    try {
+      const r = await fetch("/api/renders", { method: "POST", credentials: "include", body: bytes as BodyInit,
+        headers: { "X-Filename": encodeURIComponent(name + ".wav"), "X-Origin": "daw", "X-Duration": String(secs) } });
+      return r.ok;
+    } catch { return false; }
   }
 
   /** Leaving the screen: the music stops and nothing waits to be saved. */

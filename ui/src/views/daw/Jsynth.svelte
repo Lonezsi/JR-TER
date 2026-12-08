@@ -1,5 +1,5 @@
 <!-- The JR!TER synth's editor in #/daw: every setting of the picked jsynth track as a knob (a slider),
-     beside the Browser, where Instrument.svelte shows a sampler.
+     in the instrument dialog, where Instrument.svelte shows a sampler.
 
      The settings are the track's `synth` (web/daw/jsynth.js says what each one is and its range) and
      the list of them is jsynth.js's PARAMS, so a new setting there shows up here by itself. A slider

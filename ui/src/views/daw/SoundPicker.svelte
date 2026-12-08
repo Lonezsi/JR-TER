@@ -13,6 +13,7 @@
        <SoundPicker {project} track={i} compact />   an icon chip, for narrow rows -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
+  import { toast } from "$lib/toast.svelte";
   import { showMenu, contextMenu, type MenuItem } from "$lib/menu.svelte";
   import { dropTarget } from "$lib/dragdrop.svelte";
   import { SYNTHS, JSYNTHS, soundOf, songSounds } from "../../../../web/daw/soundops.js";
@@ -47,7 +48,7 @@
       { divider: true },
       ...libraryMenu((x) => { if (sampleOf(x)) project.replaceWith(track, x); }, { share: project.share }),
       { label: "Pick from the Browser…", icon: "folder", sub: "The next sound you add there",
-        run: () => { project.swapTo = track; project.sel = track; project.onview?.("sampler"); } },
+        run: () => { project.swapTo = track; project.sel = track; toast("Tap a sound in the Browser (the sidebar) to put it on this track."); } },
     ];
   }
   function menuAt(e: MouseEvent) { e.stopPropagation(); showMenu(items(), { anchor: e.currentTarget as Element }); }

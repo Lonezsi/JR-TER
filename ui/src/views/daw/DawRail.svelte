@@ -3,8 +3,7 @@
 
      For a library song's project: From the song, the bounces that kept their project (open one), and who is in the project
      with you (live, from together.js) and the friends you share the song with (a chip copies
-     the link they open, #/shared/SHARE/daw/ID). Then the sounds: the same SoundBrowser the
-     Browser view shows. A friend in the song sees who is in it, not the owner's bounces or friends. -->
+     the link they open, #/shared/SHARE/daw/ID). Then the sounds: the one SoundBrowser. A friend in the song sees who is in it, not the owner's bounces or friends. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import { get } from "$lib/api";
@@ -17,7 +16,7 @@
   let { project }: { project: DawProject } = $props();
 
   const songId = $derived(project.songId);
-  const TABS: Record<string, string> = { chords: "the chords", roll: "the Roll", script: "the script", song: "the Layout", mixer: "the Mixer", sampler: "the Browser" };
+  const TABS: Record<string, string> = { chords: "the chords", roll: "the Roll", script: "the script", song: "the Layout", mixer: "the Mixer", render: "the Render tab" };
 
   type Bounce = { id: number; n: number };
   type Friend = { id: number; to_name: string };

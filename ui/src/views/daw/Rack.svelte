@@ -79,8 +79,7 @@
   const addDrums = () => project.change((s) => { project.sel = addDrumKit(s); });
   function addSample() {
     project.pendingRack = true;
-    toast("Tap a sound in the Browser, or drag it onto the drum grid.");
-    onedit("sampler");
+    toast("Tap a sound in the Browser (the sidebar), or drag it onto the drum grid.");
   }
 
   // ---- steps ----

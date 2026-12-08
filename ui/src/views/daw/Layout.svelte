@@ -111,7 +111,7 @@
   function edit(i: number) {
     const c = clipsOf()[i];
     if (!c) return;
-    if (c.track != null) return onedit("sampler");
+    if (c.track != null) return project.openInstrument(c.track);
     if (c.pattern !== project.song.pattern) project.change((s) => usePattern(s, c.pattern ?? 0));
     onedit("roll");
   }

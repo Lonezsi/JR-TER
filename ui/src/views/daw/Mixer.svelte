@@ -530,6 +530,11 @@
   }
   .msb.on { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
   .msb.solo.on { background: var(--accent-soft); color: var(--accent-text); }
+  /* A finger needs 40px: mute over solo, so two of them still fit a strip. */
+  @media (pointer: coarse) {
+    .ms { flex-direction: column; min-height: 0; gap: var(--s2); }
+    .msb { width: 40px; height: 40px; }
+  }
   .lim { font-size: var(--t-xs, 11px); color: var(--text-3); }
   .out { font-size: var(--t-xs, 11px); color: var(--text-3); min-height: 1.2em; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .foot { min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: var(--s1); }

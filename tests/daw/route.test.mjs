@@ -74,7 +74,7 @@ test("one engine: #/daw plays through transport.js and keeps the project with pr
 test("the views keep their order and names (old ?view= links and saved views use them)", () => {
   const p = read("ui/src/views/daw/project.svelte.ts");
   const ours = [...p.matchAll(/value: "(\w+)", label: "([^"]+)"/g)].map((m) => m[1] + ":" + m[2]);
-  assert.deepEqual(ours, ["roll:Roll", "song:Layout", "mixer:Mixer", "sampler:Browser"]);
+  assert.deepEqual(ours, ["roll:Roll", "song:Layout", "mixer:Mixer", "render:Render"]);
 });
 
 test("the Mixer is in #/daw: the app's own FxChain on fxops.js, on the one project", () => {
@@ -110,7 +110,7 @@ test("the Layout lives in #/daw: Layout.svelte on playlist.js, shown for the son
   assert.match(p, /this\.head = this\.tp\.songBeat\(\)/);
 });
 
-const TYPED = ["Layout.svelte", "AutoLanes.svelte", "DawRail.svelte", "Daw.svelte", "Sampler.svelte", "SoundBrowser.svelte", "Instrument.svelte", "Rack.svelte", "Chords.svelte", "Script.svelte", "KeyPlay.svelte", "project.svelte.ts"];
+const TYPED = ["Layout.svelte", "AutoLanes.svelte", "DawRail.svelte", "Daw.svelte", "Render.svelte", "SoundDialogs.svelte", "SoundBrowser.svelte", "Instrument.svelte", "Rack.svelte", "Chords.svelte", "Script.svelte", "KeyPlay.svelte", "project.svelte.ts"];
 test("every name the Layout, the Browser and the project take from web/daw is exported by the .js and typed in its .d.ts", () => {
   const l = TYPED.map((f) => read("ui/src/views/daw/" + f)).join("\n");
   const imports = [...l.matchAll(/import \{([^}]+)\} from "\.\.\/\.\.\/\.\.\/\.\.\/web\/daw\/(\w+)\.js"/g)];
@@ -147,13 +147,15 @@ test("the Roll keeps the highlight and snap storage keys people's settings are u
   assert.match(r, /saveSnap\(localStorage, \{ roll:/);
 });
 
-test("the Browser lives in #/daw: sounds and the sampler instrument, on the one project", () => {
+test("the sounds are in the sidebar and the instrument in a dialog, on the one project", () => {
   const d = read("ui/src/views/daw/Daw.svelte");
-  assert.match(d, /import Sampler from "\.\/Sampler\.svelte"/);
-  assert.match(d, /view === "sampler"\}\s*<Sampler \{project\}/);
-  const s = read("ui/src/views/daw/Sampler.svelte");
-  assert.match(s, /<SoundBrowser \{project\} \/>/);
+  assert.match(d, /import Render from "\.\/Render\.svelte"/);
+  assert.match(d, /view === "render"\}\s*<Render \{project\}/);
+  assert.ok(!d.includes("Sampler.svelte"), "the Browser tab is gone");
+  const s = read("ui/src/views/daw/SoundDialogs.svelte");
   assert.match(s, /<Instrument \{project\}/);
+  assert.match(s, /<Jsynth \{project\}/);
+  assert.match(read("ui/src/views/daw/Roll.svelte"), /openInstrument\(project\.sel\)/);
   const b = read("ui/src/views/daw/SoundBrowser.svelte");
   for (const f of ["mySamples", "soundsOf", "waitingRenders", "uploadSamples", "changeSample", "removeSample", "restoreSample", "soundTree"]) assert.ok(b.includes(f + "("), f);
   assert.match(b, /jriter-daw-open/, "open folders are kept under the key they always were");
@@ -163,7 +165,7 @@ test("the Browser lives in #/daw: sounds and the sampler instrument, on the one 
   assert.match(i, /project\.change\(/, "edits go through the project (saved, synced to the sound)");
   assert.match(i, /project\.paintWith = /, "Place on the Layout hands the sound to the Layout");
   assert.match(read("ui/src/views/daw/Layout.svelte"), /project\.takePaint\(\)/);
-  for (const f of ["Sampler", "SoundBrowser", "Instrument"]) assert.ok(!/innerHTML/.test(read(`ui/src/views/daw/${f}.svelte`)), f + ": no string-built DOM");
+  for (const f of ["SoundDialogs", "Render", "SoundBrowser", "Instrument"]) assert.ok(!/innerHTML/.test(read(`ui/src/views/daw/${f}.svelte`)), f + ": no string-built DOM");
   const p = read("ui/src/views/daw/project.svelte.ts");
   for (const f of ["hear(", "audition(", "addSampler(", "resample(", "midiToPattern("]) assert.ok(p.includes(f), f);
 });
@@ -244,7 +246,7 @@ test("8/9: the DAW's sounds, bounces and friends are in the app's sidebar while 
   assert.match(s, /route\.view === "daw" && dawNow\.project/);
   assert.match(s, /<DawRail project=\{dawNow\.project\} \/>/);
   const r = read("ui/src/views/daw/DawRail.svelte");
-  assert.match(r, /<SoundBrowser \{project\} \/>/, "the same SoundBrowser the Browser view shows");
+  assert.match(r, /<SoundBrowser \{project\} \/>/, "the one SoundBrowser");
   assert.match(r, /project\.fromSong\(\)/);
   assert.match(r, /project\.openVersion\(/);
   assert.match(r, /project\.people/);
