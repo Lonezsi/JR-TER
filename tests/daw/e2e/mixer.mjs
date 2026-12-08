@@ -90,6 +90,13 @@ try {
   await js(`[...document.querySelectorAll('[role=menuitem]')].find(b => /Reverb/.test(b.textContent)).click(); true`); await sleep(700);
   ok("FxChain adds a Reverb to the strip", (await stored()).tracks[0].fx.some((f) => f.type === "reverb"), JSON.stringify((await stored()).tracks[0].fx.map(f=>f.type)));
   await shot("mixer-fx");
+  // the two mixer-only effects: Softclipper and Ring modulator (with its Sync pick)
+  for (const [name, type] of [["Softclipper", "softclip"], ["Ring modulator", "ringmod"]]) {
+    await js(`document.querySelector('.mixer .chain .addfx').click(); true`); await sleep(400);
+    await js(`[...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.includes('${name}')).click(); true`); await sleep(700);
+    ok(`FxChain adds ${name}`, (await stored()).tracks[0].fx.some((f) => f.type === type), JSON.stringify((await stored()).tracks[0].fx.map(f=>f.type)));
+  }
+  ok("Ring modulator shows its Sync pick", await js(`!!document.querySelector('.mixer .chain .pick')`));
   // Delete empties, Undo brings back
   await js(`document.querySelector('[data-strip=t0] .mx-name').focus(); true`);
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Delete", code: "Delete", windowsVirtualKeyCode: 46 });
