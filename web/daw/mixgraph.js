@@ -71,7 +71,8 @@ export function createMixer(ctx) {
     else {
       const job = dspModule(ctx).then(() => {
         if (!live.has(st)) return;
-        node = new AudioWorkletNode(ctx, "jriter-dsp", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+        // No outputChannelCount: the output follows the input (a mono track stays mono, so its pan law is unchanged).
+        node = new AudioWorkletNode(ctx, "jriter-dsp", { numberOfInputs: 1, numberOfOutputs: 1,
           processorOptions: { code: st.fx.code || "", values: st.fx.values || {} } });
         sent = { code: st.fx.code || "", values: JSON.stringify(st.fx.values || {}) };
         node.port.onmessage = (e) => {
