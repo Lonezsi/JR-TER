@@ -15,6 +15,10 @@ export function defaultSong() {
     tracks: [{ name: "Piano", instrument: "piano", key: 60, volume: 0.8, mute: false, solo: false, notes }] };
 }
 
+// Keep a copy of a project before it is replaced (DAW New), under "jriter-daw:kept:<ms>".
+// The DAW projects list will take these in like any other jriter-daw key. Returns the key, or null when storage is full or off.
+export function keepProject(storage, song, now = Date.now()) { const key = "jriter-daw:kept:" + now; return saveProject(storage, key, song) ? key : null; }
+
 // The saved project under `key`, or null when there is none or it can't be read.
 export function loadProject(storage, key) {
   try { const t = storage.getItem(key); return t ? textToSong(t) : null; } catch { return null; }
