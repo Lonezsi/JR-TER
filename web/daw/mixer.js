@@ -43,8 +43,14 @@ export const FX = {
   limiter: { label: "Limiter", params: fromRack("limiter") },
   // A Web Audio Module (WAM 2) plugin loaded from an address: { url, name, state }. No knobs here; the plugin has its own window.
   wam:    { label: "Plugin", params: {} },
+  // A sound script (dsp.js): { name, code, values }. Its sliders are the script's own param lines, kept in values.
+  dsp:    { label: "Script", params: {} },
 };
-export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter", "wam"];
+export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter", "wam", "dsp"];
+// Plugins and sound scripts have their own cards above the effects chain, and come first on a strip.
+export const ownCard = (f) => !!f && (f.type === "wam" || f.type === "dsp");
+export const DSP_CODE_MAX = 4000;
+const VALUE_KEY = /^[A-Za-z_]w{0,30}$/;
 // The master's fixed limiter (not saved), built by rack.js like any Limiter effect.
 export const MASTER_LIMITER = { id: "master", kind: "limiter", on: true, threshold: -1, ceiling: -1, attack: 3, release: 100 };
 export const WAM_STATE_MAX = 65536;
@@ -57,9 +63,10 @@ const num = (v, d) => (Number.isFinite(v) ? v : d);
 export function newFx(type) {
   const spec = FX[type];
   if (!spec) throw new Error("Unknown effect " + type);
-  const fx = { id: newUnit(type === "wam" ? "gain" : type).id, type, on: true };
+  const fx = { id: newUnit(type === "wam" || type === "dsp" ? "gain" : type).id, type, on: true };
   for (const [k, [, , d]] of Object.entries(spec.params)) fx[k] = d;
   if (type === "wam") Object.assign(fx, { url: "", name: "", state: null });
+  if (type === "dsp") Object.assign(fx, { name: "Script", code: "", values: {} });
   if (type === "eq") fx.bands = [];
   return fx;
 }
@@ -111,11 +118,22 @@ export function cleanFx(list) {
       try { st = x.state != null && JSON.stringify(x.state).length <= WAM_STATE_MAX ? JSON.parse(JSON.stringify(x.state)) : null; } catch { st = null; }
       fx.state = st;
     }
+    if (x.type === "dsp") {
+      fx.name = typeof x.name === "string" ? x.name.slice(0, 80) : "Script";
+      fx.code = typeof x.code === "string" ? x.code.slice(0, DSP_CODE_MAX) : "";
+      fx.values = {};
+      if (x.values && typeof x.values === "object") {
+        for (const [k, v] of Object.entries(x.values)) {
+          if (Object.keys(fx.values).length >= 16) break;
+          if (VALUE_KEY.test(k) && Number.isFinite(v)) fx.values[k] = v;
+        }
+      }
+    }
     if (fx.type === "eq") eq = fx;
     out.push(fx);
   }
-  // Plugins run first, then the effects (the chain the effects panel shows).
-  return [...out.filter((f) => f.type === "wam"), ...out.filter((f) => f.type !== "wam")];
+  // Plugins and sound scripts run first, then the effects (the chain the effects panel shows).
+  return [...out.filter(ownCard), ...out.filter((f) => !ownCard(f))];
 }
 
 // Where an insert's fader goes: "m", or "b<i>" for a bus that exists.

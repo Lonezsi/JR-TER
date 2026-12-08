@@ -47,3 +47,15 @@ test("knobs, presets and the EQ's bands write back to the strip", () => {
   s.ops.editUnit("d", (u) => { u.feedback = 20; });
   assert.equal(s.fx[1].feedback, 20);
 });
+
+test("sound scripts stay out of the effects chain, and keep their place first when it reorders", async () => {
+  const { chainData: cd, chainOps: co } = await import("../../web/daw/fxops.js");
+  const { newFx: nf } = await import("../../web/daw/mixer.js");
+  const s = { ...nf("dsp"), id: "s1" }, a = { ...nf("comp"), id: "a" }, b = { ...nf("drive"), id: "b" };
+  const list = [s, a, b];
+  assert.deepEqual(cd(list).rack.map((u) => u.id), ["a", "b"]);
+  const ops = co({ list: () => list, change: (fn) => fn(), toast: () => {} });
+  ops.moveUnit("b", -1);
+  assert.deepEqual(list.map((f) => f.id), ["s1", "b", "a"]);
+  assert.equal(ops.addUnit("dsp"), null, "the chain can't add a script");
+});

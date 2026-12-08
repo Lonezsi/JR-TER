@@ -11,6 +11,9 @@ export const MAX_BUSES: number;
 export const WAM_STATE_MAX: number;
 export const FX: Record<string, { label: string; params: Record<string, [number, number, number, string]> }>;
 export function wamUrl(u: unknown): string;
+/** A plugin ("wam") or a sound script ("dsp"): its own card above the effects chain. */
+export function ownCard(f: { type: string } | null | undefined): boolean;
+export const DSP_CODE_MAX: number;
 export function pluginOrigin(u: string | undefined): string;
 export function newFx(type: string): MixFx;
 export function moveFx(list: MixFx[], from: number, to: number): MixFx[];
