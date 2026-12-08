@@ -71,14 +71,14 @@ try {
   // folders
   for (let i = 0; i < 20 && !(await js(`[...document.querySelectorAll('.tree .dir')].some(b => b.textContent.includes('Drums'))`)); i++) await sleep(250);
   ok("One-shots is open and lists the Drums folder", await js(`[...document.querySelectorAll('.tree .dir')].some(b => b.textContent.includes('Drums'))`));
-  ok("sound not shown while its folder is closed", !(await js(`!!document.querySelector('.tree .snd')`)));
+  ok("sound not shown while its folder is closed", !(await js(`!!document.querySelector('[data-daw=sampler] .tree .snd')`)));
   await click(".tree .dir", "Drums"); await sleep(200); await click(".tree .dir", "Kicks"); await sleep(300);
   ok("Drums, then Kicks opens to the Kick", await js(`[...document.querySelectorAll('.tree .snd')].some(b => b.textContent.trim() === 'Kick')`));
-  // search
-  await setNum('[data-daw=browser-search]', "zap");
+  // search (the sidebar has its own Browser with its own search: count only the Browser view's)
+  await setNum('[data-daw=sampler] [data-daw=browser-search]', "zap");
   await sleep(300);
-  ok("the filter shows Zap only", await js(`(() => { const s = [...document.querySelectorAll('.tree .snd')].map(b => b.textContent.trim()); return s.length === 1 && s[0] === 'Zap'; })()`));
-  await setNum('[data-daw=browser-search]', "");
+  ok("the filter shows Zap only", await js(`(() => { const s = [...document.querySelectorAll('[data-daw=sampler] .tree .snd')].map(b => b.textContent.trim()); return s.length === 1 && s[0] === 'Zap'; })()`));
+  await setNum('[data-daw=sampler] [data-daw=browser-search]', "");
   await sleep(300);
   // hear (no instrument yet)
   await click(".tree .snd", "Kick"); await sleep(500);
