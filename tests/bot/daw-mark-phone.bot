@@ -25,3 +25,4 @@ wait 800ms
 expect js (() => { const rows = [...document.querySelectorAll('.rack .row')]; return rows.length > 0 && rows.every((r) => r.querySelector('[data-daw=sound] .imark')); })()
 expect tidy .page.daw
 shot drum-grid
+expect js document.querySelectorAll('.page.daw [data-daw=sound].round').length > 0 && [...document.querySelectorAll('.page.daw [data-daw=sound].round')].every((b) => { const r = b.getBoundingClientRect(), m = b.querySelector('.imark').getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - (m.left + m.right) / 2) <= 1.5 && Math.abs((r.top + r.bottom) / 2 - (m.top + m.bottom) / 2) <= 1.5; })

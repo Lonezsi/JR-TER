@@ -68,5 +68,5 @@
   .pick { flex: none; }
   /* An instrument chip is a pill edged in its track's hue, so it reads as that instrument wherever it sits. */
   .chip { border-radius: 999px; box-shadow: inset 0 0 0 1px hsl(var(--h, 200) 60% 55% / 0.6); }
-  .round { padding: 0; }
+  .round { padding: 0; justify-content: center; }  /* the global .chip is inline-flex: keep the mark in the middle of the round button */
 </style>
