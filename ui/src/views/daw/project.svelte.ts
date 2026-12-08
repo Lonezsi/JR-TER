@@ -45,6 +45,7 @@ import { songNotes } from "../../../../web/daw/playlist.js";
 import { emit } from "$lib/bus";
 import { go, href } from "$lib/router.svelte";
 import { shell } from "../../shell/state.svelte";
+import { reads, readBuffer } from "$lib/audio/soundreads.svelte";
 
 /** The DAW's views, in their order (old ?view= links name them), with the app's icon for each.
  *  The Script is a dialog on the Roll since revamp 6/9 (scriptSheet.ts); ?v=script opens it there.
@@ -514,7 +515,7 @@ export class DawProject {
       return;
     }
     if (this.swapTo !== null && this.song.tracks[this.swapTo]) {
-      const i = this.swapTo, smp = sampleOf(sound);
+      const i = this.swapTo, smp = sampleOf(sound, reads.get(sound.src));
       this.swapTo = null;
       if (smp) { this.setSound(i, { kind: "sample", sample: smp }); this.sel = i; }
       return;
@@ -524,7 +525,7 @@ export class DawProject {
     this.pendingRack = false;
     const before = this.snap(), was = this.sel;
     this.change((s) => {
-      this.sel = addSamplerTo(s, this.sel, sound);
+      this.sel = addSamplerTo(s, this.sel, sound, reads.get(sound.src));
       // A one-shot opens on the drum grid by default; "Inst" asks for the piano roll, "Drum" for the grid.
       const t = s.tracks[this.sel] as unknown as { roll?: string };
       const want = rack ? "drums" : "piano";
@@ -562,9 +563,9 @@ export class DawProject {
     shell.drawer = false;   // on a phone the Browser is in the drawer: the window must open over the room, not under it
     if (p.kind === "jsynth") this.keyTrack = jsynthTrack(p.preset) as Record<string, unknown> | null;
     else if (p.kind === "sound") {
-      const s = sampleOf(p.sound);
+      const s = sampleOf(p.sound, reads.get(p.sound.src));
       if (!s) return;
-      try { await this.tp.bufferOf(p.sound.src); } catch { return; }
+      try { readBuffer(p.sound.src, p.sound.name, await this.tp.bufferOf(p.sound.src)); } catch { return; }
       if (this.adding?.kind === "sound" && this.adding.sound === p.sound) this.keyTrack = { name: s.name, instrument: "sampler", key: 60, volume: 0.8, mute: false, solo: false, notes: [], sample: s };
     }
   }

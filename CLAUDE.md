@@ -33,7 +33,7 @@ have content-hashed names, so they can be served `immutable`.
 `/daw.html` is gone since 4.66.0 and only redirects). The views are `ui/src/views/daw/`; the
 engine is `web/daw/`, plain ES modules with no build step, imported with a `.d.ts` beside each.
 The plan is in `docs/DAW.md`. `node --test tests/daw/*.test.mjs` runs its tests. The rhyme code's tests (`ui/src/lib/lyrics/`, which Node reads as TypeScript)
-run with `node --experimental-strip-types --test tests/lyrics/*.test.mjs`. `node tests/daw/e2e.mjs` runs every check in `tests/daw/e2e/`: each starts the jar on throwaway
+run with `node --experimental-strip-types --test tests/lyrics/*.test.mjs`. The Browser's sound reader (`ui/src/lib/audio/soundread.ts`) is tested the same way: `node --experimental-strip-types --test tests/audio/*.test.mjs`. `node tests/daw/e2e.mjs` runs every check in `tests/daw/e2e/`: each starts the jar on throwaway
 data and drives `#/daw` in headless Edge, with real touch events on a phone-sized window (needs a ui
 build in `web-next/` from `npm run build` in `ui/`; `node tests/daw/e2e.mjs roll` runs one); run it
 before shipping anything that touches the DAW's UI, because screenshots can't tap. Screenshots missed two phone bugs that it found.

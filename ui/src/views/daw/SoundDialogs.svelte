@@ -12,6 +12,8 @@
   import Instrument from "./Instrument.svelte";
   import Jsynth from "./Jsynth.svelte";
   import { FX } from "../../../../web/daw/mixer.js";
+  import { reads } from "$lib/audio/soundreads.svelte";
+  import { keyName } from "$lib/audio/soundread.ts";
   import type { DawProject, DawView } from "./project.svelte";
 
   let { project }: { project: DawProject } = $props();
@@ -24,6 +26,17 @@
   const fine = !matchMedia("(pointer: coarse)").matches;
   const name = $derived(!p ? "" : p.kind === "jsynth" ? p.preset : p.kind === "fx" ? (p.name || FX[p.type]?.label || (p.type === "wam" ? "Plugin" : p.type)) : p.sound.name);
   const kindWords = $derived(!p ? "" : p.kind === "jsynth" ? "JR!TER synth" : p.kind === "fx" ? (p.type === "wam" ? "Plugin" : p.type === "dsp" ? "Sound script" : "Effect") : p.kind === "midi" ? "MIDI file" : "Sound");
+
+  const heard = $derived.by(() => {
+    if (p?.kind !== "sound") return "";
+    const r = reads.get(p.sound.src);
+    if (!r) return "Reading…";
+    if (r.type === "oneshot") {
+      const c = Math.abs(r.cents) < 5 ? "in tune" : `${Math.abs(r.cents)} cents ${r.cents > 0 ? "sharp" : "flat"}`;
+      return `One-shot. Sounds like ${r.name}, ${c}.`;
+    }
+    return `Loop in ${keyName(r.key, r.minor).replace(/m$/, " minor")}${r.minor ? "" : " major"}, about ${r.bpm} BPM.`;
+  });
 
   let first = $state<HTMLButtonElement | null>(null);
   $effect(() => { if ((p || track) && first) first.focus({ preventScroll: true }); });
@@ -53,6 +66,7 @@
         <button class="icon-btn sm" onclick={shut} aria-label="Close" title="Close (Escape)"><Icon name="close" size={16} /></button>
       </header>
       {#if p.kind === "sound" || p.kind === "jsynth"}
+        {#if heard}<p class="doc" role="status" data-daw="add-heard">{heard}</p>{/if}
         <div class="row">
           <button class="btn sm" onclick={() => project.hearAdding()} data-daw="add-hear"><Icon name="play" size={14} /> Hear it</button>
           {#if fine}<span class="doc">Or play it on your keyboard (Keys switch beside the tempo).</span>{/if}
