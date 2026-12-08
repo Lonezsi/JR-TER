@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.79.0",
+  "date": "2026-12-08",
+  "name": "JR!TER",
+  "title": "New project in the DAW",
+  "notes": [
+   "The DAW has a New button (the plus in the transport, also New DAW project in the palette) that starts an empty project.",
+   "The old one is kept in this browser first, and Undo brings it straight back."
+  ]
+ }, {
   "version": "4.78.2",
   "date": "2026-12-08",
   "name": "JR!TER",
