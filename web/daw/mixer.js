@@ -50,7 +50,7 @@ export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "width", "gai
 // Plugins and sound scripts have their own cards above the effects chain, and come first on a strip.
 export const ownCard = (f) => !!f && (f.type === "wam" || f.type === "dsp");
 export const DSP_CODE_MAX = 4000;
-const VALUE_KEY = /^[A-Za-z_]w{0,30}$/;
+const VALUE_KEY = /^[A-Za-z_]\w{0,30}$/;
 // The master's fixed limiter (not saved), built by rack.js like any Limiter effect.
 export const MASTER_LIMITER = { id: "master", kind: "limiter", on: true, threshold: -1, ceiling: -1, attack: 3, release: 100 };
 export const WAM_STATE_MAX = 65536;
