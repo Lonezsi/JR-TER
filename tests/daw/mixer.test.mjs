@@ -276,3 +276,19 @@ test("mixgraph.js builds no effects of its own: only rack.js does", () => {
   const g = readFileSync(new URL("../../web/daw/mixgraph.js", import.meta.url), "utf8");
   assert.ok(!/createDynamicsCompressor|createConvolver|createWaveShaper|createDelay/.test(g));
 });
+
+test("a sound script (dsp) keeps its name, code and values, cleaned, and comes first with the plugins", () => {
+  const f = newFx("dsp");
+  assert.deepEqual([f.type, f.on, f.name, f.code, f.values], ["dsp", true, "Script", "", {}]);
+  const out = cleanFx([
+    { type: "comp", id: "c" },
+    { type: "dsp", id: "s", name: "Crush", code: "out = in", values: { bits: 4, "bad key": 1, nan: NaN, s: "x" } },
+    { type: "wam" },
+    { type: "dsp", code: "x".repeat(5000), values: "nope" },
+  ]);
+  assert.deepEqual(out.map((x) => x.type), ["dsp", "wam", "dsp", "comp"]);
+  assert.deepEqual([out[0].name, out[0].code, out[0].values], ["Crush", "out = in", { bits: 4 }]);
+  assert.equal(out[2].code.length, 4000);
+  assert.deepEqual(out[2].values, {});
+  assert.ok(FX_TYPES.includes("dsp"));
+});

@@ -1,0 +1,10 @@
+{
+ "bump": "minor",
+ "title": "Sound scripts in the mixer",
+ "notes": [
+  "A mixer strip can now hold a Script: a few lines that change the sound or make it, run on every sample (Script, beside Plugin, above the effects).",
+  "Start from Bitcrusher, Tremolo, Soft clip, Echo or Drone, or an empty script. Each param line becomes a slider.",
+  "A mistake shows its line under the box and the sound passes through untouched; Undo brings the old script back.",
+  "Scripts are plain text in the song file, play in Bounce too, and can only shape sound: they never run code from outside the language. How it works is in docs/DAW.md and at the top of web/daw/dsp.js."
+ ]
+}

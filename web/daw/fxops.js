@@ -11,11 +11,11 @@
 //     list()          the strip's effects, read fresh each time
 //     change(fn, how) does fn as an edit; how is "shape" (redraw) or "value" (a knob: one
 //                     undo step for the whole gesture)
-// Plugins (type "wam") are not in the chain: the mixer shows them above it.
-import { MAX_FX, newFx, FX } from "./mixer.js";
+// Plugins (type "wam") and sound scripts ("dsp") are not in the chain: the mixer shows them above it.
+import { MAX_FX, newFx, FX, ownCard } from "./mixer.js";
 import { newId, MAX_BANDS } from "./rack.js";
 
-const chainOf = (list) => list.filter((f) => f.type !== "wam");
+const chainOf = (list) => list.filter((f) => !ownCard(f));
 
 export function chainData(list) {
   const eq = list.find((f) => f.type === "eq");
@@ -27,16 +27,16 @@ export function chainData(list) {
 
 /** Put the chain back after the plugins, in the order given. */
 function reorder(list, chain) {
-  const wams = list.filter((f) => f.type === "wam");
-  list.splice(0, list.length, ...wams, ...chain);
+  const own = list.filter(ownCard);
+  list.splice(0, list.length, ...own, ...chain);
 }
 
 export function chainOps({ list, change, toast }) {
-  const find = (id) => list().find((f) => f.id === id && f.type !== "wam");
+  const find = (id) => list().find((f) => f.id === id && !ownCard(f));
   return {
     addUnit(kind) {
       const l = list();
-      if (!FX[kind] || kind === "wam") return null;
+      if (!FX[kind] || ownCard({ type: kind })) return null;
       if (l.length >= MAX_FX) { toast(`That's the max, ${MAX_FX} effects on a strip.`); return null; }
       if (kind === "eq" && l.some((f) => f.type === "eq")) { toast("There's already an equaliser in here."); return null; }
       const made = newFx(kind);
