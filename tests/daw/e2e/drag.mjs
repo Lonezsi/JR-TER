@@ -122,6 +122,7 @@ try {
   ok("a tap on a sampler chip opens its instrument window", await has("[data-daw=instrument-dialog] [data-daw=instrument]"));
   await press("z", "KeyZ", 90);
   await press("Escape", "Escape", 27);
+  await sleep(500); // the sheet fades out first
   ok("Escape closes it", !(await has("[data-daw=instrument-dialog]")));
   // a hold (here the context menu event) opens the replace menu; its one-shots are a tree that loads as it opens
   await js(`document.querySelector('.roll [data-daw=sound]').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 300, clientY: 200 })); true`); await sleep(400);

@@ -8,7 +8,10 @@
 import type { MenuItem } from "$lib/menu.svelte";
 import { librarySongs, soundsOf, waitingRenders, mySamples, type LibSound } from "../../../../web/daw/library.js";
 import { desktopPair, pcSounds } from "../../../../web/daw/thispc.js";
-import { soundTree, type SoundNode } from "../../../../web/daw/samplerops.js";
+import { soundTree, sampleOf, type SoundNode } from "../../../../web/daw/samplerops.js";
+import { SYNTHS, JSYNTHS, soundOf, songSounds } from "../../../../web/daw/soundops.js";
+import { toast } from "$lib/toast.svelte";
+import type { DawProject } from "./project.svelte";
 
 const count = (n: number) => `${n} ${n === 1 ? "sound" : "sounds"}`;
 
@@ -33,5 +36,26 @@ export function libraryMenu(pick: (x: LibSound) => void, opts: { share?: string 
       { label: "Renders waiting", icon: "album", items: [], load: async () => soundItems(await waitingRenders(), pick) },
       ...(await librarySongs()).map((s): MenuItem => ({ label: s.title, icon: "songs", items: [], load: async () => soundItems(await soundsOf(s.id), pick) })),
     ] },
+  ];
+}
+
+/** The replace menu of a track's instrument (the chip's hold menu, the empty sampler's "Pick a sound"). Built when it opens. */
+export function instrumentMenu(project: DawProject, track: number, then?: () => void): MenuItem[] {
+  const cur = soundOf(project.song.tracks[track]);
+  const inSong = songSounds(project.song, track);
+  return [
+    { group: "Synth" },
+    ...SYNTHS.map((x) => ({ label: x.label, icon: x.name === "drums" ? "grid" : "piano", checked: cur.kind === "synth" && cur.name === x.name,
+      run: () => project.setSound(track, { kind: "synth", name: x.name }) })),
+    { group: "JR!TER synth" },
+    ...JSYNTHS.map((x) => ({ label: x.label, icon: "eq", checked: cur.kind === "jsynth" && cur.label === x.label,
+      run: () => project.setSound(track, { kind: "jsynth", preset: x.preset }) })),
+    inSong.length > 0 && { group: "Sounds in this song" },
+    ...inSong.map((x) => ({ label: x.label, icon: "wave", checked: cur.kind === "sample" && cur.label === x.label,
+      run: () => project.setSound(track, { kind: "sample", sample: x.sample }) })),
+    { divider: true },
+    ...libraryMenu((x) => { if (sampleOf(x)) project.replaceWith(track, x); }, { share: project.share }),
+    { label: "Pick from the Browser…", icon: "folder", sub: "The next sound you add there",
+      run: () => { project.swapTo = track; project.sel = track; then?.(); toast("Tap a sound in the Browser (the sidebar) to put it on this track."); } },
   ];
 }

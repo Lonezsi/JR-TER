@@ -13,14 +13,12 @@
        <SoundPicker {project} track={i} compact />   an icon chip, for narrow rows -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
-  import { toast } from "$lib/toast.svelte";
   import { showMenu, contextMenu, type MenuItem } from "$lib/menu.svelte";
   import { dropTarget } from "$lib/dragdrop.svelte";
-  import { SYNTHS, JSYNTHS, soundOf, songSounds } from "../../../../web/daw/soundops.js";
-  import { sampleOf } from "../../../../web/daw/samplerops.js";
+  import { soundOf } from "../../../../web/daw/soundops.js";
   import type { DawProject } from "./project.svelte";
   import { zoneTarget } from "./drops";
-  import { libraryMenu } from "./soundMenu";
+  import { instrumentMenu } from "./soundMenu";
 
   let { project, track, compact = false }: { project: DawProject; track: number; compact?: boolean } = $props();
 
@@ -31,31 +29,12 @@
   });
   const icon = $derived(now.sound.kind === "jsynth" ? "eq" : now.sound.kind === "synth" ? (now.sound.name === "drums" ? "grid" : "piano") : "wave");
 
-  /** The replace menu's entries. Built when it opens; the library parts load when their branch does. */
-  function items(): MenuItem[] {
-    const cur = soundOf(project.song.tracks[track]);
-    const inSong = songSounds(project.song, track);
-    return [
-      { group: "Synth" },
-      ...SYNTHS.map((x) => ({ label: x.label, icon: x.name === "drums" ? "grid" : "piano", checked: cur.kind === "synth" && cur.name === x.name,
-        run: () => project.setSound(track, { kind: "synth", name: x.name }) })),
-      { group: "JR!TER synth" },
-      ...JSYNTHS.map((x) => ({ label: x.label, icon: "eq", checked: cur.kind === "jsynth" && cur.label === x.label,
-        run: () => project.setSound(track, { kind: "jsynth", preset: x.preset }) })),
-      inSong.length > 0 && { group: "Sounds in this song" },
-      ...inSong.map((x) => ({ label: x.label, icon: "wave", checked: cur.kind === "sample" && cur.label === x.label,
-        run: () => project.setSound(track, { kind: "sample", sample: x.sample }) })),
-      { divider: true },
-      ...libraryMenu((x) => { if (sampleOf(x)) project.replaceWith(track, x); }, { share: project.share }),
-      { label: "Pick from the Browser…", icon: "folder", sub: "The next sound you add there",
-        run: () => { project.swapTo = track; project.sel = track; toast("Tap a sound in the Browser (the sidebar) to put it on this track."); } },
-    ];
-  }
+  const items = (): MenuItem[] => instrumentMenu(project, track);
   function menuAt(e: MouseEvent) { e.stopPropagation(); showMenu(items(), { anchor: e.currentTarget as Element }); }
   // Tap: the sampler or synth window. A built-in synth (or no sound yet) has none: the menu.
   function tap(e: MouseEvent) {
     const t = project.song.tracks[track];
-    if (t && (t.instrument === "sampler" ? !!t.sample : t.instrument === "jsynth")) { e.stopPropagation(); project.openInstrument(track); }
+    if (t && (t.instrument === "sampler" || t.instrument === "jsynth")) { e.stopPropagation(); project.openInstrument(track); }
     else menuAt(e);
   }
   function key(e: KeyboardEvent) {

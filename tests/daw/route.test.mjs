@@ -152,9 +152,9 @@ test("the sounds are in the sidebar and the instrument in a dialog, on the one p
   assert.match(d, /import Render from "\.\/Render\.svelte"/);
   assert.match(d, /view === "render"\}\s*<Render \{project\}/);
   assert.ok(!d.includes("Sampler.svelte"), "the Browser tab is gone");
-  const s = read("ui/src/views/daw/SoundDialogs.svelte");
-  assert.match(s, /<Instrument \{project\}/);
-  assert.match(s, /<Jsynth \{project\}/);
+  const w0 = read("ui/src/views/daw/InstrumentWindow.svelte");
+  assert.match(w0, /<Instrument \{project\}/);
+  assert.match(w0, /<Jsynth \{project\}/);
   assert.match(read("ui/src/views/daw/Roll.svelte"), /openInstrument\(project\.sel\)/);
   const b = read("ui/src/views/daw/SoundBrowser.svelte");
   for (const f of ["mySamples", "soundsOf", "waitingRenders", "uploadSamples", "changeSample", "removeSample", "restoreSample", "soundTree"]) assert.ok(b.includes(f + "("), f);
@@ -165,7 +165,7 @@ test("the sounds are in the sidebar and the instrument in a dialog, on the one p
   const w = read("ui/src/views/daw/SampleWave.svelte");
   for (const f of ["addSlice", "removeSliceNear"]) assert.ok(w.includes(f + "("), f);
   assert.match(i, /<SampleWave /, "the sampler and the Add window share one waveform");
-  assert.match(s, /<SampleWave /, "the Add window shows the sound's waveform");
+  assert.match(read("ui/src/views/daw/AddWindow.svelte"), /<SampleWave /, "the Add window shows the sound's waveform");
   assert.match(i, /project\.change\(/, "edits go through the project (saved, synced to the sound)");
   assert.match(i, /project\.paintWith = /, "Place on the Layout hands the sound to the Layout");
   assert.match(read("ui/src/views/daw/Layout.svelte"), /project\.takePaint\(\)/);

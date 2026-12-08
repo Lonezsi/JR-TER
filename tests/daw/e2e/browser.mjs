@@ -60,9 +60,17 @@ try {
     const hits = []; for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { if (bs[i].contains(bs[j]) || bs[j].contains(bs[i])) continue; const a = bs[i].getBoundingClientRect(), b = bs[j].getBoundingClientRect();
     if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push((bs[i].ariaLabel||bs[i].textContent.trim()).slice(0,20) + " x " + (bs[j].ariaLabel||bs[j].textContent.trim()).slice(0,20)); } return hits; })()`);
   // The instrument lives in a window over the Roll; the sounds are in the sidebar. Only one at a time is used.
-  const openInst = async () => { if (!(await js(`!!document.querySelector("[data-daw=instrument-dialog]")`))) { await js(`document.querySelector("[data-daw=openinstrument]").click(); true`); await sleep(500); } };
+  // The window opens on the picked track (no more jumping to some other sampler), so pick the one the check is about first.
+  const pickTrack = async (label) => {
+    const now = await js(`document.querySelector('.roll [data-daw=sound]')?.getAttribute('aria-label') || ""`);
+    if (now.startsWith("Instrument of " + label + ":")) return;
+    await js(`document.querySelector('.roll [aria-label=Track]').click(); true`); await sleep(400);
+    await js(`[...document.querySelectorAll('[role=menuitem],[role=option]')].find((b) => b.textContent.trim().replace(/^[0-9]+[.] */, "").startsWith(${JSON.stringify(label)}))?.click(); true`); await sleep(500);
+    if (await js(`!!document.querySelector('[role=menuitem],[role=option]')`)) { await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(300); }
+  };
+  const openInst = async (track = null) => { if (!(await js(`!!document.querySelector("[data-daw=instrument-dialog]")`))) { if (track) await pickTrack(track); await js(`document.querySelector("[data-daw=openinstrument]").click(); true`); await sleep(500); } };
   const tab = async (name) => { await js(`[...document.querySelectorAll('[aria-label="Part of the sampler"] button')].find(b => b.textContent.trim() === ${JSON.stringify(name)})?.click(); true`); await sleep(250); };
-  const closeInst = async () => { if (await js(`!!document.querySelector("[data-daw=instrument-dialog]")`)) { await js(`document.querySelector("[data-daw=instrument-dialog] [aria-label=Close]")?.click(); true`); await sleep(400); } };
+  const closeInst = async () => { if (await js(`!!document.querySelector("[data-daw=instrument-dialog]")`)) { await js(`document.querySelector("[data-daw=instrument-sheet] [data-cancel]")?.click(); true`); await sleep(400); } };
   const stored = async () => JSON.parse(await js(`localStorage.getItem("jriter-daw:song:${songId}")`));
   const click = (sel, text) => js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find(b => ${text ? `b.textContent.includes(${JSON.stringify(text)})` : "true"}); if (!e) return false; e.click(); return true; })()`);
   const undo = () => js(`[...document.querySelectorAll("button")].filter(b => b.textContent.trim() === "Undo").pop().click(); true`);
@@ -72,8 +80,9 @@ try {
 
   await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
   ok("the sidebar has the sounds and no Browser tab is left", await js(`!!document.querySelector('[data-daw=rail] [data-daw=browser]') && ![...document.querySelectorAll('[aria-label="DAW views"] button, [aria-label="DAW views"] [role=radio]')].some((b) => /Browser/.test(b.textContent + (b.ariaLabel || "")))`));
-  await openInst();
-  ok("the empty instrument shows in its window", await js(`!!document.querySelector('[data-daw=instrument] .empty')`));
+  await openInst("A");
+  ok("the empty instrument shows in its window", await js(`!!document.querySelector('[data-daw=instrument] [data-daw=inst-empty]') && !!document.querySelector('[data-daw=inst-pick]') && !!document.querySelector('[data-daw=inst-browser]')`));
+  ok("the instrument window is the app's sheet and names the opened track", await js(`(() => { const w = document.querySelector('[data-daw=instrument-sheet]'); const f = w && getComputedStyle(w).backdropFilter; return !!w && w.classList.contains('glass') && !!f && f !== 'none' && w.querySelector('h2')?.textContent.trim() === 'A'; })()`));
   await closeInst();
   await go(`#/daw/${songId}?v=sampler`, "dark", 1400, 900, false);
   ok("an old ?v=sampler link opens the Roll with the instrument window", (await js(`location.hash`)).includes("v=roll") && await js(`!!document.querySelector('[data-daw=instrument-dialog]')`));
@@ -97,14 +106,14 @@ try {
   await sleep(900);
   const addInk = await js(`(() => { const c = document.querySelector('[data-daw=add-dialog] [data-daw=add-wave]'); if (!c) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()`);
   ok("the Add window draws the sound's waveform", addInk > 500, String(addInk));
-  ok("the Add window is glass (blurred behind)", await js(`(() => { const w = document.querySelector('[data-daw=add-dialog]'); const f = getComputedStyle(w).backdropFilter; return !!f && f !== 'none'; })()`));
+  ok("the Add window is glass (blurred behind)", await js(`(() => { const w = document.querySelector('[data-daw=add-sheet]'); const f = getComputedStyle(w).backdropFilter; return !!f && f !== 'none'; })()`));
   await js(`document.querySelector('[data-daw=add-dialog] [data-daw=add-inst]').click(); true`);
   await sleep(1200);
   await openInst();
   let st = await stored();
   ok("Inst adds a sampler track", st.tracks.length === 2 && st.tracks[1].instrument === "sampler" && st.tracks[1].sample.src.includes("/api/samples/"), JSON.stringify(st.tracks[1]?.sample?.src));
   ok("the facts say 2 tracks", /2 tracks/.test(await js(`document.querySelector('[data-daw=facts]').textContent`)));
-  ok("the instrument shows its name", await js(`document.querySelector('[data-daw=instrument] .tname')?.textContent.trim() === 'Kick'`));
+  ok("the instrument shows its name", await js(`document.querySelector('[data-daw=instrument-sheet] h2')?.textContent.trim() === 'Kick'`));
   ok("the length was read from the sound", st.tracks[1].sample.seconds > 0.9, String(st.tracks[1].sample.seconds));
   const ink = await js(`(() => { const c = document.querySelector('[data-daw=wave]'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()`);
   ok("the waveform is drawn", ink > 500, String(ink));
@@ -215,19 +224,19 @@ try {
   ok("renaming a folder moves its sounds", moved && moved.folder === "Leads / Synths", moved && moved.folder);
   await click("button[aria-label='Arrange one-shots']"); await sleep(300);
   // place on the layout
-  await openInst();
+  await openInst("Kick");
   await click("[data-daw=place]"); await sleep(1200);
   ok("Place on the Layout opens the Layout", (await js(`location.hash`)).includes("v=song"));
   ok("the Layout paints with that audio", await js(`!!document.querySelector('[aria-pressed=true][aria-label^="Paint audio"]')`));
   // reload keeps everything
   await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
-  await openInst();
-  ok("after reload the instrument is still there", await js(`document.querySelector('[data-daw=instrument] .tname')?.textContent.trim() === 'Kick'`));
+  await openInst("Kick");
+  ok("after reload the instrument is still there", await js(`document.querySelector('[data-daw=instrument-sheet] h2')?.textContent.trim() === 'Kick'`));
   // looks
   for (const [theme, w, h, mobile] of [["dark", 1400, 900, false], ["light", 1400, 900, false], ["dark", 390, 844, true], ["light", 390, 844, true]]) {
     await go(`#/daw/${songId}?v=roll`, theme, w, h, mobile);
     const tag = `${theme}-${w}`;
-    await openInst();
+    await openInst("Kick");
     ok(`${tag}: the instrument window is shown`, await js(`!!document.querySelector('[data-daw=wave]')`));
     const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
     ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
@@ -250,7 +259,7 @@ try {
   ok("the filter finds a preset by name", await js(`document.querySelectorAll('[data-daw=preset-row]').length === 1`));
   await setNum('[data-daw=browser-search]', ""); await sleep(300);
   await click(".tree .snd", "Velvet pad"); await sleep(400);
-  await js(`document.querySelector('[data-daw=add-dialog] [aria-label=Close]').click(); true`); await sleep(300);
+  await js(`document.querySelector('[data-daw=add-sheet] [data-cancel]').click(); true`); await sleep(300);
   const nBefore = (await tracksNow()).length;
   await addPreset("Velvet pad");
   await openInst();
