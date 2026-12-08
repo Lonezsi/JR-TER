@@ -13,5 +13,6 @@ export interface ChainOps {
   applyToUnit(id: string, values: Record<string, unknown>, label?: string): void;
   edit(fn: (d: ChainData) => void, opts?: unknown): void;
 }
+export function addFxTo(list: MixFx[], what: { type: string; name?: string; code?: string }): string;
 export function chainData(list: MixFx[]): ChainData;
 export function chainOps(deps: { list: () => MixFx[]; change: (fn: () => void, how: "shape" | "value") => void; toast: (text: string, undo?: boolean) => void }): ChainOps;
