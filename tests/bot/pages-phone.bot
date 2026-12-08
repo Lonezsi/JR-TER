@@ -1,0 +1,19 @@
+testerbot 1
+# JR!TER's main pages are tidy at phone width (light; run a dark copy with store jriter.theme dark).
+# Needs a signed-in account with at least one song: live with --cookie from C:\foyer\tools\while_tester.py cookie,
+# or a throwaway jar with a line: cookie jriter_session VALUE
+view phone
+store jriter.theme light
+go /#/
+wait still
+expect theme light
+expect tidy
+click a.t.truncate[href*="song/"]
+wait still
+expect tidy
+go /#/inbox
+wait still
+expect tidy
+go /#/settings
+wait still
+expect tidy

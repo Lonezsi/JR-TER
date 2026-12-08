@@ -91,7 +91,7 @@
         <Cover url={coverOf(song)} title={song.title} size={shell.narrow ? 42 : 48} />
       </a>
       <div class="truncate words">
-        <a class="t truncate" href={goes}>{song.title}</a>
+        <a class="t truncate" href={goes} title={song.title}>{song.title}</a>
         <div class="s truncate">{sub}</div>
       </div>
     </div>
