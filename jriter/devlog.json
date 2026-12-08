@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.82.1",
+  "date": "2026-12-08",
+  "name": "JR!TER",
+  "title": "Privacy notice: one page, every host",
+  "notes": [
+   "The privacy notice the site shows now also names YouTube channel pictures, which the server fetches from Google's image servers.",
+   "Both copies of the notice are now the same file, and a test fails if they drift apart again."
+  ]
+ }, {
   "version": "4.82.0",
   "date": "2026-12-08",
   "name": "JR!TER",
