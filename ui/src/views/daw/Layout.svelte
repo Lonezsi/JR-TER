@@ -275,7 +275,7 @@
 
 <div class="layout" data-daw="layout">
   <div class="row" role="group" aria-label="Paint with">
-    <span class="lbl">Paint with</span>
+    <span class="lbl" title="Paint with: the pattern a click places"><Icon name="palette" size={16} /></span>
     {#each view.paint as name, k (k)}
       <button class="chip" class:on={paint === k} aria-pressed={paint === k} title={name} aria-label="Paint {name}"
               onclick={() => (brush = k)}>{k + 1}</button>
@@ -287,20 +287,20 @@
   </div>
 
   <div class="row tools" role="toolbar" aria-label="Clip tools">
-    <div class="tset">
+    <div class="tset tray">
       <button class="icon-btn sm" disabled={!sel} onclick={() => edit(selected)} title="Edit this clip's pattern (Enter)" aria-label="Edit the clip"><Icon name="edit" size={16} /></button>
       <button class="icon-btn sm" disabled={!sel || sel.length < 2 / QB} onclick={split} title="Cut the clip in half" aria-label="Split the clip"><Icon name="crop" size={16} /></button>
       <button class="icon-btn sm" disabled={!sel} onclick={() => remove(selected)} title="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
     </div>
-    <div class="tset">
+    <div class="tset tray">
       <button class="icon-btn sm" disabled={zoom <= ZOOMS[0]} onclick={() => zoomBy(-1)} title="Zoom out (Ctrl+wheel)" aria-label="Zoom out"><Icon name="zoom-out" size={16} /></button>
       <button class="icon-btn sm" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => zoomBy(1)} title="Zoom in (Ctrl+wheel)" aria-label="Zoom in"><Icon name="zoom-in" size={16} /></button>
     </div>
-    <div class="tset">
+    <div class="tset tray">
       <button class="icon-btn sm" data-daw="automate" onclick={automate} title="Automate a knob over time" aria-label="Automate a knob" aria-haspopup="menu"><Icon name="eq" size={16} /></button>
     </div>
     {#if project.tracks > 0}<div class="tset"><SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} /></div>{/if}
-    <span class="snap"><span class="lbl">Snap</span><Dropdown size="sm" label="Snap" value={snapSetting} options={snapChoices} onchange={pickSnap} /></span>
+    <span class="snap" title="Snap: where clips land"><Dropdown size="sm" label="Snap" value={snapSetting} options={snapChoices} onchange={pickSnap} /></span>
   </div>
 
   <div class="scroll" bind:this={scroller}>
@@ -345,10 +345,10 @@
 <style>
   .layout { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
   .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
-  .lbl { color: var(--text-3); font-size: var(--t-sm); }
+  .lbl { color: var(--text-3); font-size: var(--t-sm); display: inline-grid; place-items: center; }
   .row .chip { min-width: 28px; justify-content: center; }
   .tools { gap: var(--s3); }
-  .tset { display: inline-flex; align-items: center; gap: var(--s1); }
+  .tset { display: inline-flex; align-items: center; gap: 2px; }
   .snap { display: inline-flex; align-items: center; gap: var(--s2); margin-left: auto; }
 
   .scroll {

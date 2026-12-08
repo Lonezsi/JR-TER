@@ -517,6 +517,7 @@
     width: 5px; height: 100%;
     background: linear-gradient(to top, var(--text) var(--fill), var(--line-2) var(--fill));
   }
+  @media (pointer: coarse) { .fader { width: 32px; } }
   .fader::-webkit-slider-thumb { margin-top: 0; margin-left: -5.5px; border-radius: 5px; height: 12px; width: 16px; }
   .db { font-size: var(--t-xs, 11px); color: var(--text-3); font-variant-numeric: tabular-nums; }
   .ms { display: flex; gap: var(--s1); min-height: 26px; align-items: center; }

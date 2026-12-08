@@ -5,11 +5,13 @@
   import Icon from "./Icon.svelte";
 
   interface Option { value: T; label: string; icon?: string; badge?: number | string | null; title?: string }
-  let { options, value = $bindable(), onchange, size = "md", label = "", grow = false, stack = false }: {
+  let { options, value = $bindable(), onchange, size = "md", label = "", grow = false, stack = false, compact = false }: {
     options: Option[]; value: T; onchange?: (value: T) => void;
     size?: "sm" | "md"; label?: string; grow?: boolean;
     /** Icon over a small label: more options in less width (the song tabs on a phone). */
     stack?: boolean;
+    /** On a phone, options with an icon show only the icon (the label is still their aria-label, and the tooltip). */
+    compact?: boolean;
   } = $props();
 
   const index = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
@@ -45,14 +47,14 @@
   }
 </script>
 
-<div class="seg {size}" class:grow class:stack role="radiogroup" aria-label={label} bind:this={host} onkeydown={onkey} tabindex="-1">
+<div class="seg {size}" class:grow class:stack class:compact role="radiogroup" aria-label={label} bind:this={host} onkeydown={onkey} tabindex="-1">
   <span class="thumb" class:ready={thumb.ready} style:transform="translateX({thumb.left}px)" style:width="{thumb.width}px"></span>
   {#each options as option (option.value)}
-    <button type="button" role="radio" aria-checked={option.value === value} title={option.title}
+    <button type="button" role="radio" aria-checked={option.value === value} title={option.title} aria-label={compact && option.icon ? option.label : undefined}
             tabindex={option.value === value ? 0 : -1} class:on={option.value === value}
             onclick={() => pick(option.value)}>
       {#if option.icon}<Icon name={option.icon} size={size === "sm" ? 14 : 16} />{/if}
-      <span>{option.label}</span>
+      <span class:lab={!!option.icon}>{option.label}</span>
       {#if option.badge}<span class="badge">{option.badge}</span>{/if}
     </button>
   {/each}
@@ -95,6 +97,10 @@
   .stack { border-radius: var(--r-lg); }
   .stack .badge { position: absolute; top: 3px; left: calc(50% + 6px); }
   .stack .thumb { border-radius: var(--r-md); }
+  @media (max-width: 600px) {
+    .compact .lab { display: none; }
+    .compact button { gap: 0; padding: 0 var(--s3); }
+  }
   .badge { min-width: 17px; height: 17px; font-size: var(--t-xs); padding: 0 var(--s1); }
   @media (pointer: coarse) { button { height: 40px; } .sm button { height: 36px; } .stack button { height: 50px; } }
   /* Light: a white track pressed into the page, and a white thumb standing up out of it. */

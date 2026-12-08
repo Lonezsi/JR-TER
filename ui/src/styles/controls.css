@@ -65,6 +65,14 @@
 .icon-btn.on { color: var(--accent-text); background: var(--accent-soft); }
 .icon-btn:disabled { opacity: 0.4; pointer-events: none; }
 
+/* A tray: icon buttons that belong together (Undo, Redo, Bounce, More) in one shallow well, so a
+   toolbar reads as a few groups instead of a row of loose circles. The buttons keep their size. */
+.tray {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px; flex: none;
+  border-radius: var(--r-pill); background: var(--well-2); border: 1px solid var(--line);
+}
+html[data-theme="light"] .tray { background: #FAF9FB; border-color: transparent; box-shadow: var(--neu-in); }
+
 /* The play button: a bead of glass, tinted with the accent. Light gathers in its top (a
    lens's highlight), its foot is in its own shade, and its rim carries the same spectral
    edge as every pane. Still the one round, lit thing on a screen. */
@@ -289,6 +297,7 @@ input[type="color"].field { padding: var(--s1); width: 56px; cursor: pointer; }
   .field.sm { height: 42px; font-size: 16px; }
   .item { min-height: 56px; }
   .chip { height: 38px; }
+  .range { height: 32px; }   /* the hit area; the drawn track stays thin */
 }
 
 /* Checkboxes and radios: the app's own box, the browser's own behaviour underneath (Space,

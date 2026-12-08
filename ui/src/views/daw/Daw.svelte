@@ -129,13 +129,14 @@
              onchange={() => project.setBpm(Number(bpmText))} aria-label="Tempo" data-daw="bpm" />
       <span>BPM</span>
     </label>
-    <Segmented size="sm" label="What Play plays" value={project.mode}
-               options={[{ value: "pattern", label: "Pattern", icon: "grid", title: "Play the pattern" }, { value: "song", label: "Song", icon: "timeline", title: "Play the layout" }]}
-               onchange={(m) => project.setMode(m)} />
     <button class="icon-btn" class:on={project.looping} aria-pressed={project.looping} onclick={() => project.setLooping(!project.looping)}
             title="Loop" aria-label="Loop"><Icon name="repeat" size={18} /></button>
+    <span class="brk" aria-hidden="true"></span>
+    <Segmented size="sm" compact label="What Play plays" value={project.mode}
+               options={[{ value: "pattern", label: "Pattern", icon: "grid", title: "Play the pattern" }, { value: "song", label: "Song", icon: "timeline", title: "Play the layout" }]}
+               onchange={(m) => project.setMode(m)} />
     <span class="grow"></span>
-    <div class="acts" role="group" aria-label="Project">
+    <div class="acts tray" role="group" aria-label="Project">
       <button class="icon-btn" onclick={() => project.undo()} disabled={!project.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo" data-daw="undo"><Icon name="undo" size={18} /></button>
       <button class="icon-btn" onclick={() => project.redo()} disabled={!project.canRedo} title="Redo (Ctrl+Y)" aria-label="Redo" data-daw="redo"><Icon name="redo" size={18} /></button>
       <button class="icon-btn" onclick={() => project.bounce()} disabled={project.bouncing} title={songId ? "Bounce: render to audio as a new version of the song (Ctrl+R)" : "Bounce: render to audio, into the Inbox (Ctrl+R)"} aria-label="Bounce" data-daw="bounce"><Icon name="album" size={18} /></button>
@@ -149,7 +150,7 @@
   </nav>
 
   <section class="card pane" aria-label={viewLabel} data-daw-view={view}>
-    <p class="facts" data-daw="facts">{plural(project.tracks, "track")} · {plural(project.bars, "bar")} · {project.bpm} BPM{project.clips ? ` · ${plural(project.clips, "clip")} on the layout` : ""}</p>
+    <p class="facts" data-daw="facts">{plural(project.tracks, "track")} · {plural(project.bars, "bar")}{project.clips ? ` · ${plural(project.clips, "clip")} on the layout` : ""}</p>
     {#if view === "mixer"}
       <Mixer {project} />
     {:else if view === "song"}
@@ -176,7 +177,7 @@
     color: var(--text);
   }
   .grow { flex: 1 1 auto; }
-  .acts { display: inline-flex; align-items: center; gap: var(--s1); }
+  .brk { display: none; }
   .bpm { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
   .bpm .field { width: 72px; height: 32px; padding: 0 var(--s2); text-align: center; font-variant-numeric: tabular-nums; }
   .views { min-width: 0; overflow-x: auto; }
@@ -185,5 +186,8 @@
   .pane .empty { flex: 1; }
   @media (max-width: 600px) {
     .transport { gap: var(--s2) var(--s3); padding: var(--s2) var(--s3); }
+    /* Two rows on a phone: play, where, tempo, loop; then what Play plays and the project tray. */
+    .brk { display: block; flex-basis: 100%; height: 0; }
+    .bpm span { display: none; }
   }
 </style>

@@ -467,20 +467,18 @@
     {/if}
     {#if !drums}
     <Segmented size="sm" label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} />
-    <span class="grp" title="Where notes snap">
-      <span class="cap">Snap</span>
+    <span class="grp" title="Snap: where notes land">
       <Dropdown size="sm" label="Snap" value={snapSetting} options={snapOptions}
                 onchange={(v) => { snapSetting = String(v); saveSnap(localStorage, { roll: snapSetting }); showSnap(); }} />
     </span>
-    <span class="grp" title="Which rows light up: the piano keys, or a scale">
-      <span class="cap">Highlight</span>
+    <span class="grp" title="Highlight: which rows light up, the piano keys or a scale">
       <Dropdown size="sm" label="Highlight" value={hl.type} options={hlOptions} onchange={(v) => setHl({ ...hl, type: String(v) })} />
       {#if hl.type !== "keys"}
         <Dropdown size="sm" label="Root note" value={hl.root} options={rootOptions} onchange={(v) => setHl({ ...hl, root: Number(v) })} />
       {/if}
     </span>
     {#if pickedCount}
-      <span class="grp picked" role="group" aria-label="Picked notes" data-daw="picked">
+      <span class="grp picked tray" role="group" aria-label="Picked notes" data-daw="picked">
         <span class="count">{pickedCount} {pickedCount === 1 ? "note" : "notes"}</span>
         <button class="icon-btn" title="Up a semitone (Up, Shift+Up an octave)" aria-label="Up a semitone" onclick={() => act("up", 1)}><Icon name="arrow-up" size={16} /></button>
         <button class="icon-btn" title="Down a semitone (Down, Shift+Down an octave)" aria-label="Down a semitone" onclick={() => act("up", -1)}><Icon name="arrow-down" size={16} /></button>
@@ -492,6 +490,7 @@
     {/if}
     {/if}
    </div>
+   <div class="tray trio">
     <button class="icon-btn chd" aria-label="Chords" title="Chords: build a progression and write it into a track" data-daw="openchords"
             onclick={() => openChords(project)}>
       <Icon name="songs" size={18} />
@@ -504,6 +503,7 @@
             title={drums ? "Drum grid: switch to the piano roll" : "Piano roll: switch to the drum grid"} onclick={flip}>
       <Icon name={drums ? "grid" : "piano"} size={18} />
     </button>
+   </div>
   </div>
   <div class="stage" class:off={drums} bind:this={stage}>
     <canvas bind:this={cv} tabindex="0" aria-label="Notes: click a square to add one" data-daw="roll-canvas"
@@ -522,9 +522,7 @@
   .roll { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; flex: 1; }
   .bar { display: flex; align-items: flex-start; gap: var(--s3); min-width: 0; }
   .items { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; flex: 1; }
-  .chd { flex: none; margin-left: auto; }
-  .scr { flex: none; }
-  .flip { flex: none; }
+  .trio { margin-left: auto; }
   /* On a phone the three icons (chords, script, drum grid) get their own row at the top right and the
      controls the full width under them, so the Highlight and Snap dropdowns keep their labels whole. */
   @media (max-width: 600px) {
@@ -535,9 +533,9 @@
   .stage.off { display: none; }
   .grp { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; }
   .trk { display: inline-flex; min-width: 0; max-width: 220px; }
-  .cap { color: var(--text-3); font-size: var(--t-sm); }
   .count { color: var(--text-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
-  .picked { gap: var(--s1); }
+  .picked { gap: 2px; }
+  .picked .count { padding: 0 var(--s2); }
   .stage { position: relative; height: clamp(320px, 56vh, 640px); min-width: 0; border-radius: var(--r-md); overflow: hidden; background: var(--well-2); border: 1px solid var(--line); }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
   canvas:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
