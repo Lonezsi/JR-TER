@@ -120,6 +120,11 @@ try {
   // a tap on a sampler chip opens its window and the keyboard plays in it; Escape closes
   await click(".roll [data-daw=sound]"); await sleep(500);
   ok("a tap on a sampler chip opens its instrument window", await has("[data-daw=instrument-dialog] [data-daw=instrument]"));
+  // one instrument mark: the Roll chip and the window's head wear the same hue disc and glyph; no bolt button
+  const rollMark = await js(`(() => { const m = document.querySelector('.roll [data-daw=sound] .imark'); return m ? m.dataset.hue + "/" + m.dataset.glyph : ""; })()`);
+  ok("the Roll's chip wears the instrument mark", rollMark === "200/inst-sample", rollMark);
+  ok("the instrument window's head shows the same mark", (await js(`(() => { const m = document.querySelector('[data-daw=instrument-sheet] .lead .imark'); return m ? m.dataset.hue + "/" + m.dataset.glyph : ""; })()`)) === rollMark);
+  ok("the Roll has no separate Instrument (bolt) button", !(await has("[data-daw=openinstrument]")));
   await press("z", "KeyZ", 90);
   await press("Escape", "Escape", 27);
   await sleep(500); // the sheet fades out first
@@ -139,6 +144,7 @@ try {
   songId = await newSong("Drag 3");
   await go(`#/daw/${songId}?v=mixer`, "dark", 1400, 900, false);
   ok("a mixer strip has an instrument chip", await has("[data-strip=t0] [data-daw=sound]"));
+  ok("the strip's chip wears track 1's mark (the same hue as its Roll chip and Layout clips)", await js(`document.querySelector('[data-strip=t0] [data-daw=sound] .imark')?.dataset.hue === "200" && (document.querySelector('[data-strip=t1] [data-daw=sound] .imark')?.dataset.hue ?? "267") === "267"`));
   await openIn("[data-daw=browser]", ["Reverb"]);
   const fx = await centre("[data-daw=browser] .tree .snd", "Reverb"), strip = await centre("[data-strip=t0] .mx-name");
   if (fx && strip) {
