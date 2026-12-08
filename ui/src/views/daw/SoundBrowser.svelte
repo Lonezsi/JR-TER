@@ -18,6 +18,10 @@
      A friend in the owner's song (project.share) sees only that song's takes and vocals, as
      "This song", and adds nothing: their own one-shots, renders and This PC are not part of it.
 
+     Reads: each row that scrolls into view is heard once (lib/audio/soundread.ts): a one-shot shows its
+     note, a loop its key and BPM, drawn fainter the less sure the read is (soundreads.svelte.ts keeps them).
+     The search also takes note:C#3, key:Am, bpm:124 and type:loop.
+
      It only needs a DawProject, so the app's sidebar shows the same list.
      Not here yet: dragging a sound or folder onto a folder to move it (rename does the same by
      typing a path). -->
@@ -33,6 +37,8 @@
   import { DAW_ADDABLE } from "$lib/audio/rack";
   import { DSP_PRESETS } from "../../../../web/daw/dsp.js";
   import { dragSource, type Payload } from "$lib/dragdrop.svelte";
+  import { reads, want, seen } from "$lib/audio/soundreads.svelte";
+  import { opacityOf, readTerms, readMatches } from "$lib/audio/soundread.ts";
   import type { DawProject } from "./project.svelte";
 
   let { project }: { project: DawProject } = $props();
@@ -64,7 +70,9 @@
   let fileInput: HTMLInputElement | undefined = $state();
   let dirInput: HTMLInputElement | undefined = $state();
 
-  const q = $derived(query.trim());
+  const parsed = $derived(readTerms(query));
+  const q = $derived(parsed.text);
+  const terms = $derived(parsed.terms);
   const isOpen = (k: string) => open.includes(k);
   function keep() { if (share) return; try { localStorage.setItem(OPEN, JSON.stringify(open)); } catch { /* fine */ } }
   const said = (e: unknown) => (e instanceof Error && e.message === "signin" ? "Sign in to JR!TER to use your library's sounds." : `Could not reach your library. ${e instanceof Error ? e.message : ""}`);
@@ -88,7 +96,9 @@
   // What is open (and, while filtering, every root) gets fetched.
   $effect(() => {
     for (const k of open) fetchFor(k);
-    if (q) { if (!share) fetchFor("oneshots"); fetchFor("samples"); if (hasPc) fetchFor("thispc"); }
+    if (q || terms.length) { if (!share) fetchFor("oneshots"); fetchFor("samples"); if (hasPc) fetchFor("thispc"); }
+    // Searching by what a sound is needs every listed sound read: they fill in as the reads land.
+    if (terms.length) for (const x of [...(shots || []), ...(pc || []), ...Object.values(kids).flat()]) want(x);
   });
   function reload(which: "oneshots") { if (which === "oneshots") { shots = null; fetchFor("oneshots"); } }
   function toggle(k: string) {
@@ -115,7 +125,7 @@
     const out: Row[] = [];
     const walk = (node: SoundNode, depth: number, mine: boolean, prefix: string) => {
       for (const d of node.dirs) {
-        const on = !!q || isOpen(d.key);
+        const on = !!q || terms.length > 0 || isOpen(d.key);
         out.push({ t: "dir", key: d.key, name: d.name, depth, n: d.n, open: on, shot: prefix === "shot:" });
         if (on) walk(d.node, depth + 1, mine, prefix);
       }
@@ -123,21 +133,21 @@
     };
     const tree = (list: LibSound[], prefix: string, mine: boolean, empty: string) => {
       if (!list.length) { out.push({ t: "note", text: empty, depth: 1 }); return; }
-      const t = soundTree(list, prefix, q);
+      const t = soundTree(terms.length ? list.filter((x) => readMatches(reads.get(x.src), terms)) : list, prefix, q);
       if (!t.n) out.push({ t: "note", text: "Nothing matches.", depth: 1 }); else walk(t, 1, mine, prefix);
     };
     // The JR!TER synth's presets: always here, nothing to fetch
-    const hits = PRESETS.filter((p) => matches({ name: p.name } as LibSound, q, "JR!TER synth"));
+    const hits = terms.length ? [] : PRESETS.filter((p) => matches({ name: p.name } as LibSound, q, "JR!TER synth"));
     const synthOpen = isOpen("jsynth") || (!!q && hits.length > 0);
     out.push({ t: "dir", key: "jsynth", name: "JR!TER synth", depth: 0, n: hits.length, open: synthOpen, shot: false });
     if (synthOpen) for (const p of hits) out.push({ t: "preset", name: p.name, depth: 1 });
     // Effects
-    const fxHits = EFFECTS.filter((e) => matches({ name: e.name } as LibSound, q, "Effects"));
+    const fxHits = terms.length ? [] : EFFECTS.filter((e) => matches({ name: e.name } as LibSound, q, "Effects"));
     const fxOpen = isOpen("fx") || (!!q && fxHits.length > 0);
     out.push({ t: "dir", key: "fx", name: "Effects", depth: 0, n: fxHits.length, open: fxOpen, shot: false });
     if (fxOpen) for (const e of fxHits) out.push({ t: "fx", name: e.name, icon: e.icon, what: e.what, depth: 1 });
     // One-shots
-    const shotsOpen = isOpen("oneshots") || !!q;
+    const shotsOpen = isOpen("oneshots") || !!q || terms.length > 0;
     if (!share) out.push({ t: "dir", key: "oneshots", name: "One-shots", depth: 0, n: shots ? shots.length : null, open: shotsOpen, shot: false });
     if (!share && shotsOpen && shots) tree(shots, "shot:", true, "No one-shots yet. Add files or a folder, or drop them here.");
     // This PC
@@ -147,12 +157,12 @@
       if (on && pc) tree(pc, "pcd:", false, "No sounds here. Link a folder in This PC settings, with the mode Link.");
     }
     // Samples: waiting renders, then each song's takes and vocals
-    const samplesOpen = isOpen("samples") || (!!q && songs !== null);
+    const samplesOpen = isOpen("samples") || ((!!q || terms.length > 0) && songs !== null);
     out.push({ t: "dir", key: "samples", name: "Samples", depth: 0, n: songs ? songs.length + (share ? 0 : 1) : null, open: samplesOpen, shot: false });
     if (samplesOpen && songs) {
       const branch = (key: string, name: string, list: LibSound[] | undefined) => {
-        const hits = list ? list.filter((x) => matches(x, q, name)) : null;
-        const on = isOpen(key) || (!!q && !!list);
+        const hits = list ? list.filter((x) => matches(x, q, name) && (!terms.length || readMatches(reads.get(x.src), terms))) : null;
+        const on = isOpen(key) || ((!!q || terms.length > 0) && !!list);
         out.push({ t: "dir", key, name, depth: 1, n: hits ? hits.length : null, open: on, shot: false });
         if (on && hits) {
           if (hits.length) for (const x of hits) out.push({ t: "sound", x, depth: 2, mine: false });
@@ -285,7 +295,7 @@
   <input bind:this={fileInput} type="file" multiple accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.ogg,.opus,.m4a,.mid,.midi" hidden onchange={picked} />
   <input bind:this={dirInput} type="file" multiple hidden onchange={picked} {...{ webkitdirectory: true }} />
   {#if editing}<p class="doc">Rename a folder to move it: a / nests it. Deleting can be undone.</p>{/if}
-  <input class="field search" type="search" placeholder="Search sounds" aria-label="Search sounds by name or folder" bind:value={query} data-daw="browser-search" />
+  <input class="field search" type="search" placeholder="Search sounds" aria-label="Search sounds by name or folder. Also note:C3, key:Am, bpm:124, type:loop" title="Also: note:C3  key:Am  bpm:124  type:loop" bind:value={query} data-daw="browser-search" />
   {#if busy}<p class="doc" role="status">{busy}</p>{/if}
   {#if problem}<p class="err">{problem}</p>{/if}
 
@@ -321,10 +331,17 @@
           <div class="line" style="--depth:{r.depth}"><span class="ic" aria-hidden="true"><Icon name="wave" size={14} /></span>
             <input class="field rename" value={x.name} aria-label="Name of the sound" onkeydown={renameKey} onblur={(e) => renaming && renameDone(e.currentTarget.value, true)} /></div>
         {:else}
-          <div class="line sound" style="--depth:{r.depth}">
+          {@const rd = reads.get(x.src)}
+          <div class="line sound" style="--depth:{r.depth}" use:seen={x}>
             <span class="ic" aria-hidden="true"><Icon name={KIND_ICON[x.kind] || "songs"} size={14} /></span>
             <button class="main snd" role="treeitem" aria-selected="false" use:dragSource={{ payload: () => payloadOf(x), label: x.name, icon: KIND_ICON[x.kind] || "wave" }}
                     onclick={() => project.tryOut(payloadOf(x))} title={midi ? "A MIDI file: tap to make a pattern, or drag it onto the Roll" : "Tap to hear and add it, or hold and drag it where it should go"} aria-label="{x.name}: add or hear" data-daw="sound-row">{x.name}</button>
+            {#if rd?.type === "oneshot"}
+              <span class="read note" data-daw="sound-read" style="opacity:{opacityOf(rd.fit)}" title="One-shot. Sounds like {rd.name}{rd.cents ? `, ${Math.abs(rd.cents)} cents ${rd.cents > 0 ? "sharp" : "flat"}` : ""}">{rd.name}</span>
+            {:else if rd?.type === "loop"}
+              <span class="read key" data-daw="sound-read" style="opacity:{opacityOf(rd.keyFit)}" title="Loop. Sounds like {rd.name.replace(/m$/, " minor")}{rd.name.endsWith("m") ? "" : " major"}">{rd.name}</span>
+              <span class="read bpm" data-daw="sound-read" style="opacity:{opacityOf(rd.bpmFit)}" title="About {rd.bpm} BPM">{rd.bpm}</span>
+            {/if}
             <span class="len">{midi ? "MIDI" : mmss(x.seconds)}</span>
             {#if arrange}
               <span class="acts on">
@@ -384,6 +401,9 @@
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .car { display: inline-flex; width: 12px; color: var(--text-3); transition: transform var(--fast); }
   .car.open { transform: rotate(90deg); }
+  .read { flex: none; padding: 0 var(--s2); height: 18px; line-height: 18px; border: 1px solid var(--line-2); font-size: var(--t-xs); color: var(--text-2); font-variant-numeric: tabular-nums; transition: opacity var(--fast); }
+  .read.note { border-radius: 9px; }
+  .read.key, .read.bpm { border-radius: var(--r-sm); }
   .count, .len { color: var(--text-3); font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
   .ic { display: inline-flex; width: 18px; justify-content: center; color: var(--text-3); }
   .acts { display: inline-flex; gap: var(--s1); opacity: 0; transition: opacity var(--fast); }
@@ -399,5 +419,5 @@
   .rename { flex: 1; min-width: 0; height: 28px; font-size: var(--t-sm); }
   .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .car { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .car { transition: none; } .read { transition: none; } }
 </style>

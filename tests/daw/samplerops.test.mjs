@@ -66,3 +66,13 @@ test("soundTree nests by folder path, sorts like a person, counts, and filters",
   assert.deepEqual(f.dirs.map((d) => d.name), ["Drums"]);
   assert.equal(soundTree(list, "shot:", "nothing like this").n, 0);
 });
+
+test("sampleOf with a read: a sure note sets the root, a sure loop sets the tempo, an unsure one changes nothing", () => {
+  const x = snd("Pad");
+  assert.equal(sampleOf(x, { type: "oneshot", note: 49, fit: 0.9 }).root, 49);
+  assert.equal(sampleOf(x, { type: "oneshot", note: 49, fit: 0.3 }).root, 60);
+  const l = sampleOf(x, { type: "loop", bpm: 124, bpmFit: 0.8 });
+  assert.equal(l.bpm, 124); assert.equal(l.oneshot, false);
+  assert.equal(sampleOf(x, { type: "loop", bpm: 124, bpmFit: 0.2 }).bpm, 0);
+  assert.equal(sampleOf(x).root, 60);
+});
