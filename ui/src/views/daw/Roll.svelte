@@ -468,7 +468,6 @@
   <div class="rbar">
     <div class="who">
       {#if tracks.length}
-        <span class="trk"><Dropdown size="sm" caption="Track" label="Track" value={project.sel} options={tracks} onchange={(v) => (project.sel = Number(v))} /></span>
         {#if !drums}<SoundPicker {project} track={project.sel} />{/if}
       {/if}
     </div>
