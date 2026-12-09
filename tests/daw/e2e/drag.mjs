@@ -75,7 +75,7 @@ try {
     for (let i = 0; i < 30; i++) {
       await js(`(() => { for (const n of ["One-shots", "Drums", "Kicks", "Synths", "Effects"]) { const d = [...document.querySelectorAll(${JSON.stringify(scope + " .tree .dir")})].find(b => b.textContent.includes(n)); if (d && d.getAttribute('aria-expanded') !== 'true') { d.click(); return true; } } return false; })()`);
       await sleep(350);
-      if (await js(`(() => { const t = [...document.querySelectorAll(${JSON.stringify(scope + " .tree .snd")})].map(b => b.textContent); return ${JSON.stringify(want)}.every(w => t.some(x => x.includes(w))); })()`)) return true;
+      if (await js(`(() => { const t = [...document.querySelectorAll(${JSON.stringify(scope + " .tree .snd")})].map(b => (b.querySelector('.name') || b).textContent); return ${JSON.stringify(want)}.every(w => t.some(x => x.includes(w))); })()`)) return true;
     }
     return false;
   };
@@ -109,6 +109,24 @@ try {
     ok("dropping Kick on the Roll adds one sampler instrument", (await kicks()) === k0 + 1, `${k0} -> ${await kicks()}`);
     ok("the drop left nothing carried or marked", !(await has("html[data-carrying]")) && !(await has("[data-drop-ok]")));
   } else ok("found the Kick row and the Roll", false, JSON.stringify({ kickRow, roll }));
+  // hold a carried sound over a view tab and it switches there; a quick pass does not
+  const activeTab = () => js(`document.querySelector('[aria-label="DAW views"] [aria-checked=true]')?.textContent.trim()`);
+  const tabLayout = await centre('[aria-label="DAW views"] [data-spring=song]');
+  const kickRow2 = await centre("[data-daw=browser] .tree .snd", "Kick");
+  if (tabLayout && kickRow2) {
+    const dragTo = async (to, wait) => {
+      await mouse("mouseMoved", kickRow2.x, kickRow2.y, 0); await mouse("mousePressed", kickRow2.x, kickRow2.y);
+      for (let i = 1; i <= 6; i++) { await mouse("mouseMoved", kickRow2.x + ((to.x - kickRow2.x) * i) / 6, kickRow2.y + ((to.y - kickRow2.y) * i) / 6); await sleep(40); }
+      await sleep(wait);
+      const tab = await activeTab();
+      await mouse("mouseReleased", to.x, to.y, 0); await sleep(600);
+      return tab;
+    };
+    ok("a quick pass over a tab does not switch it", (await dragTo(tabLayout, 150)) === "Roll");
+    ok("holding a carried sound over the Layout tab switches to it", (await dragTo(tabLayout, 1000)) === "Layout");
+    ok("the switch leaves nothing carried or marked", !(await has("html[data-carrying]")) && !(await has("[data-spring-wait]")));
+    await js(`document.querySelector('[aria-label="DAW views"] [data-spring=roll]')?.click(); true`); await sleep(500);
+  } else ok("found the Layout tab and the Kick row", false, JSON.stringify({ tabLayout, kickRow2 }));
   await js(`location.reload(); true`); await sleep(2500);
   await openIn("[data-daw=browser]");
   const zapRow = await centre("[data-daw=browser] .tree .snd", "Zap"), chip = await centre(".roll [data-daw=sound]");

@@ -97,11 +97,11 @@ try {
   ok("One-shots is open and lists the Drums folder", await js(`[...document.querySelectorAll('.tree .dir')].some(b => b.textContent.includes('Drums'))`));
   ok("sound not shown while its folder is closed", !(await js(`!!document.querySelector('[data-daw=rail] .tree .snd')`)));
   await click(".tree .dir", "Drums"); await sleep(200); await click(".tree .dir", "Kicks"); await sleep(300);
-  ok("Drums, then Kicks opens to the Kick", await js(`[...document.querySelectorAll('.tree .snd')].some(b => b.textContent.trim() === 'Kick')`));
+  ok("Drums, then Kicks opens to the Kick", await js(`[...document.querySelectorAll('.tree .snd')].some(b => (b.querySelector('.name') || b).textContent.trim() === 'Kick')`));
   // search (the sidebar has its own Browser with its own search: count only the Browser view's)
   await setNum('[data-daw=rail] [data-daw=browser-search]', "zap");
   await sleep(300);
-  ok("the filter shows Zap only", await js(`(() => { const s = [...document.querySelectorAll('[data-daw=rail] .tree .snd')].map(b => b.textContent.trim()); return s.length === 1 && s[0] === 'Zap'; })()`));
+  ok("the filter shows Zap only", await js(`(() => { const s = [...document.querySelectorAll('[data-daw=rail] .tree .snd')].map(b => (b.querySelector('.name') || b).textContent.trim()); return s.length === 1 && s[0] === 'Zap'; })()`));
   await setNum('[data-daw=rail] [data-daw=browser-search]', "");
   await sleep(300);
   // a tap on a row opens the Add window; there are no Inst or Drum buttons on the rows
@@ -251,7 +251,7 @@ try {
   const tracksNow = async () => (await stored()).tracks;
   const lastSynth = async () => { const t = (await tracksNow()).filter((x) => x.instrument === "jsynth"); return t[t.length - 1]; };
   const addPreset = async (name) => {
-    if (!(await js(`[...document.querySelectorAll('.tree .snd')].some(b => b.textContent.trim() === ${JSON.stringify(name)})`))) { await click(".tree .dir", "JR!TER synth"); await sleep(300); }
+    if (!(await js(`[...document.querySelectorAll('.tree .snd')].some(b => (b.querySelector('.name') || b).textContent.trim() === ${JSON.stringify(name)})`))) { await click(".tree .dir", "JR!TER synth"); await sleep(300); }
     await click(".tree .snd", name); await sleep(400);
     await js(`document.querySelector('[data-daw=add-dialog] [data-daw=add-inst]').click(); true`);
     await sleep(800);

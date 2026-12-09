@@ -342,7 +342,7 @@
           <div class="line sound" style="--depth:{r.depth}" use:seen={x}>
             <span class="ic" aria-hidden="true"><Icon name={KIND_ICON[x.kind] || "songs"} size={14} /></span>
             <button class="main snd" role="treeitem" aria-selected="false" use:dragSource={{ payload: () => payloadOf(x), label: x.name, icon: KIND_ICON[x.kind] || "wave" }}
-                    onclick={() => tapSound(x, rd?.type === "oneshot")} title={midi ? "A MIDI file: tap to make a pattern, or drag it onto the Roll" : "Tap to hear and add it, or hold and drag it where it should go"} aria-label="{x.name}: add or hear" data-daw="sound-row">{x.name}</button>
+                    onclick={() => tapSound(x, rd?.type === "oneshot")} title={midi ? "A MIDI file: tap to make a pattern, or drag it onto the Roll" : "Tap to hear and add it, or hold and drag it where it should go"} aria-label="{x.name}: add or hear" data-daw="sound-row"><span class="name">{x.name}</span>
             {#if rd?.type === "oneshot"}
               <span class="read note" data-daw="sound-read" style="opacity:{opacityOf(rd.fit)}" title="One-shot. Sounds like {rd.name}{rd.cents ? `, ${Math.abs(rd.cents)} cents ${rd.cents > 0 ? "sharp" : "flat"}` : ""}">{rd.name}</span>
             {:else if rd?.type === "loop"}
@@ -350,6 +350,7 @@
               <span class="read bpm" data-daw="sound-read" style="opacity:{opacityOf(rd.bpmFit)}" title="About {rd.bpm} BPM">{rd.bpm}</span>
             {/if}
             <span class="len">{midi ? "MIDI" : mmss(x.seconds)}</span>
+            </button>
             {#if heardKey === x.id}
               <button class="icon-btn sm" onclick={() => project.tryOut(payloadOf(x))} title="Add it" aria-label="Add {x.name}…" data-daw="sound-add"><Icon name="plus" size={14} /></button>
             {/if}
@@ -365,13 +366,13 @@
         <div class="line sound" style="--depth:{r.depth}">
           <span class="ic" aria-hidden="true"><Icon name="eq" size={14} /></span>
           <button class="main snd" role="treeitem" aria-selected="false" use:dragSource={{ payload: () => ({ kind: "jsynth", preset: r.name }), label: r.name, icon: "eq" }}
-                  onclick={() => { project.hearPreset(r.name); project.tryOut({ kind: "jsynth", preset: r.name }); }} title="Tap to hear and add it, or hold and drag it where it should go" aria-label="{r.name}: add or hear" data-daw="preset-row">{r.name}</button>
+                  onclick={() => { project.hearPreset(r.name); project.tryOut({ kind: "jsynth", preset: r.name }); }} title="Tap to hear and add it, or hold and drag it where it should go" aria-label="{r.name}: add or hear" data-daw="preset-row"><span class="name">{r.name}</span></button>
         </div>
       {:else if r.t === "fx"}
         <div class="line sound" style="--depth:{r.depth}">
           <span class="ic" aria-hidden="true"><Icon name={r.icon} size={14} /></span>
           <button class="main snd" role="treeitem" aria-selected="false" use:dragSource={{ payload: () => ({ kind: "fx", ...r.what }), label: r.name, icon: r.icon }}
-                  onclick={() => project.tryOut({ kind: "fx", ...r.what })} title="Tap to add it to the picked track, or hold and drag it onto a mixer strip" aria-label="{r.name}: add" data-daw="fx-row">{r.name}</button>
+                  onclick={() => project.tryOut({ kind: "fx", ...r.what })} title="Tap to add it to the picked track, or hold and drag it onto a mixer strip" aria-label="{r.name}: add" data-daw="fx-row"><span class="name">{r.name}</span></button>
         </div>
       {:else}
         <p class="doc note" style="--depth:{r.depth}">{r.text}</p>
@@ -407,9 +408,9 @@
   .main:disabled { cursor: default; color: var(--text-2); }
   /* one line per sound however narrow the sidebar: the name is cut short (the whole name is its tooltip) */
   .main { white-space: nowrap; overflow: hidden; }
-  .main.snd { display: block; line-height: 32px; text-overflow: ellipsis; }
-  @media (pointer: coarse) { .main.snd { line-height: 40px; } }
-  .snd { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .main.snd { display: flex; align-items: center; gap: var(--s1); }
+  @media (pointer: coarse) { .main.snd { height: 40px; } }
+  .snd, .line.sound { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .main.dir { font-weight: 600; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

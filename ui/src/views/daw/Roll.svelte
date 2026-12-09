@@ -15,6 +15,7 @@
   import PatternPicker from "./PatternPicker.svelte";
   import { usePattern } from "../../../../web/daw/pattern.js";
   import { toast } from "$lib/toast.svelte";
+  import { tellTool } from "$lib/tooltell";
   import { createRollEdit } from "../../../../web/daw/rolledit.js";
   import { SCALES, rowKind, noteName, NAMES } from "../../../../web/daw/rollops.js";
   import { ROLL_STEPS, stepFor, autoStep, label as snapLabel, loadSnap, saveSnap } from "../../../../web/daw/snap.js";
@@ -82,10 +83,11 @@
   };
 
   let tool = $state<Tool>("draw");
-  const told = new Set<Tool>();
+  // The keys come here; the tool bar's own clicks tell through Segmented (same key, so one tip).
   function setTool(t: Tool) {
+    const again = tool === t;
     tool = t;
-    if (!told.has(t)) { told.add(t); toast(TOOL_TIPS[t]); }
+    tellTool(`Tool:${t}`, TOOL_TIPS[t], again);
   }
 
   const snapSet = loadSnap(localStorage);
@@ -543,7 +545,7 @@
     </div>
     <div class="rest">
     {#if !drums}
-      <span class="tool"><Segmented size="sm" captions label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} /></span>
+      <span class="tool"><Segmented size="sm" captions label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} tips={TOOL_TIPS} onchange={(t) => (tool = t)} /></span>
     {/if}
     <span class="room">{#if facts}<span class="facts" data-daw="facts" use:wholeOrNone={facts}>{facts}</span>{/if}</span>
     <span class="cp more"><button class="icon-btn sm" aria-haspopup="menu" aria-label="More for the Roll" data-daw="rollmore" data-tip="Roll or grid, snap, highlight, chords, script" onclick={rollMore}>

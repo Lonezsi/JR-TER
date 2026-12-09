@@ -176,7 +176,7 @@
     <span class="lane"><Segmented size="sm" captions label="A drag on a lit step changes" value={lane} options={[
       { value: "velocity", label: "Velocity", icon: "velocity", title: "Drag a lit step up or down to set how hard it hits" },
       { value: "pitch", label: "Pitch", icon: "pitch", title: "Drag a lit step up or down to set its note" },
-    ]} onchange={(v) => (lane = v as Lane)} /></span>
+    ]} tips={{ velocity: "Velocity: drag a lit step up or down to set how hard it hits.", pitch: "Pitch: drag a lit step up or down to set its note." }} onchange={(v) => (lane = v as Lane)} /></span>
     <span class="swing" data-tip="Swing: notes on the off sixteenths come this much late">
       <Icon name="swing" size={16} />
       <span class="sw"><Slider value={view.swing} min={0} max={100} step={1} reset={0} label="Swing" oninput={swing} onchange={() => project.change(() => {})} /></span>

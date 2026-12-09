@@ -23,6 +23,7 @@
   import { href, replace } from "$lib/router.svelte";
   import { showMenu } from "$lib/menu.svelte";
   import { lift, overlay } from "$lib/glass/glass.svelte";
+  import { springOpen } from "$lib/dragdrop.svelte";
   import LensLight from "$lib/glass/LensLight.svelte";
   import { shell, topBar } from "../../shell/state.svelte";
   import { useCommands } from "$lib/commands";
@@ -219,6 +220,7 @@
     <span class="grow"></span>
     <Segmented size="sm" captions label="What Play plays" value={project.mode}
                options={[{ value: "pattern", label: "Pattern", icon: "grid", title: "Play the pattern" }, { value: "song", label: "Song", icon: "timeline", title: "Play the layout" }]}
+               tips={{ pattern: "Pattern: Play loops the pattern you are editing.", song: "Song: Play plays the whole Layout." }}
                onchange={(m) => project.setMode(m)} />
     {#if narrow}
       <span class="tmorewrap">
@@ -232,7 +234,7 @@
 
   {#if fine && keysOn}<KeyPlay {project} />{/if}
 
-  <nav class="views" aria-label="DAW views">
+  <nav class="views" aria-label="DAW views" use:springOpen={(v) => { if (isView(v) && v !== view) pickView(v); }}>
     <Segmented label="DAW views" value={view} options={VIEWS.map((v) => ({ ...v }))} onchange={pickView} stack={!wide} grow />
   </nav>
 

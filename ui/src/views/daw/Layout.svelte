@@ -375,7 +375,7 @@
       <span class="cp"><PatternPicker {project} value={paint} onpick={(v) => (brush = v)}
                      extra={view.samplers.map((t) => ({ value: `t${t.i}`, label: `Audio: ${t.name}`, icon: "wave" }))} /><span class="cap" aria-hidden="true">Pattern</span></span>
     </div>
-    <span class="tool" data-daw="ends"><Segmented size="sm" captions label="Clip ends" value={ends} options={ENDS} onchange={(v) => setEnds(v)} /></span>
+    <span class="tool" data-daw="ends"><Segmented size="sm" captions label="Clip ends" value={ends} options={ENDS} tips={{ repeat: "Repeat: drag a clip's end to play more of its pattern, again and again.", stretch: "Stretch: drag a clip's end to stretch its notes, slower when longer." }} onchange={(v) => setEnds(v)} /></span>
     {#if sel}
       <span class="onclip" role="group" aria-label="The picked clip">
         <button class="icon-btn sm" onclick={() => edit(selected)} data-tip="Edit this clip's pattern in the Roll (Enter)" aria-label="Edit the clip"><Icon name="piano" size={16} /></button>

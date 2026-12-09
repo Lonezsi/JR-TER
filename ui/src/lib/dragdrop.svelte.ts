@@ -10,6 +10,9 @@
  *                                               (data-drop-ok) and the one under the pointer lights up
  *                                               (data-drop-over); DragGhost.svelte draws the outlines
  *                                               and the chip that follows the pointer.
+ *   use:springOpen={open}                       a bar whose children carry data-spring="key": hold something
+ *                                               carried over one for a moment and open(key) runs (the
+ *                                               DAW's view tabs switch this way, the drop places follow).
  * Escape puts the thing back. The phone's drawer closes when something is picked up, so the room
  * underneath can be reached. The deciding (scroll or drag) is web/daw/dragpick.js. */
 import { decide, holdOver, HOLD_MS } from "../../../web/daw/dragpick.js";
@@ -39,6 +42,44 @@ function targetAt(x: number, y: number, p: Payload): HTMLElement | null {
     if (t && t.accepts(p)) return el;
   }
   return null;
+}
+
+const SPRING_MS = 600;
+const springs = new Map<HTMLElement, (key: string) => void>();
+let springEl: HTMLElement | null = null;
+let springTimer: ReturnType<typeof setTimeout> | undefined;
+
+function unspring() {
+  clearTimeout(springTimer);
+  springEl?.removeAttribute("data-spring-wait");
+  springEl = null;
+}
+/** Is the pointer over a data-spring child of a springOpen bar? Start (or keep) the wait; leaving cancels it. */
+function spring(x: number, y: number) {
+  let el = document.elementFromPoint(x, y) as HTMLElement | null;
+  let key: string | undefined;
+  while (el && !(key = el.dataset?.spring)) el = el.parentElement;
+  let bar: HTMLElement | null = el;
+  while (bar && !springs.has(bar)) bar = bar.parentElement;
+  if (!el || key === undefined || !bar) { unspring(); return; }
+  if (el === springEl) return;
+  unspring();
+  springEl = el;
+  el.setAttribute("data-spring-wait", "");
+  const open = springs.get(bar)!, k = key;
+  springTimer = setTimeout(() => {
+    unspring();
+    open(k);
+    // the new view mounts its drop places a frame later: mark and measure them again
+    requestAnimationFrame(() => { if (held) { light(null); mark(held); } });
+  }, SPRING_MS);
+}
+export function springOpen(node: HTMLElement, open: (key: string) => void) {
+  springs.set(node, open);
+  return {
+    update(next: (key: string) => void) { springs.set(node, next); },
+    destroy() { springs.delete(node); },
+  };
 }
 
 let lit: HTMLElement | null = null;
@@ -101,6 +142,7 @@ function mark(p: Payload | null) {
 
 export function dropTarget(node: HTMLElement, opts: Target) {
   targets.set(node, opts);
+  if (held && opts.accepts(held)) { node.setAttribute("data-drop-ok", ""); remeasure(); }
   return {
     update(next: Target) { targets.set(node, next); },
     destroy() { targets.delete(node); node.removeAttribute("data-drop-ok"); node.removeAttribute("data-drop-over"); if (lit === node) lit = null; },
@@ -118,6 +160,7 @@ export function dragSource(node: HTMLElement, opts: Source) {
   const vibrate = () => { try { navigator.vibrate?.(10); } catch { /* refused */ } };
   function end() {
     clearTimeout(timer);
+    unspring();
     if (on) {
       on = false;
       carrying.now = null;
@@ -162,7 +205,7 @@ export function dragSource(node: HTMLElement, opts: Source) {
     if (e.pointerId !== id) return;
     if (on) {
       carrying.x = e.clientX; carrying.y = e.clientY;
-      if (payload) light(targetAt(e.clientX, e.clientY, payload));
+      if (payload) { light(targetAt(e.clientX, e.clientY, payload)); spring(e.clientX, e.clientY); }
       return;
     }
     const ms = e.timeStamp - t0;

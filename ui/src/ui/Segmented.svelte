@@ -3,9 +3,10 @@
      what it is. -->
 <script lang="ts" generics="T extends string">
   import Icon from "./Icon.svelte";
+  import { tellTool } from "$lib/tooltell";
 
   interface Option { value: T; label: string; icon?: string; badge?: number | string | null; title?: string }
-  let { options, value = $bindable(), onchange, size = "md", label = "", grow = false, stack = false, compact = false, captions = false }: {
+  let { options, value = $bindable(), onchange, size = "md", label = "", grow = false, stack = false, compact = false, captions = false, tips }: {
     options: Option[]; value: T; onchange?: (value: T) => void;
     size?: "sm" | "md"; label?: string; grow?: boolean;
     /** Icon over a small label: more options in less width (the song tabs on a phone). */
@@ -14,6 +15,8 @@
     compact?: boolean;
     /** Round icon buttons in the capsule, each with a tiny label under it, outside the capsule. */
     captions?: boolean;
+    /** A short tip per option: shown the first time it is picked, and each time it is clicked while picked. */
+    tips?: Partial<Record<T, string>>;
   } = $props();
 
   const index = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
@@ -34,9 +37,10 @@
   });
 
   function pick(next: T) {
-    if (next === value) return;
+    if (next === value) { tellTool(`${label}:${next}`, tips?.[next], true); return; }
     value = next;
     onchange?.(next);
+    tellTool(`${label}:${next}`, tips?.[next]);
   }
   function onkey(e: KeyboardEvent) {
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1
@@ -52,7 +56,7 @@
 <div class="seg {size}" class:grow class:stack class:compact class:captions role="radiogroup" aria-label={label} bind:this={host} onkeydown={onkey} tabindex="-1">
   <span class="thumb" class:ready={thumb.ready} style:transform="translateX({thumb.left}px)" style:width="{thumb.width}px"></span>
   {#each options as option (option.value)}
-    <button type="button" role="radio" aria-checked={option.value === value} title={option.title} aria-label={(compact || captions) && option.icon ? option.label : undefined}
+    <button type="button" role="radio" aria-checked={option.value === value} title={option.title} data-spring={option.value} aria-label={(compact || captions) && option.icon ? option.label : undefined}
             tabindex={option.value === value ? 0 : -1} class:on={option.value === value}
             onclick={() => pick(option.value)}>
       {#if option.icon}<Icon name={option.icon} size={size === "sm" ? 14 : 16} />{/if}
@@ -96,6 +100,10 @@
     button:hover { color: var(--text); }
   }
   button.on { color: var(--text); }
+  /* something carried is held over this one: it is about to open */
+  button:global([data-spring-wait]) { color: var(--text); animation: wait 600ms ease-in forwards; }
+  @keyframes wait { to { background: color-mix(in srgb, var(--text) 16%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { button:global([data-spring-wait]) { animation: none; background: color-mix(in srgb, var(--text) 16%, transparent); } }
   .stack button { flex-direction: column; gap: var(--s1); height: 46px; padding: 0 2px; min-width: 0; font-size: var(--t-xs); }
   .stack { border-radius: var(--r-lg); }
   .stack .badge { position: absolute; top: 3px; left: calc(50% + 6px); }
