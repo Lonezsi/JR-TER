@@ -505,16 +505,17 @@
        rest, each one click away: piano roll or drum grid, snap, highlight, chords and script. -->
   <div class="rbar">
     <div class="duo">
-      <PatternPicker {project} value={(project.song as unknown as { pattern?: number }).pattern || 0}
-                     onpick={(k) => { if (k !== ((project.song as unknown as { pattern?: number }).pattern || 0)) project.change((s) => usePattern(s as never, Number(k))); }} />
-      {#if tracks.length && !drums}<span class="snd"><SoundPicker {project} track={project.sel} /></span>{/if}
+      <span class="cp"><PatternPicker {project} value={(project.song as unknown as { pattern?: number }).pattern || 0}
+                     onpick={(k) => { if (k !== ((project.song as unknown as { pattern?: number }).pattern || 0)) project.change((s) => usePattern(s as never, Number(k))); }} /><span class="cap" aria-hidden="true">Pattern</span></span>
+      {#if tracks.length && !drums}<span class="snd cp"><SoundPicker {project} track={project.sel} /><span class="cap" aria-hidden="true">Instrument</span></span>{/if}
     </div>
     {#if !drums}
       <span class="tool"><Segmented size="sm" captions label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} /></span>
     {/if}
-    <button class="icon-btn sm more" aria-haspopup="menu" aria-label="More for the Roll" data-daw="rollmore" data-tip="Roll or grid, snap, highlight, chords, script" onclick={rollMore}>
+    {#if facts}<span class="facts" data-daw="facts">{facts}</span>{/if}
+    <span class="cp more"><button class="icon-btn sm" aria-haspopup="menu" aria-label="More for the Roll" data-daw="rollmore" data-tip="Roll or grid, snap, highlight, chords, script" onclick={rollMore}>
       <Icon name="more" size={18} />
-    </button>
+    </button><span class="cap" aria-hidden="true">More</span></span>
     {#if pickedCount && !drums}
         <span class="picked tray" role="group" aria-label="Picked notes" data-daw="picked">
           <span class="count">{pickedCount} {pickedCount === 1 ? "note" : "notes"}</span>
@@ -550,16 +551,34 @@
   .roll { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; flex: 1; }
   /* Lined up on the tool circles, not on circles plus their captions: the tray's inset (5px)
      plus half the difference between a circle (32, 40 on touch) and a field (30, 40). */
-  .rbar { --on-tools: 6px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); min-width: 0; }
+  /* The bar is lined up on the tool capsule (--ctl tall). When it fits on one row (the container
+     query below), the pattern, the instrument and More are as tall as the capsule and carry a
+     caption under them like its circles; the facts sit at the end of that caption row. */
+  .roll { container: roll / inline-size; }
+  .rbar { --on-tools: 6px; --ctl: 42px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); min-width: 0; }
+  .cp { position: relative; display: flex; min-width: 0; }
+  .cp > .cap { display: none; position: absolute; top: calc(var(--ctl) + 2px); left: 50%; translate: -50% 0;
+    font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; pointer-events: none; }
+  .facts { margin-left: auto; align-self: flex-start; margin-top: calc(var(--ctl) + 2px); font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; }
+  .facts + .more { margin-left: 0; }
+  @container roll (min-width: 600px) {
+    .roll .rbar { --on-tools: 0px; }
+    .cp > .cap { display: block; }
+    .rbar :global(.patpick), .rbar :global(.chip.split), .rbar .more > .icon-btn { height: var(--ctl); }
+    .rbar :global(.patpick .what) { display: none; }
+    .rbar .more > .icon-btn { width: var(--ctl); border-radius: 50%; }
+  }
+  @container roll (max-width: 599px) { .facts { margin-top: var(--on-tools); align-self: auto; line-height: 30px; } }
   /* the pattern and the sound stay side by side, however narrow: both shrink, the names cut short */
-  .duo { display: flex; gap: var(--s2); min-width: 0; flex: 1 1 280px; max-width: 420px; }
-  .duo > :global(.patpick) { flex: 1 1 0; min-width: 0; max-width: none; }
+  .duo { display: flex; gap: var(--s2); min-width: 0; flex: 0 1 auto; }
+  .duo > .cp:first-child { flex: 0 1 auto; min-width: 0; }
+  .duo :global(.patpick) { min-width: 96px; max-width: 200px; }
   .duo .snd { flex: 0 1 auto; min-width: 0; display: flex; }
   .duo .snd > :global(*) { min-width: 0; max-width: 100%; overflow: hidden; }
   .tool { display: flex; }
   .more { margin-left: auto; flex: none; }
   .rbar > .duo, .rbar > .more { margin-top: var(--on-tools); }
-  @media (pointer: coarse) { .rbar { --on-tools: 5px; } }
+  @media (pointer: coarse) { .rbar { --on-tools: 5px; --ctl: 50px; } }
   .flip.on { color: var(--accent); }
   .stage.off { display: none; }
   .trk { display: inline-flex; min-width: 0; max-width: 220px; }

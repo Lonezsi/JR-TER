@@ -1,0 +1,9 @@
+{
+ "bump": "patch",
+ "title": "DAW Roll: one row, one line of captions",
+ "notes": [
+  "When the Roll bar fits on one row, the pattern, the instrument and More are as tall as the tool buttons and have captions under them, like Draw, Paint, Delete and Select.",
+  "The pattern box no longer stretches across the bar.",
+  "\"1 track · 4 bars\" sits at the end of the caption row instead of taking a line of its own."
+ ]
+}
