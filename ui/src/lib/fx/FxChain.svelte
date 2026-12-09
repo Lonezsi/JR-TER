@@ -44,13 +44,15 @@
   import LimiterCanvas from "../../views/song/sound/LimiterCanvas.svelte";
   import BandCard from "../../views/song/sound/BandCard.svelte";
 
-  let { data, ops, slot, live = false, reduction = 0, focusKey, addable = ADDABLE, readonly = false }: {
+  let { data, ops, slot, live = false, reduction = 0, focusKey, addable = ADDABLE, readonly = false, more }: {
     data: SoundData; ops: FxOps; slot: Slot; live?: boolean; reduction?: number;
     /** Look, don't touch: no adding, moving, switching or turning. */
     readonly?: boolean;
     /** Where the open effect is remembered (per browser). */
     focusKey: string;
     addable?: UnitKind[];
+    /** More things to add, listed under the effects in the Add menu (the DAW's plugins and sound scripts). */
+    more?: (anchor: HTMLElement) => MenuItem[];
   } = $props();
 
   const RANGE_KEY = "jriter.sound.range";
@@ -108,6 +110,7 @@
     dragId = null; dropAt = null;
   }
   function addEffect(e: MouseEvent) {
+    const anchor = e.currentTarget as HTMLElement, extra = more ? more(anchor) : [];
     showMenu([
       { group: "Add an effect" },
       ...addable.map((kind) => ({
@@ -115,7 +118,8 @@
         disabled: kind === "eq" && rack.some((u) => u.kind === "eq"),
         run: () => { const id = ops.addUnit(kind); if (id) pick(id); },
       })),
-    ], { anchor: e.currentTarget as HTMLElement });
+      ...(extra.length ? [{ divider: true as const }, ...extra] : []),
+    ], { anchor });
   }
   function unitMenu(u: RackUnit, i: number): MenuItem[] {
     return [
@@ -282,7 +286,7 @@
     {/if}
     {#if !readonly}
       <button class="addfx" class:lone={!rack.length} type="button" onclick={addEffect} aria-haspopup="menu">
-        <Icon name="plus" size={16} /><span>{rack.length ? "Add an effect" : "No effects. The sound plays as it is. Add one"}</span>
+        <Icon name="plus" size={16} />{#if rack.length}<span>Add an effect</span>{:else}<span class="none"><span>No effects yet</span><small>The sound plays as it is. Tap to add one.</small></span>{/if}
       </button>
     {:else if !rack.length}
       <p class="faint flat">No effects. The sound plays as it is.</p>
@@ -350,7 +354,9 @@
     border: 1px dashed var(--line-2); color: var(--text-2); font-size: var(--t-sm);
     transition: color var(--fast), border-color var(--fast), background var(--fast);
   }
-  .addfx.lone { height: 96px; }
+  .addfx.lone { height: auto; min-height: 72px; padding: var(--s3) var(--s4); justify-content: flex-start; gap: var(--s3); text-align: left; }
+  .addfx .none { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .addfx .none small { font-size: var(--t-xs, 11px); color: var(--text-3); font-weight: 400; }
   @media (hover: hover) { .addfx:hover { color: var(--text); border-color: var(--accent-line); background: var(--hover); } }
   .fxpick {
     display: inline-flex; align-items: center; gap: var(--s1); height: 30px; padding: 0 var(--s2) 0 var(--s3); border-radius: 999px;

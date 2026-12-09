@@ -118,10 +118,11 @@ try {
   ok("Undo puts the bus back", (await stored()).mixer.buses.length === 3 && (await strips()).includes("b2"));
   // plugin row
   await js(`document.querySelector('[data-strip=t0] .mx-name').click(); true`); await sleep(300);
-  await js(`[...document.querySelectorAll('.mixer .side button')].find(b => /Plugin/.test(b.textContent)).click(); true`); await sleep(500);
+  const addMenu = async (re) => { await js(`document.querySelector('.mixer .side .addfx').click(); true`); await sleep(400); await js(`[...document.querySelectorAll('[role=menuitem]')].find(b => ${re}.test(b.textContent)).click(); true`); await sleep(500); };
+  await addMenu('/Plugin/');
   ok("+ Plugin adds a plugin slot first", (await stored()).tracks[0].fx[0].type === "wam" && await js(`!!document.querySelector('.mixer .plugin .url')`));
   // a sound script: Script > Tremolo, its card with sliders, an error with its line, Undo
-  await js(`document.querySelector('[data-daw=adddsp]').click(); true`); await sleep(400);
+  await addMenu('/Sound script/');
   await js(`[...document.querySelectorAll('[role=menuitem]')].find(b => /Tremolo/.test(b.textContent)).click(); true`); await sleep(700);
   const dsp = () => stored().then((s) => s.tracks[0].fx.find((f) => f.type === "dsp"));
   ok("Script > Tremolo adds a script card", !!(await dsp()) && (await dsp()).name === "Tremolo" && await js(`!!document.querySelector('[data-daw=dsp] textarea')`));

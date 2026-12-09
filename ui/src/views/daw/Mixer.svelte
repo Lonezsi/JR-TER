@@ -461,16 +461,14 @@
         {/each}
       </ul>
     {/if}
-    <div class="adds">
-      <button class="btn sm ghost" onclick={addPlugin} disabled={view.full}
-              title="Add a plugin (a Web Audio Module, by its address)"><Icon name="plug" size={14} /> Plugin</button>
-      <button class="btn sm ghost" data-daw="adddsp" onclick={(e) => addScript(e.currentTarget)} disabled={view.full}
-              title="Add a sound script: a few lines that change or make the sound"><Icon name="doc" size={14} /> Script</button>
-    </div>
 
     <div class="chain">
       {#key cur}
-        <FxChain data={view.data} {ops} slot="A" addable={DAW_ADDABLE} focusKey={"jriter.daw.fx." + cur} />
+        <FxChain data={view.data} {ops} slot="A" addable={DAW_ADDABLE} focusKey={"jriter.daw.fx." + cur}
+                 more={(anchor) => [
+                   { label: "Plugin", sub: "A Web Audio Module, by its address", icon: "plug", disabled: view.full, run: addPlugin },
+                   { label: "Sound script", sub: "A few lines that change or make the sound", icon: "doc", disabled: view.full, run: () => setTimeout(() => addScript(anchor), 0) },
+                 ]} />
       {/key}
     </div>
   </aside>
@@ -580,7 +578,6 @@
   .pst { font-size: var(--t-sm); color: var(--text-3); }
   .pst[data-st="on"] { color: var(--text-2); }
   .pst[data-st="failed"] { color: var(--bad); }
-  .adds { display: flex; gap: var(--s2); }
 
   .scrim { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: var(--s4); }
   .dim { position: absolute; inset: 0; pointer-events: none; }
