@@ -117,7 +117,7 @@
 
   function onkey(e: KeyboardEvent) {
     if (!menu.open) return;
-    const scope = (e.target as HTMLElement).closest(".menu") || node;
+    const scope = (e.target as Element | null)?.closest?.(".menu") || node;
     const items = Array.from(scope?.querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])") || []);
     const i = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (stack.length) closeInner(); else close(); return; }

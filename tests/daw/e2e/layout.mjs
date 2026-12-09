@@ -244,6 +244,13 @@ for (const v of ["roll", "rack", "song", "mixer"]) {
   if (v === "rack") { await js(menuPath("[data-daw=rollmore]", "Drum grid")); await sleep(600); }
   if (v === "rack") check(await js(`!!document.querySelector("[data-daw=rack]")`), "the drum grid shows after the switch");
   const r = await js(VBAR);
+  // The Mixer has no top bar since 4.97: its strips start at the top, with the Insert tile after the last one.
+  if (v === "mixer") {
+    check(r.n === 0, "at 375 px the mixer has no top bar", String(r.n));
+    check(await js(`document.documentElement.scrollWidth <= innerWidth && !!document.querySelector(".mixer .strip.add")`), "at 375 px the mixer has its Insert tile and nothing scrolls sideways");
+    await shot("phone-vbar-" + v);
+    continue;
+  }
   check(r.n === 1, `at 375 px the ${v} view has exactly one view bar`, String(r.n));
   if (barTop === null) barTop = r.top;
   check(r.n === 1 && Math.abs(r.top - barTop) <= 1, `at 375 px the ${v} view bar sits where the Roll's does`, `${r.top} vs ${barTop}`);
@@ -251,6 +258,20 @@ for (const v of ["roll", "rack", "song", "mixer"]) {
   check(r.page && r.wide && !r.wide.length, `at 375 px nothing in the ${v} view scrolls sideways`, JSON.stringify(r.wide));
   check(!r.over, `at 375 px no ${v} bar buttons overlap`);
   await shot("phone-vbar-" + v);
+}
+// A sideways drag in the Layout (the loop on the ruler, a clip) is the Layout's, never the sidebar's: with a short
+// song nothing scrolls, and the drawer used to take the swipe.
+{
+  await send("Page.navigate", { url: "about:blank" }); await sleep(300); await send("Page.navigate", { url: SITE + "/#/daw?v=song" }); await sleep(2500);
+  const ruler = await js(`(() => { const r = document.querySelector("[data-daw=ruler]"); if (!r) return null; const b = r.getBoundingClientRect(); return { x: b.left, y: b.top + b.height / 2, w: b.width }; })()`);
+  check(!!ruler, "the Layout's ruler is there for the swipe check");
+  if (ruler) {
+    const x0 = Math.max(10, ruler.x + 20), pt = (x) => [{ x, y: ruler.y }];
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt(x0) }); await sleep(60);
+    for (const dx of [20, 50, 90, 130]) { await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pt(x0 + dx) }); await sleep(40); }
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(700);
+    check(await js(`!document.querySelector(".drawer.open")`), "a sideways drag on the Layout's ruler leaves the sidebar shut");
+  }
 }
 check(errors.length === 0, "no page errors", errors.join(" | ").slice(0, 400));
 

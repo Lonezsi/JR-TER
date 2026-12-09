@@ -2,8 +2,13 @@
      project and the one sound graph (web/daw/mixer.js, mixgraph.js).
 
      Master first, then a strip per track (1, 2, 3...), then the buses ("inserts", as many as you
-     add). Each strip: its number and name, pan, a meter beside its fader, mute (and solo for a
-     track), and at its foot the routing arrow. Pick a strip and every strip it can feed shows
+     add) and a dashed Insert tile to make another. Each strip is a thin dark well: its number and name, pan
+     and width as knobs (width: 0 is mono, 100 as it is, 200 wide), a meter beside its fader, mute (and solo
+     for a track), the routing arrow, and at the very foot a grip: drag it sideways (or Alt+Left/Right) to
+     reorder the tracks among themselves, or the inserts among themselves (everything that points at a strip
+     follows it: notes, clips, outputs, sends, sidechains, automation).
+     Hold a strip's name or its arrow (or right click) while another is picked for the sidechain menu: duck
+     the strip you hold under the picked one (a Sidechain or Multiband sidechain effect keyed by it). Pick a strip and every strip it can feed shows
      its arrow: click to send there (a track to a bus; the send's amount is the slider under the
      arrow; from a bus, click makes it the bus's output), double-click to make it the main output.
      A route that would go round in a loop is never offered.
@@ -25,16 +30,19 @@
   import { zoneTarget } from "./drops";
   import Slider from "$ui/Slider.svelte";
   import Switch from "$ui/Switch.svelte";
+  import Knob from "$ui/Knob.svelte";
+  import { reorder } from "../library/reorder";
   import Dropdown from "$ui/Dropdown.svelte";
   import FxChain from "$lib/fx/FxChain.svelte";
   import { DAW_ADDABLE } from "$lib/audio/rack";
-  import { showMenu } from "$lib/menu.svelte";
+  import { showMenu, contextMenu, type MenuItem } from "$lib/menu.svelte";
   import { DSP_PRESETS } from "../../../../web/daw/dsp.js";
   import DspCard from "./DspCard.svelte";
   import type { SoundData } from "$lib/types";
   import { toast } from "$lib/toast.svelte";
   import { chainData, chainOps } from "../../../../web/daw/fxops.js";
-  import { FX, MAX_FX, MAX_BUSES, WAM_STATE_MAX, newFx, moveFx, ensureMix, addBus, removeBus, canRoute, wamUrl, pluginOrigin, ownCard,
+  import { moveTrack } from "../../../../web/daw/pattern.js";
+  import { FX, MAX_FX, MAX_BUSES, slot, moveBus, WAM_STATE_MAX, newFx, moveFx, ensureMix, addBus, removeBus, canRoute, wamUrl, pluginOrigin, ownCard,
            type MixFx, type Mixer as MixModel, type MixTrack } from "../../../../web/daw/mixer.js";
   import { allowed, allow, forget, sitesReady } from "../../../../web/daw/wamhost.js";
   import type { PluginStatus } from "../../../../web/daw/transport.js";
@@ -112,8 +120,10 @@
           : "Click to make this the output of " + from.label;
         route = { on: main || send > 0, main, send, tip };
       }
-      return { id, num, kind: w.kind, label: w.label, volume: o.volume ?? 0.8, pan: o.pan ?? 0, mute: !!o.mute, solo: !!o.solo,
-               feeds: feeds ? feeds.label : "", route };
+      // is the picked strip the key of a sidechain effect on this one?
+      const ducked = id !== from.id && o.fx.some((f) => (f.type === "sc" || f.type === "scmb") && f.src === from.id);
+      return { id, num, kind: w.kind, label: w.label, volume: o.volume ?? 0.8, pan: o.pan ?? 0, width: (o as { width?: number }).width ?? 100, mute: !!o.mute, solo: !!o.solo,
+               feeds: feeds ? feeds.label : "", route, ducked };
     };
     const strips = [strip("m", "M"), ...song.tracks.map((_, i) => strip("t" + i, i + 1)),
                     ...song.mixer.buses.map((_, i) => strip("b" + i, song.tracks.length + i + 1))];
@@ -132,7 +142,10 @@
       const x = project.plugins().find((p) => p.fx.type === "dsp" && p.fx.id === f.id);
       return { f, i, problem: x && x.status === "failed" ? x.error : "" };
     });
-    return { strips, from, outs, plugins, scripts, buses: song.mixer.buses.length, full: from.obj.fx.length >= MAX_FX,
+    // the strips a sidechain effect on the picked strip may listen to: any that doesn't (through its own sound) come from it
+    const keys = [...song.tracks.map((t, i) => ({ value: "t" + i, label: (i + 1) + ". " + (t.name || "Track") })),
+                  ...song.mixer.buses.map((b, i) => ({ value: "b" + i, label: b.name }))].filter((k) => from.kind === "m" || canFeed(song, k.value, from.id));
+    return { strips, keys, from, outs, plugins, scripts, buses: song.mixer.buses.length, full: from.obj.fx.length >= MAX_FX,
              data: chainData(from.obj.fx) as unknown as SoundData };
   });
 
@@ -158,6 +171,8 @@
     project.change(() => { const song = mixed(), w = who(song, id); if (w) fn(w, song); ensureMix(song); });
   const setVolume = (id: string, v: number) => edit(id, (w) => { w.obj.volume = v; });
   const setPan = (id: string, v: number) => edit(id, (w) => { w.obj.pan = v; });
+  const setWidth = (id: string, v: number) => edit(id, (w) => { (w.obj as { width?: number }).width = v; });
+  const widthWords = (v: number) => (v < 1 ? "Mono" : Math.round(v) + "%");
   const setSend = (to: string, v: number) => edit(cur, (w) => { if (w.kind === "t" && w.obj.sends) w.obj.sends[+to.slice(1)] = v; });
   const flip = (id: string, k: "mute" | "solo") => edit(id, (w) => { w.obj[k] = !w.obj[k]; });
 
@@ -187,6 +202,42 @@
     toast(said, "", { label: "Undo", run: () => project.restore(before) });
   }
   const setOut = (to: string) => edit(cur, (w) => { w.obj.out = to; });
+
+  // Drag a strip's grip: tracks move among tracks, inserts among inserts, and the picked strip stays picked.
+  function moveStrip(kind: "t" | "b", from: number, to: number) {
+    const was = pick, sel = project.sel;
+    project.change((s) => { if (kind === "t") moveTrack(s as never, from, to); else moveBus(s as never, from, to); });
+    if (was[0] === kind) pick = kind + slot(+was.slice(1), from, to);
+    if (kind === "t") project.sel = slot(sel, from, to);
+  }
+
+  // Hold a strip (or its arrow) with another picked: duck it under the picked one. Again takes it off.
+  function sidechain(toId: string, type: "sc" | "scmb") {
+    const src = cur, before = project.snap();
+    let said = "";
+    edit(toId, (w, song) => {
+      const l = w.obj.fx, at = l.findIndex((f) => (f.type === "sc" || f.type === "scmb") && f.src === src);
+      const from = who(song, src)?.label ?? "the picked strip";
+      if (at >= 0) { l.splice(at, 1); said = w.label + " no longer ducks under " + from + "."; }
+      else if (l.length >= MAX_FX) said = "That's the max, " + MAX_FX + " effects on a strip.";
+      else { l.push({ ...newFx(type), src }); said = w.label + " ducks under " + from + ". Set the amount in its effects."; }
+    });
+    toast(said, "", { label: "Undo", run: () => project.restore(before) });
+    pick = toId; if (toId[0] === "t") project.sel = +toId.slice(1);
+  }
+  function holdMenu(s: { id: string; label: string; route: unknown }): MenuItem[] | null {
+    if (!s.route || s.id === "m" && false) return null;
+    const song = mixed(), from = view.from.label;
+    const has = (t: string) => who(song, s.id)?.obj.fx.some((f) => f.type === t && f.src === cur);
+    return [
+      { group: from + " → " + s.label },
+      { label: has("sc") ? "Stop ducking " + s.label : "Sidechain: duck " + s.label + " under " + from, icon: "bolt", run: () => sidechain(s.id, "sc") },
+      { label: has("scmb") ? "Stop multiband ducking" : "Multiband sidechain under " + from, icon: "bolt", run: () => sidechain(s.id, "scmb") },
+      { divider: true },
+      { label: "Send " + from + " here", icon: "arrow-up", disabled: view.from.kind !== "t" || s.id[0] !== "b", run: () => routeClick(s.id) },
+      { label: "Make this the output of " + from, icon: "arrow-up", run: () => routeMain(s.id) },
+    ];
+  }
 
   function newBus() {
     let made: number | null = null;
@@ -300,7 +351,7 @@
   let board: MixFx[] | null = null;
   function onkey(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
-    if (e.defaultPrevented || t.closest("input, textarea, [contenteditable], .chain, [role=dialog]")) return;
+    if (e.defaultPrevented || t.closest("input, textarea, [contenteditable], .chain, [role=dialog], [role=slider]")) return;
     const mod = e.ctrlKey || e.metaKey;
     const step = !mod && !e.altKey ? (e.key === "ArrowLeft" || e.key === "h" ? -1 : e.key === "ArrowRight" || e.key === "l" ? 1 : 0) : 0;
     if (step) {
@@ -348,67 +399,87 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="mixer" role="group" aria-label="Mixer" onkeydown={onkey} data-daw="mixer">
-  <div class="vbar mbar">
-    <b class="lead">{view.from.label}</b>
-    <button class="btn sm ghost ins" onclick={newBus} disabled={view.buses >= MAX_BUSES}
-            title="Add an insert (a bus) to group tracks or send to"><Icon name="plus" size={14} /> Insert</button>
-  </div>
-  <div class="strips" role="listbox" aria-label="Strips" aria-orientation="horizontal">
-    {#each view.strips as s (s.id)}
-      <div class="strip" class:sel={s.id === cur} class:master={s.kind === "m"} class:bus={s.kind === "b"} class:dest={!!s.route}
-           data-strip={s.id} use:dropTarget={zoneTarget(project, "strip", s.id)}>
-        <button class="mx-name" role="option" aria-selected={s.id === cur} onclick={() => pickStrip(s.id)}
-                title={s.label + (s.feeds ? " → " + s.feeds : "")}>
-          <span class="num">{s.num}</span><span class="label">{s.label}</span>
-        </button>
-        {#if s.id[0] === "t"}<div class="snd"><SoundPicker {project} track={Number(s.id.slice(1))} compact /></div>{:else}<div class="snd blank" aria-hidden="true"></div>{/if}
-        {#if s.kind === "m"}
-          <div class="pan blank" aria-hidden="true"></div>
-        {:else}
-          <div class="pan" title="Pan: {panWords(s.pan)}">
-            <Slider value={s.pan} min={-1} max={1} step={0.01} reset={0} label="{s.label} pan" oninput={(v) => setPan(s.id, v)} />
-          </div>
-        {/if}
-        <div class="mid">
-          <div class="meter" aria-hidden="true"><i style:height="{meter(s.id)}%"></i></div>
-          <input class="range fader" type="range" min="0" max="1" step="0.01" value={s.volume}
-                 style:--fill="{s.volume * 100}%" aria-label="{s.label} volume" aria-valuetext="{db(s.volume)} dB"
-                 title="{s.label}: {db(s.volume)} dB"
-                 oninput={(e) => setVolume(s.id, +e.currentTarget.value)}
-                 ondblclick={() => setVolume(s.id, 0.8)} />
+  {#snippet card(s: (typeof view.strips)[number])}
+    <div class="strip" class:sel={s.id === cur} class:master={s.kind === "m"} class:bus={s.kind === "b"} class:dest={!!s.route}
+         data-strip={s.id} data-reorder-item={s.kind === "m" ? undefined : ""} use:dropTarget={zoneTarget(project, "strip", s.id)}>
+      <button class="mx-name" data-row role="option" aria-selected={s.id === cur} onclick={() => pickStrip(s.id)}
+              use:contextMenu={() => holdMenu(s)}
+              title={s.label + (s.feeds ? " → " + s.feeds : "")}>
+        <span class="num">{s.num}</span><span class="label">{s.label}</span>
+      </button>
+      {#if s.id[0] === "t"}<div class="snd"><SoundPicker {project} track={Number(s.id.slice(1))} compact /></div>{:else}<div class="snd blank" aria-hidden="true"></div>{/if}
+      {#if s.kind === "m"}
+        <div class="pan blank" aria-hidden="true"></div>
+      {:else}
+        <div class="pan" data-tip="Pan: {panWords(s.pan)} (double click for centre)">
+          <Knob value={s.pan} min={-1} max={1} step={0.01} reset={0} bipolar size={30} label="{s.label} pan" format={panWords} oninput={(v) => setPan(s.id, v)} />
         </div>
-        <span class="db">{db(s.volume)}</span>
-        <div class="ms">
-          {#if s.kind === "m"}
-            <span class="lim" title="A limiter ends the master, so the sum never clips">Limiter</span>
-          {:else}
-            <button class="msb" class:on={s.mute} aria-pressed={s.mute} aria-label="Mute {s.label}" title="Mute" onclick={() => flip(s.id, "mute")}>M</button>
-            {#if s.kind === "t"}
-              <button class="msb solo" class:on={s.solo} aria-pressed={s.solo} aria-label="Solo {s.label}" title="Solo" onclick={() => flip(s.id, "solo")}>S</button>
-            {/if}
-          {/if}
-        </div>
-        <span class="out" aria-hidden="true">{s.feeds ? "→ " + s.feeds : ""}</span>
-        <div class="foot">
-          {#if s.route}
-            <button class="route" class:on={s.route.on} class:main={s.route.main} aria-pressed={s.route.on}
-                    aria-label={s.route.tip} title={s.route.tip} data-route={s.id}
-                    onclick={() => routeClick(s.id)} ondblclick={() => routeMain(s.id)}>
-              <Icon name="arrow-up" size={14} />
-            </button>
-            {#if s.route.send > 0 && !s.route.main}
-              <div class="send" title="Send from {view.from.label}: {db(s.route.send)} dB">
-                <Slider value={s.route.send} min={0} max={1} step={0.01} reset={0.8} accent label="Send from {view.from.label}"
-                        oninput={(v) => setSend(s.id, v)} />
-              </div>
-            {/if}
-          {/if}
-        </div>
+      {/if}
+      <div class="pan" data-tip="Stereo width: {widthWords(s.width)} (0 is mono, double click for 100%)">
+        <Knob value={s.width} min={0} max={200} step={1} reset={100} size={30} label="{s.label} width" format={widthWords} oninput={(v) => setWidth(s.id, v)} />
       </div>
-    {/each}
+      <div class="mid">
+        <div class="meter" aria-hidden="true"><i style:height="{meter(s.id)}%"></i></div>
+        <input class="range fader" type="range" min="0" max="1" step="0.01" value={s.volume}
+               style:--fill="{s.volume * 100}%" aria-label="{s.label} volume" aria-valuetext="{db(s.volume)} dB"
+               title="{s.label}: {db(s.volume)} dB"
+               oninput={(e) => setVolume(s.id, +e.currentTarget.value)}
+               ondblclick={() => setVolume(s.id, 0.8)} />
+      </div>
+      <span class="db">{db(s.volume)}</span>
+      <div class="ms">
+        {#if s.kind === "m"}
+          <span class="lim" title="A limiter ends the master, so the sum never clips">Limiter</span>
+        {:else}
+          <button class="msb" class:on={s.mute} aria-pressed={s.mute} aria-label="Mute {s.label}" title="Mute" onclick={() => flip(s.id, "mute")}>M</button>
+          {#if s.kind === "t"}
+            <button class="msb solo" class:on={s.solo} aria-pressed={s.solo} aria-label="Solo {s.label}" title="Solo" onclick={() => flip(s.id, "solo")}>S</button>
+          {/if}
+        {/if}
+      </div>
+      <span class="out" aria-hidden="true">{s.feeds ? "→ " + s.feeds : ""}</span>
+      <div class="foot">
+        {#if s.route}
+          <button class="route" class:on={s.route.on} class:main={s.route.main} aria-pressed={s.route.on}
+                  aria-label={s.route.tip} data-tip={s.route.tip + ". Hold for sidechain"} data-route={s.id}
+                  use:contextMenu={() => holdMenu(s)}
+                  onclick={() => routeClick(s.id)} ondblclick={() => routeMain(s.id)}>
+            <Icon name="arrow-up" size={14} />
+          </button>
+          {#if s.route.send > 0 && !s.route.main}
+            <div class="send" title="Send from {view.from.label}: {db(s.route.send)} dB">
+              <Slider value={s.route.send} min={0} max={1} step={0.01} reset={0.8} accent label="Send from {view.from.label}"
+                      oninput={(v) => setSend(s.id, v)} />
+            </div>
+          {/if}
+        {/if}
+        {#if s.ducked}<span class="scb" data-tip="{s.label} ducks under {view.from.label} (sidechain)"><Icon name="bolt" size={11} />sc</span>{/if}
+      </div>
+      {#if s.kind === "m"}
+        <span class="grip blank" aria-hidden="true"></span>
+      {:else}
+        <button type="button" class="grip" data-handle aria-label="Drag {s.label} to reorder it, or Alt and the arrow keys" data-tip="Drag to reorder">
+          <Icon name="drag" size={16} />
+        </button>
+      {/if}
+    </div>
+  {/snippet}
+  <div class="strips" role="listbox" aria-label="Strips" aria-orientation="horizontal">
+    {@render card(view.strips[0])}
+    <div class="grp" use:reorder={{ move: (a, b) => moveStrip("t", a, b), axis: "x", scroll: ".strips" }}>
+      {#each view.strips.filter((s) => s.kind === "t") as s (s.id)}{@render card(s)}{/each}
+    </div>
+    <div class="grp" use:reorder={{ move: (a, b) => moveStrip("b", a, b), axis: "x", scroll: ".strips" }}>
+      {#each view.strips.filter((s) => s.kind === "b") as s (s.id)}{@render card(s)}{/each}
+    </div>
+    <button class="strip add" type="button" onclick={newBus} disabled={view.buses >= MAX_BUSES}
+            aria-label="Add an insert (a bus)" data-tip="Add an insert (a bus) to group tracks or send to">
+      <Icon name="plus" size={18} /><span>Insert</span>
+    </button>
   </div>
 
   <aside class="side" aria-label="{view.from.label}: routing and effects" use:dropTarget={zoneTarget(project, "strip", cur)}>
+    <b class="who-name">{view.from.label}</b>
     {#if view.from.kind !== "m"}
       <div class="row">
         <span class="lbl">Out</span>
@@ -464,7 +535,7 @@
 
     <div class="chain">
       {#key cur}
-        <FxChain data={view.data} {ops} slot="A" addable={DAW_ADDABLE} focusKey={"jriter.daw.fx." + cur}
+        <FxChain data={view.data} {ops} slot="A" addable={DAW_ADDABLE} keys={view.keys} focusKey={"jriter.daw.fx." + cur}
                  more={(anchor) => [
                    { label: "Plugin", sub: "A Web Audio Module, by its address", icon: "plug", disabled: view.full, run: addPlugin },
                    { label: "Sound script", sub: "A few lines that change or make the sound", icon: "script", disabled: view.full, run: () => setTimeout(() => addScript(anchor), 0) },
@@ -492,19 +563,40 @@
 <style>
   .mixer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--s4); align-items: start; }
   .strips {
-    display: flex; gap: var(--s2); overflow-x: auto; padding: var(--s1) var(--s1) var(--s3);
+    display: flex; gap: var(--s1); overflow-x: auto; padding: var(--s1) var(--s1) var(--s3);
     scroll-snap-type: x proximity; overscroll-behavior-x: contain;
   }
+  /* The groups only give reorder its parent: the strips lay out as if they were all in .strips. */
+  .grp { display: contents; }
+  /* A strip is a dark well, like the tool groups on the other tabs (Segmented.svelte): grey on dark. */
   .strip {
-    flex: 0 0 72px; display: flex; flex-direction: column; align-items: center; gap: var(--s2);
-    padding: var(--s2) var(--s1); border-radius: var(--r-md, 12px); scroll-snap-align: start;
-    background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid transparent;
+    flex: 0 0 54px; display: flex; flex-direction: column; align-items: center; gap: var(--s1);
+    padding: var(--s1) 2px; border-radius: var(--r-md, 12px); scroll-snap-align: start; box-sizing: border-box;
+    background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
     transition: background var(--fast), border-color var(--fast);
   }
-  .strip.master { background: color-mix(in srgb, var(--text) 7%, transparent); }
-  .strip.bus { background: color-mix(in srgb, var(--accent) 6%, transparent); }
-  .strip.sel { border-color: var(--accent-line); background: var(--accent-soft); }
+  :global(html[data-theme="light"]) .strip { background: #FAF9FB; border-color: transparent; box-shadow: var(--neu-in); }
+  @media (pointer: coarse) { .strip { flex-basis: 58px; } }
+  .strip.master { background: rgba(0, 0, 0, 0.4); }
+  .strip.sel { border-color: var(--accent-line); }
   .strip.dest:not(.sel) { border-color: var(--line-2); border-style: dashed; }
+  .strip:global(.lifted) { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); opacity: 0.95; z-index: 5; }
+  /* The Insert tile: the dashed look, at the end of the strips. */
+  .strip.add {
+    justify-content: center; gap: var(--s1); align-self: stretch; min-height: 120px; cursor: pointer; color: var(--text-3);
+    background: transparent; border: 1px dashed var(--line-2); box-shadow: none; font: inherit; font-size: var(--t-xs, 11px);
+  }
+  :global(html[data-theme="light"]) .strip.add { background: transparent; box-shadow: none; border-color: var(--line-2); }
+  .strip.add:disabled { opacity: 0.4; cursor: default; }
+  @media (hover: hover) { .strip.add:not(:disabled):hover { color: var(--text); border-color: var(--accent-line); } }
+  .strip.add:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .grip { display: grid; place-items: center; width: 100%; height: 24px; border: 0; background: none; color: var(--text-3); cursor: grab; touch-action: none; border-radius: 8px; padding: 0; }
+  .grip.blank { cursor: default; }
+  .grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  @media (hover: hover) { .grip:not(.blank):hover { color: var(--text); } }
+  @media (pointer: coarse) { .grip { height: 40px; } }
+  .scb { display: inline-flex; align-items: center; gap: 2px; font-size: 10px; font-weight: 700; color: var(--accent-text); }
+  .who-name { font-size: var(--t-md, 14px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .mx-name {
     width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px;
@@ -513,13 +605,14 @@
   }
   .mx-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .num { font-size: var(--t-xs, 11px); color: var(--text-3); font-variant-numeric: tabular-nums; }
-  .label { font-size: var(--t-sm); font-weight: 600; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .label { font-size: var(--t-sm); font-weight: 600; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sel .label { color: var(--accent-text); }
 
-  .pan { width: 60px; height: 22px; }
+  .pan { width: 100%; display: grid; place-items: center; min-height: 30px; }
+  .pan.blank { height: 30px; }
   /* A track strip's sound picker; master and buses keep the same gap so the faders line up. */
   .snd { min-height: 30px; display: grid; place-items: center; }
-  .mid { display: flex; align-items: stretch; gap: var(--s2); height: 150px; }
+  .mid { display: flex; align-items: stretch; gap: var(--s1); height: 150px; }
   .meter { width: 6px; border-radius: 3px; background: var(--line-2); position: relative; overflow: hidden; }
   .meter i {
     position: absolute; left: 0; right: 0; bottom: 0; border-radius: 3px;
@@ -549,7 +642,7 @@
     .msb { width: 40px; height: 40px; }
   }
   .lim { font-size: var(--t-xs, 11px); color: var(--text-3); }
-  .out { font-size: var(--t-xs, 11px); color: var(--text-3); min-height: 1.2em; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .out { font-size: var(--t-xs, 11px); color: var(--text-3); min-height: 1.2em; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .foot { min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
   .route {
     width: 28px; height: 28px; border-radius: 50%; border: 1px dashed var(--line-2); background: transparent;
@@ -558,12 +651,9 @@
   .route.on { border-style: solid; color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent-line); }
   .route.main { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
   @media (pointer: coarse) { .route { width: 40px; height: 40px; } }
-  .send { width: 60px; }
+  .send { width: 44px; }
 
   .side { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-  .mbar { grid-column: 1 / -1; }
-  .mbar b { font-size: var(--t-md, 14px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mbar .ins { margin-left: auto; }
   .who { display: flex; align-items: center; gap: var(--s2); }
   .who b { font-size: var(--t-md, 14px); }
   .gap { flex: 1; }

@@ -11,7 +11,7 @@
      The Layout passes `extra` (its audio clips, which it paints with too) and picks its brush; the
      Roll and the drum grid pick the pattern they edit.
 
-       <PatternPicker {project} value={k} onpick={(k) => …} /> -->
+       <PatternPicker {project} value={k} onpick={(k) => …} compact />   only the number on its colour, for a narrow bar -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import { lift, overlay } from "$lib/glass/glass.svelte";
@@ -21,9 +21,11 @@
   import type { DawProject } from "./project.svelte";
 
   interface Extra { value: string; label: string; icon?: string }
-  let { project, value, onpick, extra = [], label = "Pattern" }: {
+  let { project, value, onpick, extra = [], label = "Pattern", compact = false }: {
     project: DawProject; value: number | string; onpick: (v: number | string) => void;
     extra?: Extra[]; label?: string;
+    /** No name and no arrow, only the number on its colour (a narrow bar). */
+    compact?: boolean;
   } = $props();
 
   const pats = $derived.by(() => {
@@ -105,14 +107,14 @@
   });
 </script>
 
-<button type="button" class="field dropdown-field sm patpick" aria-haspopup="menu" data-daw="patpick" bind:this={btn} onclick={open}
+<button type="button" class="field dropdown-field sm patpick" class:compact aria-haspopup="menu" data-daw="patpick" bind:this={btn} onclick={open}
         use:contextMenu={() => (cur ? own(cur.k) : null)}
         aria-label="{label}: {cur ? cur.name : ext ? ext.label : ''}" data-tip="{label}: pick one or make one; right click to rename, recolour or delete">
   <span class="sw" style:--h={cur ? cur.hue : 0} class:audio={!cur}>
     {#if cur}{cur.k + 1}{:else}<Icon name={ext?.icon || "wave"} size={12} />{/if}
   </span>
-  <span class="txt"><span class="what">{label}</span><span class="truncate">{cur ? cur.name : ext ? ext.label : ""}</span></span>
-  <Icon name="chev-down" size={13} />
+  {#if !compact}<span class="txt"><span class="what">{label}</span><span class="truncate">{cur ? cur.name : ext ? ext.label : ""}</span></span>{/if}
+  {#if !compact}<Icon name="chev-down" size={13} />{/if}
 </button>
 
 {#if editing != null && pats[editing]}
@@ -146,6 +148,7 @@
     display: inline-flex; align-items: center; gap: var(--s2); width: auto; min-width: 118px; max-width: 100%; flex: none;
     padding-left: var(--s1); text-align: left; cursor: pointer;
   }
+  .patpick.compact { min-width: 0; gap: 0; padding-right: var(--s1); }
   .patpick :global(svg) { flex: none; color: var(--text-3); }
   .sw {
     flex: none; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 6px;

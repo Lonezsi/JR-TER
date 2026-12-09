@@ -35,6 +35,10 @@
     return { update: check, destroy() { ro.disconnect(); } };
   }
   let { project, onedit, facts = "" }: { project: DawProject; onedit: (view: DawView) => void; facts?: string } = $props();
+  // Under this width the pattern and instrument are textless buttons (see .rbar.narrow below).
+  const NARROW = 520;
+  let rollW = $state(0);
+  const narrow = $derived(rollW > 0 && rollW < NARROW);
 
   // Piano roll or drum grid: each track remembers its own choice (track.roll, rackops.rollViewOf).
   // With no track yet the choice just lives here.
@@ -532,25 +536,25 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="roll" role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey} use:dropTarget={zoneTarget(project, "roll")}>
+<div class="roll" bind:clientWidth={rollW} role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey} use:dropTarget={zoneTarget(project, "roll")}>
   <!-- Three rows on a phone, one wrapping row on a wide screen: what you edit (track, its sound, the
        chords/script/grid trio), how (the tool), and the view (pattern, snap, highlight). -->
   <!-- Few things in sight: what you edit (the pattern and the track's sound), the tool, and one More (⋯) for the
        rest, each one click away: piano roll or drum grid, snap, highlight, chords and script. -->
-  <div class="rbar">
+  <div class="rbar" class:narrow>
     <div class="duo">
-      <span class="cp"><PatternPicker {project} value={(project.song as unknown as { pattern?: number }).pattern || 0}
+      <span class="cp"><PatternPicker {project} compact={narrow} value={(project.song as unknown as { pattern?: number }).pattern || 0}
                      onpick={(k) => { if (k !== ((project.song as unknown as { pattern?: number }).pattern || 0)) project.change((s) => usePattern(s as never, Number(k))); }} /><span class="cap" aria-hidden="true">Pattern</span></span>
-      {#if tracks.length && !drums}<span class="snd cp"><SoundPicker {project} track={project.sel} /><span class="cap" aria-hidden="true">Instrument</span></span>{/if}
+      {#if tracks.length && !drums}<span class="snd cp"><SoundPicker {project} track={project.sel} compact={narrow} /><span class="cap" aria-hidden="true">{narrow ? "Sound" : "Instrument"}</span></span>{/if}
     </div>
     <div class="rest">
     {#if !drums}
       <span class="tool"><Segmented size="sm" captions label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} tips={TOOL_TIPS} onchange={(t) => (tool = t)} /></span>
     {/if}
+    <span class="room">{#if facts}<span class="facts" data-daw="facts" use:wholeOrNone={facts}>{facts}</span>{/if}</span>
     <span class="cp more"><button class="icon-btn sm" aria-haspopup="menu" aria-label="More for the Roll" data-daw="rollmore" data-tip="Roll or grid, snap, highlight, chords, script" onclick={rollMore}>
       <Icon name="more" size={18} />
     </button><span class="cap" aria-hidden="true">More</span></span>
-    <span class="room">{#if facts}<span class="facts" data-daw="facts" use:wholeOrNone={facts}>{facts}</span>{/if}</span>
     </div>
   </div>
     {#if pickedCount && !drums}
@@ -590,19 +594,18 @@
      wraps as two groups: pattern and instrument, then the tools with More (.rest), so More is
      never left alone. The row gap leaves room for the captions. */
   .rbar { --ctl: 42px; display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--s2); row-gap: 22px; min-width: 0; }
-  /* Narrow (a phone): the pattern and the instrument lose their names and become plain buttons, so the
-     bar is one row of evenly spaced controls. aria-labels and tooltips still say the names. */
-  .roll { container: roll / inline-size; }
-  @container roll (max-width: 470px) {
-    .rbar { flex-wrap: nowrap; justify-content: space-between; }
-    .duo { flex: 0 0 auto; max-width: none; }
-    .duo :global(.patpick) { min-width: 0; padding-right: var(--s2); }
-    .duo :global(.patpick .txt) { display: none; }
-    .duo :global(.chip.split .open .truncate) { display: none; }
-    .duo :global(.chip.split .open) { padding-right: var(--pin); }
-    .rest { flex: 1 1 auto; justify-content: space-between; flex-wrap: nowrap; }
-  }
-  @media (pointer: coarse) { .rbar { --ctl: 50px; } }
+  /* Narrow (a phone, under NARROW px of Roll): the pattern and the instrument lose their names and are plain
+     buttons (the pattern's number on its colour, the instrument's mark; tap the mark to open it, hold for the other
+     sounds), and the bar spreads its four things over the row with the same gap between each. The names are in the
+     aria-labels and tooltips. */
+  .rbar.narrow { justify-content: space-between; }
+  .rbar.narrow .duo { flex: 0 0 auto; max-width: none; gap: var(--s2); }
+  .rbar.narrow .room { display: none; }
+  .rbar.narrow .rest { flex: 0 1 auto; flex-wrap: nowrap; }
+  .rbar :global(.chip.round) { width: var(--ctl); height: var(--ctl); }
+  .rbar.narrow .rest :global(.seg.captions) { gap: 4px; padding-inline: 4px; }
+  .rbar.narrow :global(.patpick.compact) { width: var(--ctl); min-width: 0; padding: 0; justify-content: center; }
+  .rbar.narrow .rest { gap: var(--s2); }
   /* wrap is the last resort (narrower than the closed-up tools and More): More goes under, never off the card */
   .rest { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); row-gap: 22px; flex: 1 1 auto; min-width: 0; }
   .rest .tool, .rest .more { flex-shrink: 0; }

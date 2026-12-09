@@ -72,7 +72,7 @@ try {
   await js(`document.querySelector('[data-strip=t1] .msb').click(); true`); await sleep(500);
   ok("mute saved", (await stored()).tracks[1].mute === true);
   // add an insert
-  await js(`[...document.querySelectorAll('.mixer .mbar button')].find(b => /Insert/.test(b.textContent)).click(); true`); await sleep(500);
+  await js(`[...document.querySelectorAll('.mixer .strip.add')].find(b => /Insert/.test(b.textContent)).click(); true`); await sleep(500);
   ok("Insert adds a bus and picks it", (await strips()) === "m,t0,t1,t2,b0,b1,b2" && (await js(`document.querySelector('[data-strip=b2]').classList.contains('sel')`)));
   ok("new bus saved", (await stored()).mixer.buses.length === 3);
   // route track 1 to it (double-click its arrow)
@@ -140,6 +140,22 @@ try {
   // reload keeps it all
   await go(`#/daw/${songId}?v=mixer`, "dark", 1400, 900, false);
   ok("after reload: bus, route and fader kept", (await strips()).includes("b2") && /→/.test(await js(`document.querySelector('[data-strip=t0] .out').textContent`)));
+  // the width knob, the sidechain menu on a held strip, and reordering a strip from the keyboard
+  await js(`document.querySelector('[data-strip=t0] .mx-name').click(); true`); await sleep(300);
+  await js(`(() => { const k = document.querySelector('[data-strip=t0] [role=slider][aria-label$="width"]'); k.focus(); k.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); return true; })()`); await sleep(500);
+  ok("the width knob turns and is saved", (await stored()).tracks[0].width < 100, String((await stored()).tracks[0].width));
+  ok("arrow keys on a knob don't step the strips", await js(`document.querySelector('[data-strip=t0]').classList.contains('sel')`));
+  await js(`document.querySelector('[data-strip=t1] .route').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })); true`); await sleep(400);
+  ok("holding a strip's arrow offers the sidechain", await js(`[...document.querySelectorAll('[role=menuitem]')].some((b) => /Sidechain: duck/.test(b.textContent))`));
+  await js(`[...document.querySelectorAll('[role=menuitem]')].find((b) => /Sidechain: duck/.test(b.textContent)).click(); true`); await sleep(600);
+  ok("the sidechain is an effect on that strip, keyed by the picked one", (await stored()).tracks[1].fx.some((f) => f.type === "sc" && f.src === "t0"), JSON.stringify((await stored()).tracks[1].fx.map((f) => f.type + ":" + f.src)));
+  await js(`document.querySelector('[data-strip=t0] .mx-name').focus(); true`);
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39, modifiers: 1 });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39, modifiers: 1 });
+  await sleep(700);
+  const after = await stored();
+  ok("Alt+Right moves the strip one place on", after.tracks[0].name === "B" && after.tracks[1].name === "A", after.tracks.map((t) => t.name).join(","));
+  ok("the sidechain still listens to the same strip after the move", after.tracks[0].fx.some((f) => f.type === "sc" && f.src === "t1"), JSON.stringify(after.tracks[0].fx.map((f) => f.type + ":" + f.src)));
   ok("no page errors", !errors.length, errors.join(" | ").slice(0, 400));
 } catch (e) { results.push("ERROR " + (e.stack || e)); }
 finally {
