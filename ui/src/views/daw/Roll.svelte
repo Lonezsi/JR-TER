@@ -465,56 +465,42 @@
 <div class="roll" role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey} use:dropTarget={zoneTarget(project, "roll")}>
   <!-- Three rows on a phone, one wrapping row on a wide screen: what you edit (track, its sound, the
        chords/script/grid trio), how (the tool), and the view (pattern, snap, highlight). -->
+  <!-- Grouped by what each part is for, each group wrapping as one piece:
+       what you edit (the pattern and the track's sound) · how (the tool) · how you see it (snap, highlight,
+       piano roll or drum grid) · notes written for you (chords, script). -->
   <div class="rbar">
-    <div class="who">
-      {#if tracks.length}
-        {#if !drums}<SoundPicker {project} track={project.sel} />{/if}
-      {/if}
+    <div class="grp what" role="group" aria-label="What you edit">
+      <PatternPicker {project} value={(project.song as unknown as { pattern?: number }).pattern || 0}
+                     onpick={(k) => { if (k !== ((project.song as unknown as { pattern?: number }).pattern || 0)) project.change((s) => usePattern(s as never, Number(k))); }} />
+      {#if tracks.length && !drums}<SoundPicker {project} track={project.sel} />{/if}
     </div>
-    {#if drums}
-    <div class="tray trio">
-      <button class="icon-btn sm chd" aria-label="Chords" data-tip="Chords: build a progression and write it into a track" data-daw="openchords"
-              onclick={() => openChords(project)}>
-        <Icon name="songs" size={18} />
-      </button>
-      <button class="icon-btn sm scr" aria-label="Script" data-tip="Script: run or edit a note script on this track" data-daw="openscript"
-              onclick={() => openScript(project)}>
-        <Icon name="doc" size={18} />
-      </button>
-      <button class="icon-btn sm flip" class:on={drums} role="switch" aria-checked={drums} aria-label="Drum grid" data-daw="rollview"
-              data-tip={drums ? "Drum grid: switch to the piano roll" : "Piano roll: switch to the drum grid"} onclick={flip}>
-        <Icon name={drums ? "grid" : "piano"} size={18} />
-      </button>
-    </div>
-    {:else}
-      <div class="tool"><Segmented size="sm" stack label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} grow /></div>
-      <div class="pat">
-        <PatternPicker {project} value={(project.song as unknown as { pattern?: number }).pattern || 0}
-                       onpick={(k) => { if (k !== ((project.song as unknown as { pattern?: number }).pattern || 0)) project.change((s) => usePattern(s as never, Number(k))); }} />
-        <div class="trio">
-      <button class="icon-btn sm chd" aria-label="Chords" data-tip="Chords: build a progression and write it into a track" data-daw="openchords"
-              onclick={() => openChords(project)}>
-        <Icon name="songs" size={18} />
-      </button>
-      <button class="icon-btn sm scr" aria-label="Script" data-tip="Script: run or edit a note script on this track" data-daw="openscript"
-              onclick={() => openScript(project)}>
-        <Icon name="doc" size={18} />
-      </button>
-      <button class="icon-btn sm flip" class:on={drums} role="switch" aria-checked={drums} aria-label="Drum grid" data-daw="rollview"
-              data-tip={drums ? "Drum grid: switch to the piano roll" : "Piano roll: switch to the drum grid"} onclick={flip}>
-        <Icon name={drums ? "grid" : "piano"} size={18} />
-      </button>
-    </div>
-      </div>
-      <div class="look">
+    {#if !drums}
+      <div class="grp tool"><Segmented size="sm" stack label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} grow /></div>
+    {/if}
+    <div class="grp look" role="group" aria-label="How you see it">
+      {#if !drums}
         <Dropdown size="sm" quiet icon="magnet" label="Snap" value={snapSetting} options={snapOptions}
                   onchange={(v) => { snapSetting = String(v); saveSnap(localStorage, { roll: snapSetting }); showSnap(); }} />
         <Dropdown size="sm" quiet icon="highlight" label="Highlight" value={hl.type} options={hlOptions} onchange={(v) => setHl({ ...hl, type: String(v) })} />
         {#if hl.type !== "keys"}
           <Dropdown size="sm" quiet label="Root note" value={hl.root} options={rootOptions} onchange={(v) => setHl({ ...hl, root: Number(v) })} />
         {/if}
-      </div>
-      {#if pickedCount}
+      {/if}
+      <span class="viewsw" data-daw="rollview">
+        <Segmented size="sm" captions label="Notes as" value={drums ? "drums" : "piano"}
+                   options={[{ value: "piano", label: "Roll", icon: "piano", title: "Piano roll" }, { value: "drums", label: "Grid", icon: "grid", title: "Drum grid: a row of steps per sound" }]}
+                   onchange={(v) => { if ((v === "drums") !== drums) flip(); }} />
+      </span>
+    </div>
+    <div class="grp write" role="group" aria-label="Notes written for you">
+      <button class="btn ghost sm" data-tip="Chords: build a progression and write it into a track" data-daw="openchords" onclick={() => openChords(project)}>
+        <Icon name="songs" size={16} /> Chords
+      </button>
+      <button class="btn ghost sm" data-tip="Script: run or edit a note script on this track" data-daw="openscript" onclick={() => openScript(project)}>
+        <Icon name="doc" size={16} /> Script
+      </button>
+    </div>
+    {#if pickedCount && !drums}
         <span class="picked tray" role="group" aria-label="Picked notes" data-daw="picked">
           <span class="count">{pickedCount} {pickedCount === 1 ? "note" : "notes"}</span>
           <button class="icon-btn" data-tip="Up a semitone (Up, Shift+Up an octave)" aria-label="Up a semitone" onclick={() => act("up", 1)}><Icon name="arrow-up" size={16} /></button>
@@ -525,7 +511,6 @@
           <button class="icon-btn" data-tip="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
         </span>
       {/if}
-    {/if}
   </div>
   <div class="stage" class:off={drums} bind:this={stage}>
     <canvas bind:this={cv} tabindex="0" aria-label="Notes: click a square to add one" data-daw="roll-canvas"
@@ -542,27 +527,19 @@
 
 <style>
   .roll { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; flex: 1; }
-  .rbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
-  .who { display: flex; align-items: center; gap: var(--s2); min-width: 0; flex: 0 1 auto; }
-  .trio { margin-left: auto; flex: none; display: flex; gap: 2px; }
-  .pat .trio .icon-btn { width: 34px; height: 34px; }
-  .pat { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
-  .pat > :global(.patpick) { flex: 1 1 auto; }
-  /* view controls, not values: smaller text than a form field, even on a touch screen */
-  .rbar :global(.dropdown-field.field) { font-size: var(--t-sm); }
-  .who > * { min-width: 0; flex: 0 1 auto; }
-  .tool { display: flex; min-width: 0; }
+  .rbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); min-width: 0; }
+  .grp { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+  .what { flex: 1 1 260px; }
+  .what > :global(*) { min-width: 0; flex: 0 1 auto; }
+  .what > :global(.pick) { overflow: hidden; }
+  .tool { flex: 1 1 260px; }
+  .tool > :global(*) { flex: 1 1 auto; }
   /* icons with tiny labels under them, as tall as a control row */
   .tool :global(.seg.stack button) { height: 40px; gap: 1px; padding: 0 var(--s2); font-size: 10px; line-height: 1; }
-  .look { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s1); min-width: 0; }
+  .look { flex: 1 1 auto; flex-wrap: wrap; gap: 2px var(--s1); }
   .look > :global(.quiet) { flex: none; }
-  /* On a phone: who and the trio share the first row, the tool takes the second whole, the view settings the third. */
-  @media (max-width: 640px) {
-    .who, .pat { flex-basis: 100%; }
-    .tool { flex-basis: 100%; }
-    .tool > :global(*) { flex: 1 1 auto; }
-    .look { flex-basis: 100%; }
-  }
+  .viewsw { margin-left: auto; display: inline-flex; padding-left: var(--s2); }
+  .write { gap: var(--s1); }
   .flip.on { color: var(--accent); }
   .stage.off { display: none; }
   .trk { display: inline-flex; min-width: 0; max-width: 220px; }

@@ -58,7 +58,7 @@
 
 <style>
   .patpick {
-    display: inline-flex; align-items: center; gap: var(--s2); width: auto; min-width: 0; max-width: 100%;
+    display: inline-flex; align-items: center; gap: var(--s2); width: auto; min-width: 118px; max-width: 100%; flex: none;
     padding-left: var(--s1); text-align: left; cursor: pointer;
   }
   .patpick :global(svg) { flex: none; color: var(--text-3); }

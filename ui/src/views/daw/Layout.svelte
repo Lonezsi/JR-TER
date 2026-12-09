@@ -280,24 +280,25 @@
 <div class="layout" data-daw="layout" use:dropTarget={zoneTarget(project, "layout")}>
   <!-- What a tap places (a pattern, or an audio clip) and the selected clip's sound; then snap, and the
        clip, zoom and automation buttons. The same Pattern picker as the Roll's. -->
+  <!-- Grouped like the Roll's, each group wrapping as one piece: what a tap places and its sound ·
+       the selected clip · how you see it (snap, zoom) · automation. -->
   <div class="ltop" role="toolbar" aria-label="Clip tools">
-    <div class="what">
+    <div class="grp what" role="group" aria-label="What a tap places">
       <PatternPicker {project} value={paint} onpick={(v) => (brush = v)}
                      extra={view.samplers.map((t) => ({ value: `t${t.i}`, label: `Audio: ${t.name}`, icon: "wave" }))} />
       {#if project.tracks > 0}<SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} />{/if}
-      <button class="icon-btn sm auto" data-daw="automate" onclick={automate} data-tip="Automate a knob over time" aria-label="Automate a knob" aria-haspopup="menu"><Icon name="eq" size={16} /></button>
     </div>
-    <div class="how">
+    <div class="grp onclip" role="group" aria-label="The selected clip">
+      <button class="icon-btn sm" disabled={!sel} onclick={() => edit(selected)} data-tip="Edit this clip's pattern (Enter)" aria-label="Edit the clip"><Icon name="edit" size={16} /></button>
+      <button class="icon-btn sm" disabled={!sel || sel.length < 2 / QB} onclick={split} data-tip="Cut the clip in half" aria-label="Split the clip"><Icon name="scissors" size={16} /></button>
+      <button class="icon-btn sm" disabled={!sel} onclick={() => remove(selected)} data-tip="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
+    </div>
+    <div class="grp look" role="group" aria-label="How you see it">
       <Dropdown size="sm" quiet icon="magnet" label="Snap" value={snapSetting} options={snapChoices} onchange={pickSnap} />
-      <div class="acts">
-        <button class="icon-btn sm" disabled={!sel} onclick={() => edit(selected)} data-tip="Edit this clip's pattern (Enter)" aria-label="Edit the clip"><Icon name="edit" size={16} /></button>
-        <button class="icon-btn sm" disabled={!sel || sel.length < 2 / QB} onclick={split} data-tip="Cut the clip in half" aria-label="Split the clip"><Icon name="crop" size={16} /></button>
-        <button class="icon-btn sm" disabled={!sel} onclick={() => remove(selected)} data-tip="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
-        <span class="sep" aria-hidden="true"></span>
-        <button class="icon-btn sm" disabled={zoom <= ZOOMS[0]} onclick={() => zoomBy(-1)} data-tip="Zoom out (Ctrl+wheel)" aria-label="Zoom out"><Icon name="zoom-out" size={16} /></button>
-        <button class="icon-btn sm" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => zoomBy(1)} data-tip="Zoom in (Ctrl+wheel)" aria-label="Zoom in"><Icon name="zoom-in" size={16} /></button>
-      </div>
+      <button class="icon-btn sm" disabled={zoom <= ZOOMS[0]} onclick={() => zoomBy(-1)} data-tip="Zoom out (Ctrl+wheel)" aria-label="Zoom out"><Icon name="zoom-out" size={16} /></button>
+      <button class="icon-btn sm" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => zoomBy(1)} data-tip="Zoom in (Ctrl+wheel)" aria-label="Zoom in"><Icon name="zoom-in" size={16} /></button>
     </div>
+    <button class="btn ghost sm auto" data-daw="automate" onclick={automate} data-tip="Automate a knob over time" aria-haspopup="menu"><Icon name="eq" size={16} /> Automate</button>
   </div>
 
   <div class="scroll" bind:this={scroller}>
@@ -341,17 +342,14 @@
 
 <style>
   .layout { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-  .ltop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
-  .ltop .what { display: flex; align-items: center; gap: var(--s2); min-width: 0; flex: 1 1 auto; }
+  .ltop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); min-width: 0; }
+  .ltop .grp { display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .ltop .what { gap: var(--s2); flex: 1 1 260px; }
   .ltop .what > :global(*) { min-width: 0; }
-  .ltop .how { display: flex; align-items: center; gap: var(--s1); min-width: 0; flex: 1 1 auto; justify-content: space-between; }
-  .ltop .auto { margin-left: auto; flex: none; }
-  .ltop .acts { display: flex; align-items: center; gap: 0; }
-  .ltop .how > :global(.quiet) { flex: none; }
-  @media (pointer: coarse) { .ltop .acts .icon-btn { width: 34px; } }
-  .ltop .sep { width: 1px; height: 18px; margin: 0 var(--s1); background: var(--line-2); }
+  .ltop .what > :global(.pick) { flex: 0 1 auto; overflow: hidden; }
+  .ltop .look > :global(.quiet) { flex: 0 1 auto; min-width: 0; }
+  .ltop .auto { margin-left: auto; }
   .ltop :global(.dropdown-field.field) { font-size: var(--t-sm); }
-  @media (pointer: coarse) { .row .chip { min-width: 40px; } }
   .tset { display: inline-flex; align-items: center; gap: 2px; }
   .snap { display: inline-flex; align-items: center; gap: var(--s2); }
 
