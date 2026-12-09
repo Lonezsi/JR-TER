@@ -305,8 +305,11 @@ input[type="color"].field { padding: var(--s1); width: 56px; cursor: pointer; }
   .btn.lg { height: 52px; }
   .icon-btn { width: 44px; height: 44px; }
   .icon-btn.sm { width: 40px; height: 40px; }
-  .field { height: 46px; font-size: 16px; }   /* 16px stops iOS zooming on focus */
-  .field.sm { height: 42px; font-size: 16px; }
+  .field { height: 46px; }
+  .field.sm { height: 42px; }
+  /* 16px stops iOS zooming on focus: only where you type. A button dressed as a field (a
+     picker, the instrument pill) keeps its own size. */
+  input.field, textarea.field, select.field { font-size: 16px; }
   .item { min-height: 56px; }
   .chip { height: 40px; }
   .range { height: 32px; }   /* the hit area; the drawn track stays thin */

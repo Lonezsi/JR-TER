@@ -96,7 +96,11 @@
 <style>
   .wide { display: inline-flex; align-items: stretch; min-width: 0; width: auto; max-width: 11rem; padding: 0; overflow: hidden; }
   .half { display: inline-flex; align-items: center; min-width: 0; height: 100%; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-  .half.open { gap: var(--s2); padding: 0 var(--s2) 0 3px; flex: 1 1 auto; text-align: left; -webkit-touch-callout: none; user-select: none; }
+  /* The mark (22px) sits as far from the left edge and from the name as from the top and the
+     bottom: --ph is the pill's height, which the place that sizes it sets when it differs. */
+  .wide { --ph: 30px; --pin: calc((var(--ph) - 22px) / 2); }
+  @media (pointer: coarse) { .wide { --ph: 42px; } }
+  .half.open { gap: var(--pin); padding: 0 var(--s2) 0 var(--pin); flex: 1 1 auto; text-align: left; -webkit-touch-callout: none; user-select: none; }
   .half.arrow { flex: none; padding: 0 var(--s2) 0 6px; color: var(--text-3); border-left: 1px solid hsl(var(--h, 200) 60% 55% / 0.35); }
   .half .truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (hover: hover) { .half:hover { background: var(--hover); } .half.arrow:hover { color: var(--text); } }

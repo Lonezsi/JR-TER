@@ -1,0 +1,10 @@
+{
+ "bump": "patch",
+ "title": "DAW sizes that hold at every width",
+ "notes": [
+  "A sidebar dragged wide gives way on a smaller window, so the page always keeps at least 640 px.",
+  "The Roll bar picks captions only when they fit on one row; it never leaves More alone on a line, and \"1 track · 4 bars\" only shows where there is room for it whole.",
+  "Pattern and instrument names are in the smaller label size, and the instrument mark sits as far from the edge as from the name.",
+  "On a touch screen only real text boxes get the large 16 px text; pickers keep their own size."
+ ]
+}

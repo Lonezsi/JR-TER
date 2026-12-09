@@ -35,7 +35,7 @@
   }
   $effect(() => {
     const root = document.documentElement;
-    if (railW == null) root.style.removeProperty("--rail-w"); else root.style.setProperty("--rail-w", railW + "px");
+    if (railW == null) root.style.removeProperty("--rail-w"); else root.style.setProperty("--rail-w", `min(${railW}px, max(${RAIL_MIN}px, 100vw - 640px))`); /* the page keeps 640px: a wide sidebar on a small window gives way */
   });
   function gripDown(e: PointerEvent) {
     if (e.button !== 0) return;

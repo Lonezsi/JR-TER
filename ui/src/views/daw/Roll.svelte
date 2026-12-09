@@ -27,6 +27,12 @@
   import { openChords } from "./chordSheet";
   import type { DawProject, DawView } from "./project.svelte";
 
+  /** Shown only when it fits whole: a cut-off "1 track · 4 b" is worse than nothing. */
+  function wholeOrNone(node: HTMLElement, _text?: string) {
+    const check = () => { node.style.visibility = node.scrollWidth > node.clientWidth + 1 ? "hidden" : ""; };
+    const ro = new ResizeObserver(check); ro.observe(node); check();
+    return { update: check, destroy() { ro.disconnect(); } };
+  }
   let { project, onedit, facts = "" }: { project: DawProject; onedit: (view: DawView) => void; facts?: string } = $props();
 
   // Piano roll or drum grid: each track remembers its own choice (track.roll, rackops.rollViewOf).
@@ -41,6 +47,7 @@
   }
 
   const COARSE = matchMedia("(pointer: coarse)").matches;
+  let rollW = $state(0);
   const GUTTER = 44, RULER = 18, ROW = COARSE ? 24 : 14, VEL_DEFAULT = COARSE ? 56 : 64, VEL_MIN = 36, VEL_KEY = "jriter.roll.velh";
   // The velocity lane's height: dragged at its top edge (the line between the notes and the lane), kept per browser.
   let velH = $state((() => { try { const v = Number(localStorage.getItem(VEL_KEY)); return v >= VEL_MIN && v <= 600 ? v : VEL_DEFAULT; } catch { return VEL_DEFAULT; } })());
@@ -498,12 +505,12 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="roll" role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey} use:dropTarget={zoneTarget(project, "roll")}>
+<div class="roll" bind:clientWidth={rollW} role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey} use:dropTarget={zoneTarget(project, "roll")}>
   <!-- Three rows on a phone, one wrapping row on a wide screen: what you edit (track, its sound, the
        chords/script/grid trio), how (the tool), and the view (pattern, snap, highlight). -->
   <!-- Few things in sight: what you edit (the pattern and the track's sound), the tool, and one More (⋯) for the
        rest, each one click away: piano roll or drum grid, snap, highlight, chords and script. -->
-  <div class="rbar">
+  <div class="rbar" class:capt={rollW >= (COARSE ? 580 : 500)}>
     <div class="duo">
       <span class="cp"><PatternPicker {project} value={(project.song as unknown as { pattern?: number }).pattern || 0}
                      onpick={(k) => { if (k !== ((project.song as unknown as { pattern?: number }).pattern || 0)) project.change((s) => usePattern(s as never, Number(k))); }} /><span class="cap" aria-hidden="true">Pattern</span></span>
@@ -512,10 +519,11 @@
     {#if !drums}
       <span class="tool"><Segmented size="sm" captions label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} /></span>
     {/if}
-    {#if facts}<span class="facts" data-daw="facts">{facts}</span>{/if}
+    {#if facts}<span class="facts" data-daw="facts" use:wholeOrNone={facts}>{facts}</span>{/if}
     <span class="cp more"><button class="icon-btn sm" aria-haspopup="menu" aria-label="More for the Roll" data-daw="rollmore" data-tip="Roll or grid, snap, highlight, chords, script" onclick={rollMore}>
       <Icon name="more" size={18} />
     </button><span class="cap" aria-hidden="true">More</span></span>
+  </div>
     {#if pickedCount && !drums}
         <span class="picked tray" role="group" aria-label="Picked notes" data-daw="picked">
           <span class="count">{pickedCount} {pickedCount === 1 ? "note" : "notes"}</span>
@@ -527,7 +535,6 @@
           <button class="icon-btn" data-tip="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
         </span>
     {/if}
-  </div>
   <div class="stage" class:off={drums} bind:this={stage}>
     <!-- the line between the notes and the velocity lane: drag it (or arrow keys) to give the lane more or less room; a double click resets it -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable separator is the ARIA window splitter) -->
@@ -554,25 +561,28 @@
   /* The bar is lined up on the tool capsule (--ctl tall). When it fits on one row (the container
      query below), the pattern, the instrument and More are as tall as the capsule and carry a
      caption under them like its circles; the facts sit at the end of that caption row. */
-  .roll { container: roll / inline-size; }
   .rbar { --on-tools: 6px; --ctl: 42px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); min-width: 0; }
   .cp { position: relative; display: flex; min-width: 0; }
   .cp > .cap { display: none; position: absolute; top: calc(var(--ctl) + 2px); left: 50%; translate: -50% 0;
     font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; pointer-events: none; }
-  .facts { margin-left: auto; align-self: flex-start; margin-top: calc(var(--ctl) + 2px); font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; }
-  .facts + .more { margin-left: 0; }
-  @container roll (min-width: 600px) {
-    .roll .rbar { --on-tools: 0px; }
-    .cp > .cap { display: block; }
-    .rbar :global(.patpick), .rbar :global(.chip.split), .rbar .more > .icon-btn { height: var(--ctl); }
-    .rbar :global(.patpick .what) { display: none; }
-    .rbar .more > .icon-btn { width: var(--ctl); border-radius: 50%; }
-  }
-  @container roll (max-width: 599px) { .facts { margin-top: var(--on-tools); align-self: auto; line-height: 30px; } }
+  /* Only in room that is left over: a flex basis of 0 never makes the bar wrap, and it hides when it would be cut. */
+  .facts { flex: 1 1 0; min-width: 0; overflow: hidden; text-align: right; align-self: flex-start; margin-top: calc(var(--ctl) + 2px); font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; }
+  /* .capt: the Roll is wide enough for one captioned row (500px, 580 with touch-sized circles) */
+  .roll .rbar.capt { --on-tools: 0px; flex-wrap: nowrap; }
+  .capt .tool, .capt .more { flex-shrink: 0; }
+  .capt .cp > .cap { display: block; }
+  .capt :global(.patpick), .capt :global(.chip.split), .capt .more > .icon-btn { height: var(--ctl); }
+  .capt :global(.patpick .what) { display: none; }
+  .capt :global(.chip.split) { --ph: var(--ctl); }
+  .capt .more > .icon-btn { width: var(--ctl); border-radius: 50%; }
+  .rbar:not(.capt) .facts { display: none; }
+  /* the names are labels, not values: the smaller size, so more of them shows */
+  .rbar :global(.patpick .truncate), .rbar :global(.chip.split .truncate) { font-size: var(--t-xs); }
   /* the pattern and the sound stay side by side, however narrow: both shrink, the names cut short */
   .duo { display: flex; gap: var(--s2); min-width: 0; flex: 0 1 auto; }
-  .duo > .cp:first-child { flex: 0 1 auto; min-width: 0; }
-  .duo :global(.patpick) { min-width: 96px; max-width: 200px; }
+  /* Narrow, the pattern gives way first: the instrument keeps its name longer. */
+  .duo > .cp:first-child { flex: 0 3 auto; min-width: 0; }
+  .duo :global(.patpick) { flex: 0 1 auto; min-width: 72px; max-width: 200px; }
   .duo .snd { flex: 0 1 auto; min-width: 0; display: flex; }
   .duo .snd > :global(*) { min-width: 0; max-width: 100%; overflow: hidden; }
   .tool { display: flex; }
@@ -583,7 +593,7 @@
   .stage.off { display: none; }
   .trk { display: inline-flex; min-width: 0; max-width: 220px; }
   .count { color: var(--text-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
-  .picked { gap: 2px; }
+  .picked { gap: 2px; align-self: flex-start; max-width: 100%; overflow-x: auto; }
   .picked .count { padding: 0 var(--s2); }
   .velgrip { --gh: 6px; position: absolute; left: 44px; right: 0; height: 12px; z-index: 2; cursor: row-resize; touch-action: none; }
   .velgrip::after { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; border-radius: 1px; background: transparent; transition: background var(--fast); }
