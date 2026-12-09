@@ -1,0 +1,7 @@
+{
+ "bump": "patch",
+ "title": "DAW test: the phone's + opens the Add window",
+ "notes": [
+  "The drag test now taps the plus on a one-shot row in the phone drawer to open the Add window, since a plain tap plays the sound."
+ ]
+}

@@ -153,7 +153,7 @@ try {
     ok("dropping Reverb on a strip adds it to that track", Array.isArray(t0.fx) && t0.fx.some((f) => f.type === "reverb"), JSON.stringify(t0.fx));
   } else ok("found an Effects row and a strip", false, JSON.stringify({ fx, strip }));
 
-  // ---- phone: the Browser is in the drawer; a tap shows the Add window on top, a hold-drag drops on the Roll ----
+  // ---- phone: the Browser is in the drawer; a tap plays the one-shot and the row's + shows the Add window on top, a hold-drag drops on the Roll ----
   songId = await newSong("Drag 4");
   await go(`#/daw/${songId}?v=roll`, "dark", 390, 844, true);
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
@@ -163,7 +163,9 @@ try {
   ok("the drawer opens", await openDrawer()); await sleep(700);
   await openIn("[data-daw=browser]");
   await click("[data-daw=browser] .tree .snd", "Zap"); await sleep(700);
-  ok("a tap in the drawer shows the Add window on top", await js(`(() => { const d = document.querySelector('[data-daw=add-dialog]'); if (!d) return false; const r = d.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return !!e && d.contains(e); })()`));
+  ok("a tap in the drawer shows the row's +", await has("[data-daw=browser] .tree .line.sound [data-daw=sound-add]"));
+  await js(`(() => { const b = [...document.querySelectorAll('[data-daw=browser] .tree .line.sound')].find(l => l.textContent.includes('Zap'))?.querySelector('[data-daw=sound-add]'); if (b) b.click(); return !!b; })()`); await sleep(700);
+  ok("the row's + in the drawer shows the Add window on top", await js(`(() => { const d = document.querySelector('[data-daw=add-dialog]'); if (!d) return false; const r = d.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return !!e && d.contains(e); })()`));
   await press("Escape", "Escape", 27);
   await openDrawer(); await sleep(700);
   const row = await centre("[data-daw=browser] .tree .snd", "Kick");
