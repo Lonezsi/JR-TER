@@ -319,10 +319,10 @@ export function removeBus(song, i) {
 export const slot = (x, from, to) => (x === from ? to : from < to && x > from && x <= to ? x - 1 : from > to && x >= to && x < from ? x + 1 : x);
 
 // Every effect list in the song: the tracks', the buses' and the master's.
-const fxLists = (song) => [...song.tracks.map((t) => t.fx), ...((song.mixer && song.mixer.buses) || []).map((b) => b.fx), song.mixer && song.mixer.master && song.mixer.master.fx].filter(Array.isArray);
+export const fxLists = (song) => [...song.tracks.map((t) => t.fx), ...((song.mixer && song.mixer.buses) || []).map((b) => b.fx), song.mixer && song.mixer.master && song.mixer.master.fx].filter(Array.isArray);
 
 // A strip id ("t<i>" or "b<i>") through a re-numbering of one kind; anything else is left alone.
-const mapId = (id, kind, f) => (typeof id === "string" && id[0] === kind && /^[tb]\d+$/.test(id) ? kind + f(+id.slice(1)) : id);
+export const mapId = (id, kind, f) => (typeof id === "string" && id[0] === kind && /^[tb]\d+$/.test(id) ? kind + f(+id.slice(1)) : id);
 
 // Move bus `from` to position `to` in place, and everything that points at a bus follows: tracks' sends
 // (one per bus, in order), every output into a bus, sidechain sources, and automation of the buses.
@@ -341,27 +341,6 @@ export function moveBus(song, from, to) {
     if (m) l.target = "bus" + f(+m[1]) + "." + m[2];
     const k = /^(t\d+)\.send(\d+)$/.exec(l.target);
     if (k) l.target = k[1] + ".send" + f(+k[2]);
-  }
-  return ensureMix(song) && true;
-}
-
-// Move track `from` to position `to` in place, and everything that points at a track follows: the
-// notes in every pattern, audio clips, outputs into a track, sidechain sources, automation, the picked pattern's notes.
-export function moveTrack(song, from, to) {
-  ensureMix(song);
-  to = Math.max(0, Math.min(song.tracks.length - 1, to));
-  if (from === to || !song.tracks[from]) return false;
-  const f = (x) => slot(x, from, to);
-  const mv = (a) => { a.splice(to, 0, a.splice(from, 1)[0]); };
-  for (const p of song.patterns || []) if (Array.isArray(p.tracks) && from < p.tracks.length) { while (p.tracks.length < song.tracks.length) p.tracks.push({ notes: [] }); mv(p.tracks); }
-  mv(song.tracks);
-  for (const t of song.tracks) t.out = mapId(t.out, "t", f);
-  for (const b of song.mixer.buses) b.out = mapId(b.out, "t", f);
-  for (const l of fxLists(song)) for (const x of l) if (x.src) x.src = mapId(x.src, "t", f);
-  for (const c of song.clips || []) if (Number.isInteger(c.track)) c.track = f(c.track);
-  for (const l of song.automation || []) {
-    const m = /^t(\d+)\.(.*)$/.exec(l.target);
-    if (m) l.target = "t" + f(+m[1]) + "." + m[2];
   }
   return ensureMix(song) && true;
 }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { moveTrack, moveBus, canRoute, newFx, moveFx, cleanFx, cleanTrackMix, defaultMixer, cleanMixer, ensureMix, trackGain, level, oldMix, oldMixDb, oldDrive, upgradeOldFx, chainKey, MAX_FX, WAM_STATE_MAX, pluginOrigin, addBus, removeBus, wamUrl, loops, MAX_BUSES, FX_TYPES, MASTER_LIMITER } from "../../web/daw/mixer.js";
+import { moveTrack } from "../../web/daw/pattern.js";
+import { moveBus, canRoute, newFx, moveFx, cleanFx, cleanTrackMix, defaultMixer, cleanMixer, ensureMix, trackGain, level, oldMix, oldMixDb, oldDrive, upgradeOldFx, chainKey, MAX_FX, WAM_STATE_MAX, pluginOrigin, addBus, removeBus, wamUrl, loops, MAX_BUSES, FX_TYPES, MASTER_LIMITER } from "../../web/daw/mixer.js";
 import { UNITS } from "../../web/daw/rack.js";
 import { readFileSync } from "node:fs";
 import { songToText, textToSong } from "../../web/daw/midi.js";
@@ -334,8 +335,9 @@ test("routing: any strip into any track or bus, never a loop, and outputs follow
   assert.equal(ensureMix({ tracks: [t("x")], patterns: [], mixer: { buses: [{ out: "t7" }, {}] } }).mixer.buses[0].out, "m", "into a track that isn't there");
 });
 
-const song3 = () => ensureMix({ bpm: 120, patterns: [{ name: "P", tracks: [{ notes: ["a"] }, { notes: ["b"] }, { notes: ["c"] }] }],
-  tracks: [{ name: "A" }, { name: "B", out: "t0" }, { name: "C" }], clips: [{ track: 2 }], automation: [{ target: "t2.volume", points: [] }, { target: "bus1.volume", points: [] }] });
+// the pattern being edited lives in the tracks' notes (pattern.js THE RULE); a second pattern is stored
+const song3 = () => ensureMix({ bpm: 120, pattern: 0, patterns: [{ name: "P", tracks: [] }, { name: "Q", tracks: [{ notes: ["a2"] }, { notes: ["b2"] }, { notes: ["c2"] }] }],
+  tracks: [{ name: "A", notes: ["a"] }, { name: "B", out: "t0", notes: ["b"] }, { name: "C", notes: ["c"] }], clips: [{ track: 2 }], automation: [{ target: "t2.volume", points: [] }, { target: "bus1.volume", points: [] }] });
 
 test("width: defaults to 100, clamps 0..200, on tracks, buses and the master", () => {
   const s = song3();
@@ -351,7 +353,9 @@ test("moveTrack: notes, outputs, clips, automation and sidechain sources follow 
   s.tracks[2].fx = [{ ...newFx("sc"), src: "t0" }];
   assert.ok(moveTrack(s, 0, 2)); // A goes last: B, C, A
   assert.deepEqual(s.tracks.map((t) => t.name), ["B", "C", "A"]);
+  assert.deepEqual(s.tracks.map((t) => t.notes[0]), ["b", "c", "a"]);
   assert.deepEqual(s.patterns[0].tracks.map((t) => t.notes[0]), ["b", "c", "a"]);
+  assert.deepEqual(s.patterns[1].tracks.map((t) => t.notes[0]), ["b2", "c2", "a2"]);
   assert.equal(s.tracks[0].out, "t2", "B still goes to A");
   assert.equal(s.tracks[1].fx[0].src, "t2", "C's sidechain still hears A");
   assert.equal(s.clips[0].track, 1, "the clip stays on C");

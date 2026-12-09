@@ -22,8 +22,6 @@ export function addBus(song: DawSong, name?: string): number | null;
 export function removeBus(song: DawSong, i: number): boolean;
 /** Move bus `from` to `to`; sends, outputs, sidechain sources and automation follow. */
 export function moveBus(song: DawSong, from: number, to: number): boolean;
-/** Move track `from` to `to`; patterns, clips, outputs, sidechain sources and automation follow. */
-export function moveTrack(song: DawSong, from: number, to: number): boolean;
 /** Where index x ends up when the item at `from` moves to `to`. */
 export function slot(x: number, from: number, to: number): number;
 export function loops(buses: MixBus[], from: number, to: number): boolean;

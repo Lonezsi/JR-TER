@@ -13,7 +13,7 @@
 
 import { fixClipsAfterInsert, fixClipsAfterRemove } from "./playlist.js";
 import { fixAutomationAfterTrackRemove } from "./automation.js";
-import { shiftTrackOuts } from "./mixer.js";
+import { shiftTrackOuts, ensureMix, slot, mapId, fxLists } from "./mixer.js";
 
 export const STEPS = 16;
 export const STEP_BEATS = 0.25;
@@ -147,6 +147,31 @@ export function removeTrackEverywhere(song, i) {
     song.clips = song.clips.filter((c) => c.track !== i);
     for (const c of song.clips) if (c.track != null && c.track > i) c.track--;
   }
+}
+
+// Move track `from` to position `to` in place (the strip's grip in the Mixer), and everything that points at a
+// track follows: its notes in every pattern, audio clips, outputs into it, sidechain sources, automation.
+export function moveTrack(song, from, to) {
+  ensureMix(song);
+  to = clamp(to, 0, song.tracks.length - 1);
+  if (from === to || !song.tracks[from]) return false;
+  const f = (x) => slot(x, from, to);
+  song.patterns = withPatterns(song); // the pattern being edited is refreshed from the tracks first
+  for (const p of song.patterns) {
+    while (p.tracks.length < song.tracks.length) p.tracks.push({ notes: [] });
+    p.tracks.splice(to, 0, p.tracks.splice(from, 1)[0]);
+  }
+  song.tracks.splice(to, 0, song.tracks.splice(from, 1)[0]);
+  for (const t of song.tracks) t.out = mapId(t.out, "t", f);
+  for (const b of song.mixer.buses) b.out = mapId(b.out, "t", f);
+  for (const l of fxLists(song)) for (const x of l) if (x.src) x.src = mapId(x.src, "t", f);
+  for (const c of song.clips || []) if (Number.isInteger(c.track)) c.track = f(c.track);
+  for (const l of song.automation || []) {
+    const m = /^t(\d+)\.(.*)$/.exec(l.target);
+    if (m) l.target = "t" + f(+m[1]) + "." + m[2];
+  }
+  ensureMix(song);
+  return true;
 }
 
 // A copy of a channel, its notes in every pattern, added at the end (the rack's Ctrl+B).
