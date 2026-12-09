@@ -22,7 +22,7 @@
   import { on } from "$lib/bus";
   import { href, replace } from "$lib/router.svelte";
   import { showMenu } from "$lib/menu.svelte";
-  import { lift, overlay } from "$lib/glass/glass.svelte";
+  import { lift, overlay, pane as glassPane } from "$lib/glass/glass.svelte";
   import LensLight from "$lib/glass/LensLight.svelte";
   import { shell, topBar } from "../../shell/state.svelte";
   import { useCommands } from "$lib/commands";
@@ -237,7 +237,7 @@
   </nav>
 
   <section class="card pane" aria-label={viewLabel} data-daw-view={view}>
-    <p class="facts" class:inroll={view === "roll"} data-daw="facts">{facts}</p>
+    <p class="facts glass" use:glassPane data-daw="facts">{facts}</p>
     {#if view === "mixer"}
       <Mixer {project} />
     {:else if view === "song"}
@@ -299,15 +299,16 @@
   .bpm span { position: absolute; right: var(--s2); pointer-events: none; }
   .keysw { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); cursor: pointer; }
   .views { min-width: 0; overflow-x: auto; }
-  .pane { padding: var(--s4); min-height: 320px; display: flex; flex-direction: column; gap: var(--s3); }
-  .facts { color: var(--text-3); font-size: var(--t-sm); margin: 0; }
+  .pane { position: relative; padding: var(--s4); min-height: 320px; display: flex; flex-direction: column; gap: var(--s3); }
+  /* A tag riding the top edge at the right corner: it says what is in the pane without taking a row. */
+  .facts { position: absolute; top: 0; right: var(--s5, 24px); transform: translateY(-50%); z-index: 2; margin: 0;
+    padding: 2px var(--s2); border-radius: var(--r-pill); color: var(--text-3); font-size: var(--t-xs); line-height: 16px; white-space: nowrap; pointer-events: none; }
   .pane .empty { flex: 1; }
   @media (max-width: 640px) {
     .pane { padding: var(--s3); }
     .transport { gap: 6px; }
     .transport > .icon-btn { width: 40px; height: 40px; }
-    /* the view bar comes first in every pane; the facts line drops to the bottom (the Roll has its own) */
-    .facts { order: 1; }
+    .facts { right: var(--s4); }
   }
   /* A finger needs 40px; 16px text in the tempo box stops iOS zooming. */
   @media (pointer: coarse) {

@@ -1,0 +1,7 @@
+{
+ "bump": "patch",
+ "title": "DAW: the track and bar count rides the corner",
+ "notes": [
+  "\"1 track · 4 bars\" is a small tag on the top right corner of the DAW panel now, so it no longer takes a row of its own."
+ ]
+}
