@@ -3,7 +3,7 @@
 // Routing works the way a desktop DAW's mixer does: every track is an insert, the buses are more
 // inserts, and any insert can feed any bus as well as its main output.
 //
-// Each track has (all optional in files, defaults fill in):  pan -1..1,  sends [..] 0..1, one per bus
+// Each track has (all optional in files, defaults fill in):  pan -1..1,  width 0..200 (% stereo width, 0 is mono, 100 as is; buses and the master have it too),  sends [..] 0..1, one per bus
 // (how much of it goes to that bus),  out: where its fader goes, "m" (the master, the default) or
 // "b<i>" (bus i),  fx: the track's insert effects, in order. volume, mute and solo stay on the track.
 // The song has
@@ -17,6 +17,8 @@
 // [min, max, default, unit].  Unknown types are dropped, numbers are clamped.
 // The "eq" type is rack.js's parametric EQ: { bands: [ {id, type, freq, gain, q, on} ] }, up to 24, as a song's Sound tab.
 // An old 3-band EQ (low, mid, high) opens as a low shelf 200 Hz, a bell 1 kHz Q 0.8 and a high shelf 5 kHz.
+// lfo ({ target, shape, sync, rate, depth, cutoff }), sc ({ src, threshold, depth, attack, release }) and scmb (the same with low, mid, high
+// depths instead of depth) are the mixer's own; src is the strip whose sound ducks this one ("t<i>" or "b<i>", "" for none).
 // The "wam" type is a plugin: { url, name, state } (state is the plugin's own saved settings, at most 64 KB of JSON).
 // softclip and ringmod ({ drive, ceiling, knee, mix } and { sync, freq, depth, rate, mix }) are rack.js's as well; sync is a word.
 // comp, drive, delay, reverb are rack.js's too (its units: ms, %, dB, Hz). Song files older than version 11 had
@@ -48,12 +50,16 @@ export const FX = {
   ringmod: { label: "Ring mod", params: fromRack("ringmod"), picks: picksFromRack("ringmod") },
   // rack.js's limiter; its knobs (ranges, defaults) are read off rack.js, so there is one set of numbers.
   limiter: { label: "Limiter", params: fromRack("limiter") },
+  // The mixer's own: an LFO, and two ducking effects keyed by another strip (fx.src, "t<i>" or "b<i>").
+  lfo:    { label: "LFO",    params: fromRack("lfo"), picks: picksFromRack("lfo") },
+  sc:     { label: "Sidechain", params: fromRack("sc") },
+  scmb:   { label: "Multiband sidechain", params: fromRack("scmb") },
   // A Web Audio Module (WAM 2) plugin loaded from an address: { url, name, state }. No knobs here; the plugin has its own window.
   wam:    { label: "Plugin", params: {} },
   // A sound script (dsp.js): { name, code, values }. Its sliders are the script's own param lines, kept in values.
   dsp:    { label: "Script", params: {} },
 };
-export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter", "softclip", "ringmod", "wam", "dsp"];
+export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter", "softclip", "ringmod", "lfo", "sc", "scmb", "wam", "dsp"];
 // Plugins and sound scripts have their own cards above the effects chain, and come first on a strip.
 export const ownCard = (f) => !!f && (f.type === "wam" || f.type === "dsp");
 export const DSP_CODE_MAX = 4000;
@@ -119,6 +125,7 @@ export function cleanFx(list) {
     if (x.fold === true) fx.fold = true; // folded in the mixer: only its header shows
     for (const [k, [lo, hi, d]] of Object.entries(FX[x.type].params)) fx[k] = clamp(num(x[k], d), lo, hi);
     for (const [k, [allowed, d]] of Object.entries(FX[x.type].picks || {})) fx[k] = allowed.includes(x[k]) ? x[k] : d;
+    if (x.type === "sc" || x.type === "scmb") fx.src = typeof x.src === "string" && /^[tb]\d{1,3}$/.test(x.src) ? x.src : "";
     if (x.type === "eq") fx.bands = Array.isArray(x.bands) ? cleanBands(x.bands) : oldEqBands(x);
     if (x.type === "wam") {
       fx.url = wamUrl(x.url);
@@ -157,6 +164,7 @@ export function cleanTrackMix(t, buses, tracks) {
   const n = clamp(Math.round(num(buses, Math.max(2, s.length))), 2, MAX_BUSES);
   return {
     pan: clamp(num(t && t.pan, 0), -1, 1),
+    width: clamp(num(t && t.width, 100), 0, 200),
     sends: Array.from({ length: n }, (_, i) => clamp(num(s[i], 0), 0, 1)),
     out: cleanOut(t && t.out, n, tracks),
     fx: cleanFx(t && t.fx),
@@ -164,12 +172,12 @@ export function cleanTrackMix(t, buses, tracks) {
 }
 
 export function newBus(name, fx = []) {
-  return { name, volume: 0.8, pan: 0, mute: false, out: "m", fx };
+  return { name, volume: 0.8, pan: 0, width: 100, mute: false, out: "m", fx };
 }
 
 export function defaultMixer() {
   return {
-    master: { volume: 0.8, fx: [] },
+    master: { volume: 0.8, width: 100, fx: [] },
     buses: [
       newBus("Reverb", [newFx("reverb")].map((f) => ({ ...f, id: "f1", mix: 100 }))),
       newBus("Delay", [newFx("delay")].map((f) => ({ ...f, id: "f1", mix: 100 }))),
@@ -200,6 +208,7 @@ export function cleanMixer(m, tracks) {
       name: String((b && b.name) || def.name).slice(0, 40),
       volume: clamp(num(b && b.volume, def.volume), 0, 1),
       pan: clamp(num(b && b.pan, 0), -1, 1),
+      width: clamp(num(b && b.width, 100), 0, 200),
       mute: !!(b && b.mute),
       out: cleanOut(b && b.out, n, tracks),
       fx: b && Array.isArray(b.fx) ? cleanFx(b.fx) : def.fx,
@@ -209,7 +218,7 @@ export function cleanMixer(m, tracks) {
   // No loops: a bus whose output leads back to itself goes to the master.
   buses.forEach((b, i) => { if (b.out[0] === "b" && (+b.out.slice(1) === i || loops(buses, i, +b.out.slice(1)))) b.out = "m"; });
   return {
-    master: { volume: clamp(num(m.master && m.master.volume, 0.8), 0, 1), fx: cleanFx(m.master && m.master.fx) },
+    master: { volume: clamp(num(m.master && m.master.volume, 0.8), 0, 1), width: clamp(num(m.master && m.master.width, 100), 0, 200), fx: cleanFx(m.master && m.master.fx) },
     buses,
   };
 }
@@ -221,6 +230,11 @@ function feeds(song, id) {
   if (!x) return [];
   const out = x.out && x.out !== "m" ? [x.out] : [];
   if (id[0] === "t" && Array.isArray(x.sends)) x.sends.forEach((v, k) => { if (v > 0) out.push("b" + k); });
+  // a sidechain effect on another strip listens to this one: that is an edge too
+  const hears = (y, yid) => { if (y && Array.isArray(y.fx) && y.fx.some((f) => f.src === id)) out.push(yid); };
+  song.tracks.forEach((y, j) => hears(y, "t" + j));
+  song.mixer.buses.forEach((y, j) => hears(y, "b" + j));
+  hears(song.mixer.master, "m");
   return out;
 }
 // Does sound from `a` reach `b`?
@@ -253,6 +267,14 @@ export function breakLoops(song) {
   for (const t of tracks) if (t.sends) t.sends.fill(0);
   for (const [id, x] of outs) { const o = keep.get(id); if (o && o !== "m" && canRoute(song, id, o)) x.out = o; }
   tracks.forEach((t, i) => (sends[i] || []).forEach((v, k) => { if (v > 0 && canRoute(song, "t" + i, "b" + k)) t.sends[k] = v; }));
+  // sidechain sources last: one that would close a loop (or points at nothing, or at its own strip) is cleared
+  const keyed = [...tracks.map((t, i) => ["t" + i, t]), ...buses.map((b, i) => ["b" + i, b]), ["m", song.mixer.master]];
+  const srcs = [];
+  for (const [id, x] of keyed) for (const f of x.fx || []) if (f.src) { srcs.push([id, f, f.src]); f.src = ""; }
+  for (const [id, f, src] of srcs) {
+    const ok = src !== id && (src[0] === "t" ? +src.slice(1) < tracks.length : +src.slice(1) < buses.length) && !reaches(song, id, src);
+    if (ok) f.src = src;
+  }
   return song;
 }
 
@@ -290,6 +312,37 @@ export function removeBus(song, i) {
   for (const b of buses) b.out = shift(b.out);
   ensureMix(song);
   return true;
+}
+
+
+// Where index `x` ends up when the item at `from` is moved to `to` (the others slide aside).
+export const slot = (x, from, to) => (x === from ? to : from < to && x > from && x <= to ? x - 1 : from > to && x >= to && x < from ? x + 1 : x);
+
+// Every effect list in the song: the tracks', the buses' and the master's.
+export const fxLists = (song) => [...song.tracks.map((t) => t.fx), ...((song.mixer && song.mixer.buses) || []).map((b) => b.fx), song.mixer && song.mixer.master && song.mixer.master.fx].filter(Array.isArray);
+
+// A strip id ("t<i>" or "b<i>") through a re-numbering of one kind; anything else is left alone.
+export const mapId = (id, kind, f) => (typeof id === "string" && id[0] === kind && /^[tb]\d+$/.test(id) ? kind + f(+id.slice(1)) : id);
+
+// Move bus `from` to position `to` in place, and everything that points at a bus follows: tracks' sends
+// (one per bus, in order), every output into a bus, sidechain sources, and automation of the buses.
+export function moveBus(song, from, to) {
+  ensureMix(song);
+  const buses = song.mixer.buses;
+  to = Math.max(0, Math.min(buses.length - 1, to));
+  if (from === to || !buses[from]) return false;
+  const f = (x) => slot(x, from, to);
+  for (const t of song.tracks) { t.sends = t.sends.slice(); t.sends.splice(to, 0, t.sends.splice(from, 1)[0]); t.out = mapId(t.out, "b", f); }
+  buses.splice(to, 0, buses.splice(from, 1)[0]);
+  for (const b of buses) b.out = mapId(b.out, "b", f);
+  for (const l of fxLists(song)) for (const x of l) if (x.src) x.src = mapId(x.src, "b", f);
+  for (const l of song.automation || []) {
+    const m = /^bus(\d+)\.(.*)$/.exec(l.target);
+    if (m) l.target = "bus" + f(+m[1]) + "." + m[2];
+    const k = /^(t\d+)\.send(\d+)$/.exec(l.target);
+    if (k) l.target = k[1] + ".send" + f(+k[2]);
+  }
+  return ensureMix(song) && true;
 }
 
 export const trackGain = (t, anySolo) => ((t.mute || (anySolo && !t.solo)) ? 0 : num(t.volume, 0.8));

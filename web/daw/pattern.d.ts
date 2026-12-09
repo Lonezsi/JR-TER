@@ -19,3 +19,4 @@ export const STEPS: number;
 export function swingNotes<N extends { start: number }>(notes: N[], swing?: number): N[];
 /** A track's notes as they play (swung), in the current pattern. */
 export function allNotes(track: unknown, song: DawSong): { pitch: number; start: number; length: number; velocity: number }[];
+export function moveTrack(song: DawSong, from: number, to: number): boolean;

@@ -1,13 +1,13 @@
 // Types for rack.js (plain JS): the one effects engine, shared by the DAW and the ui app
 // (ui/src/lib/audio/rack.ts and eq.ts re-export it). The shapes match ui/src/lib/types.ts.
-export type UnitKind = "eq" | "comp" | "drive" | "delay" | "reverb" | "width" | "gain" | "limiter" | "softclip" | "ringmod" | "autotune" | "sidechain";
+export type UnitKind = "eq" | "comp" | "drive" | "delay" | "reverb" | "width" | "gain" | "limiter" | "softclip" | "ringmod" | "lfo" | "sc" | "scmb" | "autotune" | "sidechain";
 export interface Band { id: string | number; type: BiquadFilterType; freq: number; gain: number; q: number; on: boolean }
 export interface LimiterSettings { on: boolean; threshold?: number; ceiling?: number; release?: number; attack?: number }
 export interface RackUnit { id: string; kind: UnitKind; on: boolean; [key: string]: unknown }
 export interface RackData { bands?: Band[]; limiter?: LimiterSettings; gain?: number; bypass?: boolean; rack?: RackUnit[]; rack_v?: number }
 /** A choice from a list (autotune's key and scale, the sidechain's direction). */
 export interface Pick { key: string; label: string; value: string | number; options: [string | number, string][] }
-export interface UnitDef { name: string; blurb: string; knobs: Knob[]; picks?: Pick[]; only?: "vocals" }
+export interface UnitDef { name: string; blurb: string; knobs: Knob[]; picks?: Pick[]; only?: "vocals" | "daw" }
 /** One effect of a vocal take, as it is saved. */
 export interface TakeEffect { id: string; type: UnitKind; on: boolean; bands?: Band[]; [key: string]: unknown }
 export interface Knob { key: string; label: string; min: number; max: number; step: number; unit: string; value: number }
@@ -27,6 +27,7 @@ export const VOCAL_ADDABLE: UnitKind[];
 export const DAW_ADDABLE: UnitKind[];
 export function softclip(x: number, driveDb: number, ceilingDb: number, knee: number): number;
 export function softclipCurve(driveDb: number, ceilingDb: number, knee: number): Float32Array<ArrayBuffer>;
+export function lfoHz(unit: { sync?: unknown; [key: string]: unknown }, bpm?: number): number;
 export function ringHz(unit: { sync?: unknown; [key: string]: unknown }, bpm?: number): number;
 export function takeChainOf(chain: unknown): TakeEffect[];
 export function oldVocalEqBands(effect: Record<string, unknown>): Band[];

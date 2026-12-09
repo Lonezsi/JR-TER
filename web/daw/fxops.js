@@ -92,6 +92,8 @@ export function chainOps({ list, change, toast }) {
       change(() => {
         const f = find(id);
         if (!f) return;
+        // a sidechain effect's key: the strip it listens to ("" for none); mixer.js ensureMix drops one that would loop
+        if (key === "src" && (f.type === "sc" || f.type === "scmb") && typeof value === "string" && (value === "" || /^[tb]\d{1,3}$/.test(value))) { f.src = value; f.on = true; return; }
         const pick = (FX[f.type].picks || {})[key];
         if (key in FX[f.type].params || (pick && pick[0].includes(value))) { f[key] = value; f.on = true; }
       }, "value");

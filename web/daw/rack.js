@@ -155,12 +155,46 @@ export const UNITS = {
       { key: "release", label: "Release", min: 10, max: 1000, step: 1, unit: "ms", value: 150 },
     ],
   },
+  // The DAW mixer's own three (DAW_ADDABLE). mixgraph.js builds the two ducking ones (they need a key input and a worklet).
+  lfo: {
+    name: "LFO", blurb: "Moves volume, pan or a filter in time",
+    picks: [
+      { key: "target", label: "Moves", value: "volume", options: [["volume", "Volume"], ["pan", "Pan"], ["filter", "A low-pass filter"]] },
+      { key: "shape", label: "Shape", value: "sine", options: [["sine", "Sine"], ["triangle", "Triangle"], ["square", "Square"], ["sawtooth", "Saw"]] },
+      { key: "sync", label: "Sync", value: "off", options: [["off", "Free (Hz)"], ["1/1", "1 bar"], ["1/2", "1/2 note"], ["1/4", "1/4 note"], ["1/8", "1/8 note"], ["1/16", "1/16 note"]] },
+    ],
+    knobs: [
+      { key: "rate", label: "Rate", min: 0.05, max: 20, step: 0.05, unit: "Hz", value: 2 },
+      { key: "depth", label: "Depth", min: 0, max: 100, step: 1, unit: "%", value: 50 },
+      { key: "cutoff", label: "Filter centre", min: 100, max: 12000, step: 10, unit: "Hz", value: 1500 },
+    ],
+  },
+  sc: {
+    name: "Sidechain", blurb: "Ducks this strip while another one plays", only: "daw",
+    knobs: [
+      { key: "threshold", label: "Threshold", min: -60, max: 0, step: 0.5, unit: "dB", value: -24 },
+      { key: "depth", label: "Depth", min: 0, max: 100, step: 1, unit: "%", value: 70 },
+      { key: "attack", label: "Attack", min: 0, max: 100, step: 1, unit: "ms", value: 5 },
+      { key: "release", label: "Release", min: 10, max: 1000, step: 5, unit: "ms", value: 150 },
+    ],
+  },
+  scmb: {
+    name: "Multiband sidechain", blurb: "Ducks the lows, mids and highs by their own amounts", only: "daw",
+    knobs: [
+      { key: "threshold", label: "Threshold", min: -60, max: 0, step: 0.5, unit: "dB", value: -24 },
+      { key: "low", label: "Low, under 250 Hz", min: 0, max: 100, step: 1, unit: "%", value: 80 },
+      { key: "mid", label: "Middle", min: 0, max: 100, step: 1, unit: "%", value: 40 },
+      { key: "high", label: "High, over 4 kHz", min: 0, max: 100, step: 1, unit: "%", value: 10 },
+      { key: "attack", label: "Attack", min: 0, max: 100, step: 1, unit: "ms", value: 5 },
+      { key: "release", label: "Release", min: 10, max: 1000, step: 5, unit: "ms", value: 150 },
+    ],
+  },
 };
 export const ADDABLE = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter"];
 /** What a vocal take's chain offers: everything, and the two that only a voice has. */
 export const VOCAL_ADDABLE = [...ADDABLE, "autotune", "sidechain"];
-/** What the DAW mixer offers: everything a song's chain has, plus two effects only the mixer has. */
-export const DAW_ADDABLE = [...ADDABLE, "softclip", "ringmod"];
+/** What the DAW mixer offers: everything a song's chain has, plus the effects only the mixer has (softclip, ring mod, LFO, sidechain, multiband sidechain). */
+export const DAW_ADDABLE = [...ADDABLE, "softclip", "ringmod", "lfo", "sc", "scmb"];
 export const MAX_UNITS = 16;
 
 let unitCounter = 0;
@@ -217,6 +251,9 @@ export function summary(unit, data) {
       const scale = unit.scale === "major" || unit.scale === "minor" ? unit.scale : "chromatic";
       return scale === "chromatic" ? "every note" : `${NOTE_NAMES[clamp(Math.round(Number(unit.key) || 0), 0, 11)]} ${scale}`;
     }
+    case "lfo": return `${unit.target === "pan" ? "pan" : unit.target === "filter" ? "filter" : "volume"} · ${unit.sync && unit.sync !== "off" ? unit.sync : fmt(v("rate"), "Hz")}`;
+    case "sc": return `${fmt(v("depth"), "%")} · ${fmt(v("threshold"), "dB")}`;
+    case "scmb": return `${fmt(v("low"), "%")} / ${fmt(v("mid"), "%")} / ${fmt(v("high"), "%")}`;
     case "sidechain": return unit.dir === "voice" ? "ducks the render" : "ducked by the render";
     default: return "";
   }
@@ -288,6 +325,14 @@ export function softclipCurve(driveDb, ceilingDb, knee) {
   const n = 2048, curve = new Float32Array(n);
   for (let i = 0; i < n; i++) curve[i] = softclip((i / (n - 1)) * 2 - 1, driveDb, ceilingDb, knee);
   return curve;
+}
+
+/** The LFO's rate in Hz: its own number, or one note value (or a bar) of the tempo when synced. */
+export function lfoHz(unit, bpm) {
+  const m = /^1\/(1|2|4|8|16)$/.exec(String(unit.sync || ""));
+  if (!m) return valueOf(unit, "rate");
+  const b = Number.isFinite(bpm) && bpm > 0 ? bpm : 120;
+  return clamp((b / 60) * (Number(m[1]) / 4), 0.01, 100);
 }
 
 /** The ring modulator's carrier in Hz: its own number, or one note value of the tempo when synced. */
@@ -445,6 +490,35 @@ export function buildUnit(ctx, unit, data) {
       set(unit);
       return { input, output: merge, nodes: [input, split, merge, lToL, rToL, lToR, rToR], set };
     }
+    case "lfo": {
+      // input -> low pass -> panner -> amp -> output; one oscillator moves the chosen one's parameter.
+      const input = ctx.createGain(), filt = ctx.createBiquadFilter(), pan = ctx.createStereoPanner(), amp = ctx.createGain();
+      const osc = ctx.createOscillator(), depth = ctx.createGain();
+      filt.type = "lowpass"; filt.frequency.value = ctx.sampleRate / 2 - 100;
+      input.connect(filt); filt.connect(pan); pan.connect(amp);
+      osc.connect(depth); osc.start();
+      let on = null;
+      const set = (u, d) => {
+        const target = u.target === "pan" || u.target === "filter" ? u.target : "volume";
+        const dp = valueOf(u, "depth") / 100;
+        osc.type = ["sine", "triangle", "square", "sawtooth"].includes(u.shape) ? u.shape : "sine";
+        osc.frequency.value = lfoHz(u, d && d.bpm);
+        if (on !== target) {
+          try { depth.disconnect(); } catch { /* not connected yet */ }
+          filt.frequency.value = ctx.sampleRate / 2 - 100; pan.pan.value = 0; amp.gain.value = 1;
+          depth.connect(target === "pan" ? pan.pan : target === "filter" ? filt.frequency : amp.gain);
+          on = target;
+        }
+        if (target === "volume") { amp.gain.value = 1 - dp / 2; depth.gain.value = dp / 2; }
+        else if (target === "pan") depth.gain.value = dp;
+        else { const c = clamp(valueOf(u, "cutoff"), 100, ctx.sampleRate / 2 - 100); filt.frequency.value = c; depth.gain.value = c * 0.9 * dp; }
+      };
+      set(unit, data);
+      const stop = () => { try { osc.stop(); } catch { /* already stopped */ } };
+      return { input, output: amp, nodes: [input, filt, pan, amp, osc, depth], set, stop };
+    }
+    case "sc":
+    case "scmb":
     case "autotune":
     case "sidechain": {
       // No live unit: vocals.svelte.ts renders these into the take. Live, the sound passes.

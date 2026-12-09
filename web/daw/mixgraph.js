@@ -11,11 +11,12 @@
 //
 // Every effect but a plugin or a sound script is built by rack.js (buildUnit). A sound script ("dsp") runs dsp.js
 // in an AudioWorklet; the same file is the worklet module, loaded once per audio context (Bounce's too).
-// Track: input -> inserts -> pan -> fader -> meter -> its out (the master or a bus), and
+// Track: input -> inserts -> width -> pan -> fader -> meter -> its out (the master or a bus), and
 //        fader -> one send gain per bus -> that bus.
-// Bus:   input -> inserts -> pan -> volume -> meter -> its out (the master or another bus), and
+// Bus:   input -> inserts -> width -> pan -> volume -> meter -> its out (the master or another bus), and
 //        a mute that is a gain at 0.
-// Master: bus -> inserts -> volume -> limiter (rack.js, MASTER_LIMITER) -> meter -> speakers.
+// Master: bus -> inserts -> width -> volume -> limiter (rack.js, MASTER_LIMITER) -> meter -> speakers.
+// A sidechain effect (sc, scmb) hears the strip fx.src before its fader (a worklet, duck-worklet.js).
 // Outputs are rewired only when they change; mixer.js keeps buses from going round in a loop.
 import { FX, MASTER_LIMITER, ensureMix, trackGain, level, chainKey } from "./mixer.js";
 import { allowed, loadPlugin, sitesReady } from "./wamhost.js";
@@ -26,6 +27,13 @@ const dspLoads = new WeakMap();
 function dspModule(ctx) {
   if (!dspLoads.has(ctx)) dspLoads.set(ctx, ctx.audioWorklet.addModule(new URL("./dsp.js", import.meta.url).href));
   return dspLoads.get(ctx);
+}
+
+// duck-worklet.js as the worklet module, the same way.
+const duckLoads = new WeakMap();
+function duckModule(ctx) {
+  if (!duckLoads.has(ctx)) duckLoads.set(ctx, ctx.audioWorklet.addModule(new URL("./duck-worklet.js", import.meta.url).href));
+  return duckLoads.get(ctx);
 }
 
 export function createMixer(ctx) {
@@ -96,10 +104,36 @@ export function createMixer(ctx) {
       if (node) { try { node.disconnect(); } catch { /* gone */ } node.port.onmessage = null; node = null; }
     } };
   }
+  // The ducking effects (sc, scmb): sound passes untouched until the worklet is ready. Each has a `key` node that sync()
+  // feeds from the strip named in fx.src (taken before that strip's fader, so muting or lowering it doesn't stop the ducking).
+  const ducks = new Set();
+  const duckOpts = (f) => ({ threshold: f.threshold, depth: f.depth ?? 70, attack: f.attack, release: f.release,
+    multiband: f.type === "scmb", low: f.low ?? 80, mid: f.mid ?? 40, high: f.high ?? 10 });
+  function duck(fx) {
+    const inp = gain(1), out = gain(1), key = gain(1);
+    inp.connect(out);
+    const st = { fx, key, from: null };
+    ducks.add(st);
+    let node = null;
+    if (ctx.audioWorklet && typeof AudioWorkletNode === "function") {
+      const job = duckModule(ctx).then(() => {
+        if (!ducks.has(st)) return;
+        node = new AudioWorkletNode(ctx, "jriter-duck", { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: duckOpts(st.fx) });
+        inp.disconnect(); inp.connect(node, 0, 0); key.connect(node, 0, 1); node.connect(out);
+      }, () => { /* no worklet: the sound passes */ }).finally(() => pending.delete(job));
+      pending.add(job);
+    }
+    return { in: inp, out, set: (f) => { st.fx = f; if (node) node.port.postMessage(duckOpts(f)); }, destroy: () => {
+      ducks.delete(st);
+      if (st.from) { try { st.from.disconnect(key); } catch { /* gone */ } st.from = null; }
+      if (node) { try { node.disconnect(); } catch { /* gone */ } node = null; }
+    } };
+  }
   let bpm = 120; // the song's tempo: a synced ring modulator's carrier follows it
   function build(fx) {
     if (fx.type === "wam") return plugin(fx);
     if (fx.type === "dsp") return script(fx);
+    if (fx.type === "sc" || fx.type === "scmb") return duck(fx);
     if (fx.type === "eq") {
       const u = buildUnit(ctx, { id: "eq", kind: "eq", on: true }, { bands: fx.bands });
       return { in: u.input, out: u.output, set: (p) => u.set(null, { bands: p.bands }) };
@@ -138,7 +172,10 @@ export function createMixer(ctx) {
   const masterMeter = analyser();
   const masterHead = gain(1);
   bus.connect(masterHead);
-  const masterChain = chain(masterHead, masterVol);
+  // Every strip has a stereo width stage (rack.js's width unit, the one width maths) just before its pan.
+  const widthStage = (to) => { const w = buildUnit(ctx, { kind: "width", width: 100 }, {}); w.output.connect(to); return w; };
+  const masterWid = widthStage(masterVol);
+  const masterChain = chain(masterHead, masterWid.input);
   masterVol.connect(limiter.input); limiter.output.connect(masterMeter); masterMeter.connect(ctx.destination);
   const direct = gain(1); direct.connect(bus);
 
@@ -147,7 +184,8 @@ export function createMixer(ctx) {
   function addBus() {
     const inp = gain(1), pan = ctx.createStereoPanner(), vol = gain(0.8), meter = analyser();
     pan.connect(vol); vol.connect(meter);
-    const b = { inp, pan, vol, meter, out: null, apply: chain(inp, pan) };
+    const wid = widthStage(pan);
+    const b = { inp, pan, wid, vol, meter, out: null, apply: chain(inp, wid.input) };
     buses.push(b);
   }
   // "b<i>" is a bus's input, "t<i>" a track strip's head (its input node is swapped on every stop, the head stays).
@@ -166,7 +204,8 @@ export function createMixer(ctx) {
     const inp = gain(1), pan = ctx.createStereoPanner(), fader = gain(0.8), meter = analyser();
     pan.connect(fader); fader.connect(meter);
     const head = gain(1); inp.connect(head);
-    const s = { inp, head, pan, fader, meter, sends: [], out: null, apply: chain(head, pan) };
+    const wid = widthStage(pan);
+    const s = { inp, head, pan, wid, fader, meter, sends: [], out: null, apply: chain(head, wid.input) };
     strips.push(s);
   }
   // A send per bus, from the strip's fader. It is wired to the bus only while it is turned up: a bus may
@@ -192,15 +231,16 @@ export function createMixer(ctx) {
       const nb = song.mixer.buses.length;
       while (buses.length < nb) addBus();
       // Fewer buses than before: the extra ones go quiet and are unhooked, everything is re-pointed below.
-      while (buses.length > nb) { const b = buses.pop(); for (const s of strips) if (s.sends.length > buses.length) s.sends.pop().disconnect(); b.inp.disconnect(); b.pan.disconnect(); b.vol.disconnect(); b.meter.disconnect(); for (const x of [...strips, ...buses]) if (x.out && x.out !== "m") x.out = null; }
+      while (buses.length > nb) { const b = buses.pop(); for (const s of strips) if (s.sends.length > buses.length) s.sends.pop().disconnect(); b.inp.disconnect(); b.wid.output.disconnect(); b.pan.disconnect(); b.vol.disconnect(); b.meter.disconnect(); for (const x of [...strips, ...buses]) if (x.out && x.out !== "m") x.out = null; }
       if (strips.length !== song.tracks.length) for (const x of [...strips, ...buses]) if (x.out && x.out[0] === "t") x.out = null;
       while (strips.length < song.tracks.length) addStrip();
-      while (strips.length > song.tracks.length) { const s = strips.pop(); s.inp.disconnect(); s.head.disconnect(); s.pan.disconnect(); s.fader.disconnect(); s.meter.disconnect(); s.sends.forEach((g) => g.disconnect()); }
+      while (strips.length > song.tracks.length) { const s = strips.pop(); s.inp.disconnect(); s.head.disconnect(); s.wid.output.disconnect(); s.pan.disconnect(); s.fader.disconnect(); s.meter.disconnect(); s.sends.forEach((g) => g.disconnect()); }
       const solo = song.tracks.some((t) => t.solo);
       song.tracks.forEach((t, i) => {
         const s = strips[i];
         s.apply(t.fx);
         ease(s.pan.pan, t.pan);
+        s.wid.set({ width: t.width });
         ease(s.fader.gain, trackGain(t, solo));
         sendsFor(s, nb);
         t.sends.forEach((v, k) => { wireSend(s.sends[k], k, v); ease(s.sends[k].gain, v); });
@@ -210,10 +250,19 @@ export function createMixer(ctx) {
         const x = buses[i];
         x.apply(b.fx);
         ease(x.pan.pan, b.pan);
+        x.wid.set({ width: b.width });
         ease(x.vol.gain, b.mute ? 0 : b.volume);
         route(x, b.out);
       });
       masterChain(song.mixer.master.fx);
+      for (const st of ducks) {
+        const src = st.fx.src, from = !src ? null : src[0] === "t" ? strips[+src.slice(1)]?.pan : buses[+src.slice(1)]?.pan;
+        if ((from || null) === st.from) continue;
+        if (st.from) { try { st.from.disconnect(st.key); } catch { /* gone */ } }
+        if (from) from.connect(st.key);
+        st.from = from || null;
+      }
+      masterWid.set({ width: song.mixer.master.width });
       ease(masterVol.gain, song.mixer.master.volume);
     },
     cut() {
