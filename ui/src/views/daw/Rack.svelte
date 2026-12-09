@@ -3,6 +3,7 @@
 
      A 16th grid over the channel's notes (song format 12 has no steps: the Roll's notes are the one
      source of truth). One row per channel set to the drum grid (track.roll, rackops.rollViewOf), a cell for every sixteenth of the pattern (a bar is 16).
+     Under the picked channel a velocity lane shows a bar per lit step: drag across it to paint velocities.
      A cell with one note that starts on it and is a sixteenth long shows that note: tap to turn it on
      or off; drag a lit one up or down for its velocity (or its pitch, in the Pitch lane); the right
      button clears it. A cell whose notes can't be one step (several notes, a start off the grid,
@@ -24,7 +25,7 @@
   import { toast } from "$lib/toast.svelte";
   import { cloneTrack } from "../../../../web/daw/pattern.js";
   import { showMenu } from "$lib/menu.svelte";
-  import { noteName, stepFill, dragStep, nudgeStep, newTrack, addDrumKit, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, rollViewOf, type RackNote, type RackCell } from "../../../../web/daw/rackops.js";
+  import { noteName, stepFill, dragStep, nudgeStep, newTrack, addDrumKit, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, rollViewOf, laneVelocity, type RackNote, type RackCell } from "../../../../web/daw/rackops.js";
   import SoundPicker from "./SoundPicker.svelte";
   import type { DawProject, DawView } from "./project.svelte";
 
@@ -104,7 +105,7 @@
     const d = drag;
     if (!d || e.pointerId !== d.id) return;
     const dy = d.y0 - e.clientY;
-    if (!d.lit || (!d.moved && Math.abs(dy) < 6)) return;
+    if (!d.lit || (!d.moved && Math.abs(dy) < (e.pointerType === "mouse" ? 3 : 6))) return;
     d.moved = true;
     const s = noteAt(d.ti, d.i);
     if (!s) return;
@@ -119,6 +120,47 @@
     drag = null;
     if (d.moved) { project.change(() => {}); return; }
     if (!cancelled) { e.preventDefault(); toggle(d.ti, d.i); }
+  }
+  // ---- the velocity lane under the picked channel: paint a bar's height across its steps ----
+  let paint: { ti: number; id: number; changed: boolean; el: HTMLElement } | null = null;
+  let hot = $state<{ i: number; v: number } | null>(null);
+  function paintAt(e: PointerEvent) {
+    const p = paint;
+    if (!p) return;
+    const lane = p.el.getBoundingClientRect();
+    const cell = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-vi]");
+    if (!cell || !p.el.contains(cell)) return;
+    const i = Number(cell.dataset.vi), s = noteAt(p.ti, i);
+    if (!s) return;
+    const v = laneVelocity(e.clientY - lane.top, lane.height);
+    if (s.velocity !== v) { s.velocity = v; p.changed = true; touched(); }
+    hot = { i, v };
+  }
+  function laneDown(e: PointerEvent, ti: number) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const el = e.currentTarget as HTMLElement;
+    paint = { ti, id: e.pointerId, changed: false, el };
+    try { el.setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
+    paintAt(e);
+  }
+  function laneMove(e: PointerEvent) { if (paint && e.pointerId === paint.id) paintAt(e); }
+  function laneUp(e: PointerEvent) {
+    const p = paint;
+    if (!p || e.pointerId !== p.id) return;
+    paint = null; hot = null;
+    if (p.changed) project.change(() => {});
+  }
+  // The lane lines up with the steps: how far in from the row's left the first row's steps start (name and sound picker).
+  function lead(node: HTMLElement) {
+    const m = () => {
+      const row = document.querySelector<HTMLElement>(".rack .row:not(.lanerow)"), s = row?.querySelector<HTMLElement>(".steps");
+      if (row && s) node.style.setProperty("--lead", s.getBoundingClientRect().left - row.getBoundingClientRect().left + "px");
+    };
+    m(); requestAnimationFrame(m);
+    const ro = new ResizeObserver(m), first = document.querySelector(".rack .row");
+    if (first) ro.observe(first);
+    return { destroy: () => ro.disconnect() };
   }
   function focusStep(ti: number, i: number) {
     (document.querySelector(`.rack [data-t="${ti}"][data-i="${i}"]`) as HTMLElement | null)?.focus();
@@ -210,6 +252,23 @@
           </div>
         </div>
       {/each}
+      {#each view.rows.filter((r) => r.ti === project.sel) as r (r.ti)}
+        <!-- The velocity lane for the picked channel: its own row under the others, so picking a channel never moves a step. -->
+        <div class="lanerow" use:lead>
+          <span class="name" aria-hidden="true">Velocity</span>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="vlane steps" style:--n={r.cells.length} data-daw="vlane" data-tip="Velocity: drag across the lit steps to set how hard each one hits"
+               onpointerdown={(e) => laneDown(e, r.ti)} onpointermove={laneMove} onpointerup={laneUp} onpointercancel={laneUp}>
+            {#each r.cells as c, i (i)}
+              {@const s = noteOf(c)}
+              <div class="vc" class:bar={i > 0 && i % 16 === 0} data-vi={i}>
+                {#if s}<i style:height="{(s.velocity / 127 * 100).toFixed(1)}%"></i>{/if}
+                {#if s && hot && hot.i === i}<output>{s.velocity}</output>{/if}
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/each}
     </div>
   {:else}
     <p class="none">No drum channels yet. Add a channel, or a drum kit with a beat.</p>
@@ -227,6 +286,14 @@
   .swing output small { font-size: 10px; font-weight: 600; color: var(--text-3); }
   .add { margin-left: auto; flex: none; }
   .rows { display: flex; flex-direction: column; gap: var(--s1); overflow-x: auto; padding-bottom: var(--s1); }
+  .lanerow { display: flex; align-items: center; gap: var(--s2); min-width: max-content; margin-top: var(--s2); }
+  .lanerow .name { color: var(--text-3); }
+  .lanerow .vlane { margin-left: calc(var(--lead, 0px) - 110px - var(--s2)); }
+  .vlane { height: 48px; touch-action: none; cursor: ns-resize; }
+  .vc { position: relative; border-radius: var(--r-sm, 8px); background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid var(--line, color-mix(in srgb, var(--text) 16%, transparent)); overflow: hidden; box-sizing: border-box; }
+  .vc.bar { margin-left: var(--s2); }
+  .vc i { position: absolute; left: 3px; right: 3px; bottom: 0; background: var(--accent); border-radius: 3px 3px 0 0; }
+  .vc output { position: absolute; inset: 0 0 auto 0; text-align: center; font-size: 10px; color: var(--text); text-shadow: 0 0 2px var(--bg, transparent); }
   .row { display: flex; align-items: center; gap: var(--s2); min-width: max-content; }
   .name {
     position: sticky; left: 0; z-index: 1; width: 110px; flex: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

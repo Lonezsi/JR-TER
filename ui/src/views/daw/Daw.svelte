@@ -137,9 +137,16 @@
   // The computer keyboard as a piano: desktop only, off until switched on, remembered.
   const fine = !matchMedia("(pointer: coarse)").matches;
   let keysOn = $state(localStorage.getItem("jriter-daw:keys") === "1");
-  function toggleKeys() {
-    keysOn = !keysOn;
-    try { localStorage.setItem("jriter-daw:keys", keysOn ? "1" : "0"); } catch { /* storage off: it stays for this visit */ }
+  function setKeys(on: boolean) {
+    keysOn = on;
+    try { localStorage.setItem("jriter-daw:keys", on ? "1" : "0"); } catch { /* storage off: it stays for this visit */ }
+  }
+  const toggleKeys = () => setKeys(!keysOn);
+  // Rec in the transport: it needs the keyboard on, so it switches that on too.
+  function toggleRec() {
+    const on = !project.recording;
+    if (on && !keysOn) setKeys(true);
+    project.setRecording(on);
   }
 
   let title = $state("");
@@ -200,6 +207,12 @@
             aria-label={project.playing ? "Stop" : "Play"} data-tip="{project.playing ? 'Stop' : 'Play'} (Space)">
       <Icon name={project.playing ? "stop" : "play"} size={18} />
     </button>
+    {#if fine}
+      <button class="icon-btn rec" class:on={project.recording} aria-pressed={project.recording} onclick={toggleRec} data-daw="recbtn"
+              aria-label="Record" data-tip={project.recording ? "Stop recording" : "Record: play the computer keyboard (Z to M, Q to P) and the notes go into the pattern at the playhead"}>
+        <Icon name="record" size={18} />
+      </button>
+    {/if}
     <output class="pos" aria-label="Song position, bar and beat" data-tip="Bar and beat" data-daw="pos">{barBeat(project.pos)}</output>
     {#snippet tempoLoop()}
       <label class="bpm" data-tip="Tempo, beats a minute">
@@ -256,6 +269,9 @@
 
 <style>
   .daw { gap: var(--s4); }
+  .rec.on { color: var(--bad); background: var(--bad-soft); }
+  @media (prefers-reduced-motion: no-preference) { .rec.on { animation: recpulse 1.2s ease-in-out infinite; } }
+  @keyframes recpulse { 50% { opacity: 0.55; } }
   /* :global, because on a phone the head renders inside the Shell's top bar */
   :global(.dawhead) { display: flex; align-items: center; gap: var(--s1); min-width: 0; height: 40px; flex: 1 1 0; }
   :global(.dawhead .dawmark) { display: inline-flex; flex: none; margin: 0 var(--s1); }

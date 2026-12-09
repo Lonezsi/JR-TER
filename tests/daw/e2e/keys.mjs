@@ -112,6 +112,22 @@ try {
   ok("Keys off hides the key map", !(await has("[data-daw=keymap]")));
   await shot("keys-roll");
 
+  // Rec in the transport: from Song mode with Keys off, one press switches to Pattern, turns Keys on and records
+  await js(`const k = "jriter-daw:song:${songId}", s = JSON.parse(localStorage.getItem(k)); s.mode = "song"; localStorage.setItem(k, JSON.stringify(s)); true`);
+  await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
+  ok("the transport has a Rec button, Keys off", await has("[data-daw=recbtn]") && !(await has("[data-daw=keymap]")));
+  const n1 = (await notes()).length;
+  await js(`document.querySelector('[data-daw=recbtn]').click(); true`); await sleep(800);
+  ok("Rec turns Keys on", await has("[data-daw=keymap]"));
+  ok("Rec from Song mode switches Play to Pattern", (await stored()).mode === "pattern", String((await stored()).mode));
+  ok("transport Rec is pressed and playing", await js(`document.querySelector('[data-daw=recbtn]').ariaPressed === "true" && document.querySelector('[data-daw=play]').ariaLabel === "Stop"`));
+  await keyEv("keyDown", "q", "KeyQ", 81); await sleep(450);
+  ok("a held key shows in the key map while recording", await has("[data-daw=keymap] [data-key=KeyQ][data-held]"));
+  await keyEv("keyUp", "q", "KeyQ", 81); await sleep(300);
+  await js(`document.querySelector('[data-daw=play]').click(); true`); await sleep(600);
+  ok("the note landed after release", (await notes()).length === n1 + 1, JSON.stringify(await notes()));
+  ok("Stop turns transport Rec off", await js(`document.querySelector('[data-daw=recbtn]').ariaPressed === "false"`));
+
   // Space always plays and pauses: from the Roll canvas, a focused button, an open sheet; not in a text field
   const playing = () => js(`document.querySelector('[data-daw=play]').ariaLabel === "Stop"`);
   const spaceKey = async () => { await keyEv("keyDown", " ", "Space", 32); await keyEv("keyUp", " ", "Space", 32); await sleep(400); };

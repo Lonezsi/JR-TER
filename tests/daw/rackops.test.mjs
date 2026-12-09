@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { noteName, stepFill, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, dragStep, nudgeStep, rackStep, newTrack, addDrumKit, rollViewOf } from "../../web/daw/rackops.js";
+import { noteName, stepFill, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, dragStep, laneVelocity, nudgeStep, rackStep, newTrack, addDrumKit, rollViewOf } from "../../web/daw/rackops.js";
 
 const note = (start, extra = {}) => ({ pitch: 36, start, length: 0.25, velocity: 100, ...extra });
 const lit = (t, n) => cellsOf(t, n).map((c, i) => (c ? i : -1)).filter((i) => i >= 0);
@@ -108,4 +108,13 @@ test("rollViewOf: the track's own choice wins, else drums and one-shots show the
   assert.equal(rollViewOf({ instrument: "bass", roll: "drums" }), "drums");
   assert.equal(rollViewOf({ instrument: "drums", roll: "junk" }), "drums");
   assert.equal(rollViewOf(undefined), "piano");
+});
+
+test("laneVelocity: bottom is 1, top is 127, clamped", () => {
+  assert.equal(laneVelocity(40, 40), 1);
+  assert.equal(laneVelocity(0, 40), 127);
+  assert.equal(laneVelocity(20, 40), 64);
+  assert.equal(laneVelocity(-9, 40), 127);
+  assert.equal(laneVelocity(99, 40), 1);
+  assert.equal(laneVelocity(5, 0), 1);
 });

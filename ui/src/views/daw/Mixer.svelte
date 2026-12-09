@@ -579,7 +579,6 @@
   @media (pointer: coarse) { .strip { flex-basis: 58px; } }
   .strip.master { background: rgba(0, 0, 0, 0.4); }
   .strip.sel { border-color: var(--accent-line); }
-  .strip.dest:not(.sel) { border-color: var(--line-2); border-style: dashed; }
   .strip:global(.lifted) { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); opacity: 0.95; z-index: 5; }
   /* The Insert tile: the dashed look, at the end of the strips. */
   .strip.add {
@@ -645,10 +644,10 @@
   .out { font-size: var(--t-xs, 11px); color: var(--text-3); min-height: 1.2em; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .foot { min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
   .route {
-    width: 28px; height: 28px; border-radius: 50%; border: 1px dashed var(--line-2); background: transparent;
+    width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-2); background: transparent;
     color: var(--text-3); cursor: pointer; display: grid; place-items: center; transition: background var(--fast), color var(--fast);
   }
-  .route.on { border-style: solid; color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent-line); }
+  .route.on { color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent-line); }
   .route.main { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
   @media (pointer: coarse) { .route { width: 40px; height: 40px; } }
   .send { width: 44px; }

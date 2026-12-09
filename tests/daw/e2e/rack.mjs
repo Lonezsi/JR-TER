@@ -104,6 +104,13 @@ try {
   await drag(await xy(0, 4), 30);
   let s4 = (await stepsOf(0))[4];
   ok("drag up raises velocity and saves", s4 && s4.velocity > 100 && (await lit(0)).includes(4), JSON.stringify(s4));
+  // the velocity lane under the picked channel: a drag down across it paints velocities
+  ok("the picked channel has a velocity lane", await js(`!!document.querySelector("[data-daw=vlane]")`));
+  const lane = await js(`(() => { const r = document.querySelector('[data-daw=vlane] [data-vi="4"]').getBoundingClientRect(); return { x: r.x + r.width / 2, top: r.y, h: r.height }; })()`);
+  await mouse("mouseMoved", lane.x, lane.top + 4, "none", 0); await mouse("mousePressed", lane.x, lane.top + 4);
+  await mouse("mouseMoved", lane.x, lane.top + lane.h - 6, "left", 1); await mouse("mouseReleased", lane.x, lane.top + lane.h - 6, "left", 0); await sleep(700);
+  s4 = (await stepsOf(0))[4];
+  ok("dragging in the lane lowers that step's velocity and saves it", s4 && s4.velocity < 30, JSON.stringify(s4));
   await q('.rack [role=radio][title^="Drag a lit step up or down to set its note"]'); await sleep(300);
   await drag(await xy(0, 4), 40);
   s4 = (await stepsOf(0))[4];

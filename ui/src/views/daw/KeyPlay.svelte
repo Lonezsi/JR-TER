@@ -42,6 +42,7 @@
       if (!e.repeat && !held.has(c)) {
         held.set(c, { pitch, vel: velocity, from: project.beat, release: project.keyOn(pitch, velocity) });
         lit = { ...lit, [c]: true };
+        if (project.recording && project.playing) project.held = [...project.held, { pitch, from: project.beat, track: project.sel }];
       }
     }
     e.preventDefault(); e.stopPropagation();
@@ -51,6 +52,7 @@
     if (!h) return;
     held.delete(c);
     h.release();
+    project.held = project.held.filter((x) => !(x.pitch === h.pitch && x.from === h.from));
     const { [c]: _, ...rest } = lit; lit = rest;
     if (record && project.recording && project.playing && h.from >= 0) project.keyRecord(h.pitch, h.vel, h.from, project.beat);
   }
@@ -82,6 +84,7 @@
     </div>
   {/each}
   <div class="reads">
+    <span class="read">{project.recording ? "Recording: play Z to M and Q to P" : "Play with Z to M and Q to P"}</span>
     <span class="read" title="Octave of the lower row: , down, . up" data-daw="octave">
       <kbd>{labels.Comma}</kbd><kbd>{labels.Period}</kbd> Octave {octaveName(octave)}
     </span>
@@ -121,5 +124,7 @@
   }
   .rec { margin-left: auto; }
   .rec.on { color: var(--bad); background: var(--bad-soft); }
+  @media (prefers-reduced-motion: no-preference) { .rec.on { animation: recpulse 1.2s ease-in-out infinite; } }
+  @keyframes recpulse { 50% { opacity: 0.55; } }
   @media (prefers-reduced-motion: reduce) { .key { transition: none; } }
 </style>

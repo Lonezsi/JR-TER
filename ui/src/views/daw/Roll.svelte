@@ -248,6 +248,19 @@
       }
     });
     g.globalAlpha = 1;
+    // Keys held while recording: a note growing from where it was pressed to the playhead.
+    if (project.held.length && project.beat >= 0) {
+      const now = project.beat;
+      for (const h of project.held) {
+        if (h.track !== project.sel) continue;
+        const len = Math.max(0.05, now >= h.from ? now - h.from : now + total - h.from);
+        const xx = x(h.from), yy = y(h.pitch), ww = Math.max(3, len * pb);
+        g.globalAlpha = 0.9; g.strokeStyle = acc; g.fillStyle = acc; g.lineWidth = 1.5;
+        g.fillRect(Math.max(xx, GUTTER), yy + 1, ww, ROW - 2);
+        g.globalAlpha = 1; g.strokeStyle = fg; g.strokeRect(Math.max(xx, GUTTER) + 0.75, yy + 1.75, ww - 1.5, ROW - 3.5);
+      }
+      g.globalAlpha = 1;
+    }
     const box = edit.box;
     if (box) {
       const bx0 = x(Math.min(box.b0, box.b1)), bx1 = x(Math.max(box.b0, box.b1));
@@ -355,7 +368,7 @@
   }
   // Anything that changed the song, the playhead, the picks or the look: draw again.
   $effect(() => {
-    void project.rev; void project.pos; void project.sel; void project.playing; void redraw; void hl.type; void hl.root; void snapSetting;
+    void project.rev; void project.pos; void project.held.length; void project.sel; void project.playing; void redraw; void hl.type; void hl.root; void snapSetting;
     draw();
   });
   // Another track means other notes: nothing stays picked.

@@ -142,6 +142,8 @@ export class DawProject {
   playing = $state(false);
   /** Notes played on the computer keyboard go into the pattern (KeyPlay.svelte's Rec). */
   recording = $state(false);
+  /** Keys held down while recording: the Roll draws them as growing notes until they are released and become real ones. */
+  held = $state<{ pitch: number; from: number; track: number }[]>([]);
   looping = $state(true);
   /** The beat the readout shows: where Play starts, or where the music is. */
   pos = $state(0);
@@ -194,7 +196,7 @@ export class DawProject {
       shareId: this.share,
       toast: (text: string) => toast(text),
       onPlay: () => { this.playing = true; this.frame(); },
-      onStop: () => { this.playing = false; this.recording = false; cancelAnimationFrame(this.raf); this.pos = this.cue; this.levels = null; this.head = -1; this.step = -1; },
+      onStop: () => { this.playing = false; this.recording = false; this.held = []; cancelAnimationFrame(this.raf); this.pos = this.cue; this.levels = null; this.head = -1; this.step = -1; },
     });
     // The same project open in another tab and saved there: show what it saved.
     const fromElsewhere = (e: StorageEvent) => {
@@ -468,8 +470,12 @@ export class DawProject {
   }
   /** Rec: on starts Play when it is stopped; Stop turns it off. Only the pattern records. */
   setRecording(on: boolean) {
-    if (on && this.mode !== "pattern") { toast("Recording writes into the pattern: switch Play to Pattern."); return; }
+    if (on && this.mode !== "pattern") {
+      this.setMode("pattern");
+      toast("Play now plays the Pattern: Rec writes notes into it.", "", { label: "Undo", run: () => this.setMode("song") });
+    }
     this.recording = on;
+    if (!on) this.held = [];
     if (on && !this.tp.playing) this.play();
   }
   /** Where the playhead is inside the pattern, in beats (only while playing). */
