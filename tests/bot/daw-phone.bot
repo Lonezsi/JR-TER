@@ -26,7 +26,7 @@ expect js (() => { const b = document.querySelector(".pane .vbar").getBoundingCl
 expect tidy .page.daw
 go /#/daw?v=mixer
 wait 1500ms
-expect .pane .vbar count 1
-expect .mbar button visible
-expect js (() => { const r = [...document.querySelectorAll(".mbar > *")].map((e) => e.getBoundingClientRect().top); return Math.abs(r[0] - r[1]) < 12; })()
+# the Mixer has no top bar since 4.97: strips start at the top, the Insert tile comes after the last one
+expect .mixer .mbar gone
+expect .mixer .strip.add visible
 expect tidy .page.daw

@@ -1,0 +1,18 @@
+testerbot 1
+view phone
+store jriter.theme dark
+go /#/daw?v=mixer
+wait 1800ms
+key Escape
+wait 800ms
+expect theme dark
+expect .mixer .strip.add visible
+expect .mixer .mbar gone
+expect js document.documentElement.scrollWidth <= innerWidth
+expect tidy .page.daw
+go /#/daw?v=roll
+wait 1500ms
+expect theme dark
+expect .roll [data-daw=rollmore] visible
+expect js (() => { const b = document.querySelector('.roll .rbar'), m = document.querySelector('[data-daw=rollmore]').getBoundingClientRect(), a = b.getBoundingClientRect(); return m.right >= a.right - 2 && m.top < a.top + 48; })()
+expect tidy .page.daw
