@@ -1,9 +1,11 @@
 <!-- A track's instrument, as one chip wherever it shows: the Roll, the drum grid, the Mixer's strips and the
      Layout. Same look and same handling in all of them:
        drop a sound or a synth on it   replaces the instrument (notes, steps and the mixer strip stay)
-       tap                             opens the instrument: the sampler or the JR!TER synth, in a window
+       tap (the round chip), or tap the mark and name of the pill, or hold either
+                                       opens the instrument: the sampler or the JR!TER synth, in a window
                                        (a built-in synth has no window, so the menu opens instead)
-       hold, or right click            the replace menu: the synths, the JR!TER synth's presets, the
+       the pill's arrow, right click,
+       or hold the round chip          the replace menu: the synths, the JR!TER synth's presets, the
                                        sounds already in the song, then your one-shots, This PC and the
                                        samples as trees that load as you open them (soundMenu.ts)
      "Pick from the Browser" makes the next sound added there this track's. Undo (the toast's, or
@@ -44,6 +46,30 @@
     if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) { e.preventDefault(); e.stopPropagation(); showMenu(items(), { anchor: e.currentTarget as Element }); }
   }
   const target = $derived(zoneTarget(project, "chip", track));
+  const hasWindow = () => { const t = project.song.tracks[track]; return !!t && (t.instrument === "sampler" || t.instrument === "jsynth"); };
+
+  // The pill: a long press on its open half opens the instrument too (the arrow half is the menu). A touch's own
+  // long-press contextmenu is swallowed so it doesn't open the menu as well; a mouse's right click still does.
+  let held: ReturnType<typeof setTimeout> | undefined, fired = false, touchy = false;
+  function holdDown(e: PointerEvent) {
+    touchy = e.pointerType !== "mouse"; fired = false;
+    clearTimeout(held);
+    if (e.button !== 0) return;
+    const x0 = e.clientX, y0 = e.clientY, el = e.currentTarget as HTMLElement;
+    const cancel = (m: PointerEvent) => { if (m.type !== "pointermove" || Math.hypot(m.clientX - x0, m.clientY - y0) > 8) { clearTimeout(held); off(); } };
+    const off = () => { el.removeEventListener("pointermove", cancel); el.removeEventListener("pointerup", cancel); el.removeEventListener("pointercancel", cancel); };
+    el.addEventListener("pointermove", cancel); el.addEventListener("pointerup", cancel); el.addEventListener("pointercancel", cancel);
+    held = setTimeout(() => { off(); fired = true; navigator.vibrate?.(10); if (hasWindow()) project.openInstrument(track); else showMenu(items(), { anchor: el }); }, 480);
+  }
+  function openHalf(e: MouseEvent) {
+    if (fired) { fired = false; e.preventDefault(); return; }
+    tap(e);
+  }
+  function rightClick(e: MouseEvent) {
+    e.preventDefault(); e.stopPropagation();
+    if (touchy) { touchy = false; return; }
+    showMenu(items(), { anchor: e.currentTarget as Element });
+  }
 </script>
 
 {#if compact}
@@ -53,18 +79,29 @@
     <InstrumentMark {hue} {glyph} />
   </button>
 {:else}
-  <button type="button" class="field dropdown-field sm pick chip wide" style:--h={hue} aria-haspopup="menu" data-daw="sound" use:contextMenu={() => items()} use:dropTarget={target}
-          aria-label="Instrument of {now.name}: {now.sound.label}" title="{now.sound.label}: tap to open, hold for other sounds, drop a sound here to replace it"
-          onclick={tap} onkeydown={key}>
-    <InstrumentMark {hue} {glyph} /><span class="truncate">{now.sound.label}</span><Icon name="chev-down" size={13} />
-  </button>
+  <!-- the pill in two halves: the mark and name open the instrument, the arrow switches it -->
+  <span class="field sm pick chip wide split" style:--h={hue} use:dropTarget={target}>
+    <button type="button" class="half open" data-daw="sound" aria-label="Instrument of {now.name}: {now.sound.label}"
+            data-tip={hasWindow() ? `Open ${now.sound.label}` : `${now.sound.label}: pick another sound`}
+            onpointerdown={holdDown} onclick={openHalf} oncontextmenu={rightClick} onkeydown={key}>
+      <InstrumentMark {hue} {glyph} /><span class="truncate">{now.sound.label}</span>
+    </button>
+    <button type="button" class="half arrow" aria-haspopup="menu" data-daw="soundmenu" aria-label="Switch the instrument of {now.name}"
+            data-tip="Switch to another sound (or drop one on the pill)" onclick={menuAt} oncontextmenu={rightClick}>
+      <Icon name="chev-down" size={13} />
+    </button>
+  </span>
 {/if}
 
 <style>
-  .wide { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; width: auto; max-width: 9rem; text-align: left; cursor: pointer; }
-  .wide .truncate { min-width: 0; }
-  .wide { padding-left: 3px; }
-  .wide > :global(svg) { flex: none; color: var(--text-3); }
+  .wide { display: inline-flex; align-items: stretch; min-width: 0; width: auto; max-width: 11rem; padding: 0; overflow: hidden; }
+  .half { display: inline-flex; align-items: center; min-width: 0; height: 100%; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .half.open { gap: var(--s2); padding: 0 var(--s2) 0 3px; flex: 1 1 auto; text-align: left; -webkit-touch-callout: none; user-select: none; }
+  .half.arrow { flex: none; padding: 0 var(--s2) 0 6px; color: var(--text-3); border-left: 1px solid hsl(var(--h, 200) 60% 55% / 0.35); }
+  .half .truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (hover: hover) { .half:hover { background: var(--hover); } .half.arrow:hover { color: var(--text); } }
+  .half:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  @media (pointer: coarse) { .half.arrow { padding: 0 10px 0 8px; } }
   .pick { flex: none; }
   /* An instrument chip is a pill edged in its track's hue, so it reads as that instrument wherever it sits. */
   .chip { border-radius: 999px; box-shadow: inset 0 0 0 1px hsl(var(--h, 200) 60% 55% / 0.6); }

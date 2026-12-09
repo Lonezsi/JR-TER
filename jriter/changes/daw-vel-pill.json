@@ -1,0 +1,9 @@
+{
+ "bump": "minor",
+ "title": "A taller velocity lane, a two-part instrument pill",
+ "notes": [
+  "Drag the line between the notes and the velocity lane to give the lane more room (arrow keys too, a double click resets it). Each browser remembers it.",
+  "The instrument pill has two parts: tap its mark and name, or hold it, to open the sampler or synth; tap the arrow to switch the sound.",
+  "Pattern and instrument stay side by side on a phone. A long menu opens where it fits instead of running off the screen."
+ ]
+}

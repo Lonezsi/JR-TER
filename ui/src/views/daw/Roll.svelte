@@ -41,7 +41,24 @@
   }
 
   const COARSE = matchMedia("(pointer: coarse)").matches;
-  const GUTTER = 44, RULER = 18, ROW = COARSE ? 24 : 14, VEL_H = COARSE ? 56 : 64;
+  const GUTTER = 44, RULER = 18, ROW = COARSE ? 24 : 14, VEL_DEFAULT = COARSE ? 56 : 64, VEL_MIN = 36, VEL_KEY = "jriter.roll.velh";
+  // The velocity lane's height: dragged at its top edge (the line between the notes and the lane), kept per browser.
+  let velH = $state((() => { try { const v = Number(localStorage.getItem(VEL_KEY)); return v >= VEL_MIN && v <= 600 ? v : VEL_DEFAULT; } catch { return VEL_DEFAULT; } })());
+  const velMax = () => Math.max(VEL_MIN, Math.round((H || 400) * 0.6));
+  function setVelH(v: number, keep = true) {
+    velH = Math.round(Math.max(VEL_MIN, Math.min(velMax(), v)));
+    if (keep) try { if (velH === VEL_DEFAULT) localStorage.removeItem(VEL_KEY); else localStorage.setItem(VEL_KEY, String(velH)); } catch { /* storage off */ }
+    redraw++;
+  }
+  function velGrip(e: PointerEvent) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const el = e.currentTarget as HTMLElement, y0 = e.clientY, h0 = velH;
+    el.setPointerCapture(e.pointerId);
+    const move = (m: PointerEvent) => setVelH(h0 - (m.clientY - y0), false);
+    const up = () => { setVelH(velH); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  }
   const HL_KEY = "jriter-daw-highlight";
 
   type Tool = "draw" | "paint" | "erase" | "select";
@@ -132,7 +149,7 @@
   const tracks = $derived.by(() => { void project.rev; return project.song.tracks.map((t, i) => ({ value: i, label: `${i + 1}. ${t.name || "Track"}` })); });
   const track = () => project.song.tracks[project.sel];
   const roomLen = () => edit.roomLen();
-  const NH = () => Math.max(ROW * 4, H - VEL_H);
+  const NH = () => Math.max(ROW * 4, H - velH);
   const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
   function range(): [number, number] {
     let lo = 36, hi = 96;
@@ -511,6 +528,12 @@
     {/if}
   </div>
   <div class="stage" class:off={drums} bind:this={stage}>
+    <!-- the line between the notes and the velocity lane: drag it (or arrow keys) to give the lane more or less room; a double click resets it -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable separator is the ARIA window splitter) -->
+    <div class="velgrip" role="separator" aria-orientation="horizontal" aria-label="Velocity lane height" tabindex="0"
+         aria-valuemin={VEL_MIN} aria-valuemax={velMax()} aria-valuenow={velH} data-tip="Drag to resize the velocity lane"
+         style:bottom="calc({velH}px - var(--gh))" onpointerdown={velGrip} ondblclick={() => setVelH(VEL_DEFAULT)}
+         onkeydown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); setVelH(velH + (e.key === "ArrowUp" ? 12 : -12)); } }}></div>
     <canvas bind:this={cv} tabindex="0" aria-label="Notes: click a square to add one" data-daw="roll-canvas"
             onpointerdown={(e) => { cv?.focus({ preventScroll: true }); if (e.pointerType === "mouse") mouseDown(e); else touchDown(e); }}
             onpointermove={(e) => { hover = cell(e); if (e.pointerType !== "mouse") touchMove(e); else if (edit.dragging) {
@@ -539,6 +562,11 @@
   .count { color: var(--text-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .picked { gap: 2px; }
   .picked .count { padding: 0 var(--s2); }
+  .velgrip { --gh: 6px; position: absolute; left: 44px; right: 0; height: 12px; z-index: 2; cursor: row-resize; touch-action: none; }
+  .velgrip::after { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; border-radius: 1px; background: transparent; transition: background var(--fast); }
+  .velgrip:hover::after, .velgrip:focus-visible::after, .velgrip:active::after { background: var(--accent); }
+  .velgrip:focus-visible { outline: none; }
+  @media (pointer: coarse) { .velgrip { --gh: 12px; height: 24px; } .velgrip::after { top: 11px; background: var(--line-2); } }
   .stage { position: relative; height: clamp(320px, 56vh, 640px); min-width: 0; border-radius: var(--r-md); overflow: hidden; background: var(--well-2); border: 1px solid var(--line); }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
   canvas:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
