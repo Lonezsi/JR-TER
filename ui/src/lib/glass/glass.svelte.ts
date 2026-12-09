@@ -452,6 +452,15 @@ export function pane(node: HTMLElement, opts?: { delay?: number; fade?: number }
   };
 }
 
+/** A pane that floats over the page must live at the top of it. A blur only sees what is behind
+ *  its nearest blurred ancestor, so a popover inside a glass card or the transport shows the page
+ *  through it sharp. `use:lift` moves the node to the app's root (#app, where Svelte still hears
+ *  its clicks); give it `position: fixed` with screen coordinates, then `use:overlay`. */
+export function lift(node: HTMLElement) {
+  (document.getElementById("app") || document.body).appendChild(node);
+  return { destroy() { node.remove(); } };
+}
+
 /** Glass over the page (a sheet, the search, a menu, a toast): the browser's blur, which
  *  flickers over anything redrawn under it, so the canvas stands still while it is open.
  *  Its lens light is drawn inside it (LensLight), above the blur, where it may move. */

@@ -22,7 +22,7 @@
   import { on } from "$lib/bus";
   import { href, replace } from "$lib/router.svelte";
   import { showMenu } from "$lib/menu.svelte";
-  import { overlay } from "$lib/glass/glass.svelte";
+  import { lift, overlay } from "$lib/glass/glass.svelte";
   import LensLight from "$lib/glass/LensLight.svelte";
   import { shell, topBar } from "../../shell/state.svelte";
   import { useCommands } from "$lib/commands";
@@ -157,6 +157,7 @@
   let tw = $state(999);
   const narrow = $derived(tw < 400);
   let tmore = $state(false);
+  let tpopAt = $state({ right: 8, top: 0 });
   function outside(e: PointerEvent) { if (tmore && !(e.target as Element).closest?.(".tmore, .tpop")) tmore = false; }
   // On a phone the name and the project's buttons go up into the app's top bar.
   $effect(() => {
@@ -221,10 +222,10 @@
                onchange={(m) => project.setMode(m)} />
     {#if narrow}
       <span class="tmorewrap">
-        <button class="tmore" class:on={tmore} aria-expanded={tmore} aria-label="Tempo and loop" data-tip="Tempo and loop" onclick={() => (tmore = !tmore)}>
+        <button class="tmore" class:on={tmore} aria-expanded={tmore} aria-label="Tempo and loop" data-tip="Tempo and loop" onclick={(e) => { const r = e.currentTarget.getBoundingClientRect(); tpopAt = { right: innerWidth - r.right, top: r.bottom + 6 }; tmore = !tmore; }}>
           <Icon name="more" size={18} /><small>{bpmText} bpm</small>
         </button>
-        {#if tmore}<div class="tpop glass-2" use:overlay role="group" aria-label="Tempo and loop"><LensLight />{@render tempoLoop()}</div>{/if}
+        {#if tmore}<div class="tpop glass-2" use:lift use:overlay style:right="{tpopAt.right}px" style:top="{tpopAt.top}px" role="group" aria-label="Tempo and loop"><LensLight />{@render tempoLoop()}</div>{/if}
       </span>
     {/if}
   </section>
@@ -287,7 +288,7 @@
   .tmore small { font-size: 10px; line-height: 1; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tmore.on, .tmore:hover { background: var(--hover); color: var(--text); }
   .tpop {
-    position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; display: flex; align-items: center; gap: var(--s2);
+    position: fixed; z-index: 60; display: flex; align-items: center; gap: var(--s2);
     padding: var(--s2); border-radius: var(--r-lg);
     animation: tpop-in var(--fast, .15s) ease-out;
   }

@@ -41,8 +41,11 @@ before shipping anything that touches the DAW's UI, because screenshots can't ta
 Never touch `data/`. Back up what you replace.
 
 **Glass: always the shader, never a hand-made blur.** Anything that floats (a menu, popover,
-card, toast, sheet) is `class="glass-2" use:overlay` (from `$lib/glass/glass.svelte`) with
-`<LensLight />` as its first child; something that sits on the page (a bar, a pill in the top
+card, toast, sheet) is `class="glass-2" use:lift use:overlay` (from `$lib/glass/glass.svelte`)
+with `<LensLight />` as its first child and `position: fixed` in screen coordinates. `lift`
+moves it to `#app`: a blur nested inside another glass pane (the transport, a `.card`) only
+blurs its parent, so the page shows through it sharp, and a computed `backdrop-filter` does
+not prove it works: look at text behind it; something that sits on the page (a bar, a pill in the top
 bar) is `class="glass" use:pane`. Never write `background: var(--glass…)`, `rgba(…)`,
 `backdrop-filter` or your own shadow for a pane: without `use:overlay`/`use:pane` the WebGL
 glass doesn't know it's there, so it looks flat and the canvas flickers under it. Copy

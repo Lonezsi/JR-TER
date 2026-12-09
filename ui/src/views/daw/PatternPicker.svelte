@@ -14,7 +14,7 @@
        <PatternPicker {project} value={k} onpick={(k) => …} /> -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
-  import { overlay } from "$lib/glass/glass.svelte";
+  import { lift, overlay } from "$lib/glass/glass.svelte";
   import LensLight from "$lib/glass/LensLight.svelte";
   import { showMenu, contextMenu, type MenuItem } from "$lib/menu.svelte";
   import { addPattern, removePattern, renamePattern, recolorPattern, patternHue } from "../../../../web/daw/pattern.js";
@@ -117,7 +117,7 @@
 
 {#if editing != null && pats[editing]}
   {@const p = pats[editing]}
-  <div class="patedit glass-2" use:overlay role="dialog" aria-label="Name and colour of {p.name}" data-daw="patedit" bind:this={card}
+  <div class="patedit glass-2" use:lift use:overlay role="dialog" aria-label="Name and colour of {p.name}" data-daw="patedit" bind:this={card}
        style:left="{at.x}px" style:top="{at.y}px">
     <LensLight />
     <div class="nm">
