@@ -467,7 +467,7 @@
         <FxChain data={view.data} {ops} slot="A" addable={DAW_ADDABLE} focusKey={"jriter.daw.fx." + cur}
                  more={(anchor) => [
                    { label: "Plugin", sub: "A Web Audio Module, by its address", icon: "plug", disabled: view.full, run: addPlugin },
-                   { label: "Sound script", sub: "A few lines that change or make the sound", icon: "doc", disabled: view.full, run: () => setTimeout(() => addScript(anchor), 0) },
+                   { label: "Sound script", sub: "A few lines that change or make the sound", icon: "script", disabled: view.full, run: () => setTimeout(() => addScript(anchor), 0) },
                  ]} />
       {/key}
     </div>

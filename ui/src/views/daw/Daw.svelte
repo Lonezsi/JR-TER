@@ -22,6 +22,8 @@
   import { on } from "$lib/bus";
   import { href, replace } from "$lib/router.svelte";
   import { showMenu } from "$lib/menu.svelte";
+  import { overlay } from "$lib/glass/glass.svelte";
+  import LensLight from "$lib/glass/LensLight.svelte";
   import { shell, topBar } from "../../shell/state.svelte";
   import { useCommands } from "$lib/commands";
   import Mixer from "./Mixer.svelte";
@@ -63,7 +65,7 @@
   const showProjects = () => openProjects(project, () => fileInput?.click());
   useCommands(() => share ? [] : [
     { id: "daw.new", group: "DAW", title: "New DAW project", sub: songId ? "starts empty, the old one is kept" : "a new empty project beside the others", icon: "plus", keywords: "empty fresh start blank", run: () => project.newProject() },
-    ...(loose ? [{ id: "daw.projects", group: "DAW", title: "DAW projects", sub: "open, duplicate or delete a project", icon: "folder", keywords: "open list save projects rename", run: showProjects }] : []),
+    ...(loose ? [{ id: "daw.projects", group: "DAW", title: "DAW projects", sub: "open, duplicate or delete a project", icon: "projects", keywords: "open list save projects rename", run: showProjects }] : []),
   ]);
   $effect(() => on("daw:toggle", () => project.toggle()));
   $effect(() => { project.onview = (v) => { if (isView(v)) pickView(v); }; return () => { project.onview = null; }; });
@@ -94,7 +96,7 @@
   function more(e: MouseEvent) {
     showMenu([
       !share ? { label: "New project", sub: "the old one is kept", icon: "plus", run: () => project.newProject() } : null,
-      loose ? { label: "Projects", sub: "open, duplicate or delete", icon: "folder", run: showProjects } : null,
+      loose ? { label: "Projects", sub: "open, duplicate or delete", icon: "projects", run: showProjects } : null,
       !share || loose ? { divider: true } : null,
       { label: loose ? "Import a project" : "Open a song file", sub: ".txt, .json or .mid", icon: "upload", run: () => fileInput?.click() },
       { label: "Save as .mid", icon: "download", run: () => project.saveMid() },
@@ -222,7 +224,7 @@
         <button class="tmore" class:on={tmore} aria-expanded={tmore} aria-label="Tempo and loop" data-tip="Tempo and loop" onclick={() => (tmore = !tmore)}>
           <Icon name="more" size={18} /><small>{bpmText} bpm</small>
         </button>
-        {#if tmore}<div class="tpop" role="group" aria-label="Tempo and loop">{@render tempoLoop()}</div>{/if}
+        {#if tmore}<div class="tpop glass-2" use:overlay role="group" aria-label="Tempo and loop"><LensLight />{@render tempoLoop()}</div>{/if}
       </span>
     {/if}
   </section>
@@ -265,7 +267,7 @@
   :global(.dawhead .projname:focus) { outline: none; background: var(--hover); box-shadow: inset 0 -2px 0 var(--accent-line); }
   :global(.dawhead .acts) { display: flex; align-items: center; gap: 0; flex: none; }
   /* in the top bar: one pane of glass like the buttons either side of it */
-  :global(.pagetop .dawhead) { height: 40px; padding: 0 2px 0 var(--s1); border-radius: var(--r-pill); background: var(--glass); backdrop-filter: blur(var(--blur, 18px)); }
+  :global(.pagetop .dawhead) { height: 40px; padding: 0 2px 0 var(--s1); }
   :global(.pagetop .dawhead .dawmark) { display: none; }
   :global(.pagetop .dawhead .acts .icon-btn) { width: 30px; height: 34px; }
   .transport { display: flex; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
@@ -286,8 +288,7 @@
   .tmore.on, .tmore:hover { background: var(--hover); color: var(--text); }
   .tpop {
     position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; display: flex; align-items: center; gap: var(--s2);
-    padding: var(--s2); border-radius: var(--r-md); background: var(--glass, var(--well-2)); border: 1px solid var(--line-2);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); backdrop-filter: blur(18px);
+    padding: var(--s2); border-radius: var(--r-lg);
     animation: tpop-in var(--fast, .15s) ease-out;
   }
   @keyframes tpop-in { from { opacity: 0; transform: translateY(-4px); } }

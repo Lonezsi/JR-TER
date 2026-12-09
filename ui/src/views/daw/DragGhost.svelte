@@ -5,17 +5,18 @@
      Mounted once, in Daw.svelte. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
+  import { overlay } from "$lib/glass/glass.svelte";
   import { carrying } from "$lib/dragdrop.svelte";
 </script>
 
 {#each carrying.zones as z, i (i)}
   <div class="zone" class:over={z.over} aria-hidden="true"
        style:left="{z.x}px" style:top="{z.y}px" style:width="{z.w}px" style:height="{z.h}px" style:border-radius={z.r}>
-    {#if z.over && z.label}<span class="tag glass-2">{z.label}</span>{/if}
+    {#if z.over && z.label}<span class="tag glass-2" use:overlay>{z.label}</span>{/if}
   </div>
 {/each}
 {#if carrying.now}
-  <div class="ghost glass-2" style:left="{carrying.x}px" style:top="{carrying.y}px" aria-hidden="true">
+  <div class="ghost glass-2" use:overlay style:left="{carrying.x}px" style:top="{carrying.y}px" aria-hidden="true">
     <Icon name={carrying.now.icon} size={14} /><span>{carrying.over || carrying.now.label}</span>
   </div>
 {/if}

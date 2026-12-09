@@ -29,13 +29,16 @@ export const menuPath = (sel, ...labels) => `(async () => {
 // `label` is the track's name, or "2. Snare" (its number and name).
 export const pickTrackIn = (label) => `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const tab = (name) => [...document.querySelectorAll("nav.views [role=radio], nav.views button")].find((b) => b.textContent.trim() === name);
   const want = ${JSON.stringify(label)}.replace(/^[0-9]+[.] */, "");
-  tab("Mixer")?.click(); await wait(700);
-  const strip = [...document.querySelectorAll("[data-strip^=t]")].find((s) => (s.querySelector(".mx-name")?.textContent || "").trim().startsWith(want));
-  strip?.querySelector(".mx-name")?.click(); await wait(300);
-  tab("Roll")?.click(); await wait(700);
-  return !!strip;
+  const to = (v) => { location.hash = location.hash.replace(/([?&])v=[a-z]+/, "$1v=" + v).replace(/^(#\/daw[^?]*)$/, "$1?v=" + v); };
+  to("mixer");
+  for (let i = 0; i < 20 && !document.querySelector(".mx-name[role=option]"); i++) await wait(200);
+  const b = [...document.querySelectorAll(".mx-name[role=option]")].find((e) => (e.querySelector(".label")?.textContent || e.textContent || "").trim().startsWith(want));
+  b?.click(); await wait(300);
+  to("roll");
+  for (let i = 0; i < 20 && !document.querySelector("[data-daw=roll-canvas], [data-daw=rack]"); i++) await wait(200);
+  await wait(400);
+  return !!b;
 })()`;
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");

@@ -39,3 +39,13 @@ build in `web-next/` from `npm run build` in `ui/`; `node tests/daw/e2e.mjs roll
 before shipping anything that touches the DAW's UI, because screenshots can't tap. Screenshots missed two phone bugs that it found.
 
 Never touch `data/`. Back up what you replace.
+
+**Glass: always the shader, never a hand-made blur.** Anything that floats (a menu, popover,
+card, toast, sheet) is `class="glass-2" use:overlay` (from `$lib/glass/glass.svelte`) with
+`<LensLight />` as its first child; something that sits on the page (a bar, a pill in the top
+bar) is `class="glass" use:pane`. Never write `background: var(--glass…)`, `rgba(…)`,
+`backdrop-filter` or your own shadow for a pane: without `use:overlay`/`use:pane` the WebGL
+glass doesn't know it's there, so it looks flat and the canvas flickers under it. Copy
+`ui/MenuHost.svelte` (floating) or `shell/Shell.svelte`'s top-bar buttons (on the page).
+Before calling UI done: `grep -rn "backdrop-filter" ui/src --include=*.svelte` must show
+nothing outside `lib/glass` and comments.

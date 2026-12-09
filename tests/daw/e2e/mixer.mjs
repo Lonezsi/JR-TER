@@ -77,7 +77,7 @@ try {
   ok("new bus saved", (await stored()).mixer.buses.length === 3);
   // route track 1 to it (double-click its arrow)
   await js(`document.querySelector('[data-strip=t0] .mx-name').click(); true`); await sleep(300);
-  ok("picking a track shows arrows on buses", await js(`!!document.querySelector('[data-strip=b2] .route') && !document.querySelector('[data-strip=t1] .route')`));
+  ok("picking a track shows arrows on buses and other tracks, not on itself", await js(`!!document.querySelector('[data-strip=b2] .route') && !!document.querySelector('[data-strip=t1] .route') && !document.querySelector('[data-strip=t0] .route')`));
   await js(`document.querySelector('[data-strip=b2] .route').dispatchEvent(new MouseEvent("dblclick", {bubbles:true})); true`); await sleep(600);
   ok("double-click makes it the main output", (await stored()).tracks[0].out === "b2", (await stored()).tracks[0].out);
   ok("strip says where it goes", /→/.test(await js(`document.querySelector('[data-strip=t0] .out').textContent`)));

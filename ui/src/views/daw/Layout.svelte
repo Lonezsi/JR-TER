@@ -280,7 +280,7 @@
   function layoutMore(e: MouseEvent) {
     const cur = snapChoices.find((o) => o.value === snapSetting);
     showMenu([
-      { label: "Automate", icon: "eq", sub: "Draw how a knob moves over time", items: automationItems() },
+      { label: "Automate", icon: "automation", sub: "Draw how a knob moves over time", items: automationItems() },
       { divider: true },
       { label: "Snap", icon: "magnet", hint: cur?.label, items: snapChoices.map((o) => ({ label: o.label, checked: o.value === snapSetting, run: () => pickSnap(String(o.value)) })) },
       { label: "Zoom in", icon: "zoom-in", hint: "Ctrl+wheel", disabled: zoom >= ZOOMS[ZOOMS.length - 1], run: () => zoomBy(1) },
@@ -304,7 +304,7 @@
     </div>
     {#if sel}
       <span class="onclip" role="group" aria-label="The picked clip">
-        <button class="icon-btn sm" onclick={() => edit(selected)} data-tip="Edit this clip's pattern (Enter)" aria-label="Edit the clip"><Icon name="edit" size={16} /></button>
+        <button class="icon-btn sm" onclick={() => edit(selected)} data-tip="Edit this clip's pattern in the Roll (Enter)" aria-label="Edit the clip"><Icon name="piano" size={16} /></button>
         <button class="icon-btn sm" disabled={sel.length < 2 / QB} onclick={split} data-tip="Cut the clip in half" aria-label="Split the clip"><Icon name="scissors" size={16} /></button>
         <button class="icon-btn sm" onclick={() => remove(selected)} data-tip="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
       </span>

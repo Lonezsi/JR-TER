@@ -14,6 +14,8 @@
        <PatternPicker {project} value={k} onpick={(k) => …} /> -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
+  import { overlay } from "$lib/glass/glass.svelte";
+  import LensLight from "$lib/glass/LensLight.svelte";
   import { showMenu, contextMenu, type MenuItem } from "$lib/menu.svelte";
   import { addPattern, removePattern, renamePattern, recolorPattern, patternHue } from "../../../../web/daw/pattern.js";
   import type { DawProject } from "./project.svelte";
@@ -115,8 +117,9 @@
 
 {#if editing != null && pats[editing]}
   {@const p = pats[editing]}
-  <div class="patedit glass-2" role="dialog" aria-label="Name and colour of {p.name}" data-daw="patedit" bind:this={card}
+  <div class="patedit glass-2" use:overlay role="dialog" aria-label="Name and colour of {p.name}" data-daw="patedit" bind:this={card}
        style:left="{at.x}px" style:top="{at.y}px">
+    <LensLight />
     <div class="nm">
       <span class="sw" style:--h={p.hue}>{p.k + 1}</span>
       <input class="field sm" type="text" value={p.name} maxlength="60" aria-label="Pattern name" bind:this={nameEl}
@@ -159,7 +162,6 @@
   .patedit {
     position: fixed; z-index: 60; width: min(260px, calc(100vw - 16px)); box-sizing: border-box;
     display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border-radius: var(--r-lg);
-    box-shadow: var(--glass-shadow);
   }
   @media (prefers-reduced-motion: no-preference) { .patedit { animation: pe-in 160ms var(--pop); } }
   @keyframes pe-in { from { opacity: 0; transform: translateY(-4px); } }

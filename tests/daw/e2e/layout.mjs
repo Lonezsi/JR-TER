@@ -196,14 +196,21 @@ await js(`localStorage.setItem("jriter.theme", "dark"); true`); await open(); aw
 // nothing overlaps in the tools row on a phone
 const overlap = await js(`(() => { const bs = [...document.querySelectorAll(".layout .tools button, .al-head button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width); for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const a = bs[i], b = bs[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return true; } return false; })()`);
 check(!overlap, "no tool buttons overlap on a phone");
-// 9/9 polish, at 375 px: no sideways scroll, the transport in two rows, each button tray on one row.
+// At 375 px: no sideways scroll, the transport on one row (tempo and loop wait behind a button), Undo, Redo and More
+// in the app's top bar, each button tray on one row.
 await send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
 await open();
 check(await js(`document.documentElement.scrollWidth <= innerWidth`), "no sideways scroll at 375 px", String(await js(`document.documentElement.scrollWidth`)));
-const phoneRows = await js(`[...document.querySelectorAll(".transport > button, .transport > output, .transport .bpm, .transport .acts, .transport [role=radiogroup]")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`);
-check(phoneRows === 2, "at 375 px the transport is two rows", String(phoneRows));
-check((await js(`[...document.querySelectorAll(".transport .acts button")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`)) === 1, "at 375 px Undo, Redo, Bounce and More share one row");
-check((await js(`[...document.querySelectorAll(".layout .tools .tray button")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`)) === 1, "at 375 px the Layout's clip tools share one row");
+const phoneRows = await js(`[...document.querySelectorAll(".transport > *")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`);
+check(phoneRows === 1, "at 375 px the transport is one row", String(phoneRows));
+check(await js(`!!document.querySelector(".transport .tmore") && !document.querySelector(".transport [data-daw=bpm]")`), "at 375 px tempo and loop wait behind the Tempo and loop button");
+await js(`document.querySelector(".transport .tmore").click(); true`); await sleep(300);
+check(await js(`!!document.querySelector(".tpop [data-daw=bpm]") && !!document.querySelector('.tpop [aria-label=Loop]')`), "the Tempo and loop button shows the tempo and the loop");
+await js(`document.querySelector(".transport .tmore").click(); true`); await sleep(300);
+check((await js(`[...document.querySelectorAll(".pagetop [data-daw=undo], .pagetop [data-daw=redo], .pagetop [data-daw=more]")].filter((e) => e.offsetParent).length`)) === 3, "at 375 px Undo, Redo and More are in the app's top bar");
+check((await js(`[...document.querySelectorAll(".pagetop .acts button")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`)) === 1, "at 375 px Undo, Redo and More share one row");
+check(await js(`!document.querySelector(".transport [data-daw=bounce], .transport [data-daw=new], .transport [data-daw=projects]")`), "the transport has no Render, New or Projects button (they are Ctrl+R and More)");
+check((await js(`[...document.querySelectorAll(".layout .ltop .onclip button, .layout .ltop > button")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`)) === 1, "at 375 px the Layout's clip tools share one row");
 // Phone design pass: on a touch screen every button, box and switch in the DAW is at least 40 px each way
 // (sliders, the note grid, clip handles, automation points and checkboxes have their own touch rules; a switch inside a label is pressed through the whole label).
 await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
@@ -216,12 +223,13 @@ for (const v of ["song", "roll", "mixer", "render"]) {
 }
 check(await js(`matchMedia("(pointer: coarse)").matches`), "touch emulation makes the pointer coarse");
 await open();
-const touchRows = await js(`[...document.querySelectorAll(".transport > button, .transport > output, .transport .bpm, .transport .acts, .transport [role=radiogroup]")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`);
-check(touchRows === 2, "with 40 px targets the transport is still two rows at 375 px", String(touchRows) + " " + await js(`[...document.querySelectorAll(".transport > *")].filter((e) => e.offsetParent).map((e) => e.className.split(" ")[0] + "@" + Math.round(e.getBoundingClientRect().left) + "," + Math.round(e.getBoundingClientRect().top) + "/" + Math.round(e.getBoundingClientRect().width)).join(" ")`));
+const touchRows = await js(`[...document.querySelectorAll(".transport > *")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i === 0 || c - a[i - 1] > 12 ? 1 : 0), 0)`);
+check(touchRows === 1, "with 40 px targets the transport is still one row at 375 px", String(touchRows) + " " + await js(`[...document.querySelectorAll(".transport > *")].filter((e) => e.offsetParent).map((e) => e.className.split(" ")[0] + "@" + Math.round(e.getBoundingClientRect().left) + "," + Math.round(e.getBoundingClientRect().top) + "/" + Math.round(e.getBoundingClientRect().width)).join(" ")`));
 check(await js(`document.documentElement.scrollWidth <= innerWidth`), "with 40 px targets nothing scrolls sideways at 375 px");
-// One view bar: at 375 px with touch on, every view (Roll, drum grid, Layout, Mixer) starts with exactly one .vbar
+// One view bar: at 375 px with touch on, every view (Roll, drum grid, Layout, Mixer) starts with exactly one top bar
+// (.vbar; the Roll's .rbar, also over the drum grid, whose own .rbar is its pattern row; the Layout's .ltop)
 // at the same height in its pane, its trays on the first row at the right, nothing sideways, no buttons on top of each other.
-const VBAR = `(() => { const pane = document.querySelector(".pane"), bars = pane ? pane.querySelectorAll(".vbar") : [];
+const VBAR = `(() => { const pane = document.querySelector(".pane"), bars = pane ? [...pane.querySelectorAll(".vbar, .roll > .rbar, .ltop")].filter((e) => e.offsetParent) : [];
   if (!pane || bars.length !== 1) return { n: bars.length }; const b = bars[0], pr = pane.getBoundingClientRect(), br = b.getBoundingClientRect();
   const end = b.querySelector(":scope > .vend"), er = end && end.getBoundingClientRect();
   const wide = [...pane.querySelectorAll("*")].filter((e) => e.offsetParent && !e.closest(".rows, .scroll, .strips, .stage, .views") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && e.clientWidth > 0).map((e) => e.className || e.tagName).slice(0, 4);

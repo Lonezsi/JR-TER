@@ -63,7 +63,7 @@
 
   type Tool = "draw" | "paint" | "erase" | "select";
   const TOOLS = [
-    { value: "draw", label: "Draw", icon: "edit", title: "Draw: click to place a note, drag to move it (P)" },
+    { value: "draw", label: "Draw", icon: "pen", title: "Draw: click to place a note, drag to move it (P)" },
     { value: "paint", label: "Paint", icon: "brush", title: "Paint: drag to lay a run of notes (B)" },
     { value: "erase", label: "Delete", icon: "eraser", title: "Delete: click or sweep over notes (D). The right button deletes in every tool" },
     { value: "select", label: "Select", icon: "select", title: "Select: drag a box, Shift adds (E). Ctrl+drag selects in any tool" },
@@ -113,19 +113,19 @@
     showMenu([
       { group: "Notes as" },
       { label: "Piano roll", id: "roll-piano", icon: "piano", checked: !drums, run: () => { if (drums) flip(); } },
-      { label: "Drum grid", id: "roll-drums", icon: "grid", checked: drums, run: () => { if (!drums) flip(); } },
+      { label: "Drum grid", id: "roll-drums", icon: "steps", checked: drums, run: () => { if (!drums) flip(); } },
       ...(drums ? [] : [
         { divider: true as const },
         { label: "Snap", icon: "magnet", hint: snapOptions.find((o) => o.value === snapSetting)?.label,
           items: snapOptions.map((o) => ({ label: o.label, checked: o.value === snapSetting, run: () => { snapSetting = String(o.value); saveSnap(localStorage, { roll: snapSetting }); showSnap(); } })) },
         { label: "Highlight", icon: "highlight", hint: hlOptions.find((o) => o.value === hl.type)?.label,
           items: hlOptions.map((o) => ({ label: o.label, checked: o.value === hl.type, run: () => setHl({ ...hl, type: String(o.value) }) })) },
-        hl.type !== "keys" ? { label: "Root note", icon: "piano", hint: NAMES[hl.root],
+        hl.type !== "keys" ? { label: "Root note", icon: "pitch", hint: NAMES[hl.root],
           items: rootOptions.map((o) => ({ label: o.label, checked: o.value === hl.root, run: () => setHl({ ...hl, root: o.value }) })) } : null,
       ]),
       { divider: true as const },
-      drums ? null : { label: "Chords", sub: "Build a progression and write it into a track", icon: "songs", run: () => openChords(project) },
-      { label: "Script", sub: "Run or edit a note script on this track", icon: "doc", run: () => openScript(project) },
+      drums ? null : { label: "Chords", sub: "Build a progression and write it into a track", icon: "chords", run: () => openChords(project) },
+      { label: "Script", sub: "Run or edit a note script on this track", icon: "script", run: () => openScript(project) },
     ], { anchor: e.currentTarget as Element });
   }
 

@@ -22,7 +22,7 @@
   let { project, close }: { project: DawProject; close?: (value?: unknown) => void } = $props();
 
   const PANELS = [
-    { value: "chord", label: "Chord", icon: "songs", title: "Root, type and extensions of the picked chord" },
+    { value: "chord", label: "Chord", icon: "chords", title: "Root, type and extensions of the picked chord" },
     { value: "voicing", label: "Voicing", icon: "eq", title: "Inversion, octave, length, drops, voice leading, strum, velocity" },
     { value: "progression", label: "Progression", icon: "list", title: "The progression as text; move or delete the picked chord" },
   ] as const;

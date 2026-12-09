@@ -232,7 +232,7 @@ try {
   await openInst("Kick");
   await click("[data-daw=place]"); await sleep(1200);
   ok("Place on the Layout opens the Layout", (await js(`location.hash`)).includes("v=song"));
-  ok("the Layout paints with that audio", await js(`!!document.querySelector('[aria-pressed=true][aria-label^="Paint audio"]')`));
+  ok("the Layout paints with that audio", await js(`!!/^Pattern: Audio: Kick/.test(document.querySelector('.layout [data-daw=patpick]')?.getAttribute('aria-label') || '')`));
   // reload keeps everything
   await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
   await openInst("Kick");

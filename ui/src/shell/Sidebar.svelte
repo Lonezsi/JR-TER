@@ -54,7 +54,7 @@
   const places = $derived([
     { key: "inbox", label: "Inbox", icon: "inbox", to: href.inbox(), on: route.view === "inbox", badge: shell.fresh + shell.news },
     // The DAW, inside the app; while it is open, its sounds take the lists' place below.
-    ...(isGuest() ? [] : [{ key: "daw", label: "DAW", icon: "piano", to: href.daw(), on: route.view === "daw" }]),
+    ...(isGuest() ? [] : [{ key: "daw", label: "DAW", icon: "daw", to: href.daw(), on: route.view === "daw" }]),
   ] as { key: string; label: string; icon: string; to: string; on: boolean; badge?: number }[]);
 
   const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;

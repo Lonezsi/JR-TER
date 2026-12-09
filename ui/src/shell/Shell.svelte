@@ -392,7 +392,7 @@
           <span class="grow truncate">Search, or jump to anything</span>
           <span class="combo"><kbd>Ctrl</kbd><kbd>K</kbd></span>
         </button>
-        {:else if topBar.content}<div class="pagetop">{@render topBar.content()}</div>
+        {:else if topBar.content}<div class="pagetop glass" use:pane>{@render topBar.content()}</div>
         {:else}<span class="grow"></span>{/if}
         {#if shell.updateReady}
           <button class="btn tint sm" onclick={update} disabled={updating} title={shell.updateNote || "Update now"} transition:fade={{ duration: 200 }}>
@@ -544,7 +544,7 @@
   }
   .combo { display: flex; gap: var(--s1); flex: none; }
   /* a page's own bit of the top bar (phone): it takes the room between the menu and New */
-  .pagetop { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+  .pagetop { flex: 1 1 0; min-width: 0; display: flex; align-items: center; border-radius: var(--r-pill); }
 
   /* The page scrolls BETWEEN the floating bars, never under them. Every pane of glass then
      has only the ground behind it, which the shader blurs and splits for real; page content
