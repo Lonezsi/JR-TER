@@ -1,13 +1,21 @@
-<!-- The one pattern picker, the same in the Roll and the Layout: says it is "Pattern", shows the
-     pattern's colour and name, and its menu lists every pattern with New and Duplicate at the end.
+<!-- The one pattern picker, the same in the Roll, the drum grid and the Layout: says it is "Pattern",
+     shows the pattern's colour and name, and its menu lists every pattern, then New and Duplicate,
+     then this pattern's own "Name and colour" and Delete.
+
+     "Name and colour" opens a small card right under the picker: the name (Enter keeps it, Escape
+     leaves it as it was) and a row of colour dots; a click outside closes it and keeps the name.
+     Right click or a long press on the picker opens the same two straight away. Delete has Undo
+     (project.removing), and the last pattern can't go. The colour is patterns[k].hue in the song
+     file (pattern.js patternHue; the Layout paints clips with it).
+
      The Layout passes `extra` (its audio clips, which it paints with too) and picks its brush; the
-     Roll picks the pattern it edits.
+     Roll and the drum grid pick the pattern they edit.
 
        <PatternPicker {project} value={k} onpick={(k) => …} /> -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
-  import { showMenu } from "$lib/menu.svelte";
-  import { addPattern } from "../../../../web/daw/pattern.js";
+  import { showMenu, contextMenu, type MenuItem } from "$lib/menu.svelte";
+  import { addPattern, removePattern, renamePattern, recolorPattern, patternHue } from "../../../../web/daw/pattern.js";
   import type { DawProject } from "./project.svelte";
 
   interface Extra { value: string; label: string; icon?: string }
@@ -19,42 +27,116 @@
   const pats = $derived.by(() => {
     void project.rev;
     const list = ((project.song as unknown as { patterns?: { name?: string }[] }).patterns) || [];
-    return (list.length ? list : [{ name: "Pattern 1" }]).map((p, k) => ({ k, name: p.name || `Pattern ${k + 1}` }));
+    return (list.length ? list : [{ name: "Pattern 1" }]).map((p, k) => ({ k, name: p.name || `Pattern ${k + 1}`, hue: patternHue(project.song as never, k) }));
   });
   const cur = $derived(typeof value === "number" ? pats[value] : null);
   const ext = $derived(typeof value === "string" ? extra.find((x) => x.value === value) : null);
 
+  let btn = $state<HTMLButtonElement>();
   function make(dup: boolean) {
     let made = 0;
     // addPattern puts it after the current one and opens it
     project.change((s) => { addPattern(s as never, dup); made = (s as unknown as { pattern: number }).pattern; });
     onpick(made);
   }
+  function drop(k: number) {
+    if (pats.length < 2) return;
+    let now = 0;
+    project.removing(`${pats[k]?.name || "Pattern"} deleted.`, (s) => { removePattern(s as never, k); now = (s as unknown as { pattern: number }).pattern; });
+    onpick(now);
+  }
 
-  function open(e: MouseEvent) {
+  const own = (k: number): MenuItem[] => [
+    { group: pats[k]?.name || "This pattern" },
+    { label: "Name and colour", icon: "edit", run: () => edit(k) },
+    { label: "Delete pattern", icon: "trash", danger: true, disabled: pats.length < 2, run: () => drop(k) },
+  ];
+
+  function open() {
+    if (!btn) return;
     showMenu([
       ...pats.map((p) => ({ label: `${p.k + 1}. ${p.name}`, checked: value === p.k, run: () => onpick(p.k) })),
       ...(extra.length ? [{ divider: true as const }, ...extra.map((x) => ({ label: x.label, icon: x.icon, checked: value === x.value, run: () => onpick(x.value) }))] : []),
       { divider: true as const },
       { label: "New pattern", icon: "plus", run: () => make(false) },
-      typeof value === "number" ? { label: "Duplicate this pattern", icon: "copy", run: () => make(true) } : null,
-    ], { anchor: e.currentTarget as Element });
+      cur ? { label: "Duplicate this pattern", icon: "copy", run: () => make(true) } : null,
+      ...(cur ? [{ divider: true as const }, ...own(cur.k)] : []),
+    ], { anchor: btn });
   }
+
+  // ---- the little card under the picker ----------------------------------------------------------
+  const HUES = [0, 28, 48, 95, 150, 185, 210, 250, 285, 325];
+  const HUE_NAMES = ["Red", "Orange", "Yellow", "Lime", "Green", "Teal", "Sky", "Blue", "Purple", "Pink"];
+  let editing = $state<number | null>(null);
+  let at = $state({ x: 0, y: 0 });
+  let card = $state<HTMLDivElement>();
+  let nameEl = $state<HTMLInputElement>();
+  function edit(k: number) {
+    if (!btn) return;
+    const r = btn.getBoundingClientRect(), w = Math.min(260, innerWidth - 16);
+    at = { x: Math.max(8, Math.min(r.left, innerWidth - w - 8)), y: r.bottom + 6 };
+    editing = k;
+    setTimeout(() => { nameEl?.focus(); nameEl?.select(); }, 0);
+  }
+  function rename(v: string) {
+    const k = editing;
+    if (k == null || v.trim() === pats[k]?.name) return;
+    project.change((s) => renamePattern(s as never, k, v));
+  }
+  function recolor(h: number | null) {
+    const k = editing;
+    if (k == null) return;
+    project.change((s) => recolorPattern(s as never, k, h));
+  }
+  function close(keep = true) {
+    if (keep && nameEl) rename(nameEl.value);
+    editing = null;
+    btn?.focus();
+  }
+  $effect(() => {
+    if (editing == null) return;
+    const out = (e: PointerEvent) => { if (card && !card.contains(e.target as Node)) close(); };
+    const shut = () => close();
+    document.addEventListener("pointerdown", out, true);
+    addEventListener("resize", shut);
+    return () => { document.removeEventListener("pointerdown", out, true); removeEventListener("resize", shut); };
+  });
 </script>
 
-<button type="button" class="field dropdown-field sm patpick" aria-haspopup="menu" data-daw="patpick" onclick={open}
-        aria-label="{label}: {cur ? cur.name : ext ? ext.label : ''}" data-tip="{label}: pick one, or make a new one">
-  <span class="sw" style:--h={cur ? patternHue(cur.k) : 0} class:audio={!cur}>
+<button type="button" class="field dropdown-field sm patpick" aria-haspopup="menu" data-daw="patpick" bind:this={btn} onclick={open}
+        use:contextMenu={() => (cur ? own(cur.k) : null)}
+        aria-label="{label}: {cur ? cur.name : ext ? ext.label : ''}" data-tip="{label}: pick one or make one; right click to rename, recolour or delete">
+  <span class="sw" style:--h={cur ? cur.hue : 0} class:audio={!cur}>
     {#if cur}{cur.k + 1}{:else}<Icon name={ext?.icon || "wave"} size={12} />{/if}
   </span>
   <span class="txt"><span class="what">{label}</span><span class="truncate">{cur ? cur.name : ext ? ext.label : ""}</span></span>
   <Icon name="chev-down" size={13} />
 </button>
 
-<script lang="ts" module>
-  /** A pattern's colour: the hue the Layout paints its clips with. */
-  export const patternHue = (k: number) => (k * 67) % 360;
-</script>
+{#if editing != null && pats[editing]}
+  {@const p = pats[editing]}
+  <div class="patedit glass-2" role="dialog" aria-label="Name and colour of {p.name}" data-daw="patedit" bind:this={card}
+       style:left="{at.x}px" style:top="{at.y}px">
+    <div class="nm">
+      <span class="sw" style:--h={p.hue}>{p.k + 1}</span>
+      <input class="field sm" type="text" value={p.name} maxlength="60" aria-label="Pattern name" bind:this={nameEl}
+             onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); close(); } else if (e.key === "Escape") { e.preventDefault(); close(false); } }} />
+    </div>
+    <div class="dots" role="radiogroup" aria-label="Colour">
+      {#each HUES as h, i}
+        <button type="button" class="dot" role="radio" aria-checked={p.hue === h} style:--h={h} aria-label={HUE_NAMES[i]} data-tip={HUE_NAMES[i]} onclick={() => recolor(h)}></button>
+      {/each}
+    </div>
+    <div class="foot">
+      <button type="button" class="btn ghost sm" onclick={() => recolor(null)} data-tip="The colour it had by its number">
+        <Icon name="undo" size={14} /> Default colour
+      </button>
+      <button type="button" class="icon-btn sm del" disabled={pats.length < 2} aria-label="Delete pattern"
+              data-tip={pats.length < 2 ? "A song keeps at least one pattern" : "Delete this pattern (Undo brings it back)"}
+              onclick={() => { const k = p.k; close(false); drop(k); }}><Icon name="trash" size={16} /></button>
+    </div>
+  </div>
+{/if}
 
 <style>
   .patpick {
@@ -67,9 +149,31 @@
     font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff;
     background: hsl(var(--h) 55% 42%);
   }
+  @media (prefers-reduced-motion: no-preference) { .sw { transition: background-color var(--fast); } }
   .sw.audio { background: var(--hover); color: var(--text-2); }
   /* the word "Pattern" small over the name: it says what this is without taking a line of its own */
   .txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
   .what { color: var(--text-3); font-size: 10px; font-weight: 600; }
   .truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-sm); }
+
+  .patedit {
+    position: fixed; z-index: 60; width: min(260px, calc(100vw - 16px)); box-sizing: border-box;
+    display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border-radius: var(--r-lg);
+    box-shadow: var(--glass-shadow);
+  }
+  @media (prefers-reduced-motion: no-preference) { .patedit { animation: pe-in 160ms var(--pop); } }
+  @keyframes pe-in { from { opacity: 0; transform: translateY(-4px); } }
+  .nm { display: flex; align-items: center; gap: var(--s2); }
+  .nm .field { flex: 1 1 auto; min-width: 0; }
+  .nm .sw { height: 30px; min-width: 30px; border-radius: 8px; }
+  .dots { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s2); justify-items: center; }
+  .dot {
+    width: 28px; height: 28px; border-radius: 50%; padding: 0; border: 2px solid transparent;
+    background: hsl(var(--h) 55% 42%) content-box; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  }
+  .dot[aria-checked="true"] { border-color: var(--text); padding: 2px; }
+  @media (hover: hover) { .dot:hover { transform: scale(1.08); } }
+  @media (prefers-reduced-motion: no-preference) { .dot { transition: transform var(--fast); } }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+  .del:not(:disabled) { color: var(--danger, #e5484d); }
 </style>

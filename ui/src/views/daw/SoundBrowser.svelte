@@ -405,6 +405,10 @@
     border-radius: var(--r-sm);
   }
   .main:disabled { cursor: default; color: var(--text-2); }
+  /* one line per sound however narrow the sidebar: the name is cut short (the whole name is its tooltip) */
+  .main { white-space: nowrap; overflow: hidden; }
+  .main.snd { display: block; line-height: 32px; text-overflow: ellipsis; }
+  @media (pointer: coarse) { .main.snd { line-height: 40px; } }
   .snd { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .main.dir { font-weight: 600; }

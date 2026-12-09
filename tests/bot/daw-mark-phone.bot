@@ -20,7 +20,9 @@ shot instrument-sheet
 tap [data-daw=instrument-sheet] button[aria-label=Back]
 wait 800ms
 expect [data-daw=instrument-sheet] gone
-tap [data-daw=rollview]
+tap [data-daw=rollmore]
+wait 400ms
+tap [data-menu=roll-drums]
 wait 800ms
 expect js (() => { const rows = [...document.querySelectorAll('.rack .row')]; return rows.length > 0 && rows.every((r) => r.querySelector('[data-daw=sound] .imark')); })()
 expect tidy .page.daw

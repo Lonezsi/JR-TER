@@ -4,6 +4,7 @@
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { spawn } from "node:child_process"; import { pathToFileURL } from "node:url";
 import { ROOT, WEB, OUT, JAR, JAVA, EDGE } from "./setup.mjs";
+import { menuPath, pickTrackIn } from "./setup.mjs";
 const { makeProfile, closeBrowser, startJar, startBrowser } = await import(pathToFileURL(path.join(ROOT, "tests/daw/profile.mjs")).href);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-dawbrowse-"));
@@ -64,8 +65,7 @@ try {
   const pickTrack = async (label) => {
     const now = await js(`document.querySelector('.roll [data-daw=sound]')?.getAttribute('aria-label') || ""`);
     if (now.startsWith("Instrument of " + label + ":")) return;
-    await js(`document.querySelector('.roll [aria-label=Track]').click(); true`); await sleep(400);
-    await js(`[...document.querySelectorAll('[role=menuitem],[role=option]')].find((b) => b.textContent.trim().replace(/^[0-9]+[.] */, "").startsWith(${JSON.stringify(label)}))?.click(); true`); await sleep(500);
+    await js(pickTrackIn(label)); await sleep(400);
     if (await js(`!!document.querySelector('[role=menuitem],[role=option]')`)) { await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(300); }
   };
   const openInst = async (track = null) => { if (!(await js(`!!document.querySelector("[data-daw=instrument-dialog]")`))) { if (track) await pickTrack(track); await js(`document.querySelector(".roll [data-daw=sound]").click(); true`); await sleep(500);

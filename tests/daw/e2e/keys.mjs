@@ -5,6 +5,7 @@
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { spawn } from "node:child_process"; import { pathToFileURL } from "node:url";
 import { ROOT, WEB, OUT, JAR, JAVA, EDGE } from "./setup.mjs";
+import { menuPath, pickTrackIn } from "./setup.mjs";
 const { makeProfile, closeBrowser, startJar, startBrowser } = await import(pathToFileURL(path.join(ROOT, "tests/daw/profile.mjs")).href);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-dawnext-"));
@@ -120,11 +121,11 @@ try {
   ok("Space plays with the Roll focused", await playing());
   await spaceKey();
   ok("Space pauses again", !(await playing()));
-  await js(`document.querySelector('[data-daw=bpm]').blur(); document.querySelector('[data-daw=openchords]').focus(); true`);
+  await js(`document.querySelector('[data-daw=bpm]').blur(); document.querySelector('[data-daw=rollmore]').focus(); true`);
   await spaceKey();
   ok("Space plays with a button focused (it does not press it)", await playing() && !(await has(".sheet")));
   await spaceKey();
-  await js(`document.querySelector('[data-daw=openchords]').click(); true`); await sleep(600);
+  await js(menuPath("[data-daw=rollmore]", "Chords")); await sleep(600);
   const sheetUp = await has(".sheet");
   await spaceKey();
   ok("Space plays over an open sheet", sheetUp && await playing());

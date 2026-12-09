@@ -26,6 +26,27 @@
   import TooltipHost from "$ui/TooltipHost.svelte";
   import Icon from "$ui/Icon.svelte";
 
+  // ---- the sidebar's width: wider than it was by default, dragged at its right edge, kept per browser ----
+  const RAIL_KEY = "jriter.rail.width", RAIL_MIN = 220, RAIL_MAX = 520, RAIL_DEFAULT = 288;
+  let railW = $state<number | null>((() => { try { const v = Number(localStorage.getItem(RAIL_KEY)); return v >= RAIL_MIN && v <= RAIL_MAX ? v : null; } catch { return null; } })());
+  function setRailW(v: number | null) {
+    railW = v == null ? null : Math.round(Math.max(RAIL_MIN, Math.min(RAIL_MAX, v)));
+    try { if (railW == null) localStorage.removeItem(RAIL_KEY); else localStorage.setItem(RAIL_KEY, String(railW)); } catch { /* storage off: it lasts until reload */ }
+  }
+  $effect(() => {
+    const root = document.documentElement;
+    if (railW == null) root.style.removeProperty("--rail-w"); else root.style.setProperty("--rail-w", railW + "px");
+  });
+  function gripDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    const el = e.currentTarget as HTMLElement, x0 = e.clientX, w0 = railW ?? (el.parentElement?.getBoundingClientRect().width || RAIL_DEFAULT);
+    el.setPointerCapture(e.pointerId);
+    document.documentElement.classList.add("rail-resizing");
+    const move = (m: PointerEvent) => setRailW(w0 + m.clientX - x0);
+    const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); document.documentElement.classList.remove("rail-resizing"); };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  }
+
   import Library from "../views/Library.svelte";
   import Song from "../views/Song.svelte";
   import Album from "../views/Album.svelte";
@@ -343,7 +364,17 @@
 <div id="shell" class:rail-shown={railShown} class:narrow={shell.narrow} class:playing={!!player.song} class:roomy
      class:behind={shell.palette || shell.drawer || sheets.stack.length > 0 || glass.held} class:drawer-open={shell.drawer}>
   {#if !shell.narrow}
-    <aside class="rail" inert={!railShown}><Sidebar /></aside>
+    <aside class="rail" inert={!railShown}>
+      <Sidebar />
+      {#if !shell.narrow}
+        <!-- the rail's right edge: drag it (or arrow keys) to make the sidebar wider or narrower; a double click resets it -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable separator is the ARIA window splitter) -->
+        <div class="railgrip" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0"
+             aria-valuemin={RAIL_MIN} aria-valuemax={RAIL_MAX} aria-valuenow={railW ?? RAIL_DEFAULT} data-tip="Drag to resize the sidebar"
+             onpointerdown={gripDown} ondblclick={() => setRailW(null)}
+             onkeydown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); setRailW((railW ?? RAIL_DEFAULT) + (e.key === "ArrowRight" ? 16 : -16)); } }}></div>
+      {/if}
+    </aside>
   {/if}
 
   <main class="main">
@@ -455,6 +486,16 @@
     transition: transform var(--sheet), visibility 0s linear 460ms;
   }
   .rail-shown .rail { transform: none; visibility: visible; transition: transform var(--sheet), visibility 0s; }
+  .railgrip {
+    position: absolute; top: 12px; bottom: 12px; right: calc(var(--gap) / -2 - 4px); width: 8px; z-index: 2;
+    cursor: col-resize; touch-action: none; border-radius: 4px;
+  }
+  .railgrip::after { content: ""; position: absolute; inset: 0 3px; border-radius: 2px; background: transparent; transition: background var(--fast); }
+  .railgrip:hover::after, .railgrip:focus-visible::after, :global(html.rail-resizing) .railgrip::after { background: var(--accent-line, var(--line-2)); }
+  .railgrip:focus-visible { outline: none; }
+  /* while dragging, the page follows the edge straight away and nothing gets selected */
+  :global(html.rail-resizing) { cursor: col-resize; user-select: none; }
+  :global(html.rail-resizing) .rail, :global(html.rail-resizing) .main, :global(html.rail-resizing) .dock { transition: none !important; }
 
   .main {
     position: absolute; inset: 0; left: 0;

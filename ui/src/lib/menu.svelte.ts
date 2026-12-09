@@ -9,6 +9,8 @@ export type MenuItem =
       /** A second, smaller line under the label: what it is, not a shortcut. */
       sub?: string;
       danger?: boolean; disabled?: boolean; checked?: boolean; items?: MenuItem[];
+      /** Drawn as data-menu on the row, so a test or a bot can find it. */
+      id?: string;
       /** A submenu fetched when it is opened, so a tree (folders of folders) never has to be loaded whole.
        *  Its items may have `load` too: any depth. The result is kept while the menu stays open. */
       load?: () => Promise<MenuItem[]> }

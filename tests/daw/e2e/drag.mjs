@@ -97,7 +97,7 @@ try {
   songId = await newSong("Drag 2");
   await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
   ok("the sidebar's Browser loads beside the Roll", await openIn("[data-daw=browser]"));
-  const kickRow = await centre("[data-daw=browser] .tree .snd", "Kick"), roll = await centre(".roll [data-daw=rollview]");
+  const kickRow = await centre("[data-daw=browser] .tree .snd", "Kick"), roll = await centre(".roll [data-daw=rollmore]");
   if (kickRow && roll) {
     const k0 = await kicks();
     await mouse("mouseMoved", kickRow.x, kickRow.y, 0); await mouse("mousePressed", kickRow.x, kickRow.y);

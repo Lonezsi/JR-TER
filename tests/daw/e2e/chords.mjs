@@ -4,6 +4,7 @@
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { spawn } from "node:child_process"; import { pathToFileURL } from "node:url";
 import { ROOT, WEB, OUT, JAR, JAVA, EDGE } from "./setup.mjs";
+import { menuPath, pickTrackIn } from "./setup.mjs";
 const { makeProfile, closeBrowser, startJar, startBrowser } = await import(pathToFileURL(path.join(ROOT, "tests/daw/profile.mjs")).href);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-dawchords-"));
@@ -109,7 +110,7 @@ try {
   const part = async (label) => { await js(`[...document.querySelectorAll("[data-daw=chordpanel] [role=radio]")].find(b => b.textContent.trim() === ${JSON.stringify(label)}).click(); true`); await sleep(400); };
   await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
   ok("chords: no dialog before the icon", !(await js(`!!document.querySelector("[role=dialog]")`)));
-  await click("[data-daw=openchords]");
+  await js(menuPath("[data-daw=rollmore]", "Chords"));
   ok("chords: the Roll's icon opens them in a dialog", await js(`!!document.querySelector("[role=dialog] .chords")`));
   ok("chords: focus starts on Hear it, not the chord field (no phone keyboard)", await js(`document.activeElement?.dataset?.daw === "hear"`));
   ok("chords: one part at a time, Chord first", await js(`!!document.querySelector("[data-daw=root]") && !document.querySelector('[aria-label="Beats up"]') && !document.querySelector("[data-daw=progtext]")`));
@@ -154,7 +155,7 @@ try {
   // ---- scripts, desktop
   await go(`#/daw/${songId}?v=roll`, "dark", 1400, 900, false);
   ok("script: no dialog before the icon", !(await js(`!!document.querySelector("[role=dialog]")`)));
-  await click("[data-daw=openscript]");
+  await js(menuPath("[data-daw=rollmore]", "Script"));
   await sleep(500);
   ok("script: the Roll's icon opens it in a dialog", await js(`!!document.querySelector("[role=dialog] .script")`));
   ok("script: focus starts on Run, not the name field (no phone keyboard)", await js(`document.activeElement?.dataset?.daw === "runscript"`));
@@ -191,4 +192,4 @@ finally {
   console.log(results.join("\n"));
   console.log(results.filter((r) => r.startsWith("PASS")).length + "/" + results.length);
   process.exit(results.length && results.every((r) => r.startsWith("PASS")) ? 0 : 1);
-}
+}

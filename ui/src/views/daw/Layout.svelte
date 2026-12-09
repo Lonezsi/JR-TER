@@ -14,7 +14,7 @@
   import Icon from "$ui/Icon.svelte";
   import { dropTarget } from "$lib/dragdrop.svelte";
   import { zoneTarget } from "./drops";
-  import Dropdown from "$ui/Dropdown.svelte";
+  import { patternHue } from "../../../../web/daw/pattern.js";
   import PatternPicker from "./PatternPicker.svelte";
   import { addClip, addAudioClip, moveClip, resizeClip, trimClipStart, splitClip, removeClip, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS, QB, type Clip } from "../../../../web/daw/playlist.js";
   import { SONG_STEPS, stepFor, snapFloor, snapRound, loadSnap, saveSnap, label as snapLabel } from "../../../../web/daw/snap.js";
@@ -59,7 +59,7 @@
     const clips: Shown[] = raw.map((c, i) => ({
       ...c, i,
       name: c.track != null ? String(song.tracks[c.track]?.name ?? "Audio") : `${(c.pattern ?? 0) + 1}. ${patName(c.pattern ?? 0)}`,
-      hue: c.track != null ? trackHue(c.track) : ((c.pattern ?? 0) * 67) % 360,
+      hue: c.track != null ? trackHue(c.track) : patternHue(project.song as never, c.pattern ?? 0),
     }));
     return {
       clips,
@@ -261,16 +261,30 @@
     sc.addEventListener("wheel", wheel, { passive: false });
     return () => sc.removeEventListener("wheel", wheel);
   });
-  // ---- automation: the list of knobs; a picked one gets a lane under the clips -------------
-  function automate(e: MouseEvent) {
+  // ---- automation: the knobs grouped by strip (a track, a bus, the master), so the list is short; a picked one gets a
+  // lane under the clips, and a knob that already has one is greyed out -------------------------------------------
+  function automationItems() {
     const song = project.song, have = (song.automation as AutoLane[] | undefined) || [];
     const used = new Set(have.map((l) => l.target)), full = have.length >= MAX_AUTO;
-    showMenu([
-      { group: "Automate a knob" },
-      ...targets(song).map((t) => ({
-        label: t.label, disabled: full || used.has(t.id),
+    const strips = new Map<string, { label: string; disabled: boolean; run: () => void }[]>();
+    for (const t of targets(song)) {
+      const cut = t.label.indexOf(": "), strip = cut > 0 ? t.label.slice(0, cut) : "Song", knob = cut > 0 ? t.label.slice(cut + 2) : t.label;
+      if (!strips.has(strip)) strips.set(strip, []);
+      strips.get(strip)!.push({
+        label: knob, disabled: full || used.has(t.id),
         run: () => project.change((s) => { const list = ((s.automation as AutoLane[] | undefined) ||= []); list.push({ target: t.id, points: [] }); }),
-      })),
+      });
+    }
+    return [...strips].map(([label, items]) => ({ label, items, hint: items.some((i) => !i.disabled) ? undefined : "all lanes in" }));
+  }
+  function layoutMore(e: MouseEvent) {
+    const cur = snapChoices.find((o) => o.value === snapSetting);
+    showMenu([
+      { label: "Automate", icon: "eq", sub: "Draw how a knob moves over time", items: automationItems() },
+      { divider: true },
+      { label: "Snap", icon: "magnet", hint: cur?.label, items: snapChoices.map((o) => ({ label: o.label, checked: o.value === snapSetting, run: () => pickSnap(String(o.value)) })) },
+      { label: "Zoom in", icon: "zoom-in", hint: "Ctrl+wheel", disabled: zoom >= ZOOMS[ZOOMS.length - 1], run: () => zoomBy(1) },
+      { label: "Zoom out", icon: "zoom-out", disabled: zoom <= ZOOMS[0], run: () => zoomBy(-1) },
     ], { anchor: e.currentTarget as Element });
   }
 
@@ -280,25 +294,24 @@
 <div class="layout" data-daw="layout" use:dropTarget={zoneTarget(project, "layout")}>
   <!-- What a tap places (a pattern, or an audio clip) and the selected clip's sound; then snap, and the
        clip, zoom and automation buttons. The same Pattern picker as the Roll's. -->
-  <!-- Grouped like the Roll's, each group wrapping as one piece: what a tap places and its sound ·
-       the selected clip · how you see it (snap, zoom) · automation. -->
+  <!-- Few things in sight, like the Roll's: what a tap places and its sound, the picked clip's own buttons only while
+       a clip is picked, and one More (⋯) for the rest: automation (by strip, then knob), snap and zoom. -->
   <div class="ltop" role="toolbar" aria-label="Clip tools">
-    <div class="grp what" role="group" aria-label="What a tap places">
+    <div class="duo">
       <PatternPicker {project} value={paint} onpick={(v) => (brush = v)}
                      extra={view.samplers.map((t) => ({ value: `t${t.i}`, label: `Audio: ${t.name}`, icon: "wave" }))} />
-      {#if project.tracks > 0}<SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} />{/if}
+      {#if project.tracks > 0}<span class="snd"><SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} /></span>{/if}
     </div>
-    <div class="grp onclip" role="group" aria-label="The selected clip">
-      <button class="icon-btn sm" disabled={!sel} onclick={() => edit(selected)} data-tip="Edit this clip's pattern (Enter)" aria-label="Edit the clip"><Icon name="edit" size={16} /></button>
-      <button class="icon-btn sm" disabled={!sel || sel.length < 2 / QB} onclick={split} data-tip="Cut the clip in half" aria-label="Split the clip"><Icon name="scissors" size={16} /></button>
-      <button class="icon-btn sm" disabled={!sel} onclick={() => remove(selected)} data-tip="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
-    </div>
-    <div class="grp look" role="group" aria-label="How you see it">
-      <Dropdown size="sm" quiet icon="magnet" label="Snap" value={snapSetting} options={snapChoices} onchange={pickSnap} />
-      <button class="icon-btn sm" disabled={zoom <= ZOOMS[0]} onclick={() => zoomBy(-1)} data-tip="Zoom out (Ctrl+wheel)" aria-label="Zoom out"><Icon name="zoom-out" size={16} /></button>
-      <button class="icon-btn sm" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => zoomBy(1)} data-tip="Zoom in (Ctrl+wheel)" aria-label="Zoom in"><Icon name="zoom-in" size={16} /></button>
-    </div>
-    <button class="btn ghost sm auto" data-daw="automate" onclick={automate} data-tip="Automate a knob over time" aria-haspopup="menu"><Icon name="eq" size={16} /> Automate</button>
+    {#if sel}
+      <span class="onclip" role="group" aria-label="The picked clip">
+        <button class="icon-btn sm" onclick={() => edit(selected)} data-tip="Edit this clip's pattern (Enter)" aria-label="Edit the clip"><Icon name="edit" size={16} /></button>
+        <button class="icon-btn sm" disabled={sel.length < 2 / QB} onclick={split} data-tip="Cut the clip in half" aria-label="Split the clip"><Icon name="scissors" size={16} /></button>
+        <button class="icon-btn sm" onclick={() => remove(selected)} data-tip="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
+      </span>
+    {/if}
+    <button class="icon-btn sm more" aria-haspopup="menu" aria-label="More for the Layout" data-daw="layoutmore" data-tip="Automate, snap, zoom" onclick={layoutMore}>
+      <Icon name="more" size={18} />
+    </button>
   </div>
 
   <div class="scroll" bind:this={scroller}>
@@ -342,14 +355,14 @@
 
 <style>
   .layout { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-  .ltop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); min-width: 0; }
-  .ltop .grp { display: flex; align-items: center; gap: 2px; min-width: 0; }
-  .ltop .what { gap: var(--s2); flex: 1 1 260px; }
-  .ltop .what > :global(*) { min-width: 0; }
-  .ltop .what > :global(.pick) { flex: 0 1 auto; overflow: hidden; }
-  .ltop .look > :global(.quiet) { flex: 0 1 auto; min-width: 0; }
-  .ltop .auto { margin-left: auto; }
-  .ltop :global(.dropdown-field.field) { font-size: var(--t-sm); }
+  .ltop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
+  /* the pattern and the sound stay side by side, however narrow: both shrink, the names cut short */
+  .duo { display: flex; gap: var(--s2); min-width: 0; flex: 1 1 280px; max-width: 420px; }
+  .duo > :global(.patpick) { flex: 1 1 0; min-width: 0; max-width: none; }
+  .duo .snd { flex: 0 1 auto; min-width: 0; display: flex; }
+  .duo .snd > :global(*) { min-width: 0; max-width: 100%; overflow: hidden; }
+  .ltop .onclip { display: flex; gap: 2px; }
+  .ltop .more { margin-left: auto; flex: none; }
   .tset { display: inline-flex; align-items: center; gap: 2px; }
   .snap { display: inline-flex; align-items: center; gap: var(--s2); }
 

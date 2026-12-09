@@ -2,7 +2,9 @@
      screen. Arrow keys walk it, Enter runs, Escape closes; a letter jumps to the first
      item starting with it. Submenus open to the side, to any depth; one with `load` is fetched
      when it opens (a spinner line meanwhile) and kept while the menu stays open. ArrowRight opens
-     one and moves into it, ArrowLeft or Escape closes the innermost. -->
+     one and moves into it, ArrowLeft or Escape closes the innermost. Where there is no room beside the row
+     (a phone), the submenu opens over its parent with a Back row at its top. A menu taller than the space
+     under it scrolls inside itself, and the page behind it doesn't scroll while a menu is open. -->
 <script lang="ts">
   import { overlay } from "$lib/glass/glass.svelte";
   import { menu, closeMenu, clean, type MenuItem } from "$lib/menu.svelte";
@@ -12,7 +14,7 @@
   type Item = Exclude<MenuItem, null | undefined | false>;
   let node = $state<HTMLElement>();
   let at = $state({ x: 0, y: 0 });
-  type Level = { items: Item[]; x: number; y: number; loading: boolean; failed: boolean; from: Item };
+  type Level = { items: Item[]; x: number; y: number; loading: boolean; failed: boolean; from: Item; over: boolean };
   let stack = $state<Level[]>([]);
   let cameFrom: Element | null = null;
   const loaded = new Map<object, Item[]>();
@@ -40,6 +42,14 @@
     });
   });
 
+  $effect(() => {
+    if (!menu.open) return;
+    const still = (e: Event) => { if (!(e.target as Element | null)?.closest?.(".menu")) e.preventDefault(); };
+    addEventListener("wheel", still, { passive: false });
+    addEventListener("touchmove", still, { passive: false });
+    return () => { removeEventListener("wheel", still); removeEventListener("touchmove", still); };
+  });
+
   function close(restore = true) {
     closeMenu();
     if (restore && cameFrom instanceof HTMLElement && cameFrom.isConnected) cameFrom.focus({ preventScroll: true });
@@ -49,10 +59,13 @@
 
   /** Open a submenu beside the row, as level `depth` (0 is the first submenu); deeper ones are dropped. */
   async function openSub(item: Extract<Item, { label: string }>, row: HTMLElement, depth: number, focusIt: boolean) {
-    const rect = row.getBoundingClientRect();
-    const width = 230;
-    const x = rect.right + width > innerWidth ? rect.left - width : rect.right - 4;
-    const level: Level = { items: clean(item.items ?? []), x, y: placeY(rect.top, item.items?.length ?? 1), loading: false, failed: false, from: item };
+    const rect = row.getBoundingClientRect(), parent = row.closest(".menu")?.getBoundingClientRect() ?? rect;
+    const width = 230, pad = 8;
+    const right = rect.right - 4 + width <= innerWidth - pad, left = parent.left - width >= pad;
+    const over = !right && !left;
+    const x = right ? rect.right - 4 : left ? parent.left - width + 4 : Math.max(pad, Math.min(parent.left + 12, innerWidth - width - pad));
+    const y = over ? Math.max(pad, Math.min(parent.top + 12, innerHeight - 200)) : placeY(rect.top, item.items?.length ?? 1);
+    const level: Level = { items: clean(item.items ?? []), x, y, loading: false, failed: false, from: item, over };
     stack = [...stack.slice(0, depth), level];
     const mine = stack[depth];
     const known = loaded.get(item);
@@ -62,12 +75,17 @@
       try {
         const got = clean(await item.load());
         loaded.set(item, got);
-        if (stack[depth] === mine) { mine.items = got; mine.y = placeY(rect.top, got.length); }
+        if (stack[depth] === mine) { mine.items = got; if (!mine.over) mine.y = placeY(rect.top, got.length); }
       } catch { if (stack[depth] === mine) mine.failed = true; }
       if (stack[depth] === mine) mine.loading = false;
     }
+    await tick();
+    {
+      const el = document.querySelectorAll<HTMLElement>(".menu")[depth + 1];
+      const h = el?.getBoundingClientRect().height ?? 0;
+      if (stack[depth] === mine && mine.y + h > innerHeight - 8) mine.y = Math.max(8, innerHeight - h - 8);
+    }
     if (focusIt) {
-      await tick();
       const lists = document.querySelectorAll<HTMLElement>(".menu");
       lists[depth + 1]?.querySelector<HTMLElement>("[role=menuitem]:not([disabled])")?.focus({ preventScroll: true });
     }
@@ -124,7 +142,7 @@
     {:else if "group" in item}
       <div class="group">{item.group}</div>
     {:else if runnable(item)}
-      <button role="menuitem" class="entry" class:danger={item.danger} disabled={item.disabled}
+      <button role="menuitem" class="entry" class:danger={item.danger} disabled={item.disabled} data-menu={item.id}
               onclick={(e) => run(item, e)}
               data-open={stack[depth]?.from === item ? "" : undefined}
               onkeydown={(e) => { if (e.key === "ArrowRight" && (item.items || item.load)) run(item, e); }}>
@@ -145,7 +163,13 @@
     {@render list(menu.open.items, 0)}
   </div>
   {#each stack as level, d}
-    <div class="menu glass-2" use:overlay role="menu" style:left="{level.x}px" style:top="{level.y}px">
+    <div class="menu glass-2" class:over={level.over} use:overlay role="menu" style:left="{level.x}px" style:top="{level.y}px">
+      {#if level.over}
+        <button role="menuitem" class="entry back" onclick={closeInner}>
+          <span class="mark"><Icon name="chev-left" size={15} /></span><span class="label">{"label" in level.from ? level.from.label : "Back"}</span>
+        </button>
+        <div class="divider" role="separator"></div>
+      {/if}
       {#if level.loading}<div class="group" role="status">Loading…</div>
       {:else if level.failed}<div class="group">Could not load this.</div>
       {:else if !level.items.length}<div class="group">Nothing here.</div>
@@ -156,10 +180,12 @@
 
 <style>
   /* Only catches the click that closes the menu: no dim and no blur behind a menu. */
-  .scrim { position: fixed; inset: 0; z-index: 800; }
+  .scrim { position: fixed; inset: 0; z-index: 800; touch-action: none; }
+  .menu.over { box-shadow: 0 12px 40px rgb(0 0 0 / 0.45); }
+  .entry.back { color: var(--text-2); }
   .menu {
     position: fixed; z-index: 801; min-width: 210px; max-width: min(320px, 92vw);
-    max-height: calc(100vh - 16px); overflow-y: auto;
+    max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain;
     padding: var(--s1); border-radius: var(--r-md);
     animation: pop 140ms var(--ease) both; transform-origin: top left;
   }

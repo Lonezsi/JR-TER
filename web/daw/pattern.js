@@ -102,11 +102,28 @@ export function addPattern(song, dup) {
   const at = clamp(song.pattern || 0, 0, song.patterns.length - 1);
   const name = "Pattern " + (song.patterns.length + 1);
   const fresh = dup
-    ? { name: song.patterns[at].name + " copy", tracks: copy(song.patterns[at].tracks) }
+    ? { name: song.patterns[at].name + " copy", ...(Number.isFinite(song.patterns[at].hue) ? { hue: song.patterns[at].hue } : {}), tracks: copy(song.patterns[at].tracks) }
     : { name, tracks: [] };
   song.patterns.splice(at + 1, 0, fresh);
   fixClipsAfterInsert(song, at + 1);
   load(song, at + 1);
+}
+
+// A pattern's colour: its own hue if it has one, else its index times 67 round the wheel.
+export const patternHue = (song, k) => {
+  const p = song && song.patterns && song.patterns[k];
+  return p && Number.isFinite(p.hue) ? p.hue : (k * 67) % 360;
+};
+export function renamePattern(song, k, name) {
+  song.patterns = withPatterns(song);
+  if (!song.patterns[k]) return;
+  song.patterns[k].name = String(name || "").trim().slice(0, 60) || "Pattern " + (k + 1);
+}
+export function recolorPattern(song, k, hue) {
+  song.patterns = withPatterns(song);
+  if (!song.patterns[k]) return;
+  if (hue == null) delete song.patterns[k].hue;
+  else song.patterns[k].hue = ((Math.round(hue) % 360) + 360) % 360;
 }
 
 export function removePattern(song, k) {

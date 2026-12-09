@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { ROOT, WEB, OUT, JAR, JAVA, EDGE } from "./setup.mjs";
 
+import { menuPath, pickTrackIn } from "./setup.mjs";
 const imp = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
 const { makeProfile, startJar, startBrowser } = await imp("tests/daw/profile.mjs");
 const { defaultSong } = await imp("web/daw/project.js");
@@ -151,13 +152,14 @@ const undo2 = await js(`(() => { const b = [...document.querySelectorAll("button
 if (undo2) { await click(undo2.x, undo2.y); await sleep(300); }
 check((await ptCount()) === 3, "Undo puts the point back", String(await ptCount()));
 // the Automate button lists the knobs; the one that has a lane is greyed out; picking another adds a lane
-const ab = await rectOf("[data-daw=automate]");
-await click(ab.x + ab.w / 2, ab.y + ab.h / 2);
-await sleep(300);
-const menuItems = await js(`[...document.querySelectorAll("[role=menu] [role=menuitem]")].map((b) => b.textContent.trim() + (b.disabled ? " (off)" : ""))`);
-check(menuItems.some((x) => x === "Master: Volume (off)") && menuItems.some((x) => x === "Piano: Volume"), "Automate lists the knobs, the automated one off", menuItems.slice(0, 6).join(", "));
-const pv = await js(`(() => { const b = [...document.querySelectorAll("[role=menu] [role=menuitem]")].find((e) => e.textContent.trim() === "Piano: Volume"); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-if (pv) await click(pv.x, pv.y);
+await js(menuPath("[data-daw=layoutmore]", "Automate"));
+const strips = await js(`[...[...document.querySelectorAll("[role=menu]")].pop().querySelectorAll("[role=menuitem]")].map((b) => b.textContent.trim())`);
+check(strips.includes("Master") && strips.includes("Piano"), "More > Automate lists the strips", strips.join(", "));
+await js(`(async () => { [...document.querySelectorAll("[role=menu] [role=menuitem]")].reverse().find((e) => e.textContent.trim() === "Master").click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`);
+const menuItems = await js(`[...[...document.querySelectorAll("[role=menu]")].pop().querySelectorAll("[role=menuitem]")].map((b) => b.textContent.trim() + (b.disabled ? " (off)" : ""))`);
+check(menuItems.includes("Volume (off)"), "a strip lists its knobs, the automated one off", menuItems.slice(0, 6).join(", "));
+for (let i = 0; i < 3; i++) { await js(`window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); true`); await sleep(150); }
+await js(menuPath("[data-daw=layoutmore]", "Automate", "Piano", "Volume"));
 await sleep(300);
 check((await js(`document.querySelectorAll("[data-daw=autolane]").length`)) === 2 && (await js(`document.querySelectorAll("[data-daw=autolane]")[1].dataset.target`)) === "t0.volume", "picking a knob adds its lane");
 const rm = await js(`(() => { const b = document.querySelector('[aria-label="Remove the lane Piano: Volume"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
@@ -231,7 +233,7 @@ let barTop = null;
 for (const v of ["roll", "rack", "song", "mixer"]) {
   await send("Page.navigate", { url: "about:blank" }); await sleep(300); await send("Page.navigate", { url: SITE + "/#/daw?v=" + (v === "rack" ? "roll" : v) }); await sleep(2500);
   await js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); true`); await sleep(300);
-  if (v === "rack") { await js(`document.querySelector("[data-daw=rollview]")?.click(); true`); await sleep(600); }
+  if (v === "rack") { await js(menuPath("[data-daw=rollmore]", "Drum grid")); await sleep(600); }
   if (v === "rack") check(await js(`!!document.querySelector("[data-daw=rack]")`), "the drum grid shows after the switch");
   const r = await js(VBAR);
   check(r.n === 1, `at 375 px the ${v} view has exactly one view bar`, String(r.n));

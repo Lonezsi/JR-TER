@@ -22,7 +22,8 @@
   import Slider from "$ui/Slider.svelte";
   import Segmented from "$ui/Segmented.svelte";
   import { toast } from "$lib/toast.svelte";
-  import { usePattern, addPattern, removePattern, cloneTrack } from "../../../../web/daw/pattern.js";
+  import { cloneTrack } from "../../../../web/daw/pattern.js";
+  import { showMenu } from "$lib/menu.svelte";
   import { noteName, stepFill, dragStep, nudgeStep, newTrack, addDrumKit, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, rollViewOf, type RackNote, type RackCell } from "../../../../web/daw/rackops.js";
   import SoundPicker from "./SoundPicker.svelte";
   import type { DawProject, DawView } from "./project.svelte";
@@ -59,24 +60,19 @@
   const touched = () => { project.rev++; };
 
   // ---- patterns ----
-  function pickPattern(k: number) {
-    if (k === view.k) return;
-    project.change((s) => usePattern(s, k));
-  }
-  const newPattern = (dup: boolean) => project.change((s) => addPattern(s, dup));
-  function dropPattern() {
-    if (view.pats.length < 2) { toast("A song needs at least one pattern."); return; }
-    project.removing("Pattern deleted.", (s) => { removePattern(s, s.pattern as number); });
-  }
-  function rename(e: Event) {
-    const v = (e.currentTarget as HTMLInputElement).value;
-    project.change((s) => { (s.patterns as { name: string }[])[s.pattern as number].name = v || "Pattern"; });
-  }
   function swing(v: number) { (project.song as unknown as { swing: number }).swing = v / 100; touched(); }
 
   // ---- adding channels ----
   const addChannel = () => project.change((s) => { const i = newTrack(s); (s.tracks[i] as unknown as { roll?: string }).roll = "drums"; project.sel = i; });
   const addDrums = () => project.change((s) => { project.sel = addDrumKit(s); });
+  function addMenu(e: MouseEvent) {
+    showMenu([
+      { group: "Add to the drum grid" },
+      { label: "Channel", sub: "An empty row with a drum sound", icon: "inst-drums", run: addChannel },
+      { label: "Drum kit", sub: "Kick, snare and hat with a beat", icon: "sparkle", run: addDrums },
+      { label: "Your one-shot", sub: "A sound from the Browser, as a channel", icon: "inst-sample", run: addSample },
+    ], { anchor: e.currentTarget as Element });
+  }
   function addSample() {
     project.pendingRack = true;
     toast("Tap a sound in the Browser (the sidebar), or drag it onto the drum grid.");
@@ -174,25 +170,21 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="rack" role="group" aria-label="Drum grid" data-daw="rack" onkeydown={onkey} use:dropTarget={zoneTarget(project, "rack")}>
-  <div class="rbar" role="group" aria-label="Pattern tools">
-    {#each view.pats as p, i}
-      <button class="btn sm" class:on={i === view.k} aria-pressed={i === view.k} title={p} aria-label={p} data-daw="pattern" onclick={() => pickPattern(i)}>{i + 1}</button>
-    {/each}
-    <button class="btn sm" title="New pattern" aria-label="New pattern" data-daw="newpat" onclick={() => newPattern(false)}><Icon name="plus" size={14} /> New</button>
-    <button class="btn sm" title="Duplicate this pattern" aria-label="Duplicate this pattern" onclick={() => newPattern(true)}>Duplicate</button>
-    <button class="btn sm" title="Delete this pattern" aria-label="Delete this pattern" data-daw="delpat" disabled={view.pats.length < 2} onclick={dropPattern}>Delete</button>
-    <label class="lbl">Name <input class="field sm" type="text" value={view.name} onchange={rename} aria-label="Pattern name" data-daw="patname" /></label>
-    <label class="lbl">Swing
+  <!-- The pattern (pick, new, rename, colour, delete) is the Roll's Pattern picker above. Here: what a drag on a lit
+       step changes, the swing, and one Add for channels, a drum kit, or a one-shot of your own. -->
+  <div class="gbar" role="toolbar" aria-label="Drum grid tools">
+    <span class="lane"><Segmented size="sm" captions label="A drag on a lit step changes" value={lane} options={[
+      { value: "velocity", label: "Velocity", icon: "velocity", title: "Drag a lit step up or down to set how hard it hits" },
+      { value: "pitch", label: "Pitch", icon: "pitch", title: "Drag a lit step up or down to set its note" },
+    ]} onchange={(v) => (lane = v as Lane)} /></span>
+    <span class="swing" data-tip="Swing: notes on the off sixteenths come this much late">
+      <Icon name="swing" size={16} />
       <span class="sw"><Slider value={view.swing} min={0} max={100} step={1} reset={0} label="Swing" oninput={swing} onchange={() => project.change(() => {})} /></span>
-      <output>{view.swing}%</output>
-    </label>
-    <Segmented size="sm" label="What a drag changes" value={lane} options={[
-      { value: "velocity", label: "Velocity", title: "Drag a lit step up or down to set how hard it hits" },
-      { value: "pitch", label: "Pitch", title: "Drag a lit step up or down to set its note" },
-    ]} onchange={(v) => (lane = v as Lane)} />
-    <button class="btn sm" title="New channel" aria-label="New channel" data-daw="chan" onclick={addChannel}><Icon name="plus" size={14} /> Channel</button>
-    <button class="btn sm" title="Add kick, snare and hat with a beat" aria-label="Add kick, snare and hat with a beat" data-daw="drums" onclick={addDrums}><Icon name="plus" size={14} /> Drums</button>
-    <button class="btn sm" title="Add one of your own one-shots as a channel" aria-label="Add one of your own one-shots as a channel" data-daw="sample" onclick={addSample}><Icon name="plus" size={14} /> Sample</button>
+      <output aria-hidden="true"><small>Swing</small>{view.swing}%</output>
+    </span>
+    <button class="icon-btn sm add" aria-haspopup="menu" aria-label="Add a channel" data-daw="rackadd" onclick={addMenu} data-tip="Add a channel, a drum kit or one of your one-shots">
+      <Icon name="plus" size={18} />
+    </button>
   </div>
 
   {#if view.rows.length}
@@ -226,12 +218,14 @@
 
 <style>
   .rack { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-  .rbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); }
-  .btn.on { background: var(--accent-soft, color-mix(in srgb, var(--accent) 18%, transparent)); color: var(--accent); }
-  .lbl { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
-  .lbl .field { width: 160px; }
-  .sw { display: inline-flex; width: 140px; }
-  .lbl output { min-width: 4ch; font-variant-numeric: tabular-nums; color: var(--text-2); }
+  .gbar { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+  .lane { display: inline-flex; }
+  .swing { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); flex: 1 1 auto; min-width: 0; max-width: 260px; }
+  .swing :global(svg) { flex: none; }
+  .sw { display: inline-flex; flex: 1 1 auto; min-width: 60px; }
+  .swing output { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; min-width: 4ch; font-size: var(--t-sm); font-variant-numeric: tabular-nums; color: var(--text-2); }
+  .swing output small { font-size: 10px; font-weight: 600; color: var(--text-3); }
+  .add { margin-left: auto; flex: none; }
   .rows { display: flex; flex-direction: column; gap: var(--s1); overflow-x: auto; padding-bottom: var(--s1); }
   .row { display: flex; align-items: center; gap: var(--s2); min-width: max-content; }
   .name {

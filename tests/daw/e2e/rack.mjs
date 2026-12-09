@@ -4,6 +4,7 @@
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { spawn } from "node:child_process"; import { pathToFileURL } from "node:url";
 import { ROOT, WEB, OUT, JAR, JAVA, EDGE } from "./setup.mjs";
+import { menuPath, pickTrackIn } from "./setup.mjs";
 const { makeProfile, closeBrowser, startJar, startBrowser } = await import(pathToFileURL(path.join(ROOT, "tests/daw/profile.mjs")).href);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-dawnext-"));
@@ -70,7 +71,7 @@ try {
   // A finger: down, two moves, up. dy > 0 moves it up.
   const touchDrag = async (p, dy) => { const pt = (y) => [{ x: p.x, y }]; await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt(p.y) }); await sleep(60); await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pt(p.y - dy / 2) }); await sleep(60); await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pt(p.y - dy) }); await sleep(60); await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(700); };
   const center = (sel) => js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-  const pickTrack = async (label) => { await js(`document.querySelector('.roll [aria-label=Track]').click(); true`); await sleep(400); await js(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(label)})).click(); true`); await sleep(500); };
+  const pickTrack = async (label) => { await js(pickTrackIn(label)); await sleep(400); };
   const drag = async (p, dy) => { await mouse("mouseMoved", p.x, p.y, "none", 0); await mouse("mousePressed", p.x, p.y); await mouse("mouseMoved", p.x, p.y - dy / 2, "left", 1); await mouse("mouseMoved", p.x, p.y - dy, "left", 1); await mouse("mouseReleased", p.x, p.y - dy, "left", 0); await sleep(700); };
 
   for (const [theme, w, h, mobile] of [["dark", 1400, 900, false], ["light", 1400, 900, false], ["dark", 390, 844, true], ["light", 390, 844, true]]) {
@@ -82,7 +83,7 @@ try {
     const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
     ok(`${tag}: every channel has its sound picker beside its name`, await js(`(() => { const rows = [...document.querySelectorAll(".rack .row")]; return rows.length > 0 && rows.every((r) => { const b = r.querySelector("[data-daw=sound]"), n = r.querySelector("[data-daw=chname]"); if (!b || !n) return false; const a = b.getBoundingClientRect(), m = n.getBoundingClientRect(); return a.width >= 24 && a.left >= m.right - 1 && a.right <= innerWidth; }); })()`));
     ok(`${tag}: each round instrument chip has its mark in the middle`, await js(`document.querySelectorAll('.page.daw [data-daw=sound].round').length > 0 && [...document.querySelectorAll('.page.daw [data-daw=sound].round')].every((b) => { const r = b.getBoundingClientRect(), m = b.querySelector('.imark').getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - (m.left + m.right) / 2) <= 1.5 && Math.abs((r.top + r.bottom) / 2 - (m.top + m.bottom) / 2) <= 1.5; })`));
-    ok(`${tag}: no Drumroll tab, the switch is on and sits top right of the Roll`, await js(`(() => { if ([...document.querySelectorAll('nav.views [role=radio]')].some((b) => /Drumroll/.test(b.textContent))) return false; const b = document.querySelector('[data-daw=rollview]'), bar = document.querySelector('.roll .vbar'); if (!b || !bar) return false; const r = (b.closest('.tray') || b).getBoundingClientRect(), a = bar.getBoundingClientRect(); return b.getAttribute('aria-checked') === 'true' && r.right >= a.right - 2 && r.top < a.top + 48; })()`));
+    ok(`${tag}: no Drumroll tab, the switch is on and sits top right of the Roll`, await js(`(() => { if ([...document.querySelectorAll('nav.views [role=radio]')].some((b) => /Drumroll/.test(b.textContent))) return false; const b = document.querySelector('[data-daw=rollmore]'), bar = document.querySelector('.roll .rbar'); if (!b || !bar) return false; const r = (b.closest('.tray') || b).getBoundingClientRect(), a = bar.getBoundingClientRect(); return b.getAttribute('aria-checked') === 'true' && r.right >= a.right - 2 && r.top < a.top + 48; })()`));
     ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
     await shot("rack-" + tag);
   }
@@ -130,17 +131,18 @@ try {
   ok("Delete clears the channel", (await lit(1)).length === 0);
   await lastUndo(); await sleep(600);
   ok("Undo brings the steps back", (await lit(1)).length === base.length, (await lit(1)).join());
-  await q('[data-daw=drums]'); await sleep(600);
+  await js(menuPath("[data-daw=rackadd]", "Drum kit")); await sleep(600);
   ok("Drums adds Kick, Snare, Hat", (await stored()).tracks.length === 5 && (await stored()).tracks[4].name === "Hat");
-  await q('[data-daw=chan]'); await sleep(600);
+  await js(menuPath("[data-daw=rackadd]", "Channel")); await sleep(600);
   ok("Channel adds a track", (await stored()).tracks.length === 6);
-  await q('[data-daw=newpat]'); await sleep(600);
+  await js(menuPath("[data-daw=patpick]", "New pattern")); await sleep(600);
   let sg = await stored(); ok("New makes a third pattern and switches to it", sg.patterns.length === 3 && sg.pattern === 1, JSON.stringify([sg.patterns.length, sg.pattern]));
-  await q('[data-daw=pattern][aria-label="One"]'); await sleep(600);
+  await js(menuPath("[data-daw=patpick]", "1. One")); await sleep(600);
   sg = await stored(); ok("Picking a pattern switches to it", sg.pattern === 0);
-  await js(`(() => { const i = document.querySelector('[data-daw=patname]'); i.value = "Verse"; i.dispatchEvent(new Event("change", { bubbles: true })); })(); true`); await sleep(700);
+  await js(menuPath("[data-daw=patpick]", "Name and colour")); await sleep(300);
+  await js(`(() => { const i = document.querySelector('[data-daw=patedit] input'); i.value = "Verse"; i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); })(); true`); await sleep(700);
   sg = await stored(); ok("Rename keeps the name", sg.patterns[0].name === "Verse");
-  await q('[data-daw=delpat]'); await sleep(600);
+  await js(menuPath("[data-daw=patpick]", "Delete pattern")); await sleep(600);
   sg = await stored(); ok("Delete removes the pattern", sg.patterns.length === 2);
   await lastUndo(); await sleep(700);
   sg = await stored(); ok("Undo brings the pattern back", sg.patterns.length === 3);
@@ -152,16 +154,16 @@ try {
   ok("Stopped: no step highlighted", await js(`!document.querySelector('.rack .step.now')`));
   // the switch: piano roll and drum grid, remembered per track
   await pickTrack("1. Kick");
-  p = await center("[data-daw=rollview]"); await click(p.x, p.y);
-  ok("the switch shows the piano roll for that track and saves it", await js(`!document.querySelector('[data-daw=rack]') && !!document.querySelector('[data-daw=roll-canvas]') && document.querySelector('[data-daw=rollview]').getAttribute('aria-checked') === 'false'`) && (await stored()).tracks[0].roll === "piano");
+  await js(menuPath("[data-daw=rollmore]", "Piano roll")); await sleep(400);
+  ok("More > Piano roll shows the piano roll for that track and saves it", await js(`!document.querySelector('[data-daw=rack]') && !!document.querySelector('[data-daw=roll-canvas]')`) && (await stored()).tracks[0].roll === "piano");
   await pickTrack("2. Snare");
   ok("another track keeps its own choice (the grid)", await js(`!!document.querySelector('[data-daw=rack]')`));
   ok("the grid lists only the drum tracks, not the one set to the piano roll", await js(`!document.querySelector('.rack [data-t="0"]') && !!document.querySelector('.rack [data-t="1"]')`));
-  await send("Page.reload"); for (let i = 0; i < 40; i++) { if (await js(`!!document.querySelector("[data-daw=rollview]")`)) break; await sleep(250); } await sleep(900);
+  await send("Page.reload"); for (let i = 0; i < 40; i++) { if (await js(`!!document.querySelector("[data-daw=rollmore]")`)) break; await sleep(250); } await sleep(900);
   ok("after a reload track 1 is still on the piano roll", await js(`!document.querySelector('[data-daw=rack]') && !!document.querySelector('[data-daw=roll-canvas]')`));
-  p = await center("[data-daw=rollview]"); await click(p.x, p.y);
+  await js(menuPath("[data-daw=rollmore]", "Drum grid")); await sleep(400);
   ok("the switch back gives the drum grid again", await js(`!!document.querySelector('[data-daw=rack]')`) && (await stored()).tracks[0].roll === "drums");
-  await q('[data-daw=sample]'); await sleep(900);
+  await js(menuPath("[data-daw=rackadd]", "Your one-shot")); await sleep(900);
   ok("Sample points to the sounds in the sidebar", await js(`document.body.innerText.includes("Tap a sound in the Browser")`));
   await go(`#/daw/${songId}?v=roll`, "dark", 390, 844, true);
   const before = (await lit(1)).length; p = await xy(1, 2); await tap(p.x, p.y);
@@ -175,11 +177,11 @@ try {
   p = await xy(0, 0); await touchDrag(p, 40);
   tv = (await stepsOf(0))[0];
   ok("touch: in the Pitch lane the same drag changes the note", tv && tv.pitch > 36, JSON.stringify(tv));
-  p = await center("[data-daw=rollview]"); await tap(p.x, p.y);
+  await js(menuPath("[data-daw=rollmore]", "Piano roll")); await sleep(400);
   ok("touch: the switch flips to the piano roll", await js(`!document.querySelector('[data-daw=rack]') && !!document.querySelector('[data-daw=roll-canvas]')`));
-  ok("touch: the switch is on screen and tidy on a phone", await js(`(() => { const r = document.querySelector('[data-daw=rollview]').getBoundingClientRect(); return r.right <= innerWidth + 1 && r.width >= 28 && document.documentElement.scrollWidth <= innerWidth + 1; })()`));
+  ok("touch: the switch is on screen and tidy on a phone", await js(`(() => { const r = document.querySelector('[data-daw=rollmore]').getBoundingClientRect(); return r.right <= innerWidth + 1 && r.width >= 28 && document.documentElement.scrollWidth <= innerWidth + 1; })()`));
   await shot("rack-touch-piano");
-  p = await center("[data-daw=rollview]"); await tap(p.x, p.y);
+  await js(menuPath("[data-daw=rollmore]", "Drum grid")); await sleep(400);
   ok("touch: and back to the drum grid", await js(`!!document.querySelector('[data-daw=rack]')`));
   ok("no page errors", !errors.length, errors.join(" | ").slice(0, 400));
 } catch (e) { results.push("ERROR " + (e.stack || e)); }

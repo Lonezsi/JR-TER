@@ -13,7 +13,7 @@
 
   /* Layout. Everything floats: panes sit --gap off the edges and off each other. */
   --gap: 12px;
-  --rail-w: 252px;
+  --rail-w: 288px;
   --top-h: 52px;
   --bar-h: 72px;
   --tab-h: 0px;

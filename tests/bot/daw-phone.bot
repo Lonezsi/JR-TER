@@ -14,7 +14,7 @@ expect js (() => { const b = document.querySelector(".pane .vbar").getBoundingCl
 expect js (window.__vbarTop = Math.round(document.querySelector(".pane .vbar").getBoundingClientRect().top - document.querySelector(".pane").getBoundingClientRect().top)) > 0
 expect tidy .page.daw
 wait 1000ms
-expect js (document.querySelector("[data-daw=rack]") || document.querySelector("[data-daw=rollview]").click(), true)
+expect js (document.querySelector("[data-daw=rack]") || (document.querySelector("[data-daw=rollmore]").click(), setTimeout(() => document.querySelector("[data-menu=roll-drums]").click(), 300)), true)
 wait 800ms
 expect [data-daw=rack] visible
 expect .pane .vbar count 1
