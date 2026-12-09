@@ -563,8 +563,12 @@
      never left alone. The row gap leaves room for the captions. */
   .rbar { --ctl: 42px; display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--s2); row-gap: 22px; min-width: 0; }
   @media (pointer: coarse) { .rbar { --ctl: 50px; } }
-  .rest { display: flex; align-items: flex-start; gap: var(--s2); flex: 1 1 auto; min-width: 0; }
+  /* wrap is the last resort (narrower than the closed-up tools and More): More goes under, never off the card */
+  .rest { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); row-gap: 22px; flex: 1 1 auto; min-width: 0; }
   .rest .tool, .rest .more { flex-shrink: 0; }
+  /* Very narrow: the tool circles close up, so the tools and More still fit side by side. */
+  .roll { container: roll / inline-size; }
+  @container roll (max-width: 300px) { .rest :global(.seg.captions) { gap: 2px; padding-inline: 4px; } .rest { gap: var(--s1); } }
   .cp { position: relative; display: flex; min-width: 0; }
   .cp > .cap { position: absolute; top: calc(var(--ctl) + 2px); left: 50%; translate: -50% 0;
     font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; pointer-events: none; }
@@ -580,7 +584,9 @@
   /* the names are labels, not values: the smaller size, so more of them shows */
   .rbar :global(.patpick .truncate), .rbar :global(.chip.split .truncate) { font-size: var(--t-xs); }
   /* the pattern and the sound stay side by side, however narrow: both shrink, the names cut short */
-  .duo { display: flex; gap: var(--s2); min-width: 0; flex: 0 1 auto; }
+  /* Wraps only when even shortened names don't fit: the pair counts as 160px when the bar
+     decides to wrap, grows up to its full names, and the names cut short below that. */
+  .duo { display: flex; gap: var(--s2); min-width: 0; flex: 100 1 160px; max-width: max-content; }
   /* Narrow, the pattern gives way first: the instrument keeps its name longer. */
   .duo > .cp:first-child { flex: 0 3 auto; min-width: 0; }
   .duo :global(.patpick) { flex: 0 1 auto; min-width: 72px; max-width: 200px; }

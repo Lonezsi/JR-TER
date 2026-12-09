@@ -1,0 +1,8 @@
+{
+ "bump": "patch",
+ "title": "DAW Roll bar: one row for longer",
+ "notes": [
+  "The pattern and instrument names shorten before the Roll bar wraps, so it stays on one row down to about 400 px.",
+  "On a very narrow Roll the tool buttons close up, and More never sits outside the panel."
+ ]
+}
