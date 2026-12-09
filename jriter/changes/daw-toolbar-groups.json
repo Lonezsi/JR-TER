@@ -1,8 +1,0 @@
-{
- "bump": "patch",
- "title": "Roll and Layout toolbars grouped by what they do",
- "notes": [
-  "The Roll toolbar reads in order: the pattern and its sound, the tools, how you see the notes (snap, highlight, and Roll or Grid as round icons with labels), then Chords and Script with their names.",
-  "The Layout toolbar has the same order: what a tap places and its sound, the selected clip, snap and zoom, then Automate."
- ]
-}

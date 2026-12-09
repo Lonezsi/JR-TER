@@ -1,7 +1,0 @@
-{
- "bump": "patch",
- "title": "The Roll without the Track box",
- "notes": [
-  "The Roll's toolbar no longer has a Track dropdown: the instrument pill already says which track you are editing. Pick another track in the Mixer or by editing its clip in the Layout."
- ]
-}

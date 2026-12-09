@@ -1,9 +1,0 @@
-{
- "bump": "minor",
- "title": "DAW: one icon per idea, and real glass on every popover",
- "notes": [
-  "The DAW has its own icon in the menu, and each idea has one icon: Chords, Script, Automation, the drum grid, Projects and the Draw tool no longer borrow each other's.",
-  "The pattern card, the Tempo and loop popover, the DAW's pill in the phone top bar and the dragged sound are real glass now, the same as the menus.",
-  "On a touch screen the Roll's tool buttons are finger-sized again (40 px)."
- ]
-}

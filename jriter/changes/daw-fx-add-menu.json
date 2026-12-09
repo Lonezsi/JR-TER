@@ -1,8 +1,0 @@
-{
- "bump": "patch",
- "title": "Plugins and sound scripts live in the Add menu",
- "notes": [
-  "In the Mixer, Plugin and Sound script moved into the Add effect menu, under the effects, instead of two loose buttons above it.",
-  "With no effects yet, the box says so in two short lines that fit a narrow phone."
- ]
-}

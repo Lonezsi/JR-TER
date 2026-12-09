@@ -1,9 +1,0 @@
-{
- "bump": "minor",
- "title": "DAW: tool tips everywhere and drag across tabs",
- "notes": [
-  "Every DAW tool group now shows its short tip: the Roll tools, the drum grid's Velocity and Pitch, the Layout's Repeat and Stretch, and Pattern or Song. The tip shows the first time you pick a tool, and again when you click one that is already picked.",
-  "The note, key and BPM pills on a sound in the sidebar are part of the row now. A long press on them no longer selects text, and carries on to the sound.",
-  "While you carry a sound, hold it over the Roll, Layout, Mixer or Render tab for a moment and it switches there, so you can drop it on the other side."
- ]
-}

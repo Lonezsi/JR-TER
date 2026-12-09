@@ -1,9 +1,0 @@
-{
- "bump": "minor",
- "title": "DAW: quieter grids, zoom both ways",
- "notes": [
-  "The Roll and the Layout draw their grid lines faintly; each bar line (every 4 beats in the Roll, every 4 bars in the Layout) shows a little more.",
-  "Both zoom up and down as well as across: pinch with two fingers (spread sideways for time, up and down for taller rows or lanes), Ctrl+Shift+wheel, Alt with + or - in the Roll, or Zoom in the More menu.",
-  "Menu steps you press again, like zooming, keep the menu open."
- ]
-}
