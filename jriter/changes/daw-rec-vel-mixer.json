@@ -1,9 +1,0 @@
-{
- "bump": "minor",
- "title": "Drum velocity lane, easier recording, calmer mixer",
- "notes": [
-  "The drum grid has a velocity lane under the picked channel: drag across it to set how hard each lit step hits. Mouse drags on a step start sooner too.",
-  "Rec is now a button in the transport next to Play. It turns the computer keyboard on, switches Play to Pattern if needed (with Undo), and a key you hold shows as a growing note in the Roll.",
-  "In the Mixer only the Insert tile is dashed now; the strips and route buttons use the same grey outline as the tool groups."
- ]
-}
