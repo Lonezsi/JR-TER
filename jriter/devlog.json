@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.89.0",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "DAW: every instrument wears one mark",
+  "notes": [
+   "Each instrument now has a mark: a round disc in its track's colour with an icon that means only instruments (a sample, the JR!TER synth, keys, drums or nothing yet).",
+   "The same mark sits on the instrument button in the Roll, the drum grid, the Mixer and the Layout, so you can tell which track's sound you are looking at anywhere.",
+   "The instrument window shows the mark before the track's name, and the Add window shows the mark the new track will get.",
+   "The lightning-bolt Instrument button in the Roll is gone: tap the instrument button itself to open it."
+  ]
+ }, {
   "version": "4.88.1",
   "date": "2026-12-09",
   "name": "JR!TER",
