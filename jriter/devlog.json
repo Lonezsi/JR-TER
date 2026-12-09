@@ -1,5 +1,156 @@
 [
  {
+  "version": "4.96.0",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "DAW: quieter grids, zoom both ways",
+  "notes": [
+   "The Roll and the Layout draw their grid lines faintly; each bar line (every 4 beats in the Roll, every 4 bars in the Layout) shows a little more.",
+   "Both zoom up and down as well as across: pinch with two fingers (spread sideways for time, up and down for taller rows or lanes), Ctrl+Shift+wheel, Alt with + or - in the Roll, or Zoom in the More menu.",
+   "Menu steps you press again, like zooming, keep the menu open."
+  ]
+ }, {
+  "version": "4.95.0",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "A taller velocity lane, a two-part instrument pill",
+  "notes": [
+   "Drag the line between the notes and the velocity lane to give the lane more room (arrow keys too, a double click resets it). Each browser remembers it.",
+   "The instrument pill has two parts: tap its mark and name, or hold it, to open the sampler or synth; tap the arrow to switch the sound.",
+   "Pattern and instrument stay side by side on a phone. A long menu opens where it fits instead of running off the screen."
+  ]
+ }, {
+  "version": "4.94.1",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "Roll and Layout toolbars grouped by what they do",
+  "notes": [
+   "The Roll toolbar reads in order: the pattern and its sound, the tools, how you see the notes (snap, highlight, and Roll or Grid as round icons with labels), then Chords and Script with their names.",
+   "The Layout toolbar has the same order: what a tap places and its sound, the selected clip, snap and zoom, then Automate."
+  ]
+ }, {
+  "version": "4.94.0",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "DAW: tool tips everywhere and drag across tabs",
+  "notes": [
+   "Every DAW tool group now shows its short tip: the Roll tools, the drum grid's Velocity and Pitch, the Layout's Repeat and Stretch, and Pattern or Song. The tip shows the first time you pick a tool, and again when you click one that is already picked.",
+   "The note, key and BPM pills on a sound in the sidebar are part of the row now. A long press on them no longer selects text, and carries on to the sound.",
+   "While you carry a sound, hold it over the Roll, Layout, Mixer or Render tab for a moment and it switches there, so you can drop it on the other side."
+  ]
+ }, {
+  "version": "4.93.4",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "DAW sizes that hold at every width",
+  "notes": [
+   "A sidebar dragged wide gives way on a smaller window, so the page always keeps at least 640 px.",
+   "The Roll bar picks captions only when they fit on one row; it never leaves More alone on a line, and \"1 track · 4 bars\" only shows where there is room for it whole.",
+   "Pattern and instrument names are in the smaller label size, and the instrument mark sits as far from the edge as from the name.",
+   "On a touch screen only real text boxes get the large 16 px text; pickers keep their own size."
+  ]
+ }, {
+  "version": "4.93.3",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "DAW Roll: one row, one line of captions",
+  "notes": [
+   "When the Roll bar fits on one row, the pattern, the instrument and More are as tall as the tool buttons and have captions under them, like Draw, Paint, Delete and Select.",
+   "The pattern box no longer stretches across the bar.",
+   "\"1 track · 4 bars\" sits at the end of the caption row instead of taking a line of its own."
+  ]
+ }, {
+  "version": "4.93.2",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "DAW Roll bar: one row for longer",
+  "notes": [
+   "The pattern and instrument names shorten before the Roll bar wraps, so it stays on one row down to about 400 px.",
+   "On a very narrow Roll the tool buttons close up, and More never sits outside the panel."
+  ]
+ }, {
+  "version": "4.93.1",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "The Roll without the Track box",
+  "notes": [
+   "The Roll's toolbar no longer has a Track dropdown: the instrument pill already says which track you are editing. Pick another track in the Mixer or by editing its clip in the Layout."
+  ]
+ }, {
+  "version": "4.93.0",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "DAW Layout: stretch, render, one pattern per instrument",
+  "notes": [
+   "The Layout has a Repeat / Stretch switch: with Stretch, dragging a clip's end keeps the same notes and plays them slower or faster. A stretched clip shows its speed, like ×0.5, and a split or trim keeps it. Alt while dragging does the other one.",
+   "More, Render to audio: the picked clip becomes a sound in your library (under Rendered) on a new track, and the clip plays that.",
+   "More, One pattern per instrument: each track's notes in a pattern get a pattern of their own, and every clip of it fans out to the free lanes below, so the song sounds the same.",
+   "The Layout no longer has an instrument button; pick sounds in the Roll or the Mixer.",
+   "Project files are version 13: clips can have a span (how many bars of the pattern a stretched clip plays)."
+  ]
+ }, {
+  "version": "4.92.0",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "DAW: one icon per idea, and real glass on every popover",
+  "notes": [
+   "The DAW has its own icon in the menu, and each idea has one icon: Chords, Script, Automation, the drum grid, Projects and the Draw tool no longer borrow each other's.",
+   "The pattern card, the Tempo and loop popover, the DAW's pill in the phone top bar and the dragged sound are real glass now, the same as the menus.",
+   "On a touch screen the Roll's tool buttons are finger-sized again (40 px)."
+  ]
+ }, {
+  "version": "4.91.1",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "Plugins and sound scripts live in the Add menu",
+  "notes": [
+   "In the Mixer, Plugin and Sound script moved into the Add effect menu, under the effects, instead of two loose buttons above it.",
+   "With no effects yet, the box says so in two short lines that fit a narrow phone."
+  ]
+ }, {
+  "version": "4.91.0",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "Fewer buttons, one More, and a sidebar you can widen",
+  "notes": [
+   "The Roll and the Layout show only what you use most: the pattern and its sound side by side, the tools, and one More button. Piano roll or drum grid, snap, highlight, chords, script, automation and zoom are in More.",
+   "The pattern picker can rename, recolour and delete a pattern (right click it, or use its menu). The colour is kept in the song file and the Layout paints the clips with it.",
+   "The drum grid lost its own row of pattern buttons: it uses the same pattern picker, with Velocity or Pitch, swing and one Add button.",
+   "Automation is grouped by strip, so the list is short. Submenus open over their menu on a phone, long menus scroll inside themselves, and the page behind stays still.",
+   "On a computer the sidebar is wider and you can drag its edge to resize it (double click resets it). Sound names in the Browser stay on one line."
+  ]
+ }, {
+  "version": "4.90.3",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "DAW Chords and Script: the Roll's bar",
+  "notes": [
+   "Chords and Script open with the same captioned bar as the Roll: Hear, where the notes go and To MIDI for Chords; the script, Run and the track it runs on for Script.",
+   "One More menu each holds the rest: add, move or delete the picked chord; new, duplicate, rename or delete a script. Rename edits the name in place.",
+   "How scripts work is one click away instead of always open, and errors show only when there is one.",
+   "On a phone the bars wrap as two tidy rows instead of squashing the controls."
+  ]
+ }, {
+  "version": "4.90.2",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "DAW bars: one look at every width",
+  "notes": [
+   "The Roll and the Layout bars look the same at every width: pattern, instrument, tools and More are one height with a caption under each.",
+   "Too narrow for one row, the Roll wraps as two groups (pattern and instrument, then the tools with More), so More is never left alone and nothing runs off the edge.",
+   "\"1 track · 4 bars\" is only in the Roll, in the space between the tools and More, when it fits whole.",
+   "On a very narrow Layout the instrument shows only its mark, so the pattern keeps a readable name."
+  ]
+ }, {
+  "version": "4.90.1",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "Lined up: the Roll bar and the Inbox Attach button",
+  "notes": [
+   "On a wide screen the pattern, the instrument pill and the More button sit level with the tool circles instead of between them and their captions.",
+   "In a narrow Inbox the Attach button is a round icon like the buttons beside it, not an oval."
+  ]
+ }, {
   "version": "4.90.0",
   "date": "2026-12-09",
   "name": "JR!TER",
