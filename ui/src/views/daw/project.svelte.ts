@@ -23,7 +23,7 @@ import { recordedNote, stepOf } from "../../../../web/daw/keyplay.js";
 import { loadSnap } from "../../../../web/daw/snap.js";
 import type { Levels, PluginStatus } from "../../../../web/daw/transport.js";
 import { toast } from "$lib/toast.svelte";
-import { playSlice, sampleEnd, type Sample } from "../../../../web/daw/sampler.js";
+import { playSlice, sampleEnd, cleanSample, type Sample } from "../../../../web/daw/sampler.js";
 import { addSamplerTo, resampledSample, sampleOf } from "../../../../web/daw/samplerops.js";
 import { presetSynth } from "../../../../web/daw/jsynth.js";
 import { setSound, soundOf, jsynthTrack, type SoundChoice } from "../../../../web/daw/soundops.js";
@@ -694,6 +694,39 @@ export class DawProject {
       this.change(() => { t.sample = resampledSample(s, `/api/samples/${j.sample.id}/audio`, out.duration, len, st, rate); });
       toast(`Resampled into ${name}, in One-shots under Resampled.`, "", { label: "Undo", run: () => this.restore(before) });
     } catch (e) { toast(e instanceof Error && e.message ? e.message : "Could not resample."); }
+  }
+  /** Render a pattern clip on the Layout into audio: what the clip plays (its stretch and its tracks'
+   *  effects included, not the master's) becomes a sound in the library under Rendered, on a new track,
+   *  and the clip plays that sound instead. Undo puts the pattern clip back. */
+  async renderClip(i: number) {
+    const c = (this.song.clips as { pattern?: number; track?: number; lane: number; start: number; length: number; offset?: number; span?: number }[] | undefined)?.[i];
+    if (!c || c.pattern == null || this.bouncing) return;
+    const pats = this.song.patterns as { name?: string }[] | undefined;
+    const name = String(pats?.[c.pattern]?.name || `Pattern ${c.pattern + 1}`).slice(0, 70);
+    this.bouncing = true; toast(`Rendering ${name}…`);
+    try {
+      // the clip alone, from bar 0, with no automation or loop and a clean master
+      const tmp = JSON.parse(this.snap());
+      tmp.clips = [{ ...c, lane: 0, start: 0 }]; tmp.mode = "song"; delete tmp.loop; tmp.automation = [];
+      if (tmp.mixer?.master) tmp.mixer.master = { ...tmp.mixer.master, fx: [], volume: 1 };
+      const o = await renderBounce(tmp, this.tp, (text) => toast(text), { mode: "song", tail: 0 });
+      const r = await fetch("/api/samples", { method: "POST", credentials: "include", body: o.bytes as BodyInit, headers: {
+        "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(name + ".wav"), "X-Folder": "Rendered", "X-Duration": String(o.secs) } });
+      if (r.status === 401 || r.status === 403) throw new Error("Sign in to JR!TER to keep a rendered clip.");
+      if (!r.ok) throw new Error("The library would not take the rendered clip.");
+      const j = await r.json() as { sample: { id: number } };
+      const before = this.snap();
+      this.change((s) => {
+        const clips = s.clips as typeof c[];
+        const at = clips.indexOf(clips[i]);
+        if (at < 0 || clips[at].pattern !== c.pattern) return;
+        const sample = cleanSample({ name, src: `/api/samples/${j.sample.id}/audio`, seconds: o.secs, start: 0, bpm: s.bpm });
+        s.tracks.push({ name: name + " (audio)", instrument: "sampler", key: 60, volume: 0.8, mute: false, solo: false, notes: [], sample } as never);
+        clips[at] = { track: s.tracks.length - 1, lane: c.lane, start: c.start, length: c.length, offset: 0 };
+      });
+      toast(`Rendered ${name}: the clip plays it as audio now, on a new track. The sound is in One-shots under Rendered.`, "", { label: "Undo", run: () => this.restore(before) });
+    } catch (e) { toast(e instanceof Error && e.message ? e.message : "Could not render the clip."); }
+    this.bouncing = false;
   }
   /** A MIDI file from the library becomes a new pattern with its notes, on the picked track. */
   async midiToPattern(sound: LibSound) {

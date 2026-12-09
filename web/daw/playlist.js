@@ -6,6 +6,8 @@
 //   start    the bar the clip begins on; length = bars it fills
 //   offset   bars into the pattern where the clip starts (a cut makes the second half start later)
 // A pattern is song.bars long. A clip longer than that plays the pattern again (repeat-drag).
+//   span     (optional, pattern clips) a stretched clip: it plays span bars of the pattern (from offset)
+//            in its length bars, so the notes run faster or slower. Left out, span = length (1:1).
 // song.mode is "pattern" (Play loops the pattern being edited) or "song" (Play runs the clips).
 // song.loop (optional) = { from, to } in bars: in song mode Play loops that range.
 import { withPatterns, swingNotes } from "./pattern.js";
@@ -19,6 +21,7 @@ const int = (v, d) => (Number.isFinite(v) ? Math.round(v) : d);
 export const QB = 16;
 const qb = (v, d) => (Number.isFinite(v) ? Math.round(v * QB) / QB : d);
 const MIN = 1 / QB;
+const fine = (v) => Math.round(v * 1e4) / 1e4; // stretched clips need finer than sixteenths inside the pattern
 
 // A clip is either a pattern clip ({ pattern }) or an audio clip ({ track }: it plays that
 // track's sample, see sampler.js). nTracks is how many tracks the song has.
@@ -31,12 +34,14 @@ export function cleanClips(list, nPatterns, nTracks = 0) {
     const pattern = int(c.pattern, -1);
     if (track < 0 && (pattern < 0 || pattern >= nPatterns)) continue;
     if (track >= nTracks) continue;
+    const span = track < 0 && Number.isFinite(c.span) && c.span > 0 ? clamp(fine(c.span), MIN / 16, MAX_BARS) : 0;
     out.push({
       ...(track >= 0 ? { track } : { pattern }),
       lane: clamp(int(c.lane, 0), 0, MAX_LANES - 1),
       start: clamp(qb(c.start, 0), 0, MAX_BARS - MIN),
       length: clamp(qb(c.length, 1), MIN, MAX_BARS),
-      offset: clamp(qb(c.offset, 0), 0, MAX_BARS),
+      offset: clamp(span ? fine(Number(c.offset) || 0) : qb(c.offset, 0), 0, MAX_BARS),
+      ...(span ? { span } : {}),
     });
   }
   return out;
@@ -92,12 +97,15 @@ export function songNotes(song) {
       const src = p.tracks[i];
       if (!src) return;
       const base = swingNotes(src.notes, song.swing || 0);
-      for (let r = 0; r * patLen < (c.offset + c.length) * 4 + patLen; r++) {
+      // span bars of the pattern squeezed or spread into length bars (k = 1 unless stretched)
+      const span = c.span > 0 ? c.span : c.length, k = c.length / span;
+      for (let r = 0; r * patLen < (c.offset + span) * 4 + patLen; r++) {
         for (const n of base) {
           if (n.start >= patLen) continue;
           const local = n.start + r * patLen - c.offset * 4;
-          if (local < 0 || local >= c.length * 4) continue;
-          out[i].push({ ...n, start: c.start * 4 + local, length: Math.min(n.length, c.length * 4 - local) });
+          if (local < -1e-9 || local >= span * 4 - 1e-9) continue;
+          const at = Math.max(0, local) * k;
+          out[i].push({ ...n, start: c.start * 4 + at, length: Math.min(n.length * k, c.length * 4 - at) });
         }
       }
     });
@@ -126,21 +134,39 @@ export function resizeClip(song, i, length) {
   const c = song.clips[i];
   if (c) c.length = clamp(qb(length, 1), MIN, MAX_BARS - c.start);
 }
+// Resize a pattern clip by stretching it: it keeps playing the same bars of its pattern, in more or
+// fewer bars, so the notes slow down or speed up. Audio clips just resize.
+export function stretchClip(song, i, length) {
+  const c = song.clips[i];
+  if (!c) return;
+  if (c.track == null && !(c.span > 0)) c.span = c.length;
+  resizeClip(song, i, length);
+  if (c.span > 0 && Math.abs(c.span - c.length) < 1e-6) delete c.span;
+}
+// Back to 1:1: the clip keeps its length and plays its pattern at the song's own speed again.
+export function unstretchClip(song, i) {
+  const c = song.clips[i];
+  if (c) delete c.span;
+}
 // Trim from the left: start moves by d bars, offset by the same, the end stays.
 // Clamped so start >= 0, offset >= 0 and at least MIN of the clip is left.
 export function trimClipStart(song, i, d) {
   const c = song.clips[i];
   if (!c) return;
-  const off = c.offset || 0;
-  d = clamp(qb(d, 0), Math.max(-c.start, -off), c.length - MIN);
-  c.start = qb(c.start + d, 0); c.offset = qb(off + d, 0); c.length = qb(c.length - d, MIN);
+  const off = c.offset || 0, k = c.span > 0 ? c.span / c.length : 1;
+  d = clamp(qb(d, 0), Math.max(-c.start, -off / k), c.length - MIN);
+  if (c.span > 0) { c.span = fine(c.span - d * k); c.offset = fine(Math.max(0, off + d * k)); }
+  else c.offset = qb(off + d, 0);
+  c.start = qb(c.start + d, 0); c.length = qb(c.length - d, MIN);
 }
 // Cut at a bar strictly inside the clip. The second half keeps playing from where the first stopped.
 export function splitClip(song, i, atBar) {
   atBar = qb(atBar, 0);
   const c = song.clips[i];
   if (!c || atBar <= c.start || atBar >= c.start + c.length) return false;
-  const second = { ...c, start: atBar, length: c.start + c.length - atBar, offset: c.offset + (atBar - c.start) };
+  const k = c.span > 0 ? c.span / c.length : 1, cut = (atBar - c.start) * k; // pattern bars the first half plays
+  const second = { ...c, start: atBar, length: c.start + c.length - atBar, offset: (c.offset || 0) + cut };
+  if (c.span > 0) { second.span = fine(c.span - cut); second.offset = fine(second.offset); c.span = fine(cut); }
   c.length = atBar - c.start;
   song.clips.splice(i + 1, 0, second);
   return true;
@@ -148,6 +174,44 @@ export function splitClip(song, i, atBar) {
 export function removeClip(song, i) {
   if (song.clips && i >= 0 && i < song.clips.length) song.clips.splice(i, 1);
 }
+// The lowest lane from `from` down that is empty over [start, start + length), or -1.
+export function freeLane(song, from, start, length) {
+  for (let l = Math.max(0, from); l < MAX_LANES; l++) {
+    if (!(song.clips || []).some((c) => c.lane === l && c.start < start + length - 1e-9 && start < c.start + c.length - 1e-9)) return l;
+  }
+  return -1;
+}
+
+// One pattern per instrument: pattern k keeps the first track that has notes in it, and every other
+// track with notes gets a new pattern of its own (named after the track). Each clip of k gets a twin
+// for each new pattern, on the next free lane below it, so the song sounds the same.
+// -> the new patterns' indexes ([] when k has notes on fewer than two tracks).
+export function splitByTrack(song, k) {
+  song.patterns = withPatterns(song);
+  const p = song.patterns[k];
+  if (!p) return [];
+  const used = song.tracks.map((_, i) => i).filter((i) => p.tracks[i] && p.tracks[i].notes && p.tracks[i].notes.length);
+  if (used.length < 2) return [];
+  const base = String(p.name || "Pattern " + (k + 1));
+  const only = (i) => song.tracks.map((_, j) => ({ notes: j === i ? p.tracks[i].notes.map((n) => ({ ...n })) : [] }));
+  const made = used.slice(1).map((i) => {
+    song.patterns.push({ name: (base + " · " + (song.tracks[i].name || "Track " + (i + 1))).slice(0, 60), tracks: only(i) });
+    return song.patterns.length - 1;
+  });
+  p.tracks = only(used[0]);
+  p.name = (base + " · " + (song.tracks[used[0]].name || "Track " + (used[0] + 1))).slice(0, 60);
+  for (const c of (song.clips || []).filter((c) => c.pattern === k)) {
+    for (const pk of made) {
+      const l = freeLane(song, c.lane + 1, c.start, c.length);
+      song.clips.push({ ...c, pattern: pk, lane: l < 0 ? clamp(c.lane + 1, 0, MAX_LANES - 1) : l });
+    }
+  }
+  // the open pattern may be k: load its (now fewer) notes back into the tracks
+  const open = song.patterns[clamp(song.pattern || 0, 0, song.patterns.length - 1)];
+  song.tracks.forEach((t, i) => { t.notes = open.tracks[i] ? open.tracks[i].notes.map((n) => ({ ...n })) : []; });
+  return made;
+}
+
 // A pattern was inserted at index `at`: clips pointing at it or after move up one.
 export function fixClipsAfterInsert(song, at) {
   for (const c of song.clips || []) if (c.pattern != null && c.pattern >= at) c.pattern++;

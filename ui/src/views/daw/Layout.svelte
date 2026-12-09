@@ -16,7 +16,7 @@
   import { zoneTarget } from "./drops";
   import { patternHue } from "../../../../web/daw/pattern.js";
   import PatternPicker from "./PatternPicker.svelte";
-  import { addClip, addAudioClip, moveClip, resizeClip, trimClipStart, splitClip, removeClip, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS, QB, type Clip } from "../../../../web/daw/playlist.js";
+  import { addClip, addAudioClip, moveClip, resizeClip, stretchClip, unstretchClip, splitByTrack, trimClipStart, splitClip, removeClip, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS, QB, type Clip } from "../../../../web/daw/playlist.js";
   import { SONG_STEPS, stepFor, snapFloor, snapRound, loadSnap, saveSnap, label as snapLabel } from "../../../../web/daw/snap.js";
   import { clipBars } from "../../../../web/daw/sampler.js";
   import { usePattern } from "../../../../web/daw/pattern.js";
@@ -24,7 +24,8 @@
   import { showMenu } from "$lib/menu.svelte";
   import { classify, type Sample } from "../../../../web/daw/gestures.js";
   import AutoLanes from "./AutoLanes.svelte";
-  import SoundPicker from "./SoundPicker.svelte";
+  import Segmented from "$ui/Segmented.svelte";
+  import { toast } from "$lib/toast.svelte";
   import { trackHue } from "../../../../web/daw/soundops.js";
   import type { DawProject, DawView } from "./project.svelte";
 
@@ -43,6 +44,15 @@
   let snapSetting = $state(loadSnap(localStorage).song);
   let brush = $state<number | string>(untrack(() => project.takePaint()) ?? 0); // the Browser's "Place on the Layout" leaves one
   let selected = $state(-1);
+  // What dragging a clip's end does: repeat the pattern (more of it) or stretch it (the same notes,
+  // slower or faster). Alt while dragging does the other one.
+  const ENDS_KEY = "jriter.layout.ends";
+  let ends = $state<"repeat" | "stretch">(localStorage.getItem(ENDS_KEY) === "stretch" ? "stretch" : "repeat");
+  const ENDS = [
+    { value: "repeat" as const, label: "Repeat", icon: "repeat", title: "Dragging a clip's end plays more of its pattern, again and again" },
+    { value: "stretch" as const, label: "Stretch", icon: "stretch", title: "Dragging a clip's end stretches its notes: slower when longer, faster when shorter" },
+  ];
+  function setEnds(v: "repeat" | "stretch") { ends = v; localStorage.setItem(ENDS_KEY, v); }
   let scroller: HTMLDivElement | undefined = $state();
   let grid: HTMLDivElement | undefined = $state();
   let lanesEl: HTMLDivElement | undefined = $state();
@@ -52,7 +62,7 @@
   const step = $derived(stepFor(snapSetting, BP / 4, MIN_PX, SONG_STEPS));
   const stepBars = $derived(Math.max(1 / QB, (step || 0.25) / 4));
 
-  type Shown = Clip & { i: number; name: string; hue: number };
+  type Shown = Clip & { i: number; name: string; hue: number; speed: string };
   // The song, read again after every change (project.rev). Clips are copied so the list redraws.
   const view = $derived.by(() => {
     void project.rev;
@@ -64,6 +74,7 @@
       ...c, i,
       name: c.track != null ? String(song.tracks[c.track]?.name ?? "Audio") : `${(c.pattern ?? 0) + 1}. ${patName(c.pattern ?? 0)}`,
       hue: c.track != null ? trackHue(c.track) : patternHue(project.song as never, c.pattern ?? 0),
+      speed: c.span ? "×" + +(c.span / c.length).toFixed(2) : "",
     }));
     return {
       clips,
@@ -127,7 +138,7 @@
     project.change((s) => { splitClip(s, selected, c.start + Math.max(1 / QB, Math.round((c.length / 2) * QB) / QB)); });
   }
 
-  type Drag = { i: number; kind: "move" | "start" | "end"; id: number; x0: number; y0: number; bar0: number; start0: number; len0: number; off0: number; moved: boolean; before: string };
+  type Drag = { i: number; kind: "move" | "start" | "end"; id: number; x0: number; y0: number; bar0: number; start0: number; len0: number; off0: number; span0: number; stretch: boolean; moved: boolean; before: string };
   let drag: Drag | null = null;
   let hold: ReturnType<typeof setTimeout> | undefined;
 
@@ -141,7 +152,7 @@
     if (c.pattern != null) brush = c.pattern;
     const t = e.target as Element;
     const kind = t.closest(".end") ? "end" : t.closest(".start") ? "start" : "move";
-    drag = { i, kind, id: e.pointerId, x0: e.clientX, y0: e.clientY, bar0: where(e).bar, start0: c.start, len0: c.length, off0: c.offset || 0, moved: false, before: project.snap() };
+    drag = { i, kind, id: e.pointerId, x0: e.clientX, y0: e.clientY, bar0: where(e).bar, start0: c.start, len0: c.length, off0: c.offset || 0, span0: c.span || 0, stretch: (ends === "stretch") !== e.altKey, moved: false, before: project.snap() };
     try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
     clearTimeout(hold);
     // A long press deletes on touch only: a mouse has its right button for that.
@@ -158,12 +169,17 @@
     // Snap the result, not the movement: a clip that started off the grid lands on it.
     const snapped = (bars: number) => (sb > 0 ? snapRound(bars, sb) : bars);
     if (d.kind === "start") {
-      const c = clipsOf()[d.i]; c.start = d.start0; c.length = d.len0; c.offset = d.off0;
+      const c = clipsOf()[d.i]; c.start = d.start0; c.length = d.len0; c.offset = d.off0; again(c, d.span0);
       trimClipStart(s, d.i, Math.min(snapped(d.start0 + db) - d.start0, d.len0 - stepBars));
-    } else if (d.kind === "end") resizeClip(s, d.i, Math.max(stepBars, snapped(d.len0 + db)));
+    } else if (d.kind === "end") {
+      // from where the drag began each time, so passing 1:1 on the way never loses the stretch
+      const c = clipsOf()[d.i]; c.length = d.len0; again(c, d.span0);
+      (d.stretch ? stretchClip : resizeClip)(s, d.i, Math.max(stepBars, snapped(d.len0 + db)));
+    }
     else moveClip(s, d.i, at.lane, snapped(d.start0 + db));
     moved();
   }
+  function again(c: Clip, span: number) { if (span) c.span = span; else delete c.span; }
   function clipUp(e: PointerEvent) {
     const d = drag;
     if (!d || e.pointerId !== d.id) return;
@@ -179,7 +195,7 @@
     const d = k === "ArrowRight" || k === "ArrowDown" ? 1 : -1;
     if (k === "ArrowLeft" || k === "ArrowRight") project.change(() => {
       if (e.altKey) trimClipStart(s, i, d > 0 ? Math.min(stepBars, c.length - stepBars) : -stepBars);
-      else if (e.shiftKey) resizeClip(s, i, c.length + d * stepBars);
+      else if (e.shiftKey) (ends === "stretch" ? stretchClip : resizeClip)(s, i, c.length + d * stepBars);
       else moveClip(s, i, c.lane, c.start + d * stepBars);
     });
     else if (k === "ArrowUp" || k === "ArrowDown") project.change(() => moveClip(s, i, c.lane + d, c.start));
@@ -312,7 +328,18 @@
   }
   function layoutMore(e: MouseEvent) {
     const cur = snapChoices.find((o) => o.value === snapSetting);
+    const c = sel, k = c ? (c.pattern ?? -1) : typeof paint === "number" ? paint : -1;
+    const pname = k >= 0 ? view.paint[k] : "";
     showMenu([
+      ...(c && c.track == null ? [
+        { group: "The picked clip" },
+        { label: "Render to audio", icon: "wave", id: "clip-render", sub: "Bounce it to a sound, and play that", run: () => project.renderClip(selected) },
+        c.span ? { label: "Play at normal speed", icon: "repeat", id: "clip-unstretch", hint: c.speed, run: () => project.change((s) => unstretchClip(s, selected)) } : null,
+      ] : []),
+      ...(k >= 0 ? [
+        { label: "One pattern per instrument", icon: "split", id: "pattern-split", sub: `Each track of ${pname} its own pattern`, run: () => splitPattern(k) },
+        { divider: true as const },
+      ] : []),
       { label: "Automate", icon: "automation", sub: "Draw how a knob moves over time", items: automationItems() },
       { divider: true },
       { label: "Snap", icon: "magnet", hint: cur?.label, items: snapChoices.map((o) => ({ label: o.label, checked: o.value === snapSetting, run: () => pickSnap(String(o.value)) })) },
@@ -326,6 +353,13 @@
     ], { anchor: e.currentTarget as Element });
   }
 
+  function splitPattern(k: number) {
+    const before = project.snap();
+    let made: number[] = [];
+    project.change((s) => { made = splitByTrack(s, k); });
+    if (!made.length) return toast("That pattern plays only one instrument; nothing to split.");
+    toast(`Split into ${made.length + 1} patterns, one per instrument, each on its own lane.`, "", { label: "Undo", run: () => project.restore(before) });
+  }
   function pickSnap(v: string) { snapSetting = v; saveSnap(localStorage, { song: v }); }
 </script>
 
@@ -338,8 +372,8 @@
     <div class="duo">
       <span class="cp"><PatternPicker {project} value={paint} onpick={(v) => (brush = v)}
                      extra={view.samplers.map((t) => ({ value: `t${t.i}`, label: `Audio: ${t.name}`, icon: "wave" }))} /><span class="cap" aria-hidden="true">Pattern</span></span>
-      {#if project.tracks > 0}<span class="snd cp"><SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} /><span class="cap" aria-hidden="true">Instrument</span></span>{/if}
     </div>
+    <span class="tool" data-daw="ends"><Segmented size="sm" captions label="Clip ends" value={ends} options={ENDS} onchange={(v) => setEnds(v)} /></span>
     {#if sel}
       <span class="onclip" role="group" aria-label="The picked clip">
         <button class="icon-btn sm" onclick={() => edit(selected)} data-tip="Edit this clip's pattern in the Roll (Enter)" aria-label="Edit the clip"><Icon name="piano" size={16} /></button>
@@ -347,7 +381,7 @@
         <button class="icon-btn sm" onclick={() => remove(selected)} data-tip="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
       </span>
     {/if}
-    <span class="cp more"><button class="icon-btn sm" aria-haspopup="menu" aria-label="More for the Layout" data-daw="layoutmore" data-tip="Automate, snap, zoom" onclick={layoutMore}>
+    <span class="cp more"><button class="icon-btn sm" aria-haspopup="menu" aria-label="More for the Layout" data-daw="layoutmore" data-tip="Render or split the clip, automate, snap, zoom" onclick={layoutMore}>
       <Icon name="more" size={18} />
     </button><span class="cap" aria-hidden="true">More</span></span>
   </div>
@@ -375,11 +409,11 @@
         {#each view.clips as c (c.i)}
           <button class="clip" class:audio={c.track != null} class:sel={c.i === selected} data-daw-clip={c.i}
                   style="left:{c.start * BP}px;top:{c.lane * LANE_PX}px;width:{c.length * BP}px;--h:{c.hue}"
-                  aria-label="{c.name}{c.track != null ? ', audio' : ''}, bar {c.start + 1}, {c.length} bars"
+                  aria-label="{c.name}{c.track != null ? ', audio' : ''}{c.speed ? `, stretched ${c.speed}` : ''}, bar {c.start + 1}, {c.length} bars"
                   onpointerdown={(e) => clipDown(e, c.i)} onpointermove={clipMove} onpointerup={clipUp} onpointercancel={clipUp}
                   onkeydown={(e) => clipKey(e, c.i)} oncontextmenu={(e) => e.preventDefault()} onfocus={() => (selected = c.i)}>
             <span class="start"></span>
-            <span class="name">{#if c.track != null}<Icon name="wave" size={12} />{/if}{c.name}</span>
+            <span class="name">{#if c.track != null}<Icon name="wave" size={12} />{/if}{c.name}{#if c.speed}<span class="speed">{c.speed}</span>{/if}</span>
             <span class="end"></span>
           </button>
         {/each}
@@ -399,33 +433,26 @@
   .cp { position: relative; display: flex; min-width: 0; }
   .cp > .cap { position: absolute; top: calc(var(--ctl) + 2px); left: 50%; translate: -50% 0;
     font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; pointer-events: none; }
-  .ltop :global(.patpick), .ltop :global(.chip.split), .ltop .more > .icon-btn { height: var(--ctl); }
+  .ltop :global(.patpick), .ltop .more > .icon-btn { height: var(--ctl); }
   .ltop :global(.patpick .what) { display: none; }
-  .ltop :global(.chip.split) { --ph: var(--ctl); }
   .ltop .more > .icon-btn { width: var(--ctl); border-radius: 50%; }
   .ltop .onclip { align-self: center; }
-  .ltop :global(.patpick .truncate), .ltop :global(.chip.split .truncate) { font-size: var(--t-xs); }
-  /* the pattern and the sound stay side by side, however narrow: both shrink, the names cut short */
+  .ltop :global(.patpick .truncate) { font-size: var(--t-xs); }
+  /* the pattern shrinks (its name cut short) before anything wraps */
   .duo { display: flex; gap: var(--s2); min-width: 0; flex: 0 1 auto; }
+  .ltop .tool { flex: none; }
+  .clip .speed { flex: none; margin-left: auto; padding-left: var(--s1); font-size: 10px; opacity: .75; font-variant-numeric: tabular-nums; }
   /* sized to its name like the Roll's, never stretched across the bar */
   .duo > .cp:first-child { flex: 0 3 auto; min-width: 0; }
   .duo :global(.patpick) { flex: 0 1 auto; min-width: 72px; max-width: 200px; }
-  .duo .snd { flex: 0 1 auto; min-width: 0; display: flex; }
-  .duo .snd > :global(*) { min-width: 0; max-width: 100%; overflow: hidden; }
   .ltop .onclip { display: flex; gap: 2px; }
   .ltop .more { margin-left: auto; flex: none; }
-  /* Narrow: pattern and instrument take the leftover room so More stays on their line (a basis
-     of 0 never pushes it off), and the picked clip's buttons get the next line. */
+  /* Narrow: the pattern takes the leftover room so More stays on its line (a basis of 0 never
+     pushes it off), and the picked clip's buttons get the next line. */
   .layout { container: layout / inline-size; }
   @container layout (max-width: 460px) {
     .ltop .duo { flex: 1 1 0; }
     .ltop .onclip { order: 3; }
-  }
-  /* Very narrow: the instrument shows only its mark (the mark says which sound it is), so the
-     pattern keeps a readable name instead of both cut to one letter. */
-  @container layout (max-width: 360px) {
-    .ltop :global(.chip.split .half.open .truncate) { display: none; }
-    .ltop .duo > .snd { flex: none; }
   }
   .tset { display: inline-flex; align-items: center; gap: 2px; }
   .snap { display: inline-flex; align-items: center; gap: var(--s2); }

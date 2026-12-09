@@ -104,7 +104,7 @@ test("the loop is saved in the text, and the format version stays 11", () => {
   assert.deepEqual(j.loop, { from: 1, to: 3 });
   delete s.loop;
   assert.equal("loop" in JSON.parse(songToText(s)), false);
-  assert.equal(TEXT_VERSION, 12);
+  assert.equal(TEXT_VERSION, 13);
 });
 
 test("trimming a clip from the left moves start and offset, and the end stays", () => {
@@ -118,4 +118,61 @@ test("trimming a clip from the left moves start and offset, and the end stays", 
   assert.equal(s.clips[0].start + s.clips[0].length, 6);
   assert.equal(s.clips[0].offset, s.clips[0].start - 2);
   trimClipStart(s, 5, 1); // no such clip: nothing happens
+});
+
+import { stretchClip, unstretchClip, splitByTrack, freeLane } from "../../web/daw/playlist.js";
+
+test("a stretched clip plays the same bars of its pattern slower or faster", () => {
+  const s = mk(); addClip(s, 0, 0, 0); // 2 bars, notes at beats 0 and 4
+  stretchClip(s, 0, 4);
+  assert.equal(s.clips[0].span, 2);
+  assert.deepEqual(songNotes(s)[0].map((n) => [n.start, n.length]), [[0, 2], [8, 2]]);
+  stretchClip(s, 0, 1);
+  assert.deepEqual(songNotes(s)[0].map((n) => [n.start, n.length]), [[0, 0.5], [2, 0.5]]);
+  stretchClip(s, 0, 2);
+  assert.equal(s.clips[0].span, undefined, "back at 1:1 the span goes");
+  stretchClip(s, 0, 4); unstretchClip(s, 0);
+  assert.deepEqual(songNotes(s)[0].map((n) => n.start), [0, 4, 8, 12], "unstretched, it repeats again");
+});
+
+test("splitting or trimming a stretched clip keeps its speed", () => {
+  const s = mk(); addClip(s, 0, 0, 0); stretchClip(s, 0, 4);
+  splitClip(s, 0, 2);
+  assert.deepEqual(s.clips.map((c) => [c.start, c.length, c.offset, c.span]), [[0, 2, 0, 1], [2, 2, 1, 1]]);
+  assert.deepEqual(songNotes(s)[0].map((n) => n.start), [0, 8]);
+  const t = mk(); addClip(t, 0, 0, 0); stretchClip(t, 0, 4);
+  trimClipStart(t, 0, 2);
+  assert.deepEqual([t.clips[0].start, t.clips[0].length, t.clips[0].offset, t.clips[0].span], [2, 2, 1, 1]);
+  assert.deepEqual(songNotes(t)[0].map((n) => n.start), [8]);
+});
+
+test("a stretched clip survives the project text", () => {
+  const s = mk(); addClip(s, 0, 0, 0); stretchClip(s, 0, 3);
+  const back = textToSong(songToText(s));
+  assert.equal(back.clips[0].span, 2);
+  assert.deepEqual(songNotes(back)[0].map((n) => n.start), songNotes(s)[0].map((n) => n.start));
+});
+
+test("split by instrument gives each track its own pattern and fans the clips out", () => {
+  const s = mk();
+  s.tracks.push({ name: "Bass", instrument: "bass", key: 36, notes: [{ pitch: 36, start: 0, length: 2, velocity: 100 }] });
+  s.tracks.push({ name: "Empty", instrument: "pad", key: 60, notes: [] });
+  addClip(s, 0, 0, 0); addClip(s, 0, 0, 2); addClip(s, 0, 1, 0);
+  const before = songNotes(s).map((l) => l.map((n) => n.start));
+  const made = splitByTrack(s, 0);
+  assert.deepEqual(made, [1]);
+  assert.equal(s.patterns.length, 2);
+  assert.equal(s.patterns[0].name, "Pattern 1 · P");
+  assert.equal(s.patterns[1].name, "Pattern 1 · Bass");
+  assert.deepEqual(s.tracks[1].notes, [], "the open pattern lost the bass");
+  assert.deepEqual(songNotes(s).map((l) => l.map((n) => n.start)), before, "the song sounds the same");
+  const twins = s.clips.filter((c) => c.pattern === 1).map((c) => [c.lane, c.start]);
+  assert.deepEqual(twins, [[2, 0], [1, 2], [3, 0]], "each twin on the next free lane below");
+  assert.deepEqual(splitByTrack(s, 1), [], "one instrument: nothing to split");
+});
+
+test("freeLane finds the first lane that is empty over a span", () => {
+  const s = mk(); addClip(s, 0, 0, 0); addClip(s, 0, 1, 1);
+  assert.equal(freeLane(s, 0, 0, 2), 2);
+  assert.equal(freeLane(s, 1, 4, 2), 1);
 });

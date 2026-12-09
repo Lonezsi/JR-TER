@@ -1,0 +1,11 @@
+{
+ "bump": "minor",
+ "title": "DAW Layout: stretch, render, one pattern per instrument",
+ "notes": [
+  "The Layout has a Repeat / Stretch switch: with Stretch, dragging a clip's end keeps the same notes and plays them slower or faster. A stretched clip shows its speed, like ×0.5, and a split or trim keeps it. Alt while dragging does the other one.",
+  "More, Render to audio: the picked clip becomes a sound in your library (under Rendered) on a new track, and the clip plays that.",
+  "More, One pattern per instrument: each track's notes in a pattern get a pattern of their own, and every clip of it fans out to the free lanes below, so the song sounds the same.",
+  "The Layout no longer has an instrument button; pick sounds in the Roll or the Mixer.",
+  "Project files are version 13: clips can have a span (how many bars of the pattern a stretched clip plays)."
+ ]
+}

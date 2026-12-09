@@ -58,7 +58,7 @@ test("text format rejects other files and newer versions", () => {
 test("chords and scripts are saved with the song (version 7)", () => {
   const text = songToText({ ...song, chords: { chords: [{ symbol: "Dm9", beats: 2 }], voiceLead: false, strumMs: 10, velocity: 80 },
     scripts: [{ name: "Mine", code: "each note:\n  pitch += 1", values: { x: 3 } }] });
-  assert.equal(JSON.parse(text).version, 12);
+  assert.equal(JSON.parse(text).version, 13);
   const back = textToSong(text);
   assert.equal(back.chords.chords[0].symbol, "Dm9");
   assert.equal(back.chords.voiceLead, false);
@@ -85,7 +85,7 @@ test("patterns, swing and key round trip (version 12)", () => {
   assert.equal(back.tracks[0].key, 36);
   assert.deepEqual(back.tracks[0].notes, notes);
   assert.equal("steps" in back.tracks[0], false);
-  assert.equal(JSON.parse(songToText(back)).version, 12);
+  assert.equal(JSON.parse(songToText(back)).version, 13);
   assert.ok(!songToText(back).includes('"steps"'), "no steps in the saved text");
   assert.equal(back.patterns[0].tracks[0].notes.length, 1);
 });
@@ -166,7 +166,7 @@ test("a version 11 roll note on an odd sixteenth is not swung by the new rule (i
 test("a version 12 file round trips with nothing changed and no steps", () => {
   const song = textToSong(JSON.stringify(v11(0.3)));
   const text = songToText(song);
-  assert.equal(JSON.parse(text).version, 12);
+  assert.equal(JSON.parse(text).version, 13);
   assert.ok(!text.includes('"steps"'));
   const back = textToSong(text);
   assert.deepEqual(back.tracks.map((t) => t.notes), song.tracks.map((t) => t.notes));
