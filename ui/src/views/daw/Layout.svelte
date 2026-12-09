@@ -174,7 +174,8 @@
     } else if (d.kind === "end") {
       // from where the drag began each time, so passing 1:1 on the way never loses the stretch
       const c = clipsOf()[d.i]; c.length = d.len0; again(c, d.span0);
-      (d.stretch ? stretchClip : resizeClip)(s, d.i, Math.max(stepBars, snapped(d.len0 + db)));
+      const len = Math.max(stepBars, snapped(d.len0 + db));
+      if (d.stretch) stretchClip(s, d.i, len); else resizeClip(s, d.i, len);
     }
     else moveClip(s, d.i, at.lane, snapped(d.start0 + db));
     moved();
@@ -195,7 +196,8 @@
     const d = k === "ArrowRight" || k === "ArrowDown" ? 1 : -1;
     if (k === "ArrowLeft" || k === "ArrowRight") project.change(() => {
       if (e.altKey) trimClipStart(s, i, d > 0 ? Math.min(stepBars, c.length - stepBars) : -stepBars);
-      else if (e.shiftKey) (ends === "stretch" ? stretchClip : resizeClip)(s, i, c.length + d * stepBars);
+      else if (e.shiftKey && ends === "stretch") stretchClip(s, i, c.length + d * stepBars);
+      else if (e.shiftKey) resizeClip(s, i, c.length + d * stepBars);
       else moveClip(s, i, c.lane, c.start + d * stepBars);
     });
     else if (k === "ArrowUp" || k === "ArrowDown") project.change(() => moveClip(s, i, c.lane + d, c.start));
