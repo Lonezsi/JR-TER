@@ -547,10 +547,10 @@
     {#if !drums}
       <span class="tool"><Segmented size="sm" captions label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} tips={TOOL_TIPS} onchange={(t) => (tool = t)} /></span>
     {/if}
-    <span class="room">{#if facts}<span class="facts" data-daw="facts" use:wholeOrNone={facts}>{facts}</span>{/if}</span>
     <span class="cp more"><button class="icon-btn sm" aria-haspopup="menu" aria-label="More for the Roll" data-daw="rollmore" data-tip="Roll or grid, snap, highlight, chords, script" onclick={rollMore}>
       <Icon name="more" size={18} />
     </button><span class="cap" aria-hidden="true">More</span></span>
+    <span class="room">{#if facts}<span class="facts" data-daw="facts" use:wholeOrNone={facts}>{facts}</span>{/if}</span>
     </div>
   </div>
     {#if pickedCount && !drums}
@@ -590,6 +590,18 @@
      wraps as two groups: pattern and instrument, then the tools with More (.rest), so More is
      never left alone. The row gap leaves room for the captions. */
   .rbar { --ctl: 42px; display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--s2); row-gap: 22px; min-width: 0; }
+  /* Narrow (a phone): the pattern and the instrument lose their names and become plain buttons, so the
+     bar is one row of evenly spaced controls. aria-labels and tooltips still say the names. */
+  .roll { container: roll / inline-size; }
+  @container roll (max-width: 470px) {
+    .rbar { flex-wrap: nowrap; justify-content: space-between; }
+    .duo { flex: 0 0 auto; max-width: none; }
+    .duo :global(.patpick) { min-width: 0; padding-right: var(--s2); }
+    .duo :global(.patpick .txt) { display: none; }
+    .duo :global(.chip.split .open .truncate) { display: none; }
+    .duo :global(.chip.split .open) { padding-right: var(--pin); }
+    .rest { flex: 1 1 auto; justify-content: space-between; flex-wrap: nowrap; }
+  }
   @media (pointer: coarse) { .rbar { --ctl: 50px; } }
   /* wrap is the last resort (narrower than the closed-up tools and More): More goes under, never off the card */
   .rest { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); row-gap: 22px; flex: 1 1 auto; min-width: 0; }

@@ -388,7 +388,8 @@
     </button><span class="cap" aria-hidden="true">More</span></span>
   </div>
 
-  <div class="scroll" bind:this={scroller}>
+  <!-- data-swipe: a sideways drag in here (the loop, a clip) is the Layout's, never the sidebar's, even when the song fits and nothing scrolls -->
+  <div class="scroll" bind:this={scroller} data-swipe>
     <div class="grid" bind:this={grid} style="--bar:{BP}px;--lane:{LANE_PX}px;width:{view.bars * BP}px">
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="ruler" title="Drag to loop a range, click to start there" data-daw="ruler"

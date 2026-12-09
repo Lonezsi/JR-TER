@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newFx, moveFx, cleanFx, cleanTrackMix, defaultMixer, cleanMixer, ensureMix, trackGain, level, oldMix, oldMixDb, oldDrive, upgradeOldFx, chainKey, MAX_FX, WAM_STATE_MAX, pluginOrigin, addBus, removeBus, wamUrl, loops, MAX_BUSES, FX_TYPES, MASTER_LIMITER } from "../../web/daw/mixer.js";
+import { moveTrack, moveBus, canRoute, newFx, moveFx, cleanFx, cleanTrackMix, defaultMixer, cleanMixer, ensureMix, trackGain, level, oldMix, oldMixDb, oldDrive, upgradeOldFx, chainKey, MAX_FX, WAM_STATE_MAX, pluginOrigin, addBus, removeBus, wamUrl, loops, MAX_BUSES, FX_TYPES, MASTER_LIMITER } from "../../web/daw/mixer.js";
 import { UNITS } from "../../web/daw/rack.js";
 import { readFileSync } from "node:fs";
 import { songToText, textToSong } from "../../web/daw/midi.js";
@@ -40,7 +40,7 @@ test("cleanFx drops unknown types, clamps, and caps the chain", () => {
 });
 
 test("track mix and mixer fill in defaults", () => {
-  assert.deepEqual(cleanTrackMix({}), { pan: 0, sends: [0, 0], out: "m", fx: [] });
+  assert.deepEqual(cleanTrackMix({}), { pan: 0, width: 100, sends: [0, 0], out: "m", fx: [] });
   assert.equal(cleanTrackMix({ pan: 5, sends: [2, -1] }).pan, 1);
   const m = cleanMixer(null);
   assert.equal(m.buses.length, 2);
@@ -332,4 +332,61 @@ test("routing: any strip into any track or bus, never a loop, and outputs follow
   assert.equal(s.mixer.buses[0].out, "t1");
   assert.equal(typeof shiftTrackOuts, "function");
   assert.equal(ensureMix({ tracks: [t("x")], patterns: [], mixer: { buses: [{ out: "t7" }, {}] } }).mixer.buses[0].out, "m", "into a track that isn't there");
+});
+
+const song3 = () => ensureMix({ bpm: 120, patterns: [{ name: "P", tracks: [{ notes: ["a"] }, { notes: ["b"] }, { notes: ["c"] }] }],
+  tracks: [{ name: "A" }, { name: "B", out: "t0" }, { name: "C" }], clips: [{ track: 2 }], automation: [{ target: "t2.volume", points: [] }, { target: "bus1.volume", points: [] }] });
+
+test("width: defaults to 100, clamps 0..200, on tracks, buses and the master", () => {
+  const s = song3();
+  assert.equal(s.tracks[0].width, 100);
+  assert.equal(s.mixer.buses[0].width, 100);
+  assert.equal(s.mixer.master.width, 100);
+  assert.equal(cleanTrackMix({ width: 999 }).width, 200);
+  assert.equal(cleanTrackMix({ width: -3 }).width, 0);
+});
+
+test("moveTrack: notes, outputs, clips, automation and sidechain sources follow the track", () => {
+  const s = song3();
+  s.tracks[2].fx = [{ ...newFx("sc"), src: "t0" }];
+  assert.ok(moveTrack(s, 0, 2)); // A goes last: B, C, A
+  assert.deepEqual(s.tracks.map((t) => t.name), ["B", "C", "A"]);
+  assert.deepEqual(s.patterns[0].tracks.map((t) => t.notes[0]), ["b", "c", "a"]);
+  assert.equal(s.tracks[0].out, "t2", "B still goes to A");
+  assert.equal(s.tracks[1].fx[0].src, "t2", "C's sidechain still hears A");
+  assert.equal(s.clips[0].track, 1, "the clip stays on C");
+  assert.equal(s.automation[0].target, "t1.volume");
+  assert.equal(moveTrack(s, 1, 1), false);
+});
+
+test("moveBus: sends, outputs and automation follow the bus", () => {
+  const s = ensureMix({ patterns: [], tracks: [{ name: "A", sends: [0.5, 0.25], out: "b1" }], automation: [{ target: "bus1.volume", points: [] }] });
+  s.mixer.buses[0].name = "Rev"; s.mixer.buses[1].name = "Del";
+  s.mixer.buses[0].out = "b1";
+  assert.ok(moveBus(s, 0, 1));
+  assert.deepEqual(s.mixer.buses.map((b) => b.name), ["Del", "Rev"]);
+  assert.deepEqual(s.tracks[0].sends, [0.25, 0.5]);
+  assert.equal(s.tracks[0].out, "b0", "the track still goes to Del");
+  assert.equal(s.mixer.buses[1].out, "b0", "Rev still goes to Del");
+  assert.equal(s.automation[0].target, "bus0.volume");
+});
+
+test("sidechain effects: lfo, sc and scmb clean; src makes an edge and never a loop", () => {
+  const [l, c, m] = cleanFx([{ type: "lfo", target: "pan", depth: 500, sync: "1/4" }, { type: "sc", src: "t1", depth: 40 }, { type: "scmb", src: "zz" }]);
+  assert.deepEqual([l.target, l.depth, l.sync, c.src, c.depth, m.src], ["pan", 100, "1/4", "t1", 40, ""]);
+  assert.equal(newFx("scmb").low, 80);
+  const s = ensureMix({ tracks: [{ name: "A" }, { name: "B" }] });
+  s.tracks[1].fx = [{ ...newFx("sc"), src: "t0" }]; // B ducks under A
+  ensureMix(s);
+  assert.equal(s.tracks[1].fx[0].src, "t0");
+  assert.equal(canRoute(s, "t1", "t0"), false, "A can't be fed by B: B hears A");
+  s.tracks[0].fx = [{ ...newFx("sc"), src: "t1" }]; // A ducks under B: a loop
+  ensureMix(s);
+  assert.equal([s.tracks[0].fx[0].src, s.tracks[1].fx[0].src].filter(Boolean).length, 1, "one of the two edges goes");
+  s.tracks[0].fx = [];
+  s.tracks[1].fx[0].src = "t0";
+  ensureMix(s);
+  s.tracks[1].fx[0].src = "t1"; // under itself
+  ensureMix(s);
+  assert.equal(s.tracks[1].fx[0].src, "");
 });
