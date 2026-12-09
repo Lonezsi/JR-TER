@@ -21,3 +21,11 @@ export function ensureMix<S extends DawSong>(song: S): S & { mixer: Mixer; track
 export function addBus(song: DawSong, name?: string): number | null;
 export function removeBus(song: DawSong, i: number): boolean;
 export function loops(buses: MixBus[], from: number, to: number): boolean;
+/** May strip `from` ("t<i>", "b<i>") feed `to` ("m", "t<i>", "b<i>") without making a loop? */
+export function canRoute(song: unknown, from: string, to: string): boolean;
+/** Does sound from strip `a` reach strip `b` (through outputs and turned-up sends)? */
+export function reaches(song: unknown, a: string, b: string): boolean;
+/** Take out whatever makes a loop, in place. */
+export function breakLoops<T>(song: T): T;
+/** Track i taken out: outputs into it go to the master, into later tracks move down one. */
+export function shiftTrackOuts(song: unknown, i: number): void;

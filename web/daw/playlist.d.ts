@@ -1,7 +1,7 @@
 // Types for playlist.js (plain JS, used by the app's #/daw Layout).
 import type { DawSong } from "./preview";
 /** A clip on the Layout, everything in bars: a pattern clip ({ pattern }) or an audio clip ({ track }). */
-export interface Clip { pattern?: number; track?: number; lane: number; start: number; length: number; offset?: number }
+export interface Clip { pattern?: number; track?: number; lane: number; start: number; length: number; offset?: number; span?: number }
 export interface Loop { from: number; to: number }
 export const MAX_LANES: number;
 export const MAX_BARS: number;
@@ -19,3 +19,7 @@ export function splitClip(song: DawSong, i: number, atBar: number): boolean;
 export function removeClip(song: DawSong, i: number): void;
 /** Every note each track plays over the whole song (Song mode), by track. */
 export function songNotes(song: DawSong): { pitch: number; start: number; length: number; velocity: number }[][];
+export function stretchClip(song: DawSong, i: number, length: number): void;
+export function unstretchClip(song: DawSong, i: number): void;
+export function freeLane(song: DawSong, from: number, start: number, length: number): number;
+export function splitByTrack(song: DawSong, k: number): number[];

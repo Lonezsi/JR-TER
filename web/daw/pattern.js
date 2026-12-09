@@ -13,6 +13,7 @@
 
 import { fixClipsAfterInsert, fixClipsAfterRemove } from "./playlist.js";
 import { fixAutomationAfterTrackRemove } from "./automation.js";
+import { shiftTrackOuts } from "./mixer.js";
 
 export const STEPS = 16;
 export const STEP_BEATS = 0.25;
@@ -101,11 +102,28 @@ export function addPattern(song, dup) {
   const at = clamp(song.pattern || 0, 0, song.patterns.length - 1);
   const name = "Pattern " + (song.patterns.length + 1);
   const fresh = dup
-    ? { name: song.patterns[at].name + " copy", tracks: copy(song.patterns[at].tracks) }
+    ? { name: song.patterns[at].name + " copy", ...(Number.isFinite(song.patterns[at].hue) ? { hue: song.patterns[at].hue } : {}), tracks: copy(song.patterns[at].tracks) }
     : { name, tracks: [] };
   song.patterns.splice(at + 1, 0, fresh);
   fixClipsAfterInsert(song, at + 1);
   load(song, at + 1);
+}
+
+// A pattern's colour: its own hue if it has one, else its index times 67 round the wheel.
+export const patternHue = (song, k) => {
+  const p = song && song.patterns && song.patterns[k];
+  return p && Number.isFinite(p.hue) ? p.hue : (k * 67) % 360;
+};
+export function renamePattern(song, k, name) {
+  song.patterns = withPatterns(song);
+  if (!song.patterns[k]) return;
+  song.patterns[k].name = String(name || "").trim().slice(0, 60) || "Pattern " + (k + 1);
+}
+export function recolorPattern(song, k, hue) {
+  song.patterns = withPatterns(song);
+  if (!song.patterns[k]) return;
+  if (hue == null) delete song.patterns[k].hue;
+  else song.patterns[k].hue = ((Math.round(hue) % 360) + 360) % 360;
 }
 
 export function removePattern(song, k) {
@@ -122,6 +140,7 @@ export function removeTrackEverywhere(song, i) {
   song.patterns = withPatterns(song);
   for (const p of song.patterns) if (i < p.tracks.length) p.tracks.splice(i, 1);
   song.tracks.splice(i, 1);
+  shiftTrackOuts(song, i);
   fixAutomationAfterTrackRemove(song, i);
   // Audio clips (sampler.js) point at a track: the deleted one's go, later ones move down.
   if (song.clips) {

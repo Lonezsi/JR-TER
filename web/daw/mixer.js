@@ -145,17 +145,20 @@ export function cleanFx(list) {
   return [...out.filter(ownCard), ...out.filter((f) => !ownCard(f))];
 }
 
-// Where an insert's fader goes: "m", or "b<i>" for a bus that exists.
-const cleanOut = (o, buses) => (typeof o === "string" && /^b\d+$/.test(o) && +o.slice(1) < buses ? o : "m");
+// Where an insert's fader goes: "m", "b<i>" for a bus that exists, or "t<i>" for a track's own strip
+// (any insert into any other, as long as it makes no loop: breakLoops sees to that).
+const cleanOut = (o, buses, tracks = Infinity) =>
+  (typeof o === "string" && ((/^b\d+$/.test(o) && +o.slice(1) < buses) || (/^t\d+$/.test(o) && +o.slice(1) < tracks)) ? o : "m");
 
 // `buses` is how many buses the song has (sends are one per bus). Left out, it is what the track carries.
-export function cleanTrackMix(t, buses) {
+// `tracks` is how many tracks there are, for an output into a track; left out, any track index stays.
+export function cleanTrackMix(t, buses, tracks) {
   const s = t && Array.isArray(t.sends) ? t.sends : [];
   const n = clamp(Math.round(num(buses, Math.max(2, s.length))), 2, MAX_BUSES);
   return {
     pan: clamp(num(t && t.pan, 0), -1, 1),
     sends: Array.from({ length: n }, (_, i) => clamp(num(s[i], 0), 0, 1)),
-    out: cleanOut(t && t.out, n),
+    out: cleanOut(t && t.out, n, tracks),
     fx: cleanFx(t && t.fx),
   };
 }
@@ -180,13 +183,13 @@ export function loops(buses, from, to) {
   while (steps++ <= buses.length) {
     if (at === from) return true;
     const o = buses[at] && buses[at].out;
-    if (!o || o === "m") return false;
+    if (!o || o[0] !== "b") return false;
     at = +o.slice(1);
   }
   return true;
 }
 
-export function cleanMixer(m) {
+export function cleanMixer(m, tracks) {
   const d = defaultMixer();
   if (!m || typeof m !== "object") return d;
   const mb = (Array.isArray(m.buses) ? m.buses : []).slice(0, MAX_BUSES);
@@ -198,24 +201,73 @@ export function cleanMixer(m) {
       volume: clamp(num(b && b.volume, def.volume), 0, 1),
       pan: clamp(num(b && b.pan, 0), -1, 1),
       mute: !!(b && b.mute),
-      out: cleanOut(b && b.out, n),
+      out: cleanOut(b && b.out, n, tracks),
       fx: b && Array.isArray(b.fx) ? cleanFx(b.fx) : def.fx,
     };
   };
   const buses = Array.from({ length: n }, (_, i) => bus(mb[i], i));
   // No loops: a bus whose output leads back to itself goes to the master.
-  buses.forEach((b, i) => { if (b.out !== "m" && (+b.out.slice(1) === i || loops(buses, i, +b.out.slice(1)))) b.out = "m"; });
+  buses.forEach((b, i) => { if (b.out[0] === "b" && (+b.out.slice(1) === i || loops(buses, i, +b.out.slice(1)))) b.out = "m"; });
   return {
     master: { volume: clamp(num(m.master && m.master.volume, 0.8), 0, 1), fx: cleanFx(m.master && m.master.fx) },
     buses,
   };
 }
 
+// The routing as a graph: who feeds whom. Ids are "t<i>" and "b<i>"; an edge is an output, or a
+// track's send to a bus that is turned up (a send at 0 isn't wired, see mixgraph.js).
+function feeds(song, id) {
+  const i = +id.slice(1), x = id[0] === "t" ? song.tracks[i] : song.mixer.buses[i];
+  if (!x) return [];
+  const out = x.out && x.out !== "m" ? [x.out] : [];
+  if (id[0] === "t" && Array.isArray(x.sends)) x.sends.forEach((v, k) => { if (v > 0) out.push("b" + k); });
+  return out;
+}
+// Does sound from `a` reach `b`?
+export function reaches(song, a, b) {
+  const seen = new Set(), todo = [a];
+  while (todo.length) {
+    const at = todo.pop();
+    if (at === b) return true;
+    if (seen.has(at)) continue;
+    seen.add(at);
+    todo.push(...feeds(song, at));
+  }
+  return false;
+}
+// May `from` ("t<i>", "b<i>") feed `to` ("m", "t<i>", "b<i>")? Never the master into anything, never
+// itself, and never a route that comes back round: `to` must not already reach `from`.
+export function canRoute(song, from, to) {
+  if (from === "m" || to === from) return false;
+  if (to === "m") return true;
+  return !reaches(song, to, from);
+}
+// Take out whatever makes a loop, in place: outputs first (buses from the last, then tracks), then sends.
+// What goes is the edge that closes the loop: an output goes back to the master, a send to 0.
+export function breakLoops(song) {
+  const buses = song.mixer.buses, tracks = song.tracks;
+  const outs = [...buses.map((b, i) => ["b" + i, b]).reverse(), ...tracks.map((t, i) => ["t" + i, t])];
+  const keep = new Map(outs.map(([id, x]) => [id, x.out]));
+  const sends = tracks.map((t) => (t.sends || []).slice());
+  for (const [, x] of outs) x.out = "m";
+  for (const t of tracks) if (t.sends) t.sends.fill(0);
+  for (const [id, x] of outs) { const o = keep.get(id); if (o && o !== "m" && canRoute(song, id, o)) x.out = o; }
+  tracks.forEach((t, i) => (sends[i] || []).forEach((v, k) => { if (v > 0 && canRoute(song, "t" + i, "b" + k)) t.sends[k] = v; }));
+  return song;
+}
+
 // Fill in whatever a song is missing, in place.
 export function ensureMix(song) {
-  song.mixer = cleanMixer(song.mixer);
-  for (const t of song.tracks) Object.assign(t, cleanTrackMix(t, song.mixer.buses.length));
-  return song;
+  song.mixer = cleanMixer(song.mixer, song.tracks.length);
+  for (const t of song.tracks) Object.assign(t, cleanTrackMix(t, song.mixer.buses.length, song.tracks.length));
+  return breakLoops(song);
+}
+
+// Track i taken out: outputs into it go to the master, outputs into later tracks move down one.
+export function shiftTrackOuts(song, i) {
+  const shift = (o) => (typeof o !== "string" || o[0] !== "t" ? o : +o.slice(1) === i ? "m" : +o.slice(1) > i ? "t" + (+o.slice(1) - 1) : o);
+  for (const t of song.tracks) t.out = shift(t.out);
+  for (const b of (song.mixer && song.mixer.buses) || []) b.out = shift(b.out);
 }
 
 // A bus added at the end: it starts empty, at the master, and every track gets a send to it at 0.

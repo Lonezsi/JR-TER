@@ -5,7 +5,7 @@
 //                           notes: [{ pitch 0-127, start, length, velocity 1-127 }] }] }
 
 export const TEXT_FORMAT = "jriter-daw";
-export const TEXT_VERSION = 12; // 2 added chords and scripts, 3 patterns, steps and swing, 4 clips and mode, 5 the mixer, 6 samples and audio clips, 7 automation, 8 clips at sixteenths of a bar and one-shot samples, 9 sample tempo and stretch, 10 routing (any number of buses, out, a send per bus), 11 rack effects (comp, drive, delay, reverb in rack.js units: ms, %, dB), 12 no steps (the Drumroll is a grid over the notes; swing is a playback rule on notes on odd sixteenths); older files still open
+export const TEXT_VERSION = 13; // 2 added chords and scripts, 3 patterns, steps and swing, 4 clips and mode, 5 the mixer, 6 samples and audio clips, 7 automation, 8 clips at sixteenths of a bar and one-shot samples, 9 sample tempo and stretch, 10 routing (any number of buses, out, a send per bus), 11 rack effects (comp, drive, delay, reverb in rack.js units: ms, %, dB), 12 no steps (the Drumroll is a grid over the notes; swing is a playback rule on notes on odd sixteenths), 13 stretched clips (span); older files still open
 
 import { cleanAutomation } from "./automation.js";
 import { DEFAULT_PROGRESSION } from "./chords.js";
@@ -119,9 +119,9 @@ export function songToText(song) {
       "key = the pitch a new drum grid cell plays, volume 0-1. roll (optional) is how the Roll shows the track: piano (the piano roll) or drums (the drum grid); left out, drum channels and one-shot samples show the grid. patterns hold the music: each pattern has, per " +
       "track in the same order, notes (pitch is a MIDI number, 60 = middle C; start and length are in " +
       "beats; velocity 1-127). The drum grid is a grid of sixteenths over these same notes: one note, a sixteenth long, " +
-      "starting on the grid is one lit cell (versions before 12 had steps too; they open as notes). pattern = the index of the pattern open in " +
+      "starting on the grid is one lit cell (versions before 12 had steps too; they open as notes). A pattern may have a hue (0-359), the colour it shows with; left out, it is its index times 67. pattern = the index of the pattern open in " +
       "the editor. clips place patterns on the song timeline: pattern (index), lane, start, length and offset, all in bars (down to a sixteenth of a bar); " +
-      "a clip longer than its pattern repeats it; mode is song or pattern, what Play plays; loop (optional) is the Layout's loop range, from and to in bars, and in song mode Play loops it (older versions of the DAW ignore it). Edit it by hand and open it again in the DAW (#/daw, More, Open a song file). chords is the chord editor's " +
+      "a clip longer than its pattern repeats it; a clip with span is stretched: it plays span bars of its pattern (from offset) in its length bars, faster or slower (older versions of the DAW play it 1:1); mode is song or pattern, what Play plays; loop (optional) is the Layout's loop range, from and to in bars, and in song mode Play loops it (older versions of the DAW ignore it). Edit it by hand and open it again in the DAW (#/daw, More, Open a song file). chords is the chord editor's " +
       "progression (symbols like Cmaj9 or G13/B, beats each, how to voice them); it is only a way to " +
       "write notes, so the notes are the music. scripts are note scripts (see web/daw/script.js for " +
       "the language): name, code, and the values of the sliders its params make. Mixer: each track has pan " +
@@ -209,6 +209,7 @@ export function textToSong(text) {
   if (Array.isArray(j.patterns) && j.patterns.length) {
     song.patterns = j.patterns.map((p, k) => ({
       name: String((p && p.name) ?? "Pattern " + (k + 1)),
+      ...(p && Number.isFinite(p.hue) ? { hue: ((Math.round(p.hue) % 360) + 360) % 360 } : {}),
       tracks: (p && Array.isArray(p.tracks) ? p.tracks : []).map(readTrack),
     }));
     song.pattern = Math.min(song.patterns.length - 1, Math.max(0, Math.round(num(j.pattern, 0))));
