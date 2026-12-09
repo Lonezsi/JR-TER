@@ -47,7 +47,6 @@
   }
 
   const COARSE = matchMedia("(pointer: coarse)").matches;
-  let rollW = $state(0);
   const GUTTER = 44, RULER = 18, ROW = COARSE ? 24 : 14, VEL_DEFAULT = COARSE ? 56 : 64, VEL_MIN = 36, VEL_KEY = "jriter.roll.velh";
   // The velocity lane's height: dragged at its top edge (the line between the notes and the lane), kept per browser.
   let velH = $state((() => { try { const v = Number(localStorage.getItem(VEL_KEY)); return v >= VEL_MIN && v <= 600 ? v : VEL_DEFAULT; } catch { return VEL_DEFAULT; } })());
@@ -505,24 +504,26 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="roll" bind:clientWidth={rollW} role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey} use:dropTarget={zoneTarget(project, "roll")}>
+<div class="roll" role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey} use:dropTarget={zoneTarget(project, "roll")}>
   <!-- Three rows on a phone, one wrapping row on a wide screen: what you edit (track, its sound, the
        chords/script/grid trio), how (the tool), and the view (pattern, snap, highlight). -->
   <!-- Few things in sight: what you edit (the pattern and the track's sound), the tool, and one More (⋯) for the
        rest, each one click away: piano roll or drum grid, snap, highlight, chords and script. -->
-  <div class="rbar" class:capt={rollW >= (COARSE ? 580 : 500)}>
+  <div class="rbar">
     <div class="duo">
       <span class="cp"><PatternPicker {project} value={(project.song as unknown as { pattern?: number }).pattern || 0}
                      onpick={(k) => { if (k !== ((project.song as unknown as { pattern?: number }).pattern || 0)) project.change((s) => usePattern(s as never, Number(k))); }} /><span class="cap" aria-hidden="true">Pattern</span></span>
       {#if tracks.length && !drums}<span class="snd cp"><SoundPicker {project} track={project.sel} /><span class="cap" aria-hidden="true">Instrument</span></span>{/if}
     </div>
+    <div class="rest">
     {#if !drums}
       <span class="tool"><Segmented size="sm" captions label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} /></span>
     {/if}
-    {#if facts}<span class="facts" data-daw="facts" use:wholeOrNone={facts}>{facts}</span>{/if}
+    <span class="room">{#if facts}<span class="facts" data-daw="facts" use:wholeOrNone={facts}>{facts}</span>{/if}</span>
     <span class="cp more"><button class="icon-btn sm" aria-haspopup="menu" aria-label="More for the Roll" data-daw="rollmore" data-tip="Roll or grid, snap, highlight, chords, script" onclick={rollMore}>
       <Icon name="more" size={18} />
     </button><span class="cap" aria-hidden="true">More</span></span>
+    </div>
   </div>
     {#if pickedCount && !drums}
         <span class="picked tray" role="group" aria-label="Picked notes" data-daw="picked">
@@ -556,26 +557,26 @@
 
 <style>
   .roll { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; flex: 1; }
-  /* Lined up on the tool circles, not on circles plus their captions: the tray's inset (5px)
-     plus half the difference between a circle (32, 40 on touch) and a field (30, 40). */
-  /* The bar is lined up on the tool capsule (--ctl tall). When it fits on one row (the container
-     query below), the pattern, the instrument and More are as tall as the capsule and carry a
-     caption under them like its circles; the facts sit at the end of that caption row. */
-  .rbar { --on-tools: 6px; --ctl: 42px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); min-width: 0; }
+  /* One look at every width: the pattern, the instrument, the tool circles and More are all
+     --ctl tall (the tool capsule) with a caption under each. Too narrow for one row, the bar
+     wraps as two groups: pattern and instrument, then the tools with More (.rest), so More is
+     never left alone. The row gap leaves room for the captions. */
+  .rbar { --ctl: 42px; display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--s2); row-gap: 22px; min-width: 0; }
+  @media (pointer: coarse) { .rbar { --ctl: 50px; } }
+  .rest { display: flex; align-items: flex-start; gap: var(--s2); flex: 1 1 auto; min-width: 0; }
+  .rest .tool, .rest .more { flex-shrink: 0; }
   .cp { position: relative; display: flex; min-width: 0; }
-  .cp > .cap { display: none; position: absolute; top: calc(var(--ctl) + 2px); left: 50%; translate: -50% 0;
+  .cp > .cap { position: absolute; top: calc(var(--ctl) + 2px); left: 50%; translate: -50% 0;
     font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; pointer-events: none; }
+  .rbar :global(.patpick), .rbar :global(.chip.split), .rbar .more > .icon-btn { height: var(--ctl); }
+  .rbar :global(.patpick .what) { display: none; }
+  .rbar :global(.chip.split) { --ph: var(--ctl); }
+  .rbar .more > .icon-btn { width: var(--ctl); border-radius: 50%; }
   /* Only in room that is left over: a flex basis of 0 never makes the bar wrap, and it hides when it would be cut. */
-  .facts { flex: 1 1 0; min-width: 0; overflow: hidden; text-align: right; align-self: flex-start; margin-top: calc(var(--ctl) + 2px); font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; }
-  /* .capt: the Roll is wide enough for one captioned row (500px, 580 with touch-sized circles) */
-  .roll .rbar.capt { --on-tools: 0px; flex-wrap: nowrap; }
-  .capt .tool, .capt .more { flex-shrink: 0; }
-  .capt .cp > .cap { display: block; }
-  .capt :global(.patpick), .capt :global(.chip.split), .capt .more > .icon-btn { height: var(--ctl); }
-  .capt :global(.patpick .what) { display: none; }
-  .capt :global(.chip.split) { --ph: var(--ctl); }
-  .capt .more > .icon-btn { width: var(--ctl); border-radius: 50%; }
-  .rbar:not(.capt) .facts { display: none; }
+  /* .room is the space between the tools and More. The facts are absolute inside it, so they
+     never add to the bar's width (or make it wrap); they show only where they fit whole. */
+  .room { flex: 1 1 0; min-width: 0; align-self: stretch; position: relative; }
+  .facts { position: absolute; left: 0; right: 0; top: calc(var(--ctl) + 2px); overflow: hidden; text-align: right; font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; }
   /* the names are labels, not values: the smaller size, so more of them shows */
   .rbar :global(.patpick .truncate), .rbar :global(.chip.split .truncate) { font-size: var(--t-xs); }
   /* the pattern and the sound stay side by side, however narrow: both shrink, the names cut short */
@@ -585,10 +586,6 @@
   .duo :global(.patpick) { flex: 0 1 auto; min-width: 72px; max-width: 200px; }
   .duo .snd { flex: 0 1 auto; min-width: 0; display: flex; }
   .duo .snd > :global(*) { min-width: 0; max-width: 100%; overflow: hidden; }
-  .tool { display: flex; }
-  .more { margin-left: auto; flex: none; }
-  .rbar > .duo, .rbar > .more { margin-top: var(--on-tools); }
-  @media (pointer: coarse) { .rbar { --on-tools: 5px; --ctl: 50px; } }
   .flip.on { color: var(--accent); }
   .stage.off { display: none; }
   .trk { display: inline-flex; min-width: 0; max-width: 220px; }

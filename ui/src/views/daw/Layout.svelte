@@ -298,9 +298,9 @@
        a clip is picked, and one More (⋯) for the rest: automation (by strip, then knob), snap and zoom. -->
   <div class="ltop" role="toolbar" aria-label="Clip tools">
     <div class="duo">
-      <PatternPicker {project} value={paint} onpick={(v) => (brush = v)}
-                     extra={view.samplers.map((t) => ({ value: `t${t.i}`, label: `Audio: ${t.name}`, icon: "wave" }))} />
-      {#if project.tracks > 0}<span class="snd"><SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} /></span>{/if}
+      <span class="cp"><PatternPicker {project} value={paint} onpick={(v) => (brush = v)}
+                     extra={view.samplers.map((t) => ({ value: `t${t.i}`, label: `Audio: ${t.name}`, icon: "wave" }))} /><span class="cap" aria-hidden="true">Pattern</span></span>
+      {#if project.tracks > 0}<span class="snd cp"><SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} /><span class="cap" aria-hidden="true">Instrument</span></span>{/if}
     </div>
     {#if sel}
       <span class="onclip" role="group" aria-label="The picked clip">
@@ -309,9 +309,9 @@
         <button class="icon-btn sm" onclick={() => remove(selected)} data-tip="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
       </span>
     {/if}
-    <button class="icon-btn sm more" aria-haspopup="menu" aria-label="More for the Layout" data-daw="layoutmore" data-tip="Automate, snap, zoom" onclick={layoutMore}>
+    <span class="cp more"><button class="icon-btn sm" aria-haspopup="menu" aria-label="More for the Layout" data-daw="layoutmore" data-tip="Automate, snap, zoom" onclick={layoutMore}>
       <Icon name="more" size={18} />
-    </button>
+    </button><span class="cap" aria-hidden="true">More</span></span>
   </div>
 
   <div class="scroll" bind:this={scroller}>
@@ -355,14 +355,40 @@
 
 <style>
   .layout { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-  .ltop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
+  /* The same bar as the Roll's (Roll.svelte .rbar): --ctl tall controls with a caption under each. */
+  .ltop { --ctl: 42px; display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--s2); row-gap: 22px; padding-bottom: 14px; min-width: 0; }
+  @media (pointer: coarse) { .ltop { --ctl: 50px; } }
+  .cp { position: relative; display: flex; min-width: 0; }
+  .cp > .cap { position: absolute; top: calc(var(--ctl) + 2px); left: 50%; translate: -50% 0;
+    font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; pointer-events: none; }
+  .ltop :global(.patpick), .ltop :global(.chip.split), .ltop .more > .icon-btn { height: var(--ctl); }
+  .ltop :global(.patpick .what) { display: none; }
+  .ltop :global(.chip.split) { --ph: var(--ctl); }
+  .ltop .more > .icon-btn { width: var(--ctl); border-radius: 50%; }
+  .ltop .onclip { align-self: center; }
+  .ltop :global(.patpick .truncate), .ltop :global(.chip.split .truncate) { font-size: var(--t-xs); }
   /* the pattern and the sound stay side by side, however narrow: both shrink, the names cut short */
-  .duo { display: flex; gap: var(--s2); min-width: 0; flex: 1 1 280px; max-width: 420px; }
-  .duo > :global(.patpick) { flex: 1 1 0; min-width: 0; max-width: none; }
+  .duo { display: flex; gap: var(--s2); min-width: 0; flex: 0 1 auto; }
+  /* sized to its name like the Roll's, never stretched across the bar */
+  .duo > .cp:first-child { flex: 0 3 auto; min-width: 0; }
+  .duo :global(.patpick) { flex: 0 1 auto; min-width: 72px; max-width: 200px; }
   .duo .snd { flex: 0 1 auto; min-width: 0; display: flex; }
   .duo .snd > :global(*) { min-width: 0; max-width: 100%; overflow: hidden; }
   .ltop .onclip { display: flex; gap: 2px; }
   .ltop .more { margin-left: auto; flex: none; }
+  /* Narrow: pattern and instrument take the leftover room so More stays on their line (a basis
+     of 0 never pushes it off), and the picked clip's buttons get the next line. */
+  .layout { container: layout / inline-size; }
+  @container layout (max-width: 460px) {
+    .ltop .duo { flex: 1 1 0; }
+    .ltop .onclip { order: 3; }
+  }
+  /* Very narrow: the instrument shows only its mark (the mark says which sound it is), so the
+     pattern keeps a readable name instead of both cut to one letter. */
+  @container layout (max-width: 360px) {
+    .ltop :global(.chip.split .half.open .truncate) { display: none; }
+    .ltop .duo > .snd { flex: none; }
+  }
   .tset { display: inline-flex; align-items: center; gap: 2px; }
   .snap { display: inline-flex; align-items: center; gap: var(--s2); }
 

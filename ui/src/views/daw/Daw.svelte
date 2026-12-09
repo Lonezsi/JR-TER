@@ -237,8 +237,7 @@
   </nav>
 
   <section class="card pane" aria-label={viewLabel} data-daw-view={view}>
-    {#if view !== "roll"}<p class="facts" data-daw="facts">{facts}</p>{/if}
-    {#if view === "mixer"}
+        {#if view === "mixer"}
       <Mixer {project} />
     {:else if view === "song"}
       <Layout {project} onedit={pickView} />
@@ -300,14 +299,11 @@
   .keysw { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); cursor: pointer; }
   .views { min-width: 0; overflow-x: auto; }
   .pane { padding: var(--s4); min-height: 320px; display: flex; flex-direction: column; gap: var(--s3); }
-  .facts { color: var(--text-3); font-size: var(--t-sm); margin: 0; }
   .pane .empty { flex: 1; }
   @media (max-width: 640px) {
     .pane { padding: var(--s3); }
     .transport { gap: 6px; }
     .transport > .icon-btn { width: 40px; height: 40px; }
-    /* the view bar comes first in every pane; the facts line drops to the bottom */
-    .facts { order: 1; }
   }
   /* A finger needs 40px; 16px text in the tempo box stops iOS zooming. */
   @media (pointer: coarse) {
