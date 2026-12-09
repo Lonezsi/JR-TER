@@ -287,7 +287,10 @@
     color: var(--text-2); cursor: pointer;
   }
   .tmore small { font-size: 10px; line-height: 1; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .tmore.on, .tmore:hover { background: var(--hover); color: var(--text); }
+  .tmore.on { background: var(--hover); color: var(--text); }
+  @media (hover: hover) {
+    .tmore:hover { background: var(--hover); color: var(--text); }
+  }
   .tpop {
     position: fixed; z-index: 60; display: flex; align-items: center; gap: var(--s2);
     padding: var(--s2); border-radius: var(--r-lg);

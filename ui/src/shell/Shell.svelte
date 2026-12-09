@@ -491,7 +491,10 @@
     cursor: col-resize; touch-action: none; border-radius: 4px;
   }
   .railgrip::after { content: ""; position: absolute; inset: 0 3px; border-radius: 2px; background: transparent; transition: background var(--fast); }
-  .railgrip:hover::after, .railgrip:focus-visible::after, :global(html.rail-resizing) .railgrip::after { background: var(--accent-line, var(--line-2)); }
+  .railgrip:focus-visible::after, :global(html.rail-resizing) .railgrip::after { background: var(--accent-line, var(--line-2)); }
+  @media (hover: hover) {
+    .railgrip:hover::after { background: var(--accent-line, var(--line-2)); }
+  }
   .railgrip:focus-visible { outline: none; }
   /* while dragging, the page follows the edge straight away and nothing gets selected */
   :global(html.rail-resizing) { cursor: col-resize; user-select: none; }

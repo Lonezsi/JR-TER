@@ -628,7 +628,10 @@
   .picked .count { padding: 0 var(--s2); }
   .velgrip { --gh: 6px; position: absolute; left: 44px; right: 0; height: 12px; z-index: 2; cursor: row-resize; touch-action: none; }
   .velgrip::after { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; border-radius: 1px; background: transparent; transition: background var(--fast); }
-  .velgrip:hover::after, .velgrip:focus-visible::after, .velgrip:active::after { background: var(--accent); }
+  .velgrip:focus-visible::after, .velgrip:active::after { background: var(--accent); }
+  @media (hover: hover) {
+    .velgrip:hover::after { background: var(--accent); }
+  }
   .velgrip:focus-visible { outline: none; }
   @media (pointer: coarse) { .velgrip { --gh: 12px; height: 24px; } .velgrip::after { top: 11px; background: var(--line-2); } }
   .stage { position: relative; height: clamp(320px, 56vh, 640px); min-width: 0; border-radius: var(--r-md); overflow: hidden; background: var(--well-2); border: 1px solid var(--line); }
