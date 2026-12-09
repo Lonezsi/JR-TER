@@ -1,0 +1,8 @@
+{
+ "bump": "patch",
+ "title": "Lined up: the Roll bar and the Inbox Attach button",
+ "notes": [
+  "On a wide screen the pattern, the instrument pill and the More button sit level with the tool circles instead of between them and their captions.",
+  "In a narrow Inbox the Attach button is a round icon like the buttons beside it, not an oval."
+ ]
+}

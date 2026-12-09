@@ -648,7 +648,7 @@
 
   @container (max-width: 1040px) { .peak, .origin { display: none; } }
   @container (max-width: 900px) { .wave, .date { display: none; } .narrow-meta { display: inline; } .hide-narrow { display: none; } }
-  @container (max-width: 640px) { .dur, .size { display: none; } .lbl { display: none; } .trouble { display: none; } .rrow { gap: var(--s2); } }
+  @container (max-width: 640px) { .dur, .size { display: none; } .lbl { display: none; } .tools .btn.sm { width: 30px; padding: 0; } .trouble { display: none; } .rrow { gap: var(--s2); } }
   @media (hover: none) { .chk { opacity: 1; } }
   @media (max-width: 640px) { .find { width: 100%; max-width: none; order: 5; flex: 1 1 100%; } }
   :global(html[data-narrow]) .keys { display: none; }

@@ -548,7 +548,9 @@
 
 <style>
   .roll { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; flex: 1; }
-  .rbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
+  /* Lined up on the tool circles, not on circles plus their captions: the tray's inset (5px)
+     plus half the difference between a circle (32, 40 on touch) and a field (30, 40). */
+  .rbar { --on-tools: 6px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); min-width: 0; }
   /* the pattern and the sound stay side by side, however narrow: both shrink, the names cut short */
   .duo { display: flex; gap: var(--s2); min-width: 0; flex: 1 1 280px; max-width: 420px; }
   .duo > :global(.patpick) { flex: 1 1 0; min-width: 0; max-width: none; }
@@ -556,6 +558,8 @@
   .duo .snd > :global(*) { min-width: 0; max-width: 100%; overflow: hidden; }
   .tool { display: flex; }
   .more { margin-left: auto; flex: none; }
+  .rbar > .duo, .rbar > .more { margin-top: var(--on-tools); }
+  @media (pointer: coarse) { .rbar { --on-tools: 5px; } }
   .flip.on { color: var(--accent); }
   .stage.off { display: none; }
   .trk { display: inline-flex; min-width: 0; max-width: 220px; }
