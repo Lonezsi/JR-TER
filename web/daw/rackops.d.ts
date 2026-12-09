@@ -16,6 +16,7 @@ export function clearGrid(track: { notes: RackNote[] }, count: number): number;
 export function pasteGrid(track: RackTrack, copied: RackNote[], count: number): void;
 export function rotateNotes(track: { notes: RackNote[] }, by: number, count: number): void;
 export function dragStep(lane: "velocity" | "pitch", v0: number, dy: number): number;
+export function laneVelocity(y: number, h: number): number;
 export function nudgeStep(step: RackStep | null, lane: "velocity" | "pitch", dv: number): void;
 export function rackStep(beat: number, count?: number): number;
 export function newTrack(song: DawSong): number;
