@@ -8,4 +8,6 @@ export const JSYNTHS: { kind: "jsynth"; preset: string; label: string }[];
 export function jsynthTrack(preset: string): { name: string; instrument: string; [k: string]: unknown } | null;
 export function soundOf(track: unknown): TrackSound;
 export function songSounds(song: DawSong, except?: number): { label: string; sample: Sample }[];
+export function trackHue(i: number): number;
+export function instrumentGlyph(sound: TrackSound | null | undefined): "inst-sample" | "inst-jsynth" | "inst-keys" | "inst-drums" | "inst-none";
 export function setSound(song: DawSong, i: number, choice: SoundChoice): boolean;
