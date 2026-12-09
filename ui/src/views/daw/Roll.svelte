@@ -12,6 +12,8 @@
   import { zoneTarget } from "./drops";
   import Segmented from "$ui/Segmented.svelte";
   import Dropdown from "$ui/Dropdown.svelte";
+  import PatternPicker from "./PatternPicker.svelte";
+  import { usePattern } from "../../../../web/daw/pattern.js";
   import { toast } from "$lib/toast.svelte";
   import { createRollEdit } from "../../../../web/daw/rolledit.js";
   import { SCALES, rowKind, noteName, NAMES } from "../../../../web/daw/rollops.js";
@@ -461,52 +463,70 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="roll" role="group" aria-label={drums ? "Drum grid" : "Piano roll"} data-daw="roll" onkeydown={onkey} use:dropTarget={zoneTarget(project, "roll")}>
-  <div class="vbar">
-   <p class="rfacts lead">{facts}</p>
-   <div class="items">
-    {#if tracks.length}
-      <span class="trk"><Dropdown size="sm" label="Track" value={project.sel} options={tracks} onchange={(v) => (project.sel = Number(v))} /></span>
-      {#if !drums}<SoundPicker {project} track={project.sel} />{/if}
-    {/if}
-    {#if !drums}
-    <Segmented size="sm" label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} />
-    <span class="grp" title="Snap: where notes land">
-      <Dropdown size="sm" label="Snap" value={snapSetting} options={snapOptions}
-                onchange={(v) => { snapSetting = String(v); saveSnap(localStorage, { roll: snapSetting }); showSnap(); }} />
-    </span>
-    <span class="grp" title="Highlight: which rows light up, the piano keys or a scale">
-      <Dropdown size="sm" label="Highlight" value={hl.type} options={hlOptions} onchange={(v) => setHl({ ...hl, type: String(v) })} />
-      {#if hl.type !== "keys"}
-        <Dropdown size="sm" label="Root note" value={hl.root} options={rootOptions} onchange={(v) => setHl({ ...hl, root: Number(v) })} />
+  <!-- Three rows on a phone, one wrapping row on a wide screen: what you edit (track, its sound, the
+       chords/script/grid trio), how (the tool), and the view (pattern, snap, highlight). -->
+  <div class="rbar">
+    <div class="who">
+      {#if tracks.length}
+        <span class="trk"><Dropdown size="sm" caption="Track" label="Track" value={project.sel} options={tracks} onchange={(v) => (project.sel = Number(v))} /></span>
+        {#if !drums}<SoundPicker {project} track={project.sel} />{/if}
       {/if}
-    </span>
-    {#if pickedCount}
-      <span class="grp picked tray" role="group" aria-label="Picked notes" data-daw="picked">
-        <span class="count">{pickedCount} {pickedCount === 1 ? "note" : "notes"}</span>
-        <button class="icon-btn" title="Up a semitone (Up, Shift+Up an octave)" aria-label="Up a semitone" onclick={() => act("up", 1)}><Icon name="arrow-up" size={16} /></button>
-        <button class="icon-btn" title="Down a semitone (Down, Shift+Down an octave)" aria-label="Down a semitone" onclick={() => act("up", -1)}><Icon name="arrow-down" size={16} /></button>
-        <button class="icon-btn" title="Duplicate after them (Ctrl+B)" aria-label="Duplicate" onclick={() => act("dup")}><Icon name="copy" size={16} /></button>
-        <button class="icon-btn" title="Quantize the starts to the snap (Ctrl+Q)" aria-label="Quantize" onclick={() => act("quantize")}><Icon name="grid" size={16} /></button>
-        <button class="icon-btn" title="Delete them (Delete)" aria-label="Delete" onclick={() => act("delete")}><Icon name="trash" size={16} /></button>
-        <button class="icon-btn" title="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
-      </span>
+    </div>
+    {#if drums}
+    <div class="tray trio">
+      <button class="icon-btn sm chd" aria-label="Chords" data-tip="Chords: build a progression and write it into a track" data-daw="openchords"
+              onclick={() => openChords(project)}>
+        <Icon name="songs" size={18} />
+      </button>
+      <button class="icon-btn sm scr" aria-label="Script" data-tip="Script: run or edit a note script on this track" data-daw="openscript"
+              onclick={() => openScript(project)}>
+        <Icon name="doc" size={18} />
+      </button>
+      <button class="icon-btn sm flip" class:on={drums} role="switch" aria-checked={drums} aria-label="Drum grid" data-daw="rollview"
+              data-tip={drums ? "Drum grid: switch to the piano roll" : "Piano roll: switch to the drum grid"} onclick={flip}>
+        <Icon name={drums ? "grid" : "piano"} size={18} />
+      </button>
+    </div>
+    {:else}
+      <div class="tool"><Segmented size="sm" stack label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} onchange={(t) => setTool(t)} grow /></div>
+      <div class="pat">
+        <PatternPicker {project} value={(project.song as unknown as { pattern?: number }).pattern || 0}
+                       onpick={(k) => { if (k !== ((project.song as unknown as { pattern?: number }).pattern || 0)) project.change((s) => usePattern(s as never, Number(k))); }} />
+        <div class="trio">
+      <button class="icon-btn sm chd" aria-label="Chords" data-tip="Chords: build a progression and write it into a track" data-daw="openchords"
+              onclick={() => openChords(project)}>
+        <Icon name="songs" size={18} />
+      </button>
+      <button class="icon-btn sm scr" aria-label="Script" data-tip="Script: run or edit a note script on this track" data-daw="openscript"
+              onclick={() => openScript(project)}>
+        <Icon name="doc" size={18} />
+      </button>
+      <button class="icon-btn sm flip" class:on={drums} role="switch" aria-checked={drums} aria-label="Drum grid" data-daw="rollview"
+              data-tip={drums ? "Drum grid: switch to the piano roll" : "Piano roll: switch to the drum grid"} onclick={flip}>
+        <Icon name={drums ? "grid" : "piano"} size={18} />
+      </button>
+    </div>
+      </div>
+      <div class="look">
+        <Dropdown size="sm" quiet icon="magnet" label="Snap" value={snapSetting} options={snapOptions}
+                  onchange={(v) => { snapSetting = String(v); saveSnap(localStorage, { roll: snapSetting }); showSnap(); }} />
+        <Dropdown size="sm" quiet icon="highlight" label="Highlight" value={hl.type} options={hlOptions} onchange={(v) => setHl({ ...hl, type: String(v) })} />
+        {#if hl.type !== "keys"}
+          <Dropdown size="sm" quiet label="Root note" value={hl.root} options={rootOptions} onchange={(v) => setHl({ ...hl, root: Number(v) })} />
+        {/if}
+      </div>
+      {#if pickedCount}
+        <span class="picked tray" role="group" aria-label="Picked notes" data-daw="picked">
+          <span class="count">{pickedCount} {pickedCount === 1 ? "note" : "notes"}</span>
+          <button class="icon-btn" data-tip="Up a semitone (Up, Shift+Up an octave)" aria-label="Up a semitone" onclick={() => act("up", 1)}><Icon name="arrow-up" size={16} /></button>
+          <button class="icon-btn" data-tip="Down a semitone (Down, Shift+Down an octave)" aria-label="Down a semitone" onclick={() => act("up", -1)}><Icon name="arrow-down" size={16} /></button>
+          <button class="icon-btn" data-tip="Duplicate after them (Ctrl+B)" aria-label="Duplicate" onclick={() => act("dup")}><Icon name="copy" size={16} /></button>
+          <button class="icon-btn" data-tip="Quantize the starts to the snap (Ctrl+Q)" aria-label="Quantize" onclick={() => act("quantize")}><Icon name="grid" size={16} /></button>
+          <button class="icon-btn" data-tip="Delete them (Delete)" aria-label="Delete" onclick={() => act("delete")}><Icon name="trash" size={16} /></button>
+          <button class="icon-btn" data-tip="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
+        </span>
+      {/if}
     {/if}
-    {/if}
-   </div>
-   <div class="vend"><div class="tray trio">
-    <button class="icon-btn chd" aria-label="Chords" title="Chords: build a progression and write it into a track" data-daw="openchords"
-            onclick={() => openChords(project)}>
-      <Icon name="songs" size={18} />
-    </button>
-    <button class="icon-btn scr" aria-label="Script" title="Script: run or edit a note script on this track" data-daw="openscript"
-            onclick={() => openScript(project)}>
-      <Icon name="doc" size={18} />
-    </button>
-    <button class="icon-btn flip" class:on={drums} role="switch" aria-checked={drums} aria-label="Drum grid" data-daw="rollview"
-            title={drums ? "Drum grid: switch to the piano roll" : "Piano roll: switch to the drum grid"} onclick={flip}>
-      <Icon name={drums ? "grid" : "piano"} size={18} />
-    </button>
-   </div></div>
   </div>
   <div class="stage" class:off={drums} bind:this={stage}>
     <canvas bind:this={cv} tabindex="0" aria-label="Notes: click a square to add one" data-daw="roll-canvas"
@@ -523,18 +543,29 @@
 
 <style>
   .roll { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; flex: 1; }
-  .items { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; flex: 1 1 0; }
-  .rfacts { display: none; }
-  /* On a phone the three icons (chords, script, drum grid) get their own row at the top right and the
-     controls the full width under them, so the Highlight and Snap dropdowns keep their labels whole. */
+  .rbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
+  .who { display: flex; align-items: center; gap: var(--s2); min-width: 0; flex: 0 1 auto; }
+  .trio { margin-left: auto; flex: none; display: flex; gap: 2px; }
+  .pat .trio .icon-btn { width: 34px; height: 34px; }
+  .pat { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+  .pat > :global(.patpick) { flex: 1 1 auto; }
+  /* view controls, not values: smaller text than a form field, even on a touch screen */
+  .rbar :global(.dropdown-field.field) { font-size: var(--t-sm); }
+  .who > * { min-width: 0; flex: 0 1 auto; }
+  .tool { display: flex; min-width: 0; }
+  /* icons with tiny labels under them, as tall as a control row */
+  .tool :global(.seg.stack button) { height: 40px; gap: 1px; padding: 0 var(--s2); font-size: 10px; line-height: 1; }
+  .look { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s1); min-width: 0; }
+  .look > :global(.quiet) { flex: none; }
+  /* On a phone: who and the trio share the first row, the tool takes the second whole, the view settings the third. */
   @media (max-width: 640px) {
-    .items { order: 1; flex-basis: 100%; }
-    /* The facts line shares the icons' row (Daw.svelte hides its own copy on the Roll). */
-    .rfacts { display: block; margin: 0; align-self: center; min-width: 0; color: var(--text-3); font-size: var(--t-sm); }
+    .who, .pat { flex-basis: 100%; }
+    .tool { flex-basis: 100%; }
+    .tool > :global(*) { flex: 1 1 auto; }
+    .look { flex-basis: 100%; }
   }
   .flip.on { color: var(--accent); }
   .stage.off { display: none; }
-  .grp { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; }
   .trk { display: inline-flex; min-width: 0; max-width: 220px; }
   .count { color: var(--text-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .picked { gap: 2px; }

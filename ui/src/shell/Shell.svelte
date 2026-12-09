@@ -55,7 +55,7 @@
     player, toggle, swap, next, previous, seekTo, seek, now, toggleMute, cycleRepeat, REPEAT_SAYS, stopAndClear,
   } from "$lib/player.svelte";
   import { pane, glass } from "$lib/glass/glass.svelte";
-  import { shell, watchNarrow, toggleRail, openPalette, refreshWaiting, refreshMessages, refreshAlbums, refreshSongs, refreshPlaylists } from "./state.svelte";
+  import { shell, topBar, watchNarrow, toggleRail, openPalette, refreshWaiting, refreshMessages, refreshAlbums, refreshSongs, refreshPlaylists } from "./state.svelte";
 
   const VIEWS: Partial<Record<View, Component<{ params: Record<string, string> }>>> = {
     library: Library, song: Song, album: Album, playlist: Playlist, inbox: Inbox,
@@ -361,6 +361,7 @@
           <span class="grow truncate">Search, or jump to anything</span>
           <span class="combo"><kbd>Ctrl</kbd><kbd>K</kbd></span>
         </button>
+        {:else if topBar.content}<div class="pagetop">{@render topBar.content()}</div>
         {:else}<span class="grow"></span>{/if}
         {#if shell.updateReady}
           <button class="btn tint sm" onclick={update} disabled={updating} title={shell.updateNote || "Update now"} transition:fade={{ duration: 200 }}>
@@ -501,6 +502,8 @@
     .search:hover { color: var(--text); background: var(--glass-hover); }
   }
   .combo { display: flex; gap: var(--s1); flex: none; }
+  /* a page's own bit of the top bar (phone): it takes the room between the menu and New */
+  .pagetop { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
 
   /* The page scrolls BETWEEN the floating bars, never under them. Every pane of glass then
      has only the ground behind it, which the shader blurs and splits for real; page content

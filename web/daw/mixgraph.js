@@ -150,7 +150,9 @@ export function createMixer(ctx) {
     const b = { inp, pan, vol, meter, out: null, apply: chain(inp, pan) };
     buses.push(b);
   }
-  const dest = (o) => (o && o !== "m" && buses[+o.slice(1)] ? buses[+o.slice(1)].inp : bus);
+  // "b<i>" is a bus's input, "t<i>" a track strip's head (its input node is swapped on every stop, the head stays).
+  const dest = (o) => (o && o[0] === "b" && buses[+o.slice(1)] ? buses[+o.slice(1)].inp
+    : o && o[0] === "t" && strips[+o.slice(1)] ? strips[+o.slice(1)].head : bus);
   // Point a meter (the last node of a strip or a bus) at where it goes, if that changed.
   function route(x, o) {
     if (x.out === o) return;
@@ -167,10 +169,18 @@ export function createMixer(ctx) {
     const s = { inp, head, pan, fader, meter, sends: [], out: null, apply: chain(head, pan) };
     strips.push(s);
   }
-  // A send per bus, from the strip's fader to that bus's input.
+  // A send per bus, from the strip's fader. It is wired to the bus only while it is turned up: a bus may
+  // feed a track, and a silent send back would still close a loop, which Web Audio mutes.
   function sendsFor(s, n) {
-    while (s.sends.length < n) { const g = gain(0); s.fader.connect(g); g.connect(buses[s.sends.length].inp); s.sends.push(g); }
+    while (s.sends.length < n) { const g = gain(0); s.fader.connect(g); g.to = null; s.sends.push(g); }
     while (s.sends.length > n) s.sends.pop().disconnect();
+  }
+  function wireSend(g, k, v) {
+    const to = v > 0 ? buses[k].inp : null;
+    if (g.to === to) return;
+    if (g.to) { try { g.disconnect(g.to); } catch { /* already free */ } }
+    if (to) g.connect(to);
+    g.to = to;
   }
 
   return {
@@ -183,6 +193,7 @@ export function createMixer(ctx) {
       while (buses.length < nb) addBus();
       // Fewer buses than before: the extra ones go quiet and are unhooked, everything is re-pointed below.
       while (buses.length > nb) { const b = buses.pop(); for (const s of strips) if (s.sends.length > buses.length) s.sends.pop().disconnect(); b.inp.disconnect(); b.pan.disconnect(); b.vol.disconnect(); b.meter.disconnect(); for (const x of [...strips, ...buses]) if (x.out && x.out !== "m") x.out = null; }
+      if (strips.length !== song.tracks.length) for (const x of [...strips, ...buses]) if (x.out && x.out[0] === "t") x.out = null;
       while (strips.length < song.tracks.length) addStrip();
       while (strips.length > song.tracks.length) { const s = strips.pop(); s.inp.disconnect(); s.head.disconnect(); s.pan.disconnect(); s.fader.disconnect(); s.meter.disconnect(); s.sends.forEach((g) => g.disconnect()); }
       const solo = song.tracks.some((t) => t.solo);
@@ -192,7 +203,7 @@ export function createMixer(ctx) {
         ease(s.pan.pan, t.pan);
         ease(s.fader.gain, trackGain(t, solo));
         sendsFor(s, nb);
-        t.sends.forEach((v, k) => ease(s.sends[k].gain, v));
+        t.sends.forEach((v, k) => { wireSend(s.sends[k], k, v); ease(s.sends[k].gain, v); });
         route(s, t.out);
       });
       song.mixer.buses.forEach((b, i) => {

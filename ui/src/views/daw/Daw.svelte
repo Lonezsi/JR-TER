@@ -22,6 +22,7 @@
   import { on } from "$lib/bus";
   import { href, replace } from "$lib/router.svelte";
   import { showMenu } from "$lib/menu.svelte";
+  import { shell, topBar } from "../../shell/state.svelte";
   import { useCommands } from "$lib/commands";
   import Mixer from "./Mixer.svelte";
   import Layout from "./Layout.svelte";
@@ -92,6 +93,9 @@
   }
   function more(e: MouseEvent) {
     showMenu([
+      !share ? { label: "New project", sub: "the old one is kept", icon: "plus", run: () => project.newProject() } : null,
+      loose ? { label: "Projects", sub: "open, duplicate or delete", icon: "folder", run: showProjects } : null,
+      !share || loose ? { divider: true } : null,
       { label: loose ? "Import a project" : "Open a song file", sub: ".txt, .json or .mid", icon: "upload", run: () => fileInput?.click() },
       { label: "Save as .mid", icon: "download", run: () => project.saveMid() },
       { label: "Export .txt", sub: "the whole project, as plain text", icon: "doc", run: () => project.exportText() },
@@ -147,56 +151,80 @@
   let bpmText = $state(String(project.bpm));
   $effect(() => { bpmText = String(project.bpm); });
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  // A narrow transport keeps play, where and what Play plays; tempo and loop go behind a "more" button.
+  let tw = $state(999);
+  const narrow = $derived(tw < 400);
+  let tmore = $state(false);
+  function outside(e: PointerEvent) { if (tmore && !(e.target as Element).closest?.(".tmore, .tpop")) tmore = false; }
+  // On a phone the name and the project's buttons go up into the app's top bar.
+  $effect(() => {
+    if (!shell.narrow) return;
+    topBar.content = head;
+    return () => { if (topBar.content === head) topBar.content = null; };
+  });
   const facts = $derived(`${plural(project.tracks, "track")} · ${plural(project.bars, "bar")}${project.clips ? ` · ${plural(project.clips, "clip")} on the layout` : ""}`);
 </script>
 
-<svelte:window onkeydown={onkey} onkeydowncapture={space} onkeyupcapture={spaceUp} />
+<svelte:window onkeydown={(e) => { if (e.key === "Escape" && tmore) { tmore = false; return; } onkey(e); }} onkeydowncapture={space} onkeyupcapture={spaceUp}
+               onpointerdown={outside} />
+
+<!-- The name, undo and redo, More: on a phone it sits in the app's top bar between the menu and New;
+     on a wide screen it is the page's first row. The project's own actions live in More. -->
+{#snippet head()}
+  <div class="dawhead" data-daw="mark">
+    <span class="dawmark"><Mark kind="daw" size={22} label="JR!TER DAW" /></span>
+    {#if loose}
+      <input class="projname" type="text" maxlength="80" bind:value={project.name} aria-label="Project name" data-tip="Rename this project" data-daw="name"
+             onchange={() => project.renameTo(project.name)} onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+    {:else if songId}<a class="dawname uplink" href={share ? href.guestSong(share, songId) : href.song(songId)} data-up data-tip="Open the song">{title || "Song"}</a>
+  {:else}<span class="dawname">DAW</span>{/if}
+    <div class="acts" role="group" aria-label="Project">
+      <button class="icon-btn" onclick={() => project.undo()} disabled={!project.canUndo} data-tip="Undo (Ctrl+Z)" aria-label="Undo" data-daw="undo"><Icon name="undo" size={18} /></button>
+      <button class="icon-btn" onclick={() => project.redo()} disabled={!project.canRedo} data-tip="Redo (Ctrl+Y)" aria-label="Redo" data-daw="redo"><Icon name="redo" size={18} /></button>
+      <button class="icon-btn" onclick={more} data-tip="More: new, projects, open and save" aria-label="More" data-daw="more"><Icon name="more" size={18} /></button>
+    </div>
+  </div>
+{/snippet}
 
 <div class="page daw">
-  <header class="dawhead" data-daw="mark">
-    <Mark kind="daw" size={28} label="JR!TER DAW" />
-    {#if loose}
-      <input class="field projname" type="text" maxlength="80" bind:value={project.name} aria-label="Project name" title="Rename this project" data-daw="name"
-             onchange={() => project.renameTo(project.name)} onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-      <button class="icon-btn" onclick={showProjects} title="Projects: open, duplicate or delete" aria-label="Projects" data-daw="projects"><Icon name="folder" size={18} /></button>
-    {:else}<span class="dawname">DAW</span>{/if}
-    <a class="btn ghost sm uplink" href={songId ? (share ? href.guestSong(share, songId) : href.song(songId)) : href.library()} data-up>
-      <Icon name="chev-left" size={16} /> {songId ? title || "Song" : "Library"}
-    </a>
-  </header>
+  {#if !shell.narrow}{@render head()}{/if}
+  <input bind:this={fileInput} type="file" accept=".mid,.midi,.json,.txt" hidden onchange={opened} data-daw="file" />
 
-  <section class="card transport" aria-label="Transport">
+  <!-- The transport, one row: play, where, tempo, loop, then what Play plays (each part labelled). -->
+  <section class="transport" aria-label="Transport" bind:clientWidth={tw}>
     <button class="play-btn accent" onclick={() => project.toggle()} data-daw="play"
-            aria-label={project.playing ? "Stop" : "Play"} title="{project.playing ? 'Stop' : 'Play'} (Space)">
-      <Icon name={project.playing ? "stop" : "play"} size={20} />
+            aria-label={project.playing ? "Stop" : "Play"} data-tip="{project.playing ? 'Stop' : 'Play'} (Space)">
+      <Icon name={project.playing ? "stop" : "play"} size={18} />
     </button>
-    <output class="pos" aria-label="Song position, bar and beat" data-daw="pos">{barBeat(project.pos)}</output>
-    <label class="bpm" title="Tempo, beats a minute">
-      <input class="field" type="number" min="20" max="300" step="1" inputmode="numeric" bind:value={bpmText}
-             onchange={() => project.setBpm(Number(bpmText))} aria-label="Tempo" data-daw="bpm" />
-      <span>BPM</span>
-    </label>
-    {#if fine}
-      <label class="keysw" title="Play notes with the computer keyboard: the picked track, and the sound or instrument in an open window" data-daw="keys">
-        <Icon name="piano" size={16} />
-        <Switch checked={keysOn} label="Play notes with the computer keyboard" onchange={toggleKeys} />
+    <output class="pos" aria-label="Song position, bar and beat" data-tip="Bar and beat" data-daw="pos">{barBeat(project.pos)}</output>
+    {#snippet tempoLoop()}
+      <label class="bpm" data-tip="Tempo, beats a minute">
+        <input class="field" type="number" min="20" max="300" step="1" inputmode="numeric" bind:value={bpmText}
+               onchange={() => project.setBpm(Number(bpmText))} aria-label="Tempo" data-daw="bpm" />
+        <span>bpm</span>
       </label>
-    {/if}
-    <button class="icon-btn" class:on={project.looping} aria-pressed={project.looping} onclick={() => project.setLooping(!project.looping)}
-            title="Loop" aria-label="Loop"><Icon name="repeat" size={18} /></button>
-    <span class="brk" aria-hidden="true"></span>
-    <Segmented size="sm" compact label="What Play plays" value={project.mode}
+      <button class="icon-btn" class:on={project.looping} aria-pressed={project.looping} onclick={() => project.setLooping(!project.looping)}
+              data-tip="Loop" aria-label="Loop"><Icon name="repeat" size={18} /></button>
+    {#if fine}
+        <label class="keysw" data-tip="Play notes with the computer keyboard: the picked track, and the sound or instrument in an open window" data-daw="keys">
+          <Icon name="piano" size={16} />
+          <Switch checked={keysOn} label="Play notes with the computer keyboard" onchange={toggleKeys} />
+        </label>
+      {/if}
+    {/snippet}
+    {#if !narrow}{@render tempoLoop()}{/if}
+    <span class="grow"></span>
+    <Segmented size="sm" captions label="What Play plays" value={project.mode}
                options={[{ value: "pattern", label: "Pattern", icon: "grid", title: "Play the pattern" }, { value: "song", label: "Song", icon: "timeline", title: "Play the layout" }]}
                onchange={(m) => project.setMode(m)} />
-    <span class="grow"></span>
-    <div class="acts tray" role="group" aria-label="Project">
-      {#if !share}<button class="icon-btn" onclick={() => project.newProject()} title="New: start an empty project (the old one is kept)" aria-label="New project" data-daw="new"><Icon name="plus" size={18} /></button>{/if}
-      <button class="icon-btn" onclick={() => project.undo()} disabled={!project.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo" data-daw="undo"><Icon name="undo" size={18} /></button>
-      <button class="icon-btn" onclick={() => project.redo()} disabled={!project.canRedo} title="Redo (Ctrl+Y)" aria-label="Redo" data-daw="redo"><Icon name="redo" size={18} /></button>
-      <button class="icon-btn" onclick={() => project.bounce()} disabled={project.bouncing} title="Render to audio with the Render tab's settings (Ctrl+R)" aria-label="Render" data-daw="bounce"><Icon name="album" size={18} /></button>
-      <button class="icon-btn" onclick={more} title="More: open and save files" aria-label="More" data-daw="more"><Icon name="more" size={18} /></button>
-    </div>
-    <input bind:this={fileInput} type="file" accept=".mid,.midi,.json,.txt" hidden onchange={opened} data-daw="file" />
+    {#if narrow}
+      <span class="tmorewrap">
+        <button class="tmore" class:on={tmore} aria-expanded={tmore} aria-label="Tempo and loop" data-tip="Tempo and loop" onclick={() => (tmore = !tmore)}>
+          <Icon name="more" size={18} /><small>{bpmText} bpm</small>
+        </button>
+        {#if tmore}<div class="tpop" role="group" aria-label="Tempo and loop">{@render tempoLoop()}</div>{/if}
+      </span>
+    {/if}
   </section>
 
   {#if fine && keysOn}<KeyPlay {project} />{/if}
@@ -224,44 +252,63 @@
 
 <style>
   .daw { gap: var(--s4); }
-  .dawhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
-  .dawname { font: 800 var(--t-lg)/1 var(--display); letter-spacing: 0.02em; color: var(--text); margin-right: var(--s2); }
-  .uplink { flex: none; min-width: 0; max-width: 100%; overflow: hidden; }
-  .projname { flex: 0 1 18ch; min-width: 8ch; font-weight: 700; }
-  .transport {
-    display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3) var(--s4);
-    padding: var(--s3) var(--s4);
+  /* :global, because on a phone the head renders inside the Shell's top bar */
+  :global(.dawhead) { display: flex; align-items: center; gap: var(--s1); min-width: 0; height: 40px; flex: 1 1 0; }
+  :global(.dawhead .dawmark) { display: inline-flex; flex: none; margin: 0 var(--s1); }
+  :global(.dawhead .dawname) { font-size: var(--t-md); font-weight: 700; color: var(--text); flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :global(.dawhead .projname) {
+    flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 var(--s2); border: 0; border-radius: var(--r-sm, 8px);
+    background: transparent; color: var(--text); font: inherit; font-size: var(--t-md); font-weight: 700;
+    text-overflow: ellipsis; transition: background var(--fast, .15s);
   }
+  :global(.dawhead .projname:hover) { background: var(--hover); }
+  :global(.dawhead .projname:focus) { outline: none; background: var(--hover); box-shadow: inset 0 -2px 0 var(--accent-line); }
+  :global(.dawhead .acts) { display: flex; align-items: center; gap: 0; flex: none; }
+  /* in the top bar: one pane of glass like the buttons either side of it */
+  :global(.pagetop .dawhead) { height: 40px; padding: 0 2px 0 var(--s1); border-radius: var(--r-pill); background: var(--glass); backdrop-filter: blur(var(--blur, 18px)); }
+  :global(.pagetop .dawhead .dawmark) { display: none; }
+  :global(.pagetop .dawhead .acts .icon-btn) { width: 30px; height: 34px; }
+  .transport { display: flex; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
+  .transport .play-btn { width: 40px; height: 40px; flex: none; }
   .pos {
-    min-width: 4.5ch; font-variant-numeric: tabular-nums; font-size: var(--t-lg); font-weight: 600;
+    min-width: 4ch; font-variant-numeric: tabular-nums; font-size: var(--t-md); font-weight: 600;
     color: var(--text);
   }
   .grow { flex: 1 1 auto; }
-  .brk { display: none; }
-  .bpm { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
+  .transport > :global(.seg) { flex: none; }
+  .tmorewrap { position: relative; flex: none; }
+  .tmore {
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    height: 40px; min-width: 44px; padding: 0 var(--s1); border: 0; border-radius: var(--r-sm); background: transparent;
+    color: var(--text-2); cursor: pointer;
+  }
+  .tmore small { font-size: 10px; line-height: 1; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tmore.on, .tmore:hover { background: var(--hover); color: var(--text); }
+  .tpop {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; display: flex; align-items: center; gap: var(--s2);
+    padding: var(--s2); border-radius: var(--r-md); background: var(--glass, var(--well-2)); border: 1px solid var(--line-2);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); backdrop-filter: blur(18px);
+    animation: tpop-in var(--fast, .15s) ease-out;
+  }
+  @keyframes tpop-in { from { opacity: 0; transform: translateY(-4px); } }
+  @media (prefers-reduced-motion: reduce) { .tpop { animation: none; } }
+  .bpm { position: relative; display: inline-flex; align-items: center; color: var(--text-3); font-size: var(--t-xs, 11px); }
+  .bpm .field { width: 76px; height: 32px; padding: 0 30px 0 var(--s2); text-align: left; font-variant-numeric: tabular-nums; }
+  .bpm span { position: absolute; right: var(--s2); pointer-events: none; }
   .keysw { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); cursor: pointer; }
-  .bpm .field { width: 72px; height: 32px; padding: 0 var(--s2); text-align: center; font-variant-numeric: tabular-nums; }
   .views { min-width: 0; overflow-x: auto; }
   .pane { padding: var(--s4); min-height: 320px; display: flex; flex-direction: column; gap: var(--s3); }
   .facts { color: var(--text-3); font-size: var(--t-sm); margin: 0; }
   .pane .empty { flex: 1; }
   @media (max-width: 640px) {
     .pane { padding: var(--s3); }
-    .transport { gap: var(--s2) var(--s3); padding: var(--s2) var(--s3); }
-    /* Two rows on a phone: play, where, tempo, loop; then what Play plays and the project tray. */
-    .brk { display: block; flex-basis: 100%; height: 0; }
-    .bpm span { display: none; }
+    .transport { gap: 6px; }
+    .transport > .icon-btn { width: 40px; height: 40px; }
     /* the view bar comes first in every pane; the facts line drops to the bottom (the Roll has its own) */
     .facts { order: 1; }
-    .facts.inroll { display: none; }
-    /* the spacer would take a gap of its own; a margin pushes the tray right without it */
-    .grow { display: none; }
-    .acts { margin-left: auto; }
   }
-  /* A finger needs 40px: the tempo box grows on a touch screen (16px text stops iOS zooming). */
+  /* A finger needs 40px; 16px text in the tempo box stops iOS zooming. */
   @media (pointer: coarse) {
-    .bpm .field { height: 40px; font-size: 16px; }
-    /* 40px, not the usual 44: five of them and Pattern or Song still share a 375px row. */
-    .acts .icon-btn { width: 40px; height: 40px; }
+    .bpm .field { height: 40px; font-size: 16px; width: 72px; padding-right: 28px; }
   }
 </style>

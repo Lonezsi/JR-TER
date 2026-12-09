@@ -34,7 +34,7 @@
   import type { SoundData } from "$lib/types";
   import { toast } from "$lib/toast.svelte";
   import { chainData, chainOps } from "../../../../web/daw/fxops.js";
-  import { FX, MAX_FX, MAX_BUSES, WAM_STATE_MAX, newFx, moveFx, ensureMix, addBus, removeBus, loops, wamUrl, pluginOrigin, ownCard,
+  import { FX, MAX_FX, MAX_BUSES, WAM_STATE_MAX, newFx, moveFx, ensureMix, addBus, removeBus, canRoute, wamUrl, pluginOrigin, ownCard,
            type MixFx, type Mixer as MixModel, type MixTrack } from "../../../../web/daw/mixer.js";
   import { allowed, allow, forget, sitesReady } from "../../../../web/daw/wamhost.js";
   import type { PluginStatus } from "../../../../web/daw/transport.js";
@@ -60,13 +60,8 @@
     if (id[0] === "t" && song.tracks[i]) return { id, kind: "t", i, obj: song.tracks[i], label: song.tracks[i].name };
     return null;
   }
-  // Can `from` feed `to`? Never itself, never into a track, never round a loop.
-  function canFeed(song: Song, from: string, to: string) {
-    if (to === from || to[0] === "t" || from === "m") return false;
-    if (to === "m") return true;
-    if (from[0] === "t") return true;
-    return !loops(song.mixer.buses, +from.slice(1), +to.slice(1));
-  }
+  // Can `from` feed `to`? Any strip into any other (track or bus), never itself, never round a loop.
+  const canFeed = (song: Song, from: string, to: string) => canRoute(song as never, from, to);
 
   // The picked strip. A pick that's gone (a track deleted elsewhere) falls back to the picked track.
   let pick = $state("t0");
@@ -123,7 +118,9 @@
     const strips = [strip("m", "M"), ...song.tracks.map((_, i) => strip("t" + i, i + 1)),
                     ...song.mixer.buses.map((_, i) => strip("b" + i, song.tracks.length + i + 1))];
     const outs = [{ value: "m", label: "Master" },
-                  ...song.mixer.buses.map((b, i) => ({ value: "b" + i, label: b.name })).filter((o) => canFeed(song, from.id, o.value))];
+                  ...[...song.mixer.buses.map((b, i) => ({ value: "b" + i, label: b.name })),
+                      ...song.tracks.map((t, i) => ({ value: "t" + i, label: (i + 1) + ". " + (t.name || "Track") }))]
+                    .filter((o) => o.value === (from.obj.out || "m") || canFeed(song, from.id, o.value))];
     const plugins = from.obj.fx.map((f, i) => ({ f, i })).filter(({ f }) => f.type === "wam").map(({ f, i }) => {
       const st = statusOf(f);
       return { f, i, url: f.url || "", on: f.on, status: st.status, entry: st.entry,

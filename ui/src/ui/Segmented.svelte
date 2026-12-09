@@ -5,13 +5,15 @@
   import Icon from "./Icon.svelte";
 
   interface Option { value: T; label: string; icon?: string; badge?: number | string | null; title?: string }
-  let { options, value = $bindable(), onchange, size = "md", label = "", grow = false, stack = false, compact = false }: {
+  let { options, value = $bindable(), onchange, size = "md", label = "", grow = false, stack = false, compact = false, captions = false }: {
     options: Option[]; value: T; onchange?: (value: T) => void;
     size?: "sm" | "md"; label?: string; grow?: boolean;
     /** Icon over a small label: more options in less width (the song tabs on a phone). */
     stack?: boolean;
     /** On a phone, options with an icon show only the icon (the label is still their aria-label, and the tooltip). */
     compact?: boolean;
+    /** Round icon buttons in the capsule, each with a tiny label under it, outside the capsule. */
+    captions?: boolean;
   } = $props();
 
   const index = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
@@ -47,14 +49,15 @@
   }
 </script>
 
-<div class="seg {size}" class:grow class:stack class:compact role="radiogroup" aria-label={label} bind:this={host} onkeydown={onkey} tabindex="-1">
+<div class="seg {size}" class:grow class:stack class:compact class:captions role="radiogroup" aria-label={label} bind:this={host} onkeydown={onkey} tabindex="-1">
   <span class="thumb" class:ready={thumb.ready} style:transform="translateX({thumb.left}px)" style:width="{thumb.width}px"></span>
   {#each options as option (option.value)}
-    <button type="button" role="radio" aria-checked={option.value === value} title={option.title} aria-label={compact && option.icon ? option.label : undefined}
+    <button type="button" role="radio" aria-checked={option.value === value} title={option.title} aria-label={(compact || captions) && option.icon ? option.label : undefined}
             tabindex={option.value === value ? 0 : -1} class:on={option.value === value}
             onclick={() => pick(option.value)}>
       {#if option.icon}<Icon name={option.icon} size={size === "sm" ? 14 : 16} />{/if}
-      <span class:lab={!!option.icon}>{option.label}</span>
+      {#if captions && option.icon}<span class="cap" aria-hidden="true">{option.label}</span>
+      {:else}<span class:lab={!!option.icon}>{option.label}</span>{/if}
       {#if option.badge}<span class="badge">{option.badge}</span>{/if}
     </button>
   {/each}
@@ -101,8 +104,17 @@
     .compact .lab { display: none; }
     .compact button { gap: 0; padding: 0 var(--s3); }
   }
+  /* captions: circles in the capsule, a tiny label under each one (room for it kept below) */
+  .captions { overflow: visible; margin-bottom: 13px; gap: 10px; padding-inline: 6px; }
+  .captions button { width: 32px; height: 32px; padding: 0; gap: 0; }
+  .cap {
+    position: absolute; top: calc(100% + var(--s1) + 3px); left: 50%; translate: -50% 0;
+    font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; pointer-events: none;
+    transition: color var(--fast);
+  }
+  button.on .cap { color: var(--text-2); }
   .badge { min-width: 17px; height: 17px; font-size: var(--t-xs); padding: 0 var(--s1); }
-  @media (pointer: coarse) { button { height: 40px; } .sm button { height: 40px; } .compact button { min-width: 40px; justify-content: center; } .stack button { height: 50px; } }
+  @media (pointer: coarse) { button { height: 40px; } .sm button { height: 40px; } .compact button { min-width: 40px; justify-content: center; } .stack button { height: 50px; } .captions button { width: 36px; height: 36px; } }
   /* Light: a white track pressed into the page, and a white thumb standing up out of it. */
   :global(html[data-theme="light"]) .seg { background: #FAF9FB; border-color: transparent; box-shadow: var(--neu-in); }
   :global(html[data-theme="light"]) .thumb { background: #FFFFFF; border-color: transparent; box-shadow: var(--neu-out-sm); }

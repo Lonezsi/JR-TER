@@ -83,8 +83,8 @@ try {
   ok("the Redo button redoes too", (await stored()).bpm === 140);
 
   // ---- New: an empty project; on one that is already empty it only says so ----------------------
-  ok("the transport has a New button", await js(`!!document.querySelector("[data-daw=new]")`));
-  await q("[data-daw=new]"); await sleep(900);
+  await q("[data-daw=more]"); await sleep(500);
+  ok("More has New project", await byText("New project")); await sleep(900);
   const gotToast = await js(`document.body.textContent.includes("New empty project") || document.body.textContent.includes("already empty")`);
   ok("New answers with a toast", gotToast);
   if (await js(`document.body.textContent.includes("New empty project")`)) {
@@ -117,7 +117,8 @@ try {
 
   // ---- bounce --------------------------------------------------------------------------------
   const had = (await versions()).length;
-  await q("[data-daw=bounce]");
+  await js(`document.body.focus(); true`);
+  await key("r", "KeyR", 82, 2);   // Ctrl+R: the disc left the transport, the key and the Render tab stay
   let vs = []; for (let i = 0; i < 60; i++) { await sleep(500); vs = await versions(); if (vs.length > had) break; }
   const v = vs.find((x) => x.has_daw);
   ok("Bounce makes a version of the song with its project kept", vs.length > had && !!v, JSON.stringify(vs.map((x) => [x.n, x.has_daw])));

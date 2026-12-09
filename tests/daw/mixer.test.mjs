@@ -306,3 +306,30 @@ test("softclip and ringmod: defaults, clamps, a bad sync falls back, and the tex
   assert.deepEqual([x.type, x.drive, x.knee], ["softclip", 18, 20]);
   assert.deepEqual([y.type, y.sync, y.depth], ["ringmod", "1/16", 30]);
 });
+
+test("routing: any strip into any track or bus, never a loop, and outputs follow a deleted track", async () => {
+  const { canRoute, reaches, breakLoops, shiftTrackOuts } = await import("../../web/daw/mixer.js");
+  const { removeTrackEverywhere } = await import("../../web/daw/pattern.js");
+  const t = (name) => ({ name, instrument: "piano", key: 60, volume: 0.8, notes: [] });
+  const s = ensureMix({ tracks: [t("a"), t("b"), t("c")], patterns: [] });
+  assert.equal(canRoute(s, "t0", "t1"), true, "a track into another track");
+  s.tracks[0].out = "t1"; ensureMix(s);
+  assert.equal(s.tracks[0].out, "t1");
+  assert.equal(canRoute(s, "t1", "t0"), false, "back again would loop");
+  assert.equal(canRoute(s, "b0", "t1"), true, "a bus into a track");
+  s.mixer.buses[0].out = "t2"; ensureMix(s);
+  assert.equal(s.mixer.buses[0].out, "t2");
+  assert.equal(canRoute(s, "t2", "b0"), false, "a send from that track to the same bus would loop");
+  s.tracks[2].sends[0] = 0.5; ensureMix(s);
+  assert.equal(s.tracks[2].sends[0], 0, "a looping send goes to 0");
+  assert.equal(reaches(s, "t0", "t1"), true);
+  s.tracks[1].out = "t0"; breakLoops(s);
+  assert.notEqual(s.tracks[0].out === "t1" && s.tracks[1].out === "t0", true, "a loop is broken");
+  // deleting track 1: into it goes to the master, into track 2 moves down to 1
+  s.tracks[0].out = "t1"; s.tracks[1].out = "m"; s.mixer.buses[0].out = "t2"; ensureMix(s);
+  removeTrackEverywhere(s, 1);
+  assert.equal(s.tracks[0].out, "m");
+  assert.equal(s.mixer.buses[0].out, "t1");
+  assert.equal(typeof shiftTrackOuts, "function");
+  assert.equal(ensureMix({ tracks: [t("x")], patterns: [], mixer: { buses: [{ out: "t7" }, {}] } }).mixer.buses[0].out, "m", "into a track that isn't there");
+});

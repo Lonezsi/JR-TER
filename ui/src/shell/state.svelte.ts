@@ -8,6 +8,9 @@ import type { Album, Message, Playlist, Render, Song } from "$lib/types";
 
 const RAIL_KEY = "jriter.rail.shut";
 
+/** What a page puts in the top bar on a phone, between the menu and New (the DAW: its name and actions). */
+export const topBar = $state<{ content: import("svelte").Snippet | null }>({ content: null });
+
 export const shell = $state({
   /** A deliberate choice on a wide screen, remembered per browser. */
   railShut: store.raw(RAIL_KEY) === "1",

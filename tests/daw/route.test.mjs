@@ -92,10 +92,10 @@ test("the Mixer is in #/daw: the app's own FxChain on fxops.js, on the one proje
   assert.match(p, /this\.levels = this\.tp\.mix \? this\.tp\.mix\.levels\(\) : null/);
 });
 
-test("the Mixer's routing rule: never itself, never a track, never a loop", () => {
+test("the Mixer's routing rule is mixer.js's canRoute: any strip into any other, never a loop", () => {
   const m = read("ui/src/views/daw/Mixer.svelte");
-  const rule = (s) => /function canFeed\([^)]*\)[^{]*\{([\s\S]*?)\n  \}/.exec(s)[1].replace(/\s+/g, " ").trim();
-  assert.equal(rule(m), 'if (to === from || to[0] === "t" || from === "m") return false; if (to === "m") return true; if (from[0] === "t") return true; return !loops(song.mixer.buses, +from.slice(1), +to.slice(1));');
+  assert.match(m, /const canFeed = \(song: Song, from: string, to: string\) => canRoute\(song as never, from, to\);/);
+  assert.match(m, /\.\.\.song\.tracks\.map\(\(t, i\) => \(\{ value: "t" \+ i/, "tracks are offered as outputs");
 });
 
 test("the Layout lives in #/daw: Layout.svelte on playlist.js, shown for the song view", () => {
@@ -299,9 +299,9 @@ test("automation lanes live in #/daw's Layout: AutoLanes.svelte on automation.js
   assert.ok(!/localStorage|fetch\(/.test(a), "lanes save only through the project");
 });
 
-test("DAW New: a button and a palette command, and the old project is kept before the new one goes in", () => {
+test("DAW New: in More and the palette, and the old project is kept before the new one goes in", () => {
   const d = read("ui/src/views/daw/Daw.svelte"), p = read("ui/src/views/daw/project.svelte.ts");
-  assert.ok(d.includes('data-daw="new"') && d.includes("project.newProject()") && d.includes('id: "daw.new"'));
+  assert.ok(d.includes('label: "New project"') && d.includes("project.newProject()") && d.includes('id: "daw.new"'));
   const body = p.slice(p.indexOf("newProject()"));
   assert.ok(body.indexOf("keepProject(") > 0 && body.indexOf("keepProject(") < body.indexOf("defaultSong()"));
 });

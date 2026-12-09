@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.90.0",
+  "date": "2026-12-09",
+  "name": "JR!TER",
+  "title": "A tidier DAW top, one pattern picker, and routing anywhere",
+  "notes": [
+   "On a phone the project's name, undo, redo and More sit in the app's top bar. New project and Projects moved into More, and the bounce button left the transport (Ctrl+R and the Render tab still render).",
+   "The transport is one row. When it is narrow, tempo, loop and the keyboard switch wait behind a small button. Pattern or Song are round icons with tiny labels under them.",
+   "The Roll and the Layout share one Pattern picker, with New pattern and Duplicate in its menu. The Roll's track picker says Track, and Snap and Highlight are small and quiet.",
+   "In the Mixer any track or bus can feed any other track or bus, as long as it makes no loop."
+  ]
+ }, {
   "version": "4.89.1",
   "date": "2026-12-09",
   "name": "JR!TER",

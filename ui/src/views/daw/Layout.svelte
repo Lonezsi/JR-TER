@@ -15,6 +15,7 @@
   import { dropTarget } from "$lib/dragdrop.svelte";
   import { zoneTarget } from "./drops";
   import Dropdown from "$ui/Dropdown.svelte";
+  import PatternPicker from "./PatternPicker.svelte";
   import { addClip, addAudioClip, moveClip, resizeClip, trimClipStart, splitClip, removeClip, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS, QB, type Clip } from "../../../../web/daw/playlist.js";
   import { SONG_STEPS, stepFor, snapFloor, snapRound, loadSnap, saveSnap, label as snapLabel } from "../../../../web/daw/snap.js";
   import { clipBars } from "../../../../web/daw/sampler.js";
@@ -277,35 +278,26 @@
 </script>
 
 <div class="layout" data-daw="layout" use:dropTarget={zoneTarget(project, "layout")}>
-  <div class="vbar tools" role="toolbar" aria-label="Clip tools">
-    {#if project.tracks > 0}<div class="tset"><SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} /></div>{/if}
-    <span class="snap" title="Snap: where clips land"><Dropdown size="sm" label="Snap" value={snapSetting} options={snapChoices} onchange={pickSnap} /></span>
-    <div class="vend">
-      <div class="tset tray">
-        <button class="icon-btn sm" disabled={!sel} onclick={() => edit(selected)} title="Edit this clip's pattern (Enter)" aria-label="Edit the clip"><Icon name="edit" size={16} /></button>
-        <button class="icon-btn sm" disabled={!sel || sel.length < 2 / QB} onclick={split} title="Cut the clip in half" aria-label="Split the clip"><Icon name="crop" size={16} /></button>
-        <button class="icon-btn sm" disabled={!sel} onclick={() => remove(selected)} title="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
-      </div>
-      <div class="tset tray">
-        <button class="icon-btn sm" disabled={zoom <= ZOOMS[0]} onclick={() => zoomBy(-1)} title="Zoom out (Ctrl+wheel)" aria-label="Zoom out"><Icon name="zoom-out" size={16} /></button>
-        <button class="icon-btn sm" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => zoomBy(1)} title="Zoom in (Ctrl+wheel)" aria-label="Zoom in"><Icon name="zoom-in" size={16} /></button>
-      </div>
-      <div class="tset tray">
-        <button class="icon-btn sm" data-daw="automate" onclick={automate} title="Automate a knob over time" aria-label="Automate a knob" aria-haspopup="menu"><Icon name="eq" size={16} /></button>
+  <!-- What a tap places (a pattern, or an audio clip) and the selected clip's sound; then snap, and the
+       clip, zoom and automation buttons. The same Pattern picker as the Roll's. -->
+  <div class="ltop" role="toolbar" aria-label="Clip tools">
+    <div class="what">
+      <PatternPicker {project} value={paint} onpick={(v) => (brush = v)}
+                     extra={view.samplers.map((t) => ({ value: `t${t.i}`, label: `Audio: ${t.name}`, icon: "wave" }))} />
+      {#if project.tracks > 0}<SoundPicker {project} track={sel && sel.track != null ? sel.track : project.sel} />{/if}
+      <button class="icon-btn sm auto" data-daw="automate" onclick={automate} data-tip="Automate a knob over time" aria-label="Automate a knob" aria-haspopup="menu"><Icon name="eq" size={16} /></button>
+    </div>
+    <div class="how">
+      <Dropdown size="sm" quiet icon="magnet" label="Snap" value={snapSetting} options={snapChoices} onchange={pickSnap} />
+      <div class="acts">
+        <button class="icon-btn sm" disabled={!sel} onclick={() => edit(selected)} data-tip="Edit this clip's pattern (Enter)" aria-label="Edit the clip"><Icon name="edit" size={16} /></button>
+        <button class="icon-btn sm" disabled={!sel || sel.length < 2 / QB} onclick={split} data-tip="Cut the clip in half" aria-label="Split the clip"><Icon name="crop" size={16} /></button>
+        <button class="icon-btn sm" disabled={!sel} onclick={() => remove(selected)} data-tip="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="icon-btn sm" disabled={zoom <= ZOOMS[0]} onclick={() => zoomBy(-1)} data-tip="Zoom out (Ctrl+wheel)" aria-label="Zoom out"><Icon name="zoom-out" size={16} /></button>
+        <button class="icon-btn sm" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => zoomBy(1)} data-tip="Zoom in (Ctrl+wheel)" aria-label="Zoom in"><Icon name="zoom-in" size={16} /></button>
       </div>
     </div>
-  </div>
-
-  <div class="row" role="group" aria-label="Paint with">
-    <span class="lbl" title="Paint with: the pattern a click places"><Icon name="palette" size={16} /></span>
-    {#each view.paint as name, k (k)}
-      <button class="chip" class:on={paint === k} aria-pressed={paint === k} title={name} aria-label="Paint {name}"
-              onclick={() => (brush = k)}>{k + 1}</button>
-    {/each}
-    {#each view.samplers as t (t.i)}
-      <button class="chip" class:on={paint === `t${t.i}`} aria-pressed={paint === `t${t.i}`} title="Audio: {t.name}" aria-label="Paint audio {t.name}"
-              onclick={() => (brush = `t${t.i}`)}><Icon name="wave" size={14} />{t.name}</button>
-    {/each}
   </div>
 
   <div class="scroll" bind:this={scroller}>
@@ -349,9 +341,16 @@
 
 <style>
   .layout { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-  .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
-  .lbl { color: var(--text-3); font-size: var(--t-sm); display: inline-grid; place-items: center; }
-  .row .chip { min-width: 28px; justify-content: center; }
+  .ltop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
+  .ltop .what { display: flex; align-items: center; gap: var(--s2); min-width: 0; flex: 1 1 auto; }
+  .ltop .what > :global(*) { min-width: 0; }
+  .ltop .how { display: flex; align-items: center; gap: var(--s1); min-width: 0; flex: 1 1 auto; justify-content: space-between; }
+  .ltop .auto { margin-left: auto; flex: none; }
+  .ltop .acts { display: flex; align-items: center; gap: 0; }
+  .ltop .how > :global(.quiet) { flex: none; }
+  @media (pointer: coarse) { .ltop .acts .icon-btn { width: 34px; } }
+  .ltop .sep { width: 1px; height: 18px; margin: 0 var(--s1); background: var(--line-2); }
+  .ltop :global(.dropdown-field.field) { font-size: var(--t-sm); }
   @media (pointer: coarse) { .row .chip { min-width: 40px; } }
   .tset { display: inline-flex; align-items: center; gap: 2px; }
   .snap { display: inline-flex; align-items: center; gap: var(--s2); }
