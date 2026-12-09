@@ -39,3 +39,24 @@ test("two fingers apart is a pinch with its scale", () => {
 test("no samples is nothing", () => {
   assert.equal(classify([]).kind, "none");
 });
+
+test("a pinch spread sideways zooms across only; up and down zooms the rows only", () => {
+  const wide = classify([
+    s(1, 100, 100, 0, "down"), s(2, 200, 110, 5, "down"),
+    s(1, 50, 100, 60, "move"), s(2, 250, 110, 60, "move"),
+  ]);
+  assert.equal(wide.scaleX, 2);
+  assert.equal(wide.scaleY, 1, "fingers 10px apart up and down leave the rows alone");
+  const tall = classify([
+    s(1, 100, 100, 0, "down"), s(2, 100, 200, 5, "down"),
+    s(1, 100, 75, 60, "move"), s(2, 100, 225, 60, "move"),
+  ]);
+  assert.equal(tall.scaleX, 1);
+  assert.equal(tall.scaleY, 1.5);
+  const both = classify([
+    s(1, 100, 100, 0, "down"), s(2, 200, 200, 5, "down"),
+    s(1, 50, 50, 60, "move"), s(2, 250, 250, 60, "move"),
+  ]);
+  assert.equal(both.scaleX, 2);
+  assert.equal(both.scaleY, 2);
+});

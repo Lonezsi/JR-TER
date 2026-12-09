@@ -47,7 +47,7 @@
   }
 
   const COARSE = matchMedia("(pointer: coarse)").matches;
-  const GUTTER = 44, RULER = 18, ROW = COARSE ? 24 : 14, VEL_DEFAULT = COARSE ? 56 : 64, VEL_MIN = 36, VEL_KEY = "jriter.roll.velh";
+  const GUTTER = 44, RULER = 18, ROW0 = COARSE ? 24 : 14, VEL_DEFAULT = COARSE ? 56 : 64, VEL_MIN = 36, VEL_KEY = "jriter.roll.velh";
   // The velocity lane's height: dragged at its top edge (the line between the notes and the lane), kept per browser.
   let velH = $state((() => { try { const v = Number(localStorage.getItem(VEL_KEY)); return v >= VEL_MIN && v <= 600 ? v : VEL_DEFAULT; } catch { return VEL_DEFAULT; } })());
   const velMax = () => Math.max(VEL_MIN, Math.round((H || 400) * 0.6));
@@ -90,7 +90,8 @@
 
   const snapSet = loadSnap(localStorage);
   let snapSetting = $state(snapSet.roll);
-  let zoom = 1, scrollX = 0, scrollY = 0;
+  // Two zooms: across (time, zoom) and up and down (the row height, ROW = ROW0 * zoomY).
+  let zoom = 1, zoomY = 1, ROW = ROW0, scrollX = 0, scrollY = 0;
   let autoNow = $state("Auto");
   const pxBeat = () => 64 * zoom;
   const step = () => stepFor(snapSetting, pxBeat(), COARSE ? 22 : 14, ROLL_STEPS);
@@ -128,6 +129,13 @@
           items: hlOptions.map((o) => ({ label: o.label, checked: o.value === hl.type, run: () => setHl({ ...hl, type: String(o.value) }) })) },
         hl.type !== "keys" ? { label: "Root note", icon: "pitch", hint: NAMES[hl.root],
           items: rootOptions.map((o) => ({ label: o.label, checked: o.value === hl.root, run: () => setHl({ ...hl, root: o.value }) })) } : null,
+        { label: "Zoom", icon: "zoom-in", hint: `${Math.round(zoom * 100)}% × ${Math.round(zoomY * 100)}%`, items: [
+          { label: "Wider", icon: "zoom-in", hint: "+, Ctrl+wheel", keep: true, run: () => setZoom(zoom * 1.25) },
+          { label: "Narrower", icon: "zoom-out", hint: "−", keep: true, run: () => setZoom(zoom / 1.25) },
+          { label: "Taller rows", icon: "zoom-in", hint: "Alt++, Ctrl+Shift+wheel", keep: true, run: () => setZoomY(zoomY * 1.25) },
+          { label: "Shorter rows", icon: "zoom-out", hint: "Alt+−", keep: true, run: () => setZoomY(zoomY / 1.25) },
+          { label: "Back to 100%", run: () => { setZoom(1); setZoomY(1); } },
+        ] },
       ]),
       { divider: true as const },
       drums ? null : { label: "Chords", sub: "Build a progression and write it into a track", icon: "chords", run: () => openChords(project) },
@@ -192,7 +200,8 @@
       if (kind === "black" || kind === "out") { g.fillStyle = blk; g.fillRect(GUTTER, yy, W - GUTTER, ROW); if (kind === "out") g.fillRect(GUTTER, yy, W - GUTTER, ROW); }
       if (kind === "root") { g.fillStyle = acc; g.globalAlpha = 0.09; g.fillRect(GUTTER, yy, W - GUTTER, ROW); g.globalAlpha = 1; }
       const marked = hl.type === "keys" ? p % 12 === 0 : kind === "root";
-      g.fillStyle = marked ? bar : grid; g.fillRect(GUTTER, yy + ROW - 1, W - GUTTER, 1);
+      if (marked) { g.fillStyle = bar; g.fillRect(GUTTER, yy + ROW - 1, W - GUTTER, 1); }
+      else { g.globalAlpha = 0.45; g.fillStyle = grid; g.fillRect(GUTTER, yy + ROW - 1, W - GUTTER, 1); g.globalAlpha = 1; }
     }
     const total = loopLen(song as never), room = roomLen();
     let ls = step() || autoStep(pb, 14, ROLL_STEPS);
@@ -200,8 +209,11 @@
     for (let i = 0; i * ls <= room + 1e-9; i++) {
       const b = i * ls, xx = x(b);
       if (xx < GUTTER - 1 || xx > W) continue;
-      g.fillStyle = Math.abs(b / 4 - Math.round(b / 4)) < 1e-6 ? bar : grid;
+      // a bar line (every 4th beat) shows; the beats and steps between are a whisper
+      const isBar = Math.abs(b / 4 - Math.round(b / 4)) < 1e-6;
+      g.fillStyle = isBar ? bar : grid; g.globalAlpha = isBar ? 1 : 0.4;
       g.fillRect(Math.round(xx), RULER, 1, nh - RULER);
+      g.globalAlpha = 1;
     }
     const pale = /^#[0-4]/i.test(fg);
     g.fillStyle = pale ? "rgba(0,0,0,0.06)" : "rgba(0,0,0,0.25)"; g.fillRect(x(total), 0, W, nh);
@@ -383,7 +395,7 @@
   // Touch: tap, drag, long press and pinch, told apart by gestures.js.
   const fingers = new Set<number>();
   let gs: Sample[] = [], touch: { c?: { beat: number; pitch: number }; hit?: unknown; ruler?: boolean; lane?: boolean; x0?: number; y0?: number; started?: boolean; done?: boolean } | null = null;
-  let pinch: { zoom0: number; sx0: number; sy0: number; beat0: number | null } | null = null;
+  let pinch: { zoom0: number; zy0: number; sx0: number; sy0: number; beat0: number | null; row0: number | null } | null = null;
   let longTimer: ReturnType<typeof setTimeout> | 0 = 0;
   const sample = (e: PointerEvent, type: Sample["type"]) => gs.push({ id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, type });
   function touchEnd() { clearTimeout(longTimer); touch = null; pinch = null; gs = []; }
@@ -397,7 +409,7 @@
       const m = edit.dragMode;
       if (m && m !== "box" && m !== "paint") return; // already moving notes: leave it be
       edit.cancel();
-      touch = null; pinch = { zoom0: zoom, sx0: scrollX, sy0: scrollY, beat0: null };
+      touch = null; pinch = { zoom0: zoom, zy0: zoomY, sx0: scrollX, sy0: scrollY, beat0: null, row0: null };
       refresh();
       return;
     }
@@ -420,10 +432,13 @@
       const k = classify(gs);
       if (k.kind !== "pinch") return;
       const r = cv!.getBoundingClientRect();
+      // the beat and the row under the fingers stay under them: spread sideways for time, up and down for rows
       if (pinch.beat0 === null) pinch.beat0 = (k.x - k.dx - r.left - GUTTER + pinch.sx0) / pxBeat();
-      zoom = clamp(pinch.zoom0 * k.scale, 0.25, 4);
+      if (pinch.row0 === null) pinch.row0 = (k.y - k.dy - r.top - RULER + pinch.sy0) / ROW;
+      zoom = clamp(pinch.zoom0 * (k.scaleX ?? k.scale), 0.25, 4);
+      zoomY = clamp(pinch.zy0 * (k.scaleY ?? 1), ZY_MIN, ZY_MAX); ROW = ROW0 * zoomY;
       scrollX = pinch.beat0 * pxBeat() - (k.x - r.left - GUTTER);
-      scrollY = pinch.sy0 - k.dy;
+      scrollY = pinch.row0 * ROW - (k.y - r.top - RULER);
       showSnap(); redraw++; return;
     }
     if (!touch || touch.done) return;
@@ -462,6 +477,7 @@
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (e.altKey) { edit.wheelVel(cell(e), e.deltaY); refresh(); return; }
+      if (e.ctrlKey && e.shiftKey) { const d = e.deltaY || e.deltaX; setZoomY(zoomY * (d < 0 ? 1.15 : 1 / 1.15)); return; }
       if (e.ctrlKey) { setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); return; }
       if (e.shiftKey) scrollX += e.deltaY; else { scrollY += e.deltaY; scrollX += e.deltaX; }
       redraw++;
@@ -470,6 +486,14 @@
     return () => el.removeEventListener("wheel", onWheel);
   });
   function setZoom(z: number) { zoom = clamp(z, 0.25, 4); showSnap(); redraw++; }
+  const ZY_MIN = 0.6, ZY_MAX = 3;
+  /** Taller or shorter rows, keeping the row in the middle of the view where it is. */
+  function setZoomY(z: number) {
+    const mid = (scrollY + (NH() - RULER) / 2) / ROW;
+    zoomY = clamp(z, ZY_MIN, ZY_MAX); ROW = ROW0 * zoomY;
+    scrollY = mid * ROW - (NH() - RULER) / 2;
+    redraw++;
+  }
 
   // ---- FL's keys, only while the roll has the focus ----
   const rollStep = () => step() || 0.25;
@@ -491,6 +515,8 @@
     else if (!ctrl && lk === "b") setTool("paint");
     else if (!ctrl && lk === "d") setTool("erase");
     else if (!ctrl && lk === "e") setTool("select");
+    else if (e.altKey && (k === "+" || k === "=")) setZoomY(zoomY * 1.25);
+    else if (e.altKey && k === "-") setZoomY(zoomY / 1.25);
     else if (k === "+" || k === "=") setZoom(zoom * 1.25);
     else if (k === "-") setZoom(zoom / 1.25);
     else if (edit.picked.size && (k === "ArrowUp" || k === "ArrowDown")) edit.act("up", (k === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 12 : 1));

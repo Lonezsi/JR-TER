@@ -99,6 +99,7 @@
       const row = event.currentTarget as HTMLElement;
       return openSub(item, row, levelOf(row), event instanceof KeyboardEvent);
     }
+    if (item.keep) { await item.run?.(); return; } // a step you repeat (zoom in): the menu stays
     close();
     await item.run?.();
   }

@@ -22,6 +22,7 @@
   import { usePattern } from "../../../../web/daw/pattern.js";
   import { targets, MAX_LANES as MAX_AUTO, type AutoLane } from "../../../../web/daw/automation.js";
   import { showMenu } from "$lib/menu.svelte";
+  import { classify, type Sample } from "../../../../web/daw/gestures.js";
   import AutoLanes from "./AutoLanes.svelte";
   import SoundPicker from "./SoundPicker.svelte";
   import { trackHue } from "../../../../web/daw/soundops.js";
@@ -32,7 +33,10 @@
   const BAR_PX = 36;   // one bar at zoom 1
   const MIN_PX = 16;   // auto snap: the finest step still this wide on screen
   const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
-  const LANE_PX = matchMedia("(pointer: coarse)").matches ? 48 : 40;
+  // Two zooms: across (bars, zoom) and up and down (the lane height, LANE_PX = LANE0 * zoomY).
+  const LANE0 = matchMedia("(pointer: coarse)").matches ? 48 : 40, ZY_MIN = 0.6, ZY_MAX = 2.5;
+  let zoomY = $state(1);
+  const LANE_PX = $derived(Math.round(LANE0 * zoomY));
   const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
   let zoom = $state(1);
@@ -246,6 +250,7 @@
     await tick();
     sc.scrollLeft = Math.max(0, bar * BP - ax);
   }
+  function setZoomY(z: number) { zoomY = clamp(z, ZY_MIN, ZY_MAX); }
   function zoomBy(dir: number) {
     const i = ZOOMS.findIndex((z) => z >= zoom - 1e-9);
     setZoom(ZOOMS[clamp((i < 0 ? ZOOMS.length - 1 : i) + dir, 0, ZOOMS.length - 1)]);
@@ -256,10 +261,38 @@
     const wheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
+      if (e.shiftKey) { const d = e.deltaY || e.deltaX; setZoomY(zoomY * (d < 0 ? 1.15 : 1 / 1.15)); return; }
       setZoom(zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX);
     };
+    // Two fingers: spread sideways for more bars or fewer, up and down for taller or shorter
+    // lanes (gestures.js reads each axis apart). Touch events, so the page's own panning is
+    // stopped only while two fingers are down; one finger still scrolls.
+    let pin: { z0: number; zy0: number; samples: Sample[] } | null = null;
+    const feed = (e: TouchEvent, type: Sample["type"]) => { for (const t of e.changedTouches) pin!.samples.push({ id: t.identifier, x: t.clientX, y: t.clientY, t: e.timeStamp, type }); };
+    const tstart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      pin = { z0: zoom, zy0: zoomY, samples: [] };
+      for (const t of e.touches) pin.samples.push({ id: t.identifier, x: t.clientX, y: t.clientY, t: e.timeStamp, type: "down" });
+    };
+    const tmove = (e: TouchEvent) => {
+      if (!pin || e.touches.length !== 2) return;
+      e.preventDefault();
+      feed(e, "move");
+      const k = classify(pin.samples);
+      if (k.kind !== "pinch") return;
+      setZoom(pin.z0 * (k.scaleX ?? k.scale), k.x);
+      setZoomY(pin.zy0 * (k.scaleY ?? 1));
+    };
+    const tend = (e: TouchEvent) => { if (e.touches.length < 2) pin = null; };
     sc.addEventListener("wheel", wheel, { passive: false });
-    return () => sc.removeEventListener("wheel", wheel);
+    sc.addEventListener("touchstart", tstart, { passive: true });
+    sc.addEventListener("touchmove", tmove, { passive: false });
+    sc.addEventListener("touchend", tend); sc.addEventListener("touchcancel", tend);
+    return () => {
+      sc.removeEventListener("wheel", wheel);
+      sc.removeEventListener("touchstart", tstart); sc.removeEventListener("touchmove", tmove);
+      sc.removeEventListener("touchend", tend); sc.removeEventListener("touchcancel", tend);
+    };
   });
   // ---- automation: the knobs grouped by strip (a track, a bus, the master), so the list is short; a picked one gets a
   // lane under the clips, and a knob that already has one is greyed out -------------------------------------------
@@ -283,8 +316,13 @@
       { label: "Automate", icon: "automation", sub: "Draw how a knob moves over time", items: automationItems() },
       { divider: true },
       { label: "Snap", icon: "magnet", hint: cur?.label, items: snapChoices.map((o) => ({ label: o.label, checked: o.value === snapSetting, run: () => pickSnap(String(o.value)) })) },
-      { label: "Zoom in", icon: "zoom-in", hint: "Ctrl+wheel", disabled: zoom >= ZOOMS[ZOOMS.length - 1], run: () => zoomBy(1) },
-      { label: "Zoom out", icon: "zoom-out", disabled: zoom <= ZOOMS[0], run: () => zoomBy(-1) },
+      { label: "Zoom", icon: "zoom-in", hint: `${Math.round(zoom * 100)}% × ${Math.round(zoomY * 100)}%`, items: [
+        { label: "Wider", icon: "zoom-in", hint: "Ctrl+wheel", keep: true, run: () => zoomBy(1) },
+        { label: "Narrower", icon: "zoom-out", keep: true, run: () => zoomBy(-1) },
+        { label: "Taller lanes", icon: "zoom-in", hint: "Ctrl+Shift+wheel", keep: true, run: () => setZoomY(zoomY * 1.25) },
+        { label: "Shorter lanes", icon: "zoom-out", keep: true, run: () => setZoomY(zoomY / 1.25) },
+        { label: "Back to 100%", run: () => { setZoom(1); setZoomY(1); } },
+      ] },
     ], { anchor: e.currentTarget as Element });
   }
 
@@ -421,8 +459,8 @@
     position: relative; touch-action: pan-x pan-y; cursor: copy;
     background-image:
       linear-gradient(to right, var(--line-2) 1px, transparent 1px),
-      linear-gradient(to right, var(--line) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+      linear-gradient(to right, color-mix(in srgb, var(--line) 40%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px);
     background-size: calc(var(--bar) * 4) 100%, var(--bar) 100%, 100% var(--lane);
   }
   .band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 8%, transparent); pointer-events: none; }
