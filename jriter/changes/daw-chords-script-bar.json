@@ -1,0 +1,10 @@
+{
+ "bump": "patch",
+ "title": "DAW Chords and Script: the Roll's bar",
+ "notes": [
+  "Chords and Script open with the same captioned bar as the Roll: Hear, where the notes go and To MIDI for Chords; the script, Run and the track it runs on for Script.",
+  "One More menu each holds the rest: add, move or delete the picked chord; new, duplicate, rename or delete a script. Rename edits the name in place.",
+  "How scripts work is one click away instead of always open, and errors show only when there is one.",
+  "On a phone the bars wrap as two tidy rows instead of squashing the controls."
+ ]
+}

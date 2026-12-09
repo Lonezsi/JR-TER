@@ -6,8 +6,10 @@
      Build a progression, voice it, hear it, then "To MIDI" turns it into notes. One way: nothing here
      reads notes back into chords. The symbol stays the truth; the chips only rewrite it.
      Tap a chord to pick it; hold it (or press Delete) to remove it, with Undo.
-     Always on screen: the chords, the little keyboard and To MIDI; the rest sits in three parts
-     (Chord, Voicing, Progression), one tap away. To MIDI closes the dialog so the Roll shows the notes. -->
+     On top, the same captioned bar as the Roll's: Hear, where the notes go, To MIDI, and one More
+     (⋯) for the picked chord (add one after it, move it, delete it). Then the chords, the little
+     keyboard, and three parts (Chord, Voicing, Progression), one tap away. To MIDI closes the dialog
+     so the Roll shows the notes. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import Dropdown from "$ui/Dropdown.svelte";
@@ -16,6 +18,7 @@
   import type { Progression } from "../../../../web/daw/chords.js";
   import { splitSymbol, joinSymbol, flatName, moveChord, addChordAfter, QUALITY, ALTER, DROPS } from "../../../../web/daw/chordops.js";
   import { toast } from "$lib/toast.svelte";
+  import { showMenu } from "$lib/menu.svelte";
   import type { DawProject } from "./project.svelte";
 
   // close comes from the dialog (lib/dialog's sheet body).
@@ -93,6 +96,17 @@
     for (const t of ["pointerup", "pointercancel", "pointermove"]) addEventListener(t, cancel as EventListener);
     holdTimer = setTimeout(() => { held = true; off(); navigator.vibrate?.(12); remove(i); }, 520);
   }
+  function more(e: MouseEvent) {
+    const last = view.chords.length - 1;
+    showMenu([
+      { group: `${view.c.symbol}, the picked chord` },
+      { label: "Add a chord after it", icon: "plus", run: () => edit(() => { si = addChordAfter(prog(), view.i); }, true) },
+      { label: "Move earlier", icon: "chev-left", disabled: view.i === 0, run: () => edit(() => { si = moveChord(prog(), view.i, -1); }) },
+      { label: "Move later", icon: "chev-right", disabled: view.i >= last, run: () => edit(() => { si = moveChord(prog(), view.i, 1); }) },
+      { divider: true },
+      { label: "Delete", icon: "trash", id: "delchord", danger: true, hint: "hold it, or Delete", disabled: last < 1, run: () => remove(view.i) },
+    ], { anchor: e.currentTarget as Element });
+  }
   function pick(i: number) { if (held) { held = false; return; } si = i; sounds(); }
   function onkey(e: KeyboardEvent) {
     if (e.key === "Delete" && (e.target as HTMLElement).closest(".strip")) { e.preventDefault(); remove(view.i); }
@@ -157,7 +171,22 @@
 <svelte:window onkeydown={onkey} />
 
 <div class="chords">
-  <div class="strip" role="group" aria-label="Chords">
+  <div class="capbar" role="toolbar" aria-label="Chords">
+    <!-- In the dialog (SheetHost focuses [autofocus] first), focus starts on Hear: a field would raise a phone's keyboard. -->
+    <!-- two halves, like the Roll's bar: too narrow for one row, they wrap as two tidy rows -->
+    <div class="half">
+    <span class="cp"><button class="play-btn" aria-pressed={hearing} data-daw="hear" {@attach (n) => n.setAttribute("autofocus", "")} onclick={hear}
+            aria-label={hearing ? "Stop" : "Hear the progression"} data-tip={hearing ? "Stop" : "Hear the progression"}><Icon name={hearing ? "stop" : "play"} size={16} /></button><span class="cap" aria-hidden="true">{hearing ? "Stop" : "Hear"}</span></span>
+    <span class="cp tgt"><Dropdown size="sm" label="Where the notes go" bind:value={target} options={[{ value: "new", label: "New track", sub: "A new track called Chords" }, { value: "selected", label: "Picked track", sub: "The track picked in the Roll" }]} /><span class="cap" aria-hidden="true">Into</span></span>
+    </div>
+    <div class="half rest">
+    <span class="cp"><button class="btn primary" data-daw="tomidi" data-tip="Write the notes into the song and show them on the Roll. One way: they are plain notes afterwards, and the progression stays here" onclick={toMidi}>To MIDI</button><span class="cap" aria-hidden="true">Write</span></span>
+    <span class="room"></span>
+    <span class="cp"><button class="icon-btn" aria-haspopup="menu" aria-label="More for the picked chord" data-daw="chordmore" data-tip="Add, move or delete the picked chord" onclick={more}><Icon name="more" size={18} /></button><span class="cap" aria-hidden="true">More</span></span>
+    </div>
+  </div>
+
+  <div class="strip" role="group" aria-label="The progression">
     {#each view.chords as x, i}
       <button class="cc" aria-pressed={i === view.i} data-daw="chord" onpointerdown={(e) => down(e, i)} onclick={() => pick(i)}>
         <b>{x.symbol}</b><small>{x.beats} beats</small>
@@ -165,16 +194,8 @@
     {/each}
     <button class="cc add" aria-label="Add a chord" title="Add a chord" data-daw="addchord" onclick={() => edit(() => { si = addChordAfter(prog(), view.i); }, true)}><Icon name="plus" size={18} /></button>
   </div>
-  <div class="err" role="alert" data-daw="chorderr">{err}</div>
   <canvas class="keys" bind:this={canvas} bind:clientWidth={width} aria-label="The notes of this chord" onclick={tapKey}></canvas>
-
-  <!-- Right under the keyboard, so Hear it and To MIDI are in view on a phone however long the chips below run. -->
-  <div class="line foot">
-    <!-- In the dialog (SheetHost focuses [autofocus] first), focus starts on Hear it, not the chord field, which would raise a phone's keyboard. -->
-    <button class="btn sm" aria-pressed={hearing} data-daw="hear" {@attach (n) => n.setAttribute("autofocus", "")} onclick={hear}><Icon name={hearing ? "stop" : "play"} size={14} /> {hearing ? "Stop" : "Hear it"}</button>
-    <span class="tgt"><Dropdown size="sm" label="Where the notes go" bind:value={target} options={[{ value: "new", label: "New track “Chords”" }, { value: "selected", label: "The selected track" }]} /></span>
-    <button class="btn sm accent" data-daw="tomidi" title="Write the notes into the song and show them on the Roll. One way: they are plain notes afterwards, and the progression stays here" onclick={toMidi}>To MIDI</button>
-  </div>
+  <div class="err" role="alert" data-daw="chorderr">{err}</div>
 
   <span class="parts" data-daw="chordpanel">
     <Segmented size="sm" label="Chord editor part" bind:value={panel} options={PANELS.map((p) => ({ ...p }))} grow />
@@ -233,12 +254,8 @@
       <label class="lbl">Velocity <input class="field num" type="number" min="1" max="127" value={view.velocity} aria-label="Velocity" onchange={(e) => edit(() => { prog().velocity = clampInt(+e.currentTarget.value || 90, 1, 127); })} /></label>
     </div>
   {:else}
-    <div class="line">
-      <input class="field text" bind:this={textBox} type="text" spellcheck="false" aria-label="Progression as text" data-daw="progtext" value={view.text} onchange={(e) => setText(e.currentTarget.value)} />
-      <button class="icon-btn" aria-label="Move chord earlier" title="Move the chord earlier" disabled={view.i === 0} onclick={() => edit(() => { si = moveChord(prog(), view.i, -1); })}><Icon name="chev-left" size={18} /></button>
-      <button class="icon-btn" aria-label="Move chord later" title="Move the chord later" disabled={view.i >= view.chords.length - 1} onclick={() => edit(() => { si = moveChord(prog(), view.i, 1); })}><Icon name="chev-right" size={18} /></button>
-      <button class="icon-btn" aria-label="Delete this chord" title="Delete this chord (hold a chord, or Delete)" data-daw="delchord" onclick={() => remove(view.i)}><Icon name="trash" size={18} /></button>
-    </div>
+    <label class="lbl col">The whole progression as text, beats after a colon (Cmaj9:2)
+      <input class="field text" bind:this={textBox} type="text" spellcheck="false" aria-label="Progression as text" data-daw="progtext" value={view.text} onchange={(e) => setText(e.currentTarget.value)} /></label>
   {/if}
 </div>
 
@@ -257,15 +274,22 @@
   .cc small { color: var(--text-3); font-size: 11px; }
   .cc[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
   .cc.add { min-width: 44px; justify-content: center; }
-  .text { flex: 1 1 220px; min-width: 0; height: 32px; padding: 0 var(--s2); }
+  .text { width: 100%; min-width: 0; height: 32px; padding: 0 var(--s2); }
+  .lbl.col { flex-direction: column; align-items: stretch; }
   .sym { width: 120px; height: 32px; padding: 0 var(--s2); }
   .num { width: 72px; height: 32px; padding: 0 var(--s2); text-align: center; }
   .lbl { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--t-sm); }
   .parts { display: flex; }
-  .foot { margin-top: 0; }
-  .tgt { flex: 0 1 auto; min-width: 0; }
-  .tgt :global(.dropdown-field) { width: auto; }
-  .err { min-height: 1.2em; color: var(--bad, #e5484d); font-size: var(--t-sm); }
+  /* the target is sized to its words and cut short before the bar wraps */
+  .half { display: flex; align-items: flex-start; gap: var(--s2); min-width: 0; }
+  .half:first-child { flex: 0 1 auto; }
+  .half.rest { flex: 1 1 auto; }
+  .tgt { flex: 1 1 auto; min-width: 110px; max-width: 170px; }
+  .chords { container: chords / inline-size; }
+  @container chords (max-width: 340px) { .capbar .cp > .btn { padding-inline: var(--s3); } }
+  .tgt :global(.dropdown-field) { width: 100%; min-width: 0; }
+  .err { min-height: 1.2em; margin-top: calc(var(--s2) * -1); color: var(--bad, #e5484d); font-size: var(--t-sm); }
+  .err:empty { display: none; }
   .btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
   .step { display: inline-flex; align-items: center; gap: var(--s1); color: var(--text-3); font-size: var(--t-sm); }
   .step output { min-width: 3ch; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }

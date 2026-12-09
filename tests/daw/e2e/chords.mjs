@@ -134,10 +134,10 @@ try {
   syms = await symbols(); ok("chords: the progression text rewrites the strip", syms.join(" ") === "C F G Am", syms.join(" "));
   // pick the last chord, delete, undo
   await js(`document.querySelectorAll("[data-daw=chord]")[3].click(); true`); await sleep(300);
-  await click("[data-daw=delchord]");
+  await js(menuPath("[data-daw=chordmore]", "Delete")); await sleep(400);
   syms = await symbols(); ok("chords: delete removes the chord", syms.join(" ") === "C F G", syms.join(" "));
   await undo(); syms = await symbols(); ok("chords: Undo brings it back", syms.join(" ") === "C F G Am", syms.join(" "));
-  await click('[aria-label="Move chord earlier"]');
+  await js(menuPath("[data-daw=chordmore]", "Move earlier")); await sleep(400);
   syms = await symbols(); ok("chords: move earlier", syms.join(" ") === "C G F Am", syms.join(" "));
   await shot("chords-edited");
   // To MIDI
@@ -174,9 +174,9 @@ try {
   await click("[data-daw=runscript]");
   ok("script: a broken script leaves the notes alone", tn0(await stored()) === n0);
   const cnt0 = (await stored()).scripts.length;
-  await click("[data-daw=newscript]");
+  await js(menuPath("[data-daw=scriptmore]", "New script")); await sleep(400);
   ok("script: New adds one", (await stored()).scripts.length === cnt0 + 1);
-  await click("[data-daw=delscript]");
+  await js(menuPath("[data-daw=scriptmore]", "Delete")); await sleep(400);
   ok("script: Delete removes it", (await stored()).scripts.length === cnt0);
   await undo();
   ok("script: Undo brings it back", (await stored()).scripts.length === cnt0 + 1);
