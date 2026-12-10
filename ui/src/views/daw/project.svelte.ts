@@ -31,8 +31,8 @@ import { mySamples, type LibSound } from "../../../../web/daw/library.js";
 import { isPc, keepPcSound } from "../../../../web/daw/thispc.js";
 import { encodeWav } from "../../../../web/daw/bounce.js";
 import { parseMidi, writeMidi, songToText, textToSong, midiToSong } from "../../../../web/daw/midi.js";
-import { addPattern, allNotes } from "../../../../web/daw/pattern.js";
-import { rackStep, cellCount, rollViewOf } from "../../../../web/daw/rackops.js";
+import { addPattern, allNotes, cloneTrack } from "../../../../web/daw/pattern.js";
+import { rackStep, cellCount, rollViewOf, newTrack } from "../../../../web/daw/rackops.js";
 import { chordsToTrack } from "../../../../web/daw/chordops.js";
 import { runOnTrack, type DawScript } from "../../../../web/daw/scriptops.js";
 import type { ChordNote } from "../../../../web/daw/chords.js";
@@ -669,6 +669,35 @@ export class DawProject {
     toast(`${t.name} plays ${soundOf(t).label} now.`, "", { label: "Undo", run: () => this.restore(before) });
     const smp = t.sample as Sample | undefined;
     if (choice.kind === "sample" && smp && !smp.seconds) this.tp.bufferOf(smp.src).then((b) => { if (!smp.seconds) this.change(() => { smp.seconds = b.duration; }); }).catch(() => {});
+  }
+  /** A new track with this sound, even when the song has the same sound already (the Roll's New instrument menu). */
+  addInstrument(choice: SoundChoice) {
+    const before = this.snap(), was = this.sel;
+    let name = "";
+    this.change((s) => {
+      const i = newTrack(s as never);
+      setSound(s, i, choice);
+      const t = s.tracks[i] as unknown as { name: string };
+      if (/^Track \d+$/.test(t.name)) t.name = soundOf(s.tracks[i]).label;
+      const base = t.name;
+      let n = 1;
+      while (s.tracks.some((o, k) => k !== i && o.name === t.name)) t.name = `${base} ${++n}`;
+      name = t.name;
+      this.sel = i;
+    });
+    toast(`Added ${name}.`, "", { label: "Undo", run: () => { this.restore(before); this.sel = Math.min(was, this.song.tracks.length - 1); } });
+    const smp = this.song.tracks[this.sel]?.sample as Sample | undefined;
+    if (choice.kind === "sample" && smp && !smp.seconds) this.tp.bufferOf(smp.src).then((b) => { if (!smp.seconds) this.change(() => { smp.seconds = b.duration; }); }).catch(() => {});
+  }
+  /** A copy of track i with its sound, settings and notes, at the end (the Roll's Duplicate, Ctrl+B in the drum grid). */
+  duplicateTrack(i: number) {
+    if (!this.song.tracks[i]) return;
+    const before = this.snap(), was = this.sel;
+    let at = -1;
+    this.change((s) => { at = cloneTrack(s, i); });
+    if (at < 0) return;
+    this.sel = at;
+    toast(`Duplicated ${this.song.tracks[i].name}.`, "", { label: "Undo", run: () => { this.restore(before); this.sel = Math.min(was, this.song.tracks.length - 1); } });
   }
   /** Make the stretched copy now, so Play doesn't wait for it. */
   prepare(i: number) {

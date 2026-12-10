@@ -558,7 +558,7 @@
     <div class="duo">
       <span class="cp"><PatternPicker {project} compact={narrow} value={(project.song as unknown as { pattern?: number }).pattern || 0}
                      onpick={(k) => { if (k !== ((project.song as unknown as { pattern?: number }).pattern || 0)) project.change((s) => usePattern(s as never, Number(k))); }} /><span class="cap" aria-hidden="true">Pattern</span></span>
-      {#if tracks.length && !drums}<span class="snd cp"><SoundPicker {project} track={project.sel} compact={narrow} /><span class="cap" aria-hidden="true">{narrow ? "Sound" : "Instrument"}</span></span>{/if}
+      {#if tracks.length}<span class="snd cp"><SoundPicker {project} track={project.sel} compact={narrow} list /><span class="cap" aria-hidden="true">{narrow ? "Sound" : "Instrument"}</span></span>{/if}
     </div>
     <div class="rest">
     {#if !drums}

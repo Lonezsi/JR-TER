@@ -6,7 +6,6 @@
      playhead, snapped to the Roll's grid. While it is on, these keys win over the Roll's single
      letter tools; anything with Ctrl, Alt or Cmd, typing in a field and an open dialog pass by. -->
 <script lang="ts">
-  import Icon from "$ui/Icon.svelte";
   import type { DawProject } from "./project.svelte";
   import { ROWS, LABELS, pitchOf, octaveName, nextOctave, nextVelocity } from "../../../../web/daw/keyplay.js";
 
@@ -92,10 +91,6 @@
       <kbd>{labels.BracketLeft}</kbd><kbd>{labels.BracketRight}</kbd> Velocity {velocity}
     </span>
   </div>
-  <button class="icon-btn rec" class:on={project.recording} aria-pressed={project.recording} data-daw="rec"
-          onclick={() => project.setRecording(!project.recording)}
-          title={project.recording ? "Stop recording" : "Record: keys you play go into the pattern at the playhead"}
-          aria-label="Record"><Icon name="record" size={18} /></button>
 </section>
 
 <style>
@@ -122,9 +117,5 @@
     display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box;
     border: 1px solid var(--line); border-radius: 4px; font: 600 10px/1 var(--mono); color: var(--text);
   }
-  .rec { margin-left: auto; }
-  .rec.on { color: var(--bad); background: var(--bad-soft); }
-  @media (prefers-reduced-motion: no-preference) { .rec.on { animation: recpulse 1.2s ease-in-out infinite; } }
-  @keyframes recpulse { 50% { opacity: 0.55; } }
   @media (prefers-reduced-motion: reduce) { .key { transition: none; } }
 </style>

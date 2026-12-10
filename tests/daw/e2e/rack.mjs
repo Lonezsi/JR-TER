@@ -69,9 +69,11 @@ try {
   const lastUndo = () => js(`[...document.querySelectorAll("button")].filter(b => b.textContent.trim() === "Undo").at(-1)?.click(); true`);
   const tap = async (x, y) => { await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await sleep(60); await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(600); };
   // A finger: down, two moves, up. dy > 0 moves it up.
+  const touchDragX = async (p, dx) => { const pt = (x) => [{ x, y: p.y }]; await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt(p.x) }); await sleep(60); await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pt(p.x + dx / 2) }); await sleep(60); await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pt(p.x + dx) }); await sleep(60); await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(700); };
   const touchDrag = async (p, dy) => { const pt = (y) => [{ x: p.x, y }]; await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt(p.y) }); await sleep(60); await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pt(p.y - dy / 2) }); await sleep(60); await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pt(p.y - dy) }); await sleep(60); await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(700); };
   const center = (sel) => js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   const pickTrack = async (label) => { await js(pickTrackIn(label)); await sleep(400); };
+  const dragX = async (p, dx) => { await mouse("mouseMoved", p.x, p.y, "none", 0); await mouse("mousePressed", p.x, p.y); await mouse("mouseMoved", p.x + dx / 2, p.y, "left", 1); await mouse("mouseMoved", p.x + dx, p.y, "left", 1); await mouse("mouseReleased", p.x + dx, p.y, "left", 0); await sleep(700); };
   const drag = async (p, dy) => { await mouse("mouseMoved", p.x, p.y, "none", 0); await mouse("mousePressed", p.x, p.y); await mouse("mouseMoved", p.x, p.y - dy / 2, "left", 1); await mouse("mouseMoved", p.x, p.y - dy, "left", 1); await mouse("mouseReleased", p.x, p.y - dy, "left", 0); await sleep(700); };
 
   for (const [theme, w, h, mobile] of [["dark", 1400, 900, false], ["light", 1400, 900, false], ["dark", 390, 844, true], ["light", 390, 844, true]]) {
@@ -104,23 +106,24 @@ try {
   await drag(await xy(0, 4), 30);
   let s4 = (await stepsOf(0))[4];
   ok("drag up raises velocity and saves", s4 && s4.velocity > 100 && (await lit(0)).includes(4), JSON.stringify(s4));
-  // the velocity lane under the picked channel: a drag down across it paints velocities
-  ok("the picked channel has a velocity lane", await js(`!!document.querySelector("[data-daw=vlane]")`));
-  const lane = await js(`(() => { const r = document.querySelector('[data-daw=vlane] [data-vi="4"]').getBoundingClientRect(); return { x: r.x + r.width / 2, top: r.y, h: r.height }; })()`);
-  await mouse("mouseMoved", lane.x, lane.top + 4, "none", 0); await mouse("mousePressed", lane.x, lane.top + 4);
-  await mouse("mouseMoved", lane.x, lane.top + lane.h - 6, "left", 1); await mouse("mouseReleased", lane.x, lane.top + lane.h - 6, "left", 0); await sleep(700);
+  // no velocity row any more: the fill inside the step is the velocity, and a drag on the step sets it
+  ok("there is no velocity lane or Velocity/Pitch switch", await js(`!document.querySelector("[data-daw=vlane]") && !document.querySelector('.rack [role=radio]')`));
+  const fillOf = (i) => js(`parseFloat(document.querySelector('.rack [data-t="0"][data-i="${i}"] .fill')?.style.height || "0")`);
+  const f4 = await fillOf(4);
+  await drag(await xy(0, 4), -60);
   s4 = (await stepsOf(0))[4];
-  ok("dragging in the lane lowers that step's velocity and saves it", s4 && s4.velocity < 30, JSON.stringify(s4));
-  await q('.rack [role=radio][title^="Drag a lit step up or down to set its note"]'); await sleep(300);
-  await drag(await xy(0, 4), 40);
+  ok("dragging a step down lowers its velocity and its fill", s4 && s4.velocity < 100 && (await fillOf(4)) < f4, JSON.stringify([s4, f4, await fillOf(4)]));
+  await dragX(await xy(0, 4), 40);
   s4 = (await stepsOf(0))[4];
-  ok("Pitch lane: drag changes the note", s4 && s4.pitch > 36, JSON.stringify(s4));
-  ok("Pitch lane shows note names", await js(`!!document.querySelector('.rack [data-t="0"][data-i="4"] span')`));
+  ok("dragging a step sideways changes its note", s4 && s4.pitch > 36, JSON.stringify(s4));
+  ok("a step tuned off the channel key shows its note name", await js(`!!document.querySelector('.rack [data-t="0"][data-i="4"] span')`));
   await shot("rack-pitch");
   await js(`document.querySelector('.rack [data-t="0"][data-i="8"]').focus(); true`);
-  const pBefore = (await stepsOf(0))[8].pitch;
-  await key("ArrowUp", "ArrowUp", 38);
-  ok("Up on a step nudges it", (await stepsOf(0))[8].pitch === pBefore + 1);
+  const pBefore = (await stepsOf(0))[8].pitch, vBefore = (await stepsOf(0))[8].velocity;
+  await key("ArrowDown", "ArrowDown", 40);
+  ok("Down on a step lowers its velocity", (await stepsOf(0))[8].velocity === Math.max(1, vBefore - 8), String((await stepsOf(0))[8].velocity));
+  await key("ArrowUp", "ArrowUp", 38, 8);
+  ok("Shift+Up on a step raises its note", (await stepsOf(0))[8].pitch === pBefore + 1, String((await stepsOf(0))[8].pitch));
   await key("ArrowRight", "ArrowRight", 39);
   ok("Right on a step moves focus", await js(`document.activeElement?.dataset.i === "9"`));
   // channel keys: copy kick's row, paste onto Snare
@@ -180,10 +183,9 @@ try {
   p = await xy(0, 0); await touchDrag(p, -40);
   let tv = (await stepsOf(0))[0];
   ok("touch: dragging a lit cell down lowers its velocity", tv && tv.velocity < 100, JSON.stringify(tv));
-  await tap(...Object.values(await center('.rack [role=radio][title^="Drag a lit step up or down to set its note"]'))); await sleep(300);
-  p = await xy(0, 0); await touchDrag(p, 40);
+  p = await xy(0, 0); await touchDragX(p, 40);
   tv = (await stepsOf(0))[0];
-  ok("touch: in the Pitch lane the same drag changes the note", tv && tv.pitch > 36, JSON.stringify(tv));
+  ok("touch: a sideways drag changes the note", tv && tv.pitch > 36, JSON.stringify(tv));
   await js(menuPath("[data-daw=rollmore]", "Piano roll")); await sleep(400);
   ok("touch: the switch flips to the piano roll", await js(`!document.querySelector('[data-daw=rack]') && !!document.querySelector('[data-daw=roll-canvas]')`));
   ok("touch: the switch is on screen and tidy on a phone", await js(`(() => { const r = document.querySelector('[data-daw=rollmore]').getBoundingClientRect(); return r.right <= innerWidth + 1 && r.width >= 28 && document.documentElement.scrollWidth <= innerWidth + 1; })()`));

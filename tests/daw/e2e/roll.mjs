@@ -111,7 +111,7 @@ try {
   // the sound picker: swap track A's sound, notes stay; the toast's Undo and Ctrl+Z bring it back
   const track0 = async () => (await stored()).tracks[0];
   const pickSound = async (label) => {
-    await js(`document.querySelector(".roll [data-daw=sound]").click(); true`); await sleep(500);
+    await js(`document.querySelector(".roll [data-daw=sound]").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 300, clientY: 200 })); true`); await sleep(500);
     const items = await js(`[...document.querySelectorAll("[role=menu] [role=menuitem]")].map((b) => b.textContent.trim())`);
     await js(`[...document.querySelectorAll("[role=menu] [role=menuitem]")].find((b) => b.textContent.trim() === ${JSON.stringify(label)}).click(); true`); await sleep(700);
     return items;
@@ -129,6 +129,20 @@ try {
   await key("z", "KeyZ", 90, 2);
   ok("Ctrl+Z brings Piano back too", (await track0()).instrument === "piano", (await track0()).instrument);
   await shot("roll-sound");
+  // the instrument dropdown: the song's instruments, New instrument, Duplicate, Swap
+  const nTracks = async () => (await stored()).tracks.length;
+  const t0n = await nTracks();
+  await js(`document.querySelector(".roll [data-daw=soundmenu]").click(); true`); await sleep(500);
+  const list = await js(`[...document.querySelectorAll("[role=menu] [role=menuitem]")].map((b) => b.textContent.trim())`);
+  ok("the arrow lists the song's instruments, then New instrument, Duplicate and Swap", list.length >= t0n + 3 && list.some((x) => x.startsWith("New instrument")) && list.some((x) => x.startsWith("Duplicate")) && list.some((x) => x.startsWith("Swap this sound")), JSON.stringify(list));
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(300);
+  await js(menuPath(".roll [data-daw=soundmenu]", "New instrument", "Piano")); await sleep(600);
+  ok("New instrument > Piano adds a track even though a Piano exists", (await nTracks()) === t0n + 1, String(await nTracks()));
+  await js(menuPath(".roll [data-daw=soundmenu]", "Duplicate")); await sleep(600);
+  const st2 = await stored();
+  ok("Duplicate adds a copy with the same notes", st2.tracks.length === t0n + 2 && st2.tracks.at(-1).instrument === st2.tracks.at(-2).instrument && JSON.stringify(st2.tracks.at(-1).notes) === JSON.stringify(st2.tracks.at(-2).notes));
+  await js(menuPath(".roll [data-daw=soundmenu]", "A")); await sleep(500);
+  ok("picking an instrument in the list makes it the Roll's track", await js(`document.querySelector(".roll [data-daw=sound]").getAttribute("aria-label").startsWith("Instrument of A:")`));
   // the switch: the drum grid for this track, and back
   await js(menuPath("[data-daw=rollmore]", "Drum grid")); await sleep(400);
   ok("More > Drum grid shows the drum grid and saves it on the track", await js(`!!document.querySelector('[data-daw=rack] [data-t="0"]')`) && (await stored()).tracks[0].roll === "drums");

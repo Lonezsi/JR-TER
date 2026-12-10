@@ -76,10 +76,9 @@ export function rotateNotes(track, by, count) {
 export function dragStep(lane, v0, dy) {
   return lane === "velocity" ? clamp(Math.round(v0 + dy * 0.8), 1, 127) : clamp(Math.round(v0 + dy / 8), 0, 127);
 }
-/** Velocity for a pointer at height y (0 = top) in a lane h tall: the bottom is 1, the top 127. */
-export function laneVelocity(y, h) {
-  if (!(h > 0)) return 1;
-  return clamp(Math.round(1 + (1 - y / h) * 126), 1, 127);
+/** Which way a drag on a lit step goes once it has moved: sideways changes the note, up or down the velocity. */
+export function dragAxis(dx, dy) {
+  return Math.abs(dx) > Math.abs(dy) ? "pitch" : "velocity";
 }
 /** An arrow key's change to a lit note: velocity by 8, pitch by a semitone. */
 export function nudgeStep(step, lane, dv) {

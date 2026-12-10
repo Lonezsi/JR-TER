@@ -1,0 +1,9 @@
+{
+ "bump": "minor",
+ "title": "DAW: instrument list, drag the drum steps, one Rec",
+ "notes": [
+  "The Roll's instrument dropdown now lists the instruments in your song. New instrument holds the old list of every sound and adds a new track, so you can have the same sound twice. Duplicate makes a copy of the instrument with its notes, and Swap this sound replaces it.",
+  "Drum steps show their velocity as the height of the fill. The Velocity row is gone: drag a step up or down for velocity and sideways for its note. Up and Down keys change velocity, Shift with them changes the note.",
+  "The keyboard panel no longer has its own Rec button. Only the one in the transport is left."
+ ]
+}

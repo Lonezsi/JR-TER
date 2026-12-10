@@ -3,10 +3,9 @@
 
      A 16th grid over the channel's notes (song format 12 has no steps: the Roll's notes are the one
      source of truth). One row per channel set to the drum grid (track.roll, rackops.rollViewOf), a cell for every sixteenth of the pattern (a bar is 16).
-     Under the picked channel a velocity lane shows a bar per lit step: drag across it to paint velocities.
      A cell with one note that starts on it and is a sixteenth long shows that note: tap to turn it on
-     or off; drag a lit one up or down for its velocity (or its pitch, in the Pitch lane); the right
-     button clears it. A cell whose notes can't be one step (several notes, a start off the grid,
+     or off; drag a lit one up or down for its velocity (the fill inside it is the velocity) or sideways
+     for its pitch; the right button clears it. A cell whose notes can't be one step (several notes, a start off the grid,
      another length) shows a jumbled-note mark and is left alone: tapping it offers the piano roll, and
      copy, clear and paste skip it. Above the rows: the patterns (pick, New, Duplicate, Delete with
      Undo), the pattern's name, swing (a playback rule on notes on odd sixteenths), and the buttons
@@ -14,26 +13,23 @@
 
      Keys, as FL's channel rack (the picked channel): Ctrl+C, X, V copy, cut and paste its step notes;
      Delete clears them; Ctrl+B clones the channel; Left and Right shift the notes a sixteenth round
-     the pattern; Up and Down pick another channel. On a cell: Up and Down change it, Left and Right
+     the pattern; Up and Down pick another channel. On a cell: Up and Down change its velocity (Shift: its note), Left and Right
      move along. Velocity and pitch drag with a mouse or a finger. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
   import { dropTarget } from "$lib/dragdrop.svelte";
   import { zoneTarget } from "./drops";
   import Slider from "$ui/Slider.svelte";
-  import Segmented from "$ui/Segmented.svelte";
-  import { toast } from "$lib/toast.svelte";
-  import { cloneTrack } from "../../../../web/daw/pattern.js";
+    import { toast } from "$lib/toast.svelte";
   import { showMenu } from "$lib/menu.svelte";
-  import { noteName, stepFill, dragStep, nudgeStep, newTrack, addDrumKit, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, rollViewOf, laneVelocity, type RackNote, type RackCell } from "../../../../web/daw/rackops.js";
+  import { noteName, dragStep, dragAxis, nudgeStep, newTrack, addDrumKit, cellCount, cellsOf, toggleCell, gridNotes, clearGrid, pasteGrid, rotateNotes, rollViewOf, type RackNote, type RackCell } from "../../../../web/daw/rackops.js";
   import SoundPicker from "./SoundPicker.svelte";
   import type { DawProject, DawView } from "./project.svelte";
 
   let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
 
   type Step = RackNote | null;
-  type Lane = "velocity" | "pitch";
-  let lane = $state<Lane>("velocity");
+  let dragging = $state<{ ti: number; i: number; axis: "velocity" | "pitch" } | null>(null);
   let board: RackNote[] | null = null; // a channel's copied step notes
   type Tr = { name: string; key: number; notes: RackNote[] };
   const tracks = () => project.song.tracks as unknown as Tr[];
@@ -54,7 +50,7 @@
       name: pats[k]?.name || "Pattern 1",
       swing: Math.round((song.swing || 0) * 100),
       // Only the channels set to the grid; each keeps its real track number.
-      rows: tracks().map((t, ti) => ({ ti, name: t.name, drum: rollViewOf(t) === "drums", cells: cellsOf(t, cellCount(song)) })).filter((r) => r.drum),
+      rows: tracks().map((t, ti) => ({ ti, name: t.name, key: t.key, drum: rollViewOf(t) === "drums", cells: cellsOf(t, cellCount(song)) })).filter((r) => r.drum),
     };
   });
 
@@ -80,7 +76,7 @@
   }
 
   // ---- steps ----
-  type Drag = { ti: number; i: number; el: HTMLElement; y0: number; moved: boolean; before: string; v0: number; lit: boolean; id: number };
+  type Drag = { ti: number; i: number; el: HTMLElement; x0: number; y0: number; moved: boolean; before: string; v0: number; p0: number; axis: "velocity" | "pitch"; lit: boolean; id: number };
   let drag: Drag | null = null;
   const hit = (ti: number, i: number) => project.preview(tracks()[ti], noteAt(ti, i));
 
@@ -98,69 +94,28 @@
     if (e.button === 2) { e.preventDefault(); if (s) toggle(ti, i); return; }
     if (e.button !== 0) return;
     project.sel = ti;
-    drag = { ti, i, el: e.currentTarget as HTMLElement, y0: e.clientY, moved: false, before: project.snap(), v0: s ? (lane === "velocity" ? s.velocity : s.pitch) : 0, lit: !!s, id: e.pointerId };
+    drag = { ti, i, el: e.currentTarget as HTMLElement, x0: e.clientX, y0: e.clientY, moved: false, before: project.snap(), v0: s ? s.velocity : 0, p0: s ? s.pitch : 0, axis: "velocity", lit: !!s, id: e.pointerId };
     try { drag.el.setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
   }
   function move(e: PointerEvent) {
     const d = drag;
     if (!d || e.pointerId !== d.id) return;
-    const dy = d.y0 - e.clientY;
-    if (!d.lit || (!d.moved && Math.abs(dy) < (e.pointerType === "mouse" ? 3 : 6))) return;
-    d.moved = true;
+    const dx = e.clientX - d.x0, dy = d.y0 - e.clientY;
+    if (!d.lit || (!d.moved && Math.hypot(dx, dy) < (e.pointerType === "mouse" ? 3 : 6))) return;
+    if (!d.moved) { d.axis = dragAxis(dx, dy); d.moved = true; }
     const s = noteAt(d.ti, d.i);
     if (!s) return;
-    const v = dragStep(lane, d.v0, dy);
-    if (lane === "velocity") s.velocity = v;
-    else { if (v !== s.pitch) project.preview(tracks()[d.ti], { ...s, pitch: v }); s.pitch = v; }
+    dragging = { ti: d.ti, i: d.i, axis: d.axis };
+    if (d.axis === "velocity") s.velocity = dragStep("velocity", d.v0, dy);
+    else { const v = dragStep("pitch", d.p0, dx); if (v !== s.pitch) project.preview(tracks()[d.ti], { ...s, pitch: v }); s.pitch = v; }
     touched();
   }
   function up(e: PointerEvent, cancelled: boolean) {
     const d = drag;
     if (!d || e.pointerId !== d.id) return;
-    drag = null;
+    drag = null; dragging = null;
     if (d.moved) { project.change(() => {}); return; }
     if (!cancelled) { e.preventDefault(); toggle(d.ti, d.i); }
-  }
-  // ---- the velocity lane under the picked channel: paint a bar's height across its steps ----
-  let paint: { ti: number; id: number; changed: boolean; el: HTMLElement } | null = null;
-  let hot = $state<{ i: number; v: number } | null>(null);
-  function paintAt(e: PointerEvent) {
-    const p = paint;
-    if (!p) return;
-    const lane = p.el.getBoundingClientRect();
-    const cell = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-vi]");
-    if (!cell || !p.el.contains(cell)) return;
-    const i = Number(cell.dataset.vi), s = noteAt(p.ti, i);
-    if (!s) return;
-    const v = laneVelocity(e.clientY - lane.top, lane.height);
-    if (s.velocity !== v) { s.velocity = v; p.changed = true; touched(); }
-    hot = { i, v };
-  }
-  function laneDown(e: PointerEvent, ti: number) {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const el = e.currentTarget as HTMLElement;
-    paint = { ti, id: e.pointerId, changed: false, el };
-    try { el.setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
-    paintAt(e);
-  }
-  function laneMove(e: PointerEvent) { if (paint && e.pointerId === paint.id) paintAt(e); }
-  function laneUp(e: PointerEvent) {
-    const p = paint;
-    if (!p || e.pointerId !== p.id) return;
-    paint = null; hot = null;
-    if (p.changed) project.change(() => {});
-  }
-  // The lane lines up with the steps: how far in from the row's left the first row's steps start (name and sound picker).
-  function lead(node: HTMLElement) {
-    const m = () => {
-      const row = document.querySelector<HTMLElement>(".rack .row:not(.lanerow)"), s = row?.querySelector<HTMLElement>(".steps");
-      if (row && s) node.style.setProperty("--lead", s.getBoundingClientRect().left - row.getBoundingClientRect().left + "px");
-    };
-    m(); requestAnimationFrame(m);
-    const ro = new ResizeObserver(m), first = document.querySelector(".rack .row");
-    if (first) ro.observe(first);
-    return { destroy: () => ro.disconnect() };
   }
   function focusStep(ti: number, i: number) {
     (document.querySelector(`.rack [data-t="${ti}"][data-i="${i}"]`) as HTMLElement | null)?.focus();
@@ -170,7 +125,7 @@
       e.preventDefault(); e.stopPropagation();
       const s = noteAt(ti, i);
       if (!s) return;
-      project.change(() => nudgeStep(s, lane, e.key === "ArrowUp" ? 1 : -1));
+      project.change(() => nudgeStep(s, e.shiftKey ? "pitch" : "velocity", e.key === "ArrowUp" ? 1 : -1));
       hit(ti, i);
       focusStep(ti, i);
     } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -192,7 +147,7 @@
       if (lk === "c") board = gridNotes(tr, n);
       else if (lk === "v") { if (!board) return; const b = board; project.change(() => pasteGrid(tr, b, n)); }
       else if (lk === "x" || lk === "b") {
-        if (lk === "b") { let at = -1; project.change((s) => { at = cloneTrack(s, project.sel); }); if (at >= 0) { project.sel = at; toast("Channel cloned."); } }
+        if (lk === "b") project.duplicateTrack(project.sel);
         else if (!gridNotes(tr, n).length) return;
         else { board = gridNotes(tr, n); project.removing("Steps cleared.", () => { clearGrid(tr, n); }); }
       } else return;
@@ -215,10 +170,6 @@
   <!-- The pattern (pick, new, rename, colour, delete) is the Roll's Pattern picker above. Here: what a drag on a lit
        step changes, the swing, and one Add for channels, a drum kit, or a one-shot of your own. -->
   <div class="gbar" role="toolbar" aria-label="Drum grid tools">
-    <span class="lane"><Segmented size="sm" captions label="A drag on a lit step changes" value={lane} options={[
-      { value: "velocity", label: "Velocity", icon: "velocity", title: "Drag a lit step up or down to set how hard it hits" },
-      { value: "pitch", label: "Pitch", icon: "pitch", title: "Drag a lit step up or down to set its note" },
-    ]} tips={{ velocity: "Velocity: drag a lit step up or down to set how hard it hits.", pitch: "Pitch: drag a lit step up or down to set its note." }} onchange={(v) => (lane = v as Lane)} /></span>
     <span class="swing" data-tip="Swing: notes on the off sixteenths come this much late">
       <Icon name="swing" size={16} />
       <span class="sw"><Slider value={view.swing} min={0} max={100} step={1} reset={0} label="Swing" oninput={swing} onchange={() => project.change(() => {})} /></span>
@@ -242,29 +193,13 @@
               {@const jam = jumbledOf(c)}
               <button class="step" class:beat={i % 4 === 0} class:bar={i > 0 && i % 16 === 0} class:jumble={jam} class:now={project.step === i} data-daw="step" data-t={ti} data-i={i}
                       aria-pressed={!!s} aria-label={jam ? `${r.name} step ${i + 1}: notes that don't fit one step, edit them in the Roll` : `${r.name} step ${i + 1}`}
-                      style:--fill={stepFill(s, lane).toFixed(3)}
+                      data-tip="Tap to turn on or off. Drag up or down for how hard it hits, sideways for its note."
                       onpointerdown={(e) => down(e, ti, i)} onpointermove={move} onpointerup={(e) => up(e, false)} onpointercancel={(e) => up(e, true)}
                       oncontextmenu={(e) => e.preventDefault()} onkeydown={(e) => stepKey(e, ti, i)}
                       onclick={(e) => { if (e.detail === 0) toggle(ti, i); }}>
-                {#if jam}<span><Icon name="shuffle" size={14} /></span>{:else if s && lane === "pitch"}<span>{noteName(s.pitch)}</span>{/if}
+                {#if s && !jam}<i class="fill" style:height="{(s.velocity / 127 * 100).toFixed(1)}%"></i>{/if}
+                {#if jam}<span><Icon name="shuffle" size={14} /></span>{:else if s && dragging && dragging.ti === ti && dragging.i === i}<span>{dragging.axis === "velocity" ? s.velocity : noteName(s.pitch)}</span>{:else if s && s.pitch !== r.key}<span>{noteName(s.pitch)}</span>{/if}
               </button>
-            {/each}
-          </div>
-        </div>
-      {/each}
-      {#each view.rows.filter((r) => r.ti === project.sel) as r (r.ti)}
-        <!-- The velocity lane for the picked channel: its own row under the others, so picking a channel never moves a step. -->
-        <div class="lanerow" use:lead>
-          <span class="name" aria-hidden="true">Velocity</span>
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="vlane steps" style:--n={r.cells.length} data-daw="vlane" data-tip="Velocity: drag across the lit steps to set how hard each one hits"
-               onpointerdown={(e) => laneDown(e, r.ti)} onpointermove={laneMove} onpointerup={laneUp} onpointercancel={laneUp}>
-            {#each r.cells as c, i (i)}
-              {@const s = noteOf(c)}
-              <div class="vc" class:bar={i > 0 && i % 16 === 0} data-vi={i}>
-                {#if s}<i style:height="{(s.velocity / 127 * 100).toFixed(1)}%"></i>{/if}
-                {#if s && hot && hot.i === i}<output>{s.velocity}</output>{/if}
-              </div>
             {/each}
           </div>
         </div>
@@ -278,7 +213,6 @@
 <style>
   .rack { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
   .gbar { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
-  .lane { display: inline-flex; }
   .swing { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); flex: 1 1 auto; min-width: 0; max-width: 260px; }
   .swing :global(svg) { flex: none; }
   .sw { display: inline-flex; flex: 1 1 auto; min-width: 60px; }
@@ -286,14 +220,6 @@
   .swing output small { font-size: 10px; font-weight: 600; color: var(--text-3); }
   .add { margin-left: auto; flex: none; }
   .rows { display: flex; flex-direction: column; gap: var(--s1); overflow-x: auto; padding-bottom: var(--s1); }
-  .lanerow { display: flex; align-items: center; gap: var(--s2); min-width: max-content; margin-top: var(--s2); }
-  .lanerow .name { color: var(--text-3); }
-  .lanerow .vlane { margin-left: calc(var(--lead, 0px) - 110px - var(--s2)); }
-  .vlane { height: 48px; touch-action: none; cursor: ns-resize; }
-  .vc { position: relative; border-radius: var(--r-sm, 8px); background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid var(--line, color-mix(in srgb, var(--text) 16%, transparent)); overflow: hidden; box-sizing: border-box; }
-  .vc.bar { margin-left: var(--s2); }
-  .vc i { position: absolute; left: 3px; right: 3px; bottom: 0; background: var(--accent); border-radius: 3px 3px 0 0; }
-  .vc output { position: absolute; inset: 0 0 auto 0; text-align: center; font-size: 10px; color: var(--text); text-shadow: 0 0 2px var(--bg, transparent); }
   .row { display: flex; align-items: center; gap: var(--s2); min-width: max-content; }
   .name {
     position: sticky; left: 0; z-index: 1; width: 110px; flex: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -312,10 +238,8 @@
     font-size: 10px; color: var(--text);
   }
   .step.beat { background: color-mix(in srgb, var(--text) 11%, transparent); }
-  .step[aria-pressed="true"] {
-    background: linear-gradient(to top, var(--accent) calc(var(--fill) * 100%), color-mix(in srgb, var(--accent) 22%, transparent) 0);
-    border-color: var(--accent);
-  }
+  .step[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); }
+  .step .fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); pointer-events: none; }
   .step span { position: absolute; inset: 0; display: grid; place-items: center; mix-blend-mode: normal; text-shadow: 0 0 2px var(--bg, transparent); }
   /* Notes that can't be one step: dashed, with a mark, and left alone. */
   .step.jumble { border: 1px dashed var(--accent); color: var(--accent); }

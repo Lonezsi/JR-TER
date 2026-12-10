@@ -13,6 +13,9 @@
 
        <SoundPicker {project} track={i} />           a chip with the sound's name
        <SoundPicker {project} track={i} compact />   only the instrument mark, for narrow rows
+       <SoundPicker {project} track={i} list />      the Roll's: the arrow's menu lists the song's instruments (pick one to work on it),
+                                                     then New instrument (any sound, as a new track), Duplicate and Swap this sound
+                                                     (right click and hold still open the replace menu)
      Both wear the instrument mark (InstrumentMark.svelte): the track's hue and a glyph for its kind of sound. -->
 <script lang="ts">
   import Icon from "$ui/Icon.svelte";
@@ -22,9 +25,9 @@
   import { soundOf, trackHue, instrumentGlyph } from "../../../../web/daw/soundops.js";
   import type { DawProject } from "./project.svelte";
   import { zoneTarget } from "./drops";
-  import { instrumentMenu } from "./soundMenu";
+  import { instrumentMenu, trackMenu } from "./soundMenu";
 
-  let { project, track, compact = false }: { project: DawProject; track: number; compact?: boolean } = $props();
+  let { project, track, compact = false, list = false }: { project: DawProject; track: number; compact?: boolean; list?: boolean } = $props();
 
   const now = $derived.by(() => {
     void project.rev;
@@ -35,7 +38,8 @@
   const glyph = $derived(instrumentGlyph(now.sound));
 
   const items = (): MenuItem[] => instrumentMenu(project, track);
-  function menuAt(e: MouseEvent) { e.stopPropagation(); showMenu(items(), { anchor: e.currentTarget as Element }); }
+  // The dropdown (the arrow, or a tap on a synth that has no window): in the Roll (list) the song's instruments, else the replace menu.
+  function menuAt(e: MouseEvent) { e.stopPropagation(); showMenu(list ? trackMenu(project) : items(), { anchor: e.currentTarget as Element }); }
   // Tap: the sampler or synth window. A built-in synth (or no sound yet) has none: the menu.
   function tap(e: MouseEvent) {
     const t = project.song.tracks[track];
@@ -86,8 +90,8 @@
             onpointerdown={holdDown} onclick={openHalf} oncontextmenu={rightClick} onkeydown={key}>
       <InstrumentMark {hue} {glyph} /><span class="truncate">{now.sound.label}</span>
     </button>
-    <button type="button" class="half arrow" aria-haspopup="menu" data-daw="soundmenu" aria-label="Switch the instrument of {now.name}"
-            data-tip="Switch to another sound (or drop one on the pill)" onclick={menuAt} oncontextmenu={rightClick}>
+    <button type="button" class="half arrow" aria-haspopup="menu" data-daw="soundmenu" aria-label={list ? "Instruments in this song" : `Switch the instrument of ${now.name}`}
+            data-tip={list ? "Instruments in this song, or a new one" : "Switch to another sound (or drop one on the pill)"} onclick={menuAt} oncontextmenu={rightClick}>
       <Icon name="chev-down" size={13} />
     </button>
   </span>

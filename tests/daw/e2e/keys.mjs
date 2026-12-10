@@ -59,7 +59,7 @@ try {
   ok("desktop: the Keys switch is beside the tempo", await has("[data-daw=keys]"));
   ok("the key map is hidden until Keys is on", !(await has("[data-daw=keymap]")));
   await js(`document.querySelector('[data-daw=keys]').click(); true`); await sleep(400);
-  ok("Keys on shows the key map with two rows, octave, velocity and Rec", await has("[data-daw=keymap]") && (await js(`document.querySelectorAll('[data-daw=keymap] .kb').length`)) === 2 && await has("[data-daw=rec]") && /Octave C3/.test(await text("[data-daw=octave]")));
+  ok("Keys on shows the key map with two rows, octave and velocity, and only one Record button", await has("[data-daw=keymap]") && (await js(`document.querySelectorAll('[data-daw=keymap] .kb').length`)) === 2 && await has("[data-daw=recbtn]") && (await js(`document.querySelectorAll('[aria-label=Record]').length`)) === 1 && /Octave C3/.test(await text("[data-daw=octave]")));
   await shot("keys-map");
 
   // a held key sounds through the picked track's strip (A, empty: silent without the key)
@@ -94,15 +94,15 @@ try {
   await go(`#/daw/${songId}?v=roll`, "light", 1400, 900, false);
   ok("the switch is remembered", await has("[data-daw=keymap]"));
   const n0 = (await notes()).length;
-  await js(`document.querySelector('[data-daw=rec]').click(); true`); await sleep(700);
-  ok("Rec starts playing", await js(`document.querySelector('[data-daw=play]').ariaLabel === "Stop"`) && await js(`document.querySelector('[data-daw=rec]').ariaPressed === "true"`));
+  await js(`document.querySelector('[data-daw=recbtn]').click(); true`); await sleep(700);
+  ok("Rec starts playing", await js(`document.querySelector('[data-daw=play]').ariaLabel === "Stop"`) && await js(`document.querySelector('[data-daw=recbtn]').ariaPressed === "true"`));
   await keyEv("keyDown", "q", "KeyQ", 81); await sleep(450);
   await keyEv("keyUp", "q", "KeyQ", 81); await sleep(300);
   await js(`document.querySelector('[data-daw=play]').click(); true`); await sleep(600);
   const ns = await notes(), got = ns[n0];
   ok("Rec put the played note in the pattern", ns.length === n0 + 1 && got.pitch === 60 && got.velocity === 100, JSON.stringify(ns));
   ok("on the grid, at least a step long", got && Math.abs(got.start / 0.25 - Math.round(got.start / 0.25)) < 1e-6 && got.length >= 0.25 && Math.abs(got.length / 0.25 - Math.round(got.length / 0.25)) < 1e-6, JSON.stringify(got));
-  ok("Stop turns Rec off", await js(`document.querySelector('[data-daw=rec]').ariaPressed === "false"`));
+  ok("Stop turns Rec off", await js(`document.querySelector('[data-daw=recbtn]').ariaPressed === "false"`));
   await js(`document.activeElement && document.activeElement.blur(); true`);
   await key("z", "KeyZ", 90, 2);
   ok("Ctrl+Z still undoes (the note is gone)", (await notes()).length === n0, JSON.stringify(await notes()));
