@@ -190,6 +190,9 @@
           <div class="steps" style:--n={r.cells.length}>
             {#each r.cells as c, i (i)}
               {@const s = noteOf(c)}
+              <!-- read off c itself: s is the same note object after an edit, so a const made from s would not notice the new velocity -->
+              {@const vel = c?.note ? c.note.velocity : 0}
+              {@const pit = c?.note ? c.note.pitch : 0}
               {@const jam = jumbledOf(c)}
               <button class="step" class:beat={i % 4 === 0} class:bar={i > 0 && i % 16 === 0} class:jumble={jam} class:now={project.step === i} data-daw="step" data-t={ti} data-i={i}
                       aria-pressed={!!s} aria-label={jam ? `${r.name} step ${i + 1}: notes that don't fit one step, edit them in the Roll` : `${r.name} step ${i + 1}`}
@@ -197,8 +200,8 @@
                       onpointerdown={(e) => down(e, ti, i)} onpointermove={move} onpointerup={(e) => up(e, false)} onpointercancel={(e) => up(e, true)}
                       oncontextmenu={(e) => e.preventDefault()} onkeydown={(e) => stepKey(e, ti, i)}
                       onclick={(e) => { if (e.detail === 0) toggle(ti, i); }}>
-                {#if s && !jam}<i class="fill" style:height="{(s.velocity / 127 * 100).toFixed(1)}%"></i>{/if}
-                {#if jam}<span><Icon name="shuffle" size={14} /></span>{:else if s && dragging && dragging.ti === ti && dragging.i === i}<span>{dragging.axis === "velocity" ? s.velocity : noteName(s.pitch)}</span>{:else if s && s.pitch !== r.key}<span>{noteName(s.pitch)}</span>{/if}
+                {#if s && !jam}<i class="fill" style:height="{(vel / 127 * 100).toFixed(1)}%"></i>{/if}
+                {#if jam}<span><Icon name="shuffle" size={14} /></span>{:else if s && dragging && dragging.ti === ti && dragging.i === i}<span>{dragging.axis === "velocity" ? vel : noteName(pit)}</span>{:else if s && pit !== r.key}<span>{noteName(pit)}</span>{/if}
               </button>
             {/each}
           </div>

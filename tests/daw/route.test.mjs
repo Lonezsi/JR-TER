@@ -189,7 +189,7 @@ test("the drum grid lives in the Roll: Rack.svelte on rackops.js, no Drumroll ta
   assert.match(roll, /id: "roll-drums"/);
   const r = read("ui/src/views/daw/Rack.svelte");
   assert.match(r, /web\/daw\/rackops\.js/);
-  for (const f of ["cloneTrack", "rotateNotes", "cellsOf", "toggleCell"]) assert.ok(r.includes(f + "("), f);
+  for (const f of ["duplicateTrack", "rotateNotes", "cellsOf", "toggleCell"]) assert.ok(r.includes(f + "("), f);
   const pp = read("ui/src/views/daw/PatternPicker.svelte");
   for (const f of ["addPattern", "removePattern", "renamePattern", "recolorPattern"]) assert.ok(pp.includes(f + "("), f);
   assert.match(pp, /project\.removing\(/, "a deleted pattern comes back with Undo");

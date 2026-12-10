@@ -30,7 +30,7 @@ export const menuPath = (sel, ...labels) => `(async () => {
 export const pickTrackIn = (label) => `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const want = ${JSON.stringify(label)}.replace(/^[0-9]+[.] */, "");
-  const to = (v) => { location.hash = location.hash.replace(/([?&])v=[a-z]+/, "$1v=" + v).replace(/^(#\/daw[^?]*)$/, "$1?v=" + v); };
+  const to = (v) => { location.hash = location.hash.replace(/([?&])v=[a-z]+/, "$1v=" + v).replace(/^(#\\/daw[^?]*)$/, "$1?v=" + v); };
   to("mixer");
   for (let i = 0; i < 20 && !document.querySelector(".mx-name[role=option]"); i++) await wait(200);
   const b = [...document.querySelectorAll(".mx-name[role=option]")].find((e) => (e.querySelector(".label")?.textContent || e.textContent || "").trim().startsWith(want));
