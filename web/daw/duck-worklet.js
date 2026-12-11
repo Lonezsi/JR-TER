@@ -3,7 +3,9 @@
 // Two files in one, like dsp.js: a plain ES module (the maths, tested in Node: tests/daw/duck.test.mjs) and the
 // AudioWorklet module (registerProcessor at the bottom; mixgraph.js loads it once per audio context, the bounce too).
 //
-// The processor has two inputs: 0 is the sound to duck, 1 is the key (the strip that triggers the ducking).
+// The processor has one input, the sound to duck, and a `key` AudioParam: the strip that triggers the ducking is
+// connected to it (an AudioParam hears its input as mono). With one input and one output the output follows the
+// input's channels, so a mono track stays mono and its pan law is unchanged.
 // The key's level is followed in dB with an attack and a release; every dB it is over the threshold takes
 // the sound down, up to `depth` % less volume once the key is DUCK_RANGE dB over. Single band: one follower, one gain.
 // Multiband: both the sound and the key are split at LOW_X and HIGH_X Hz into three bands, each band
@@ -91,19 +93,23 @@ export function createDucker(sr, ch = 2) {
 
 if (typeof registerProcessor === "function" && typeof AudioWorkletProcessor === "function") {
   registerProcessor("jriter-duck", class extends AudioWorkletProcessor {
+    static get parameterDescriptors() { return [{ name: "key", defaultValue: 0, automationRate: "a-rate" }]; }
     constructor(opts) {
       super();
       this.p = { threshold: -24, depth: 70, attack: 5, release: 150, multiband: false, low: 70, mid: 70, high: 70, ...((opts && opts.processorOptions) || {}) };
-      this.d = createDucker(sampleRate, 2);
+      this.d = null; this.ch = 0; this.k = new Float32Array(128);
       this.port.onmessage = (e) => { if (e.data && typeof e.data === "object") this.p = { ...this.p, ...e.data }; };
     }
-    process(inputs, outputs) {
-      const out = outputs[0], src = inputs[0] || [], key = inputs[1] || [];
+    process(inputs, outputs, params) {
+      const out = outputs[0], src = inputs[0] || [];
       const n = out[0] ? out[0].length : 0;
       if (!n) return true;
-      // a mono sound is ducked as two equal channels, so the output stays what it was
-      const ins = [src[0], src[1] || src[0]];
-      this.d.process(ins, key.length ? key : null, [out[0], out[1] || out[0]], n, this.p);
+      if (!src.length) { for (const c of out) c.fill(0); return true; }
+      if (out.length !== this.ch) { this.ch = out.length; this.d = createDucker(sampleRate, this.ch); }
+      if (this.k.length < n) this.k = new Float32Array(n);
+      const kp = params.key, key = this.k.subarray(0, n);
+      if (kp.length === 1) key.fill(kp[0]); else key.set(kp.subarray(0, n));
+      this.d.process(src, [key], out, n, this.p);
       return true;
     }
   });

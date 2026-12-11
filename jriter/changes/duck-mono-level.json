@@ -1,0 +1,8 @@
+{
+ "bump": "patch",
+ "title": "Sidechain keeps a mono track at its own level",
+ "notes": [
+  "The Sidechain and Multiband sidechain effects now follow the sound they get: a mono track stays mono and a stereo track stays stereo, so the effect no longer changes the level while the key is quiet.",
+  "The key strip is now heard as one mixed channel, which makes no difference for a key that sits in the middle."
+ ]
+}
