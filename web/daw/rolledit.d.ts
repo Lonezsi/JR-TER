@@ -21,6 +21,15 @@ export interface RollEdit {
   tap(c: Cell, tool: string): Note | null; longPress(c: Cell): boolean;
   act(what: string, arg?: number, hoverBeat?: number | null): number;
   pickAll(): void; unpick(): void;
+  /** Slice: cut the notes on rows p0..p1 at `beat`; how many were cut. */
+  sliceRows(beat: number, p0: number, p1: number): number;
+  /** Chop: start on the picked notes (or the whole track); how many. */
+  chopStart(): number;
+  chopShow(steps: { len: number; gap: boolean; level: number; shift: number }[], o: { speed?: number; level?: number; absolute?: boolean }): number;
+  chopAccept(): number; chopCancel(): void;
+  readonly chopping: boolean;
+  /** The Slice line being dragged. */
+  readonly cut: { beat: number; p0: number; p1: number } | null;
   readonly box: { b0: number; b1: number; p0: number; p1: number } | null;
   readonly span: { b0: number; b1: number } | null;
   readonly dragging: boolean; readonly dragMode: string | null; readonly lastLen: number; readonly lastVel: number; readonly clip: Note[];

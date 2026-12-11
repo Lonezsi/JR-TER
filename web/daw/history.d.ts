@@ -6,6 +6,7 @@ export interface History {
   redo(current: string): string | null;
   steps(): { past: { text: string; at: number }[]; future: { text: string; at: number }[] };
   go(current: string, n: number): string | null;
+  hold(on: boolean): void;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
 }
