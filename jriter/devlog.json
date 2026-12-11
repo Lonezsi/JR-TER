@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.101.2",
+  "date": "2026-12-12",
+  "name": "JR!TER",
+  "title": "Easier to grab glide tips on phones",
+  "notes": [
+   "The two black balls on a glide note now react to a press about a fingertip away from them.",
+   "A press near a tip grabs it instead of scrolling the roll.",
+   "On a short note the tip you are closer to is the one that moves."
+  ]
+ }, {
   "version": "4.101.1",
   "date": "2026-12-12",
   "name": "JR!TER",
