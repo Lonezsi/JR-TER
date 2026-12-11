@@ -92,7 +92,7 @@
   let tool = $state<Tool>("draw");
   const TOOL_SHORT: Record<Tool, string> = { draw: "place and move notes", paint: "lay a run of notes", erase: "tap or sweep notes away", select: "pick notes to change together" };
   function toolMenu(e: MouseEvent) {
-    showMenu([{ group: "Tool" }, ...TOOLS.map((t) => ({ label: t.label, sub: TOOL_SHORT[t.value], icon: t.icon, checked: tool === t.value, run: () => setTool(t.value) }))],
+    showMenu([{ group: "Tool" }, ...TOOLS.map((t) => ({ label: t.label, sub: TOOL_SHORT[t.value], icon: t.icon, hint: COARSE ? undefined : t.title.match(/\(([A-Z])\)/)?.[1], checked: tool === t.value, run: () => setTool(t.value) }))],
       { anchor: e.currentTarget as Element });
   }
   // The keys come here; the tool bar's own clicks tell through Segmented (same key, so one tip).
