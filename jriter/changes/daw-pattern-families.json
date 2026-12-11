@@ -1,0 +1,10 @@
+{
+ "bump": "minor",
+ "title": "DAW: what plays in this pattern, effect families, quieter tools",
+ "notes": [
+  "The instrument list shows what plays in the open pattern first, with how many notes each has, then the instruments that are not in it.",
+  "Effects wear their family's colour, very faintly: tone, dynamics, colour, space, motion, pitch. The Add menu lists them in the same families.",
+  "Add an effect sits as far from the last effect as the effects sit from each other.",
+  "Picking a tool says nothing; click the tool you already have to hear what it does."
+ ]
+}

@@ -37,7 +37,7 @@
   import { toast } from "$lib/toast.svelte";
   import type { Slot } from "$lib/audio/engine";
   import { RANGES, DEFAULT_RANGE } from "$lib/audio/eq";
-  import { ADDABLE, UNITS, rackOf, summary, valueOf } from "$lib/audio/rack";
+  import { ADDABLE, UNITS, FAMILIES, familyOf, rackOf, summary, valueOf, type Family } from "$lib/audio/rack";
   import { presetsFor, valuesOf, matching, saveMine, deleteMine } from "$lib/audio/fxpresets";
   import { store } from "$lib/util";
   import { MAX_BANDS, bandOfType } from "../../views/song/sound/editor.svelte";
@@ -135,12 +135,15 @@
   function addEffect(e: MouseEvent) {
     const anchor = e.currentTarget as HTMLElement, extra = more ? more(anchor) : [];
     showMenu([
-      { group: "Add an effect" },
-      ...addable.map((kind) => ({
-        label: UNITS[kind].name, sub: UNITS[kind].blurb, icon: "plus",
-        disabled: kind === "eq" && rack.some((u) => u.kind === "eq"),
-        run: () => { const id = ops.addUnit(kind); if (id) pick(id); },
-      })),
+      // grouped by what they do (rack.js FAMILIES), the same families the cards are tinted by
+      ...(Object.keys(FAMILIES) as Family[]).flatMap((f) => {
+        const kinds = addable.filter((k) => familyOf(k) === f);
+        return kinds.length ? [{ group: FAMILIES[f].label }, ...kinds.map((kind) => ({
+          label: UNITS[kind].name, sub: UNITS[kind].blurb, icon: "plus",
+          disabled: kind === "eq" && rack.some((u) => u.kind === "eq"),
+          run: () => { const id = ops.addUnit(kind); if (id) pick(id); },
+        }))] : [];
+      }),
       ...(extra.length ? [{ divider: true as const }, ...extra] : []),
     ], { anchor });
   }
@@ -215,6 +218,7 @@
           {#if dropAt === i && dragId}<li class="drop" aria-hidden="true"></li>{/if}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <li class="glass fx" class:open class:off={!u.on || data.bypass} class:dragging={dragId === u.id}
+              style:--fh={FAMILIES[familyOf(u.kind)].hue} data-family={familyOf(u.kind)}
               ondragover={(e) => { if (!readonly) dragOver(e, i); }}>
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div class="fxhead" draggable={!touch && !readonly}
@@ -223,7 +227,8 @@
               <button class="power" type="button" aria-label={u.on ? `Turn ${kind.name} off` : `Turn ${kind.name} on`}
                       aria-pressed={u.on} title={u.on ? "On" : "Off"} disabled={readonly} onclick={() => ops.toggleUnit(u.id)}>
                 <span class="bead"><Icon name="power" size={14} /></span></button>
-              <button class="fxname" type="button" aria-expanded={open} onclick={() => pick(open ? "" : u.id)}>
+              <button class="fxname" type="button" aria-expanded={open} onclick={() => pick(open ? "" : u.id)}
+                      data-tip="{FAMILIES[familyOf(u.kind)].label}: {kind.blurb}">
                 <span class="name">{kind.name}</span>
                 <span class="what num truncate">{summary(u, data)}</span>
               </button>
@@ -334,6 +339,14 @@
   .chain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
   .fx { border-radius: var(--r-lg); min-width: 0; transition: opacity var(--fast); }
   .fx.dragging { opacity: 0.4; }
+  /* Its family's colour, very faint: a wash from the left edge and a thin mark by the name.
+     Off, it goes grey like the rest of the card. */
+  .fxhead { border-radius: var(--r-lg); background: linear-gradient(90deg, hsl(var(--fh) 70% 60% / 0.08), transparent 45%); }
+  .fx.off .fxhead { background: none; }
+  .fxname .name::before { content: ""; flex: none; width: 3px; height: 14px; margin-right: 2px; border-radius: 2px; background: hsl(var(--fh) 65% 62% / 0.75); }
+  .fx.off .fxname .name::before { background: var(--line-2); }
+  /* as far from the last effect as the effects are from each other */
+  .chain + .addfx { margin-top: var(--s2); }
   .fxhead { display: flex; align-items: center; gap: var(--s2); min-height: 52px; padding: 0 var(--s2) 0 var(--s3); }
   .fxhead[draggable="true"] { cursor: grab; }
   .fxname {
