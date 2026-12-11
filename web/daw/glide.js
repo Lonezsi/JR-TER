@@ -38,8 +38,9 @@ export function glideAt(g, x) {
   return by(u);
 }
 
-/** Where a new glidy note's slide starts: this many semitones under it. */
-export const GLIDE_BELOW = 2;
+/** Where a new glidy note's slide starts: this many semitones under it. 0: a click makes a plain note,
+ *  and dragging its start tip is what adds a slide. */
+export const GLIDE_BELOW = 0;
 
 export const VIB_IN = 0.3, VIB_DEFAULT = [30, 5.5];
 

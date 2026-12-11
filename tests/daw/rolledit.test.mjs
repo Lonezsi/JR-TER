@@ -245,7 +245,7 @@ test("the middle of a steep glidy note moves it; only its tips change the slide"
   assert.equal(g.length, 0.25);
 });
 
-test("a new glidy note brings its own slide and drags like a normal note", () => {
+test("a new glidy note is a plain note until its start tip is dragged, and drags like one", () => {
   const notes = [{ pitch: 60, start: 0, length: 1, velocity: 90 }];
   const { edit, song } = setup(notes, { glidy: () => true });
   edit.down({ beat: 1, pitch: 64, pf: 64 }, { tool: "draw", button: 0 });
@@ -253,5 +253,5 @@ test("a new glidy note brings its own slide and drags like a normal note", () =>
   edit.up();
   const g = song.tracks[0].notes.find((n) => n.glide);
   assert.equal(g.pitch, 67);
-  assert.equal(g.from, 65, "its own slide, from two under it, moved along with it: not linked to the note before");
+  assert.equal(g.from, 67, "no slide until its start tip is dragged: not linked to the note before");
 });
