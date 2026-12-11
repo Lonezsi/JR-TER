@@ -38,6 +38,9 @@ export function glideAt(g, x) {
   return by(u);
 }
 
+/** Where a new glidy note's slide starts: this many semitones under it. */
+export const GLIDE_BELOW = 2;
+
 export const VIB_IN = 0.3, VIB_DEFAULT = [30, 5.5];
 
 /** A clean vibrato: [depth 1..200 cents, rate 0.5..12 Hz]; none (or no depth) is null. */
