@@ -231,3 +231,15 @@ test("placing a note never pulls the glidy notes around it over to it", () => {
   const g = song.tracks[0].notes.find((n) => n.pitch === 67);
   assert.equal(g.from, 60, "it still slides from the note it slid from");
 });
+
+test("the middle of a steep glidy note moves it; only its tips change the slide", () => {
+  const notes = [{ pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 72, start: 1, length: 0.25, velocity: 90, glide: [0.5, 0, 0.5, 1] }];
+  const { edit, song } = setup(notes, {});
+  const g = song.tracks[0].notes[1];
+  edit.down({ beat: 1.125, pitch: 66, pf: 66 }, { tool: "draw", button: 0 });
+  edit.move({ beat: 1.125, pitch: 67, pf: 67 });
+  edit.up();
+  assert.equal(g.pitch, 73, "moved as a whole");
+  assert.equal(g.from, 61, "its slide moved with it");
+  assert.equal(g.length, 0.25);
+});
