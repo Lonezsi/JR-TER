@@ -100,9 +100,10 @@
 <style>
   .wide { display: inline-flex; align-items: stretch; min-width: 0; width: auto; max-width: 11rem; padding: 0; overflow: hidden; }
   .half { display: inline-flex; align-items: center; min-width: 0; height: 100%; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-  /* The mark (22px) sits as far from the left edge and from the name as from the top and the
-     bottom: --ph is the pill's height, which the place that sizes it sets when it differs. */
-  .wide { --ph: 30px; --pin: calc((var(--ph) - 22px) / 2); }
+  /* The mark sits as far from the left edge and from the name as from the top and the bottom: --ph is
+     the pill's height, which the place that sizes it sets when it differs. In a tall pill (the bars' 42px
+     and 50px) the mark grows with it, 14px short of the height, as the Pattern button's badge does. */
+  .wide { --ph: 30px; --imark: max(22px, calc(var(--ph) - 14px)); --pin: calc((var(--ph) - var(--imark)) / 2); }
   @media (pointer: coarse) { .wide { --ph: 42px; } }
   .half.open { gap: var(--pin); padding: 0 var(--s2) 0 var(--pin); flex: 1 1 auto; text-align: left; -webkit-touch-callout: none; user-select: none; }
   .half.arrow { flex: none; padding: 0 var(--s2) 0 6px; color: var(--text-3); border-left: 1px solid hsl(var(--h, 200) 60% 55% / 0.35); }

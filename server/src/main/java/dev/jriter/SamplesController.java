@@ -1,5 +1,6 @@
 package dev.jriter;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class SamplesController {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    static final int HEARD_MOST = 600;
     static final List<String> EXT = List.of(".wav", ".mp3", ".ogg", ".opus", ".flac", ".m4a", ".aiff", ".aif", ".mid", ".midi");
     static final Map<String, String> TYPES = Map.of(
             ".wav", "audio/wav", ".mp3", "audio/mpeg", ".ogg", "audio/ogg", ".opus", "audio/ogg",
@@ -51,6 +54,10 @@ public class SamplesController {
     private static Map<String, Object> out(Map<String, Object> r) {
         Map<String, Object> o = new LinkedHashMap<>();
         for (String k : new String[] {"id", "name", "folder", "ext", "size", "duration", "created_at"}) o.put(k, r.get(k));
+        Object h = null;
+        String text = r.get("heard") == null ? "" : String.valueOf(r.get("heard"));
+        if (!text.isEmpty()) try { Object v = JSON.readValue(text, Object.class); if (v instanceof Map) h = v; } catch (Exception e) { /* none */ }
+        o.put("heard", h);
         return o;
     }
 
@@ -143,6 +150,15 @@ public class SamplesController {
             fields.put("name", n.isEmpty() ? r.get("name") : n);
         }
         if (body.containsKey("folder")) fields.put("folder", clean(body.get("folder"), FOLDER));
+        // what the DAW heard in it (samples.py HEARD_MOST): kept so it is worked out once
+        if (body.containsKey("heard")) {
+            Object h = body.get("heard");
+            if (h != null && !(h instanceof Map)) throw new ApiError("heard is an object");
+            String text;
+            try { text = h == null ? "" : JSON.writeValueAsString(h); } catch (Exception e) { throw new ApiError("heard is an object"); }
+            if (text.length() > HEARD_MOST) throw new ApiError("heard is too long");
+            fields.put("heard", text);
+        }
         if (!fields.isEmpty()) db.update("samples", Accounts.num(r.get("id")), fields);
         return Map.of("sample", out(row(db, id)));
     }

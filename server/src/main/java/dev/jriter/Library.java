@@ -179,6 +179,7 @@ public class Library {
         {"versions", "daw", "TEXT NOT NULL DEFAULT ''"},
         {"vocal_takes", "fx", "INTEGER NOT NULL DEFAULT 1"},
         {"albums", "opened", "INTEGER NOT NULL DEFAULT 0"},
+        {"samples", "heard", "TEXT NOT NULL DEFAULT ''"},
         {"albums", "stickers", "TEXT NOT NULL DEFAULT ''"},
         {"albums", "released_at", "TEXT NOT NULL DEFAULT ''"},
         {"albums", "store_link", "TEXT NOT NULL DEFAULT ''"},

@@ -34,7 +34,7 @@ export async function waitingRenders() {
 
 export async function mySamples() {
   const j = await get("/api/samples");
-  return (j.samples || []).map((x) => ({ kind: /^\.midi?$/i.test(x.ext || "") ? "midi" : "oneshot", id: x.id, name: x.name, folder: x.folder || "", src: `/api/samples/${x.id}/audio`, seconds: x.duration || 0 }));
+  return (j.samples || []).map((x) => ({ kind: /^\.midi?$/i.test(x.ext || "") ? "midi" : "oneshot", id: x.id, name: x.name, folder: x.folder || "", src: `/api/samples/${x.id}/audio`, seconds: x.duration || 0, heard: x.heard || null }));
 }
 
 // How long a sound is, from its bytes. 0 when the browser cannot decode it (it is kept anyway).

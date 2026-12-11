@@ -158,14 +158,15 @@
     display: inline-flex; align-items: center; gap: var(--s2); width: auto; min-width: 118px; max-width: 100%; flex: none;
     /* the badge sits as far from the left edge as from the top and bottom, and the arrow as far from the
        right edge as from its top and bottom: (height - border - the thing) / 2. --ctl is the bar's height. */
-    padding-left: calc((var(--ctl, 30px) - 2px - 22px) / 2); padding-right: calc((var(--ctl, 30px) - 2px - 13px) / 2);
+    --badge: max(22px, calc(var(--ctl, 30px) - 14px)); /* grows with the bar: 28px in 42, 36px in 50 */
+    padding-left: calc((var(--ctl, 30px) - 2px - var(--badge)) / 2); padding-right: calc((var(--ctl, 30px) - 2px - 13px) / 2);
     text-align: left; cursor: pointer;
   }
   .patpick.compact { min-width: 0; gap: 0; padding-right: var(--s1); }
   .patpick :global(svg) { flex: none; color: var(--text-3); }
   .sw {
-    flex: none; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 6px;
-    font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff;
+    flex: none; display: inline-grid; place-items: center; min-width: var(--badge, 22px); height: var(--badge, 22px); padding: 0 4px; border-radius: calc(var(--badge, 22px) * 0.28);
+    font-size: max(11px, calc(var(--badge, 22px) * 0.46)); font-weight: 700; font-variant-numeric: tabular-nums; color: #fff;
     background: hsl(var(--h) 55% 42%);
   }
   @media (prefers-reduced-motion: no-preference) { .sw { transition: background-color var(--fast); } }

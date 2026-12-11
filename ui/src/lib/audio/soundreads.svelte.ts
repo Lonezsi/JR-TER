@@ -5,13 +5,16 @@
  *   readBuffer(src, name, buf)   read from a buffer that is already decoded (the Add window has one)
  *   seen                   a Svelte action: reads the sound when its row scrolls into view
  *
+ * Your own samples keep their read on the server (samples.py heard): it comes with the list, so
+ * a sound is heard once for good, not once per browser. Song takes and PC sounds stay per device.
+ *
  * Reads happen one at a time, off the busy path (a pause between sounds), on a 22 kHz mono copy
  * of at most the first 45 seconds. A failed read stores nothing and is not retried this visit.
  */
 import { SvelteMap } from "svelte/reactivity";
 import { readSound, READ_VERSION, type SoundRead } from "./soundread.ts";
 import { isPc, pcBytes } from "../../../../web/daw/thispc.js";
-import type { LibSound } from "../../../../web/daw/library.js";
+import { changeSample, type LibSound } from "../../../../web/daw/library.js";
 
 const KEY = "jriter-daw-reads";
 const KEEP = 3000, RATE = 22050, LONG = 60;
@@ -42,7 +45,11 @@ function mono(buf: AudioBuffer): Float32Array {
 export function readBuffer(src: string, name: string, buf: AudioBuffer) {
   if (reads.has(src)) return;
   const r = readSound(mono(buf), buf.sampleRate, name);
-  if (r) { reads.set(src, r); save(); }
+  if (!r) return;
+  reads.set(src, r); save();
+  // one of your own samples: keep the read with it, so no browser has to hear it again
+  const own = /^\/api\/samples\/(\d+)\/audio$/.exec(src);
+  if (own) changeSample(+own[1], { heard: r }).catch(() => {});
 }
 
 const queue: LibSound[] = [], failed = new Set<string>(), queued = new Set<string>();
@@ -65,6 +72,8 @@ async function work() {
 }
 
 export function want(x: LibSound) {
+  const kept = x.heard as SoundRead | null | undefined;
+  if (kept && kept.v === READ_VERSION && !reads.has(x.src)) { reads.set(x.src, kept); return; }
   if (x.kind === "midi" || reads.has(x.src) || queued.has(x.src) || failed.has(x.src) || x.seconds > LONG) return;
   queued.add(x.src); queue.push(x);
   work();
