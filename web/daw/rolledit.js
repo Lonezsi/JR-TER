@@ -21,6 +21,11 @@ export function createRollEdit(deps) {
   let drag = null, box = null, span = null, clip = [], cut = null, chopS = null;
   let last = null; // the note touched last (its glide curve shows handles when nothing is picked)
   // A new note: normal, or glidy with the default curve when the note type is Glide.
+  // A glidy note keeps the start it slides from: it is pinned (note.from) when the note becomes glidy,
+  // and any glidy note still following its neighbour is pinned before a note is added, so placing a
+  // note never pulls the slides around it over to it.
+  const pin = (t, n) => { if (n.glide && n.from === undefined) n.from = glideFrom(t.notes, n) ?? n.pitch; };
+  const pinAll = (t) => { for (const n of t.notes) pin(t, n); };
   const fresh = (pitch, start, length) => ({ pitch, start, length, velocity: lastVel, ...(deps.glidy?.() ? { glide: [...GLIDE_DEFAULT] } : {}) });
 
   const track = () => deps.song().tracks[deps.sel()];
@@ -66,7 +71,7 @@ export function createRollEdit(deps) {
     const start = Math.max(0, free ? c.beat : snapFloor(c.beat, deps.step()));
     if (start >= roomLen()) return null;
     const n = fresh(c.pitch, start, Math.max(lastLen, deps.minLen()));
-    deps.change(() => { track().notes.push(n); grow(n.start + n.length); });
+    deps.change(() => { const t = track(); pinAll(t); t.notes.push(n); pin(t, n); grow(n.start + n.length); });
     last = n;
     return n;
   }
@@ -77,7 +82,7 @@ export function createRollEdit(deps) {
     deps.change(() => {
       if (o.shift) { // Shift makes copies first and drags those, as FL does
         const copies = group.map((m) => ({ ...m }));
-        t.notes.push(...copies);
+        pinAll(t); t.notes.push(...copies);
         n = copies[group.indexOf(n)]; group = copies;
         picked.clear(); for (const m of copies) picked.add(m);
       }
@@ -93,7 +98,7 @@ export function createRollEdit(deps) {
     picked.clear();
     const n = fresh(c.pitch, start, Math.max(lastLen, deps.minLen()));
     last = n;
-    deps.change(() => { track().notes.push(n); grow(n.start + n.length); });
+    deps.change(() => { const t = track(); pinAll(t); t.notes.push(n); pin(t, n); grow(n.start + n.length); });
     sound(n);
     drag = { mode: "move", n, group: [n], before, c0: c, was: [{ start: n.start, pitch: n.pitch, length: n.length }] };
   }
@@ -113,7 +118,7 @@ export function createRollEdit(deps) {
     let made = [];
     deps.change(() => {
       made = sliceAt(hits, beat);
-      t.notes.push(...made);
+      pinAll(t); t.notes.push(...made);
       hits.forEach((n, i) => { if (picked.has(n)) picked.add(made[i]); });
     });
     return made.length;
@@ -183,6 +188,7 @@ export function createRollEdit(deps) {
         d = clamp(d, -from, room - to);
         nudge(group, d);
         const dp = transpose(group, c.pitch - drag.c0.pitch);
+        for (const m of glidy) if (m.from !== undefined) m.from = clamp(m.from + dp, 0, 127); // the slide moves with it
         if (dp !== drag.dp) { drag.dp = dp; sound(n); }
       } else if (drag.mode === "end") {
         const d = sn(a.start + a.length + (c.beat - drag.c0.beat)) - (a.start + a.length);
@@ -312,10 +318,10 @@ export function createRollEdit(deps) {
       } else if (what === "up") { transpose(group, arg); sound(group[0]); }
       else if (what === "left") nudge(group, arg);
       else if (what === "quantize") quantize(group, deps.step() || 0.25);
-      else if (what === "glide") { for (const n of group) { if (arg) n.glide = n.glide || [...GLIDE_DEFAULT]; else delete n.glide; } }
+      else if (what === "glide") { for (const n of group) { if (arg) { n.glide = n.glide || [...GLIDE_DEFAULT]; pin(track(), n); } else { delete n.glide; delete n.from; } } }
       else if (what === "dup" || what === "paste") {
         const made = what === "dup" ? duplicate(group) : placeAt(clip, hoverBeat != null ? Math.max(0, snapFloor(hoverBeat, deps.step())) : spanOf(clip)?.from || 0);
-        t.notes.push(...made); picked.clear(); for (const n of made) picked.add(n);
+        pinAll(t); t.notes.push(...made); picked.clear(); for (const n of made) picked.add(n);
         grow(Math.max(...made.map((n) => n.start + n.length)));
       }
     });
@@ -338,7 +344,7 @@ export function createRollEdit(deps) {
       const gone = new Set([...S.src, ...S.made]);
       S.t.notes = S.t.notes.filter((n) => !gone.has(n));
       S.made = chopNotes(S.was, steps, o);
-      S.t.notes.push(...S.made);
+      pinAll(S.t); S.t.notes.push(...S.made);
       picked.clear(); for (const n of S.made) picked.add(n);
     });
     return S.made.length;

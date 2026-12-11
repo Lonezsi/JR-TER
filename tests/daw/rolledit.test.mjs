@@ -222,3 +222,12 @@ test("a glidy note's ends: the end moves where it lands, the start sets where it
   edit.up();
   assert.equal(g.from, undefined, "back onto the note before: it follows that note again");
 });
+
+test("placing a note never pulls the glidy notes around it over to it", () => {
+  const notes = [{ pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 67, start: 2, length: 1, velocity: 90, glide: [0.1, 0.8, 0.3, 1] }];
+  const { edit, song } = setup(notes, {});
+  edit.down({ beat: 1, pitch: 72, pf: 72 }, { tool: "draw", button: 0 });
+  edit.up();
+  const g = song.tracks[0].notes.find((n) => n.pitch === 67);
+  assert.equal(g.from, 60, "it still slides from the note it slid from");
+});
