@@ -87,7 +87,7 @@
     { value: "select", label: "Select", icon: "select", title: "Select: drag a box, Shift adds (E). Ctrl+drag selects in any tool" },
   ] as const;
   const TOOL_TIPS: Record<Tool, string> = {
-    draw: "Draw: tap a square to add a note, drag one to move it.",
+    draw: "Draw: tap a square to add a note, drag one to move it, tap one twice to delete it.",
     slice: "Slice: tap a note to cut it in two, or drag a line up or down across several. For a rhythm, pick notes and Chop them.",
     erase: "Delete: tap a note, or sweep over several.",
     select: "Select: tap notes to pick them, or drag a box. Picked notes get their own buttons.",
@@ -282,17 +282,20 @@
     // Glidy notes (and notes with vibrato) are a ribbon that goes where the pitch goes: from the note
     // before into this one along the curve, with the vibrato's wave on it. The picked glidy notes
     // show the curve's two dots: drag one and every picked one takes the same shape.
-    const curT = song.tracks[project.sel];
+    const curT = song.tracks[project.sel], focusN = edit.focus;
     glideDots = [];
     if (curT) {
       const notes = curT.notes as { pitch: number; start: number; length: number; velocity: number; glide?: Glide; vib?: [number, number] }[];
       const mid = (p: number) => y(p) + ROW / 2, spb = 60 / (song.bpm || 120), th = ROW - 2;
       for (const n of notes) {
-        const from = n.glide ? glideFrom(notes, n) : null, on = edit.picked.has(n as never), shaping = on && noteType === "glide";
-        const ribbon = from !== null || !!n.vib;
-        if (!ribbon && !shaping) continue; // a plain note, drawn as a box above
+        const on = edit.picked.has(n as never), shaping = noteType === "glide" && (on || n === focusN);
+        const from = n.glide ? glideFrom(notes, n) : null, ribbon = from !== null || !!n.vib;
         const xx = x(n.start), ww = Math.max(3, n.length * pb);
         if (xx + ww < GUTTER || xx > W) continue;
+        if (!ribbon && !shaping) { // a plain note, drawn as a box above; in Glide, a mark where its slide is grabbed
+          if (noteType === "glide") { g.globalAlpha = 0.7; g.fillStyle = fg; g.beginPath(); g.arc(xx, mid(n.pitch), COARSE ? 3 : 2, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
+          continue;
+        }
         const dur = n.length * spb;
         // the middle line, and the band around it turned with it (the same shape a press lands on, rolledit.js)
         const pts = ribbonLine(n, from, dur, x, mid, Math.round(clamp(ww / 2, 12, 400)));
@@ -308,7 +311,8 @@
         if (shaping) {
           // the ends you can move: where the slide begins and where it lands
           g.globalAlpha = 1; g.fillStyle = ink; g.strokeStyle = fg; g.lineWidth = 1.5;
-          for (const p of [pts[0], end]) { g.beginPath(); g.arc(p[0], p[1], 3, 0, Math.PI * 2); g.fill(); g.stroke(); }
+          // grab here: a ring at each tip, big enough for a finger on touch screens
+          for (const p of [pts[0], end]) { g.beginPath(); g.arc(p[0], p[1], COARSE ? 7 : 4, 0, Math.PI * 2); g.fill(); g.stroke(); }
           // vibrato: a little wave above the end. Its height is the depth, its width the speed; drag its dot
           const [depth, rate] = n.vib ?? [0, VIB_DEFAULT[1]];
           const below = mid(n.pitch) - vibDy(100) < RULER + 8; // no room above: it hangs below instead
@@ -604,14 +608,6 @@
     if (dot) { dotDrag = dot; touch = null; return; }
     const c = cell(e), ruler = inRuler(e);
     touch = { c, hit: ruler ? null : edit.hit(c), ruler, x0: scrollX, y0: scrollY, started: false, done: false };
-    longTimer = setTimeout(() => {
-      if (!touch || touch.started || !touch.hit || tool === "select" || classify(gs, performance.now()).kind !== "long") return;
-      if (tool === "slice") return;
-      touch.done = true;
-      navigator.vibrate?.(12);
-      edit.longPress(touch.c!);
-      refresh();
-    }, 460);
   }
   function touchMove(e: PointerEvent) {
     if (!fingers.has(e.pointerId)) return;
@@ -654,7 +650,8 @@
     const t = touch;
     edit.up();
     if (t && t.ruler && !t.started && classify(gs).kind === "tap") edit.unpick();
-    else if (t && !t.lane && !t.ruler && !t.done && !t.started && classify(gs).kind === "tap") edit.tap(t.c!, tool);
+    // a finger that let go without moving: a tap, however long it held (there is no long press)
+    else if (t && !t.lane && !t.ruler && !t.done && !t.started && (classify(gs).kind === "tap" || (!cancelled && classify(gs).kind === "none" && !!t.hit))) edit.tap(t.c!, tool);
     refresh();
     touchEnd();
   }

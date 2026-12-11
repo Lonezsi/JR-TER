@@ -9,6 +9,8 @@ export interface RollDeps {
   snap(): string;
   undoToast(text: string, before: string): void;
   coarse?: boolean;
+  /** The clock for telling two taps from one (ms). */
+  now?(): number;
   /** New notes are glidy (the Roll's note type). */
   glidy?(): boolean;
   /** A row's height in pixels, and the tempo: a glidy note is hit where its ribbon is drawn. */
@@ -22,12 +24,13 @@ export interface RollEdit {
   move(c: Cell, o?: { alt?: boolean }): void; up(): string | null; cancel(): void;
   velDown(beat: number, v: number, tol: number, what?: "velocity" | "fine", ramp?: boolean): void; velMove(beat: number, v: number, tol: number): void;
   wheelVel(c: Cell, dir: number): boolean;
-  tap(c: Cell, tool: string): Note | null; longPress(c: Cell): boolean;
   act(what: string, arg?: number, hoverBeat?: number | null): number;
   pickAll(): void; unpick(): void;
   /** Slice: cut the notes on rows p0..p1 at `beat`; how many were cut. */
   sliceRows(beat: number, p0: number, p1: number): number;
   glideOwners(): Note[];
+  tap(c: Cell, tool: string): Note | null;
+  readonly focus: Note | null;
   cursorAt(c: Cell, fat?: boolean): string | null;
   setGlidePoint(notes: Note[], which: 1 | 2, x: number, y: number): void;
   setVib(notes: Note[], depth: number, rate: number): void;

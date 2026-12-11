@@ -19,7 +19,10 @@ export function createRollEdit(deps) {
   let lastLen = deps.coarse ? 0.5 : 0.25; // a thumb can grab an eighth
   let lastVel = 90; // a new note is as loud as the last one you touched, as in FL
   let drag = null, box = null, span = null, clip = [], cut = null, chopS = null;
-  let last = null; // the note touched last (its glide curve shows handles when nothing is picked)
+  let last = null; // the note touched last
+  // A tapped note (touch) is half picked: it shows its slide handles but is not picked. Two taps on it delete it.
+  let focus = null, lastTap = { n: null, t: -1e9 };
+  const now = () => (deps.now ? deps.now() : Date.now());
   // A new note: normal, or glidy with the default curve when the note type is Glide.
   // A glidy note keeps the start it slides from: it is pinned (note.from) when the note becomes glidy,
   // and any glidy note still following its neighbour is pinned before a note is added, so placing a
@@ -78,6 +81,7 @@ export function createRollEdit(deps) {
   function removeNote(n) {
     const before = deps.snap();
     deps.change(() => { const t = track(); t.notes.splice(t.notes.indexOf(n), 1); picked.delete(n); });
+    if (focus === n) focus = null;
     return before;
   }
   function addNote(c, free) {
@@ -109,7 +113,7 @@ export function createRollEdit(deps) {
   function beginNew(c, o) {
     const before = deps.snap(), start = Math.max(0, o.alt ? c.beat : snapFloor(c.beat, deps.step()));
     if (start >= roomLen()) return;
-    if (picked.size) { picked.clear(); return; } // with notes picked, a click on empty space only unpicks them
+    if (picked.size || focus) { picked.clear(); focus = null; return; } // with notes picked, a click on empty space only unpicks them
     const n = fresh(c.pitch, start, Math.max(lastLen, deps.minLen()));
     last = n;
     deps.change(() => { const t = track(); pinAll(t); t.notes.push(n); grow(n.start + n.length); });
@@ -299,22 +303,19 @@ export function createRollEdit(deps) {
       return n;
     }
     if (tool === "slice") { if (n) sliceRows(sliceBeat(c.beat), n.pitch, n.pitch); return n; }
-    if (n) { lastLen = n.length; lastVel = n.velocity; last = n; sound(n); return n; }
-    if (picked.size) { picked.clear(); return null; } // with notes picked, a tap on empty space only unpicks them
+    if (n) {
+      if (lastTap.n === n && now() - lastTap.t < 400) { lastTap = { n: null, t: -1e9 }; deps.undoToast("Note deleted.", removeNote(n)); return null; } // two taps: gone
+      lastTap = { n, t: now() };
+      lastLen = n.length; lastVel = n.velocity; last = n; focus = n; sound(n); return n;
+    }
+    if (picked.size || focus) { picked.clear(); focus = null; return null; } // with notes picked, a tap on empty space only unpicks them
     const m = addNote(c);
     sound(m);
     return m;
   }
-  /** A long press on a note deletes it (the view says Undo). */
-  function longPress(c) {
-    const n = hit(c);
-    if (!n) return false;
-    deps.undoToast("Note deleted.", removeNote(n));
-    return true;
-  }
 
   const pickAll = () => { picked.clear(); for (const n of track()?.notes || []) picked.add(n); };
-  const unpick = () => picked.clear();
+  const unpick = () => { picked.clear(); focus = null; };
   const workOn = (all) => { const p = pickedNotes(); return p.length || !all ? p : track()?.notes || []; };
   /** What FL's keys and the picked row do. what: copy cut delete up left quantize dup paste. */
   function act(what, arg, hoverBeat) {
@@ -380,7 +381,9 @@ export function createRollEdit(deps) {
 
   return {
     /** The glidy notes whose curves can be dragged: the picked ones. */
-    glideOwners() { return glideMode() ? pickedNotes() : []; },
+    glideOwners() { if (!glideMode()) return []; const p = pickedNotes(); return p.length ? p : focus && track()?.notes.includes(focus) ? [focus] : []; },
+    /** The half-picked (tapped) note, or null. */
+    get focus() { const t = track(); return focus && t && t.notes.includes(focus) ? focus : null; },
     /** Vibrato on the notes given: depth in cents (0 takes it off) and rate in Hz. */
     setVib(notes, depth, rate) {
       deps.change(() => { for (const n of notes) { if (depth >= 0.5) n.vib = [Math.round(depth), Math.round(rate * 10) / 10]; else delete n.vib; } });
@@ -390,7 +393,7 @@ export function createRollEdit(deps) {
       deps.change(() => { for (const n of notes) { const g = [...(n.glide || GLIDE_DEFAULT)]; g[which === 1 ? 0 : 2] = clamp(x, 0, 1); g[which === 1 ? 1 : 3] = clamp(y, -1, 2); n.glide = g; } });
     },
     sliceRows, chopStart, chopShow, chopAccept, chopCancel, get chopping() { return !!chopS; }, get cut() { return cut; },
-    picked, pickedNotes, hit, roomLen, down, rulerDown, move, up, cancel, velDown, velMove, wheelVel, tap, longPress, act, pickAll, unpick,
+    picked, pickedNotes, hit, roomLen, down, rulerDown, move, up, cancel, velDown, velMove, wheelVel, tap, act, pickAll, unpick,
     /** The cursor over a note: grab its middle, stretch a normal note's ends, move a glidy note's ends. */
     cursorAt(c, fat) {
       const n = hit(c);

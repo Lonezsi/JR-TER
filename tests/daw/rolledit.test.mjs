@@ -166,14 +166,18 @@ test("a note placed past the pattern's end grows it, to 64 bars at most", () => 
   assert.equal(song.tracks[0].notes.length, 1, "the runway is only two bars");
 });
 
-test("a long press deletes a note, a tap in Select picks, Alt+wheel changes loudness", () => {
+test("two taps delete a note, one tap half picks it, a tap in Select picks, Alt+wheel changes loudness", () => {
   const { edit, notes, log } = setup([{ pitch: 60, start: 0, length: 1, velocity: 90 }]);
   assert.equal(edit.tap({ beat: 0.5, pitch: 60 }, "select")?.pitch, 60);
   assert.equal(edit.picked.size, 1);
   assert.equal(edit.wheelVel({ beat: 0.5, pitch: 60 }, -1), true);
   assert.equal(notes()[0].velocity, 94);
-  assert.equal(edit.longPress({ beat: 0.5, pitch: 60 }), true);
-  assert.equal(notes().length, 0);
+  edit.unpick();
+  edit.tap({ beat: 0.5, pitch: 60 }, "draw");
+  assert.equal(edit.focus, notes()[0], "one tap: half picked");
+  assert.equal(edit.picked.size, 0, "but not picked");
+  edit.tap({ beat: 0.5, pitch: 60 }, "draw");
+  assert.equal(notes().length, 0, "two taps: deleted");
   assert.equal(log.toasts.at(-1).text, "Note deleted.");
 });
 
