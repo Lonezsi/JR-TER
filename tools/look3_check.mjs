@@ -12,7 +12,7 @@ export const MARKERS = [
   ["A friend's song in the DAW (#/shared/S/daw/ID)", "js", "You are in a friend's song"],
   ["Open in the DAW (a take)", "js", "&version="],
   ["Open in the DAW needs has_daw", "js", "has_daw"],
-  ["Open the DAW (New menu)", "js", "Open the DAW"],
+  ["New DAW project (New menu)", "js", "New DAW project"],
   ["Sticker clip", "css", "clip-path:inset(0 round"],
   ["Plugins tab", "js", "Plugins this song used"],
   ["Connected as @handle", "js", "foyer_tied_as"],
