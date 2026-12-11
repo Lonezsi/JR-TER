@@ -221,6 +221,9 @@ _DEFAULTS = {
     # Presets for single effects (a compressor's "Vocal", a reverb's "Hall"), by effect
     # kind: { "comp": [ { "name": ..., "values": { ... } } ] }. Shared by every song.
     "effect_presets": {},
+    # Saved mixer channels (the DAW's strip menu): [{"name": ..., "channel": {volume, pan, width,
+    # fx: [...]}}], at most fifty. The channel is the DAW's own strip data (web/daw/mixer.js), kept as is.
+    "channel_presets": [],
     # Sidebar pins: [{"kind": "song" | "album" | "playlist" | "render", "id": n}], in order.
     "pinned": [],
     # The sidebar's folders (ui/src/lib/rail.svelte.ts says it in full): {"v": 1, "tree": [...]}
