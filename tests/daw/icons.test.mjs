@@ -84,6 +84,7 @@ const MEANING = {
   palette: "colour",
   undo: "undo, and bring back something deleted",
   redo: "redo",
+  history: "the list of steps back and forward",
   more: "more actions",
   drag: "drag to reorder",
   upload: "open or import a file",
