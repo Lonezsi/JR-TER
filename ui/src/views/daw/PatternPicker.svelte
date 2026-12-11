@@ -156,7 +156,10 @@
 <style>
   .patpick {
     display: inline-flex; align-items: center; gap: var(--s2); width: auto; min-width: 118px; max-width: 100%; flex: none;
-    padding-left: var(--s1); text-align: left; cursor: pointer;
+    /* the badge sits as far from the left edge as from the top and bottom, and the arrow as far from the
+       right edge as from its top and bottom: (height - border - the thing) / 2. --ctl is the bar's height. */
+    padding-left: calc((var(--ctl, 30px) - 2px - 22px) / 2); padding-right: calc((var(--ctl, 30px) - 2px - 13px) / 2);
+    text-align: left; cursor: pointer;
   }
   .patpick.compact { min-width: 0; gap: 0; padding-right: var(--s1); }
   .patpick :global(svg) { flex: none; color: var(--text-3); }
