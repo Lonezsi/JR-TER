@@ -599,7 +599,7 @@
        chords/script/grid trio), how (the tool), and the view (pattern, snap, highlight). -->
   <!-- Few things in sight: what you edit (the pattern and the track's sound), the tool, and one More (⋯) for the
        rest, each one click away: piano roll or drum grid, snap, highlight, chords and script. -->
-  <div class="rbar capbar" class:narrow>
+  <div class="rbar capbar" class:narrow class:tight={tiny && rollW < 250}>
     <div class="duo">
       <span class="cp"><PatternPicker {project} compact={narrow} value={(project.song as unknown as { pattern?: number }).pattern || 0}
                      onpick={(k) => { if (k !== ((project.song as unknown as { pattern?: number }).pattern || 0)) project.change((s) => usePattern(s as never, Number(k))); }} /><span class="cap" aria-hidden="true">Pattern</span></span>
@@ -677,10 +677,12 @@
   .rbar.narrow .rest :global(.seg.captions) { gap: 0; padding-inline: 1px; }
   .rbar.narrow :global(.patpick.compact) { width: var(--ctl); min-width: 0; padding: 0; justify-content: center; }
   .rbar.narrow .rest, .rbar.narrow .duo { gap: var(--s1); }
-  /* a phone: the facts have no room anyway, so their spacer goes, and the four tool circles give 2px each */
-  .rbar.narrow .room { display: none; }
+  /* a phone: the four tool circles give 2px each (the facts' spacer is gone, above) */
   .rbar.narrow .rest { justify-content: space-between; flex: 1; }
   .rbar.narrow .rest :global(.seg.captions button) { width: 38px; height: 38px; }
+  /* the narrowest: controls.css .capbar.tight, with the gap this bar's own rules would otherwise win */
+  .rbar.narrow.tight { column-gap: 3px; }
+  .rbar.narrow.tight .duo, .rbar.narrow.tight .rest { gap: 3px; }
   /* wrap is the last resort (narrower than the closed-up tools and More): More goes under, never off the card */
   .rest { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); row-gap: 22px; flex: 1 1 auto; min-width: 0; }
   .rest .tool, .rest .more { flex-shrink: 0; }

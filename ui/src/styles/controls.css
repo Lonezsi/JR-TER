@@ -393,3 +393,8 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: 0.45; c
 @media (pointer: coarse) { .capsule { gap: 6px; } .capsule > .cb { width: 40px; height: 40px; } }
 html[data-theme="light"] .capsule, html[data-theme="light"] .foldcap { background: #FAF9FB; border-color: transparent; box-shadow: var(--neu-in); }
 html[data-theme="light"] .foldcap > .knob { background: #FFFFFF; border-color: transparent; box-shadow: var(--neu-out-sm); }
+/* .capbar.tight: the narrowest bars (a phone's split screen, a thin pane), still one row. The folded capsules
+   lose their spare padding, More is as wide as its icon, and the gaps go to 3px. */
+.capbar.tight { column-gap: 3px; }
+.capbar.tight .foldcap { padding: 0 3px; gap: 0; }
+.capbar.tight .more > .icon-btn { width: 34px; }

@@ -67,6 +67,12 @@
     { value: "stretch" as const, label: "Stretch", icon: "stretch", title: "Dragging a clip's end stretches its notes: slower when longer, faster when shorter" },
   ];
   function setEnds(v: "repeat" | "stretch") { ends = v; localStorage.setItem(ENDS_KEY, v); }
+  // Narrowest of all: Repeat/Stretch folds too, the current one in the knob, so the bar stays one row.
+  const foldEnds = $derived(layW > 0 && layW < (matchMedia("(pointer: coarse)").matches ? 280 : 244));
+  function endsMenu(e: MouseEvent) {
+    showMenu([{ group: "Dragging a clip's end" }, ...ENDS.map((o) => ({ label: o.label, sub: o.value === "repeat" ? "plays more of its pattern" : "stretches its notes", icon: o.icon, checked: ends === o.value, run: () => setEnds(o.value) }))],
+      { anchor: e.currentTarget as HTMLElement });
+  }
   let scroller: HTMLDivElement | undefined = $state();
   let grid: HTMLDivElement | undefined = $state();
   let lanesEl: HTMLDivElement | undefined = $state();
@@ -384,12 +390,18 @@
        clip, zoom and automation buttons. The same Pattern picker as the Roll's. -->
   <!-- Few things in sight, like the Roll's: what a tap places and its sound, the picked clip's own buttons only while
        a clip is picked, and one More (⋯) for the rest: automation (by strip, then knob), snap and zoom. -->
-  <div class="ltop capbar" role="toolbar" aria-label="Clip tools">
+  <div class="ltop capbar" class:tight={foldEnds} role="toolbar" aria-label="Clip tools">
     <div class="duo">
       <span class="cp"><PatternPicker {project} compact={layW > 0 && layW <= 460} value={paint} onpick={(v) => (brush = v)}
                      extra={view.samplers.map((t) => ({ value: `t${t.i}`, label: `Audio: ${t.name}`, icon: "wave" }))} /><span class="cap" aria-hidden="true">Pattern</span></span>
     </div>
-    <span class="tool" data-daw="ends"><Segmented size="sm" captions label="Clip ends" value={ends} options={ENDS} tips={{ repeat: "Repeat: drag a clip's end to play more of its pattern, again and again.", stretch: "Stretch: drag a clip's end to stretch its notes, slower when longer." }} onchange={(v) => setEnds(v)} /></span>
+    {#if foldEnds}
+      {@const cur = ENDS.find((o) => o.value === ends) ?? ENDS[0]}
+      <span class="cp" data-daw="ends"><button class="foldcap" aria-haspopup="menu" aria-label="Clip ends: {cur.label}" onclick={endsMenu}>
+          <span class="knob"><Icon name={cur.icon} size={14} /></span><Icon name="chev-down" size={10} /></button><span class="cap" aria-hidden="true">{cur.label}</span></span>
+    {:else}
+      <span class="tool" data-daw="ends"><Segmented size="sm" captions label="Clip ends" value={ends} options={ENDS} tips={{ repeat: "Repeat: drag a clip's end to play more of its pattern, again and again.", stretch: "Stretch: drag a clip's end to stretch its notes, slower when longer." }} onchange={(v) => setEnds(v)} /></span>
+    {/if}
     {#if sel}
       <!-- the picked clip's actions, in the Roll's tool capsule (controls.css .capsule); narrow, folded to one -->
       {#if foldClip}
@@ -466,6 +478,9 @@
   .duo > .cp:first-child { flex: 0 3 auto; min-width: 0; }
   .duo :global(.patpick) { flex: 0 1 auto; min-width: 72px; max-width: 200px; }
   .ltop .onclip { flex: none; }
+  /* the narrowest: controls.css .capbar.tight, with the gap this bar's own rules would otherwise win */
+  .ltop.tight { column-gap: 3px; }
+  .ltop.tight .duo, .ltop.tight .rest { gap: 3px; }
   .ltop .more { margin-left: auto; flex: none; }
   /* Narrow (a phone): one row, like the Roll's. The pattern is its badge, the gaps tighten, and a picked
      clip's three buttons come in before More at a touch smaller, so nothing is squeezed or pushed off. */
