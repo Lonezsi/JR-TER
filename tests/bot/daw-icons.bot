@@ -1,0 +1,30 @@
+testerbot 1
+# DAW icons on a desktop: the fader mark, the sidebar's DAW icon, four different view-tab icons,
+# Layout > More > Zoom with four different icons, and Render's Pattern apart from its Render button.
+# A new song (POST /api/songs) for SONG. Run light and dark (store jriter.theme X).
+view desktop
+store jriter.theme light
+go /#/daw/SONG?v=song
+wait 2500ms
+key Escape
+wait 800ms
+expect theme light
+expect [data-mark=daw] visible
+expect js !!document.querySelector('[data-mark=daw] rect[height="24"]') && !document.querySelector('[data-mark=daw] rect[height="4.5"]')
+expect js (() => { const g = document.querySelector('[aria-label="DAW views"]'); const ds = [...g.querySelectorAll('svg path')].map((p) => p.getAttribute('d')); return ds.length === 4 && new Set(ds).size === 4; })()
+shot layout
+click [data-daw=layoutmore]
+wait 400ms
+click "text=Zoom"
+wait 400ms
+expect js (() => { const ic = (t) => [...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent.includes(t))?.querySelector('path')?.getAttribute('d'); const ds = ['Wider', 'Narrower', 'Taller lanes', 'Shorter lanes'].map(ic); return ds.every(Boolean) && new Set(ds).size === 4; })()
+shot layout-zoom
+key Escape
+wait 300ms
+key Escape
+wait 300ms
+expect js ([...document.querySelectorAll('[aria-label="DAW views"] button, [aria-label="DAW views"] [role=radio]')].find((b) => b.textContent.includes('Render')).click(), true)
+wait 1000ms
+expect js (() => { const pg = document.querySelector('.page.daw'); const opt = [...pg.querySelectorAll('[role=radio], button')].filter((b) => b.textContent.trim().startsWith('Pattern') && !b.closest('.vbar') === false || b.textContent.trim().startsWith('Pattern')); const btn = [...pg.querySelectorAll('button')].find((b) => /^Render( stems)?$/.test(b.textContent.trim()) && !b.closest('[aria-label="DAW views"]')); const pd = opt.map((o) => o.querySelector('path')?.getAttribute('d')); const rd = btn && btn.querySelector('path').getAttribute('d'); return rd && pd.length > 0 && pd.every((d) => d && d !== rd); })()
+expect tidy .page.daw
+shot render

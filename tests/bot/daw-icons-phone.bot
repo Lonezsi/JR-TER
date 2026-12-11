@@ -1,0 +1,23 @@
+testerbot 1
+# DAW icons on a phone: the fader mark, Roll > More > Zoom gives taller and shorter rows their own
+# icons apart from wider and narrower, and the Roll stays tidy. A new song for SONG; light and dark.
+view phone
+store jriter.theme dark
+go /#/daw/SONG?v=roll
+wait 2500ms
+key Escape
+wait 800ms
+expect theme dark
+expect js [...document.querySelectorAll('link[rel=icon]')].some((l) => l.href.endsWith('/img/daw-mark.svg'))
+tap [data-daw=rollmore]
+wait 500ms
+tap "text=Zoom"
+wait 500ms
+expect js (() => { const ic = (t) => [...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent.includes(t))?.querySelector('path')?.getAttribute('d'); const ds = ['Wider', 'Narrower', 'Taller rows', 'Shorter rows'].map(ic); return ds.every(Boolean) && new Set(ds).size === 4; })()
+shot roll-zoom
+key Escape
+wait 300ms
+key Escape
+wait 500ms
+expect tidy .page.daw
+shot roll
