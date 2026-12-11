@@ -221,7 +221,7 @@ test("a glidy note's ends: the end moves where it lands, the start sets where it
   edit.down({ beat: 1.01, pitch: 62, pf: 62 }, { tool: "draw", button: 0 });
   edit.move({ beat: 1.01, pitch: 60, pf: 60 });
   edit.up();
-  assert.equal(g.from, undefined, "back onto the note before: it follows that note again");
+  assert.equal(g.from, 60, "back down: it starts at 60, still its own (no link to the note before)");
 });
 
 test("placing a note never pulls the glidy notes around it over to it", () => {
@@ -245,7 +245,7 @@ test("the middle of a steep glidy note moves it; only its tips change the slide"
   assert.equal(g.length, 0.25);
 });
 
-test("a glidy note being placed moves like a normal note: its slide still comes from the note before", () => {
+test("a new glidy note brings its own slide and drags like a normal note", () => {
   const notes = [{ pitch: 60, start: 0, length: 1, velocity: 90 }];
   const { edit, song } = setup(notes, { glidy: () => true });
   edit.down({ beat: 1, pitch: 64, pf: 64 }, { tool: "draw", button: 0 });
@@ -253,5 +253,5 @@ test("a glidy note being placed moves like a normal note: its slide still comes 
   edit.up();
   const g = song.tracks[0].notes.find((n) => n.glide);
   assert.equal(g.pitch, 67);
-  assert.equal(g.from, 60, "slides from the note before, not from 60 + the drag");
+  assert.equal(g.from, 65, "its own slide, from two under it, moved along with it: not linked to the note before");
 });

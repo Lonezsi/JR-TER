@@ -14,3 +14,4 @@ export function ribbonLine(n: { pitch: number; start: number; length: number; gl
 export const RIBBON_TURN: number;
 export function ribbonOutline(line: [number, number][], th: number, turn?: number): [number, number][];
 export function insideOutline(poly: [number, number][], x: number, y: number): boolean;
+export const GLIDE_BELOW: number;

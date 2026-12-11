@@ -8,7 +8,7 @@
 //         rowPx() -> a row's height, bpm() } (the last two let a press land exactly on a glidy note's ribbon)
 import { spanOf, transpose, nudge, duplicate, placeAt, quantize, inBox, stretchEnds, stretchStarts, inRange, sliceAt, chopNotes } from "./rollops.js";
 import { snapFloor, snapRound } from "./snap.js";
-import { GLIDE_DEFAULT, glideFrom, ribbonLine, ribbonOutline, insideOutline } from "./glide.js";
+import { GLIDE_DEFAULT, GLIDE_BELOW, glideFrom, ribbonLine, ribbonOutline, insideOutline } from "./glide.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Past the pattern's end the roll keeps going for two shaded bars; a note put there grows the pattern. */
@@ -26,7 +26,8 @@ export function createRollEdit(deps) {
   // note never pulls the slides around it over to it.
   const pin = (t, n) => { if (n.glide && n.from === undefined) n.from = glideFrom(t.notes, n) ?? n.pitch; };
   const pinAll = (t) => { for (const n of t.notes) pin(t, n); };
-  const fresh = (pitch, start, length) => ({ pitch, start, length, velocity: lastVel, ...(deps.glidy?.() ? { glide: [...GLIDE_DEFAULT] } : {}) });
+  // A new glidy note brings its own slide, from GLIDE_BELOW semitones under it: it links to no other note.
+  const fresh = (pitch, start, length) => ({ pitch, start, length, velocity: lastVel, ...(deps.glidy?.() ? { glide: [...GLIDE_DEFAULT], from: Math.max(0, pitch - GLIDE_BELOW) } : {}) });
 
   const track = () => deps.song().tracks[deps.sel()];
   const roomLen = () => Math.min(MOST_BARS, deps.song().bars + RUNWAY) * 4;
@@ -106,9 +107,9 @@ export function createRollEdit(deps) {
     picked.clear();
     const n = fresh(c.pitch, start, Math.max(lastLen, deps.minLen()));
     last = n;
-    deps.change(() => { const t = track(); pinAll(t); t.notes.push(n); grow(n.start + n.length); }); // pinned when let go: while placing it slides from whatever is before it
+    deps.change(() => { const t = track(); pinAll(t); t.notes.push(n); grow(n.start + n.length); });
     sound(n);
-    drag = { mode: "move", n, group: [n], before, c0: c, fresh: true, was: [{ start: n.start, pitch: n.pitch, length: n.length }] };
+    drag = { mode: "move", n, group: [n], before, c0: c, was: [{ start: n.start, pitch: n.pitch, length: n.length, from: n.from }] };
   }
   // Slice: a line at one time; drag up or down and it reaches over more rows. Every note it crosses is cut there.
   const sliceBeat = (b, free) => { const q = free ? b : snapRound(b, deps.step()); return Math.max(0, q || b); };
@@ -209,9 +210,8 @@ export function createRollEdit(deps) {
         lastLen = n.length;
         // a glidy note's start is where the slide begins: up or down sets the pitch it slides from
         if (n.glide && dp) for (const m of glidy) {
-          const w = was[group.indexOf(m)], at = clamp(w.at + dp, 0, 127);
-          delete m.from;
-          if (slideStart(t, m) !== at) m.from = at;
+          const w = was[group.indexOf(m)];
+          m.from = clamp(w.at + dp, 0, 127);
         }
       }
       grow(Math.max(...group.map((m) => m.start + m.length)));
@@ -222,7 +222,6 @@ export function createRollEdit(deps) {
     if (!drag) return null;
     const d = drag;
     if (d.mode === "move") lastLen = d.n.length;
-    if (d.fresh) { const t = track(); if (t && t.notes.includes(d.n)) deps.change(() => pin(t, d.n)); }
     if (d.mode === "box" || d.mode === "span") { box = null; span = null; }
     if (d.mode === "slice") { const k = cut; cut = null; d.cuts = sliceRows(k.beat, k.p0, k.p1); }
     if (d.mode === "sweep" && d.gone > 1) deps.undoToast(`${d.gone} notes deleted.`, d.before);
