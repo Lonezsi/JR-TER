@@ -204,3 +204,21 @@ test("a glidy note is hit where its ribbon is, not on its own row", () => {
   assert.ok(s2.edit.hit({ beat: 1.3, pitch: 60, pf: 60.1 }), "on the ribbon, down at the old pitch");
   assert.equal(s2.edit.hit({ beat: 1.3, pitch: 72, pf: 72 }), null, "its own row there is empty");
 });
+
+test("a glidy note's ends: the end moves where it lands, the start sets where it slides from", () => {
+  const notes = [{ pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 67, start: 1, length: 2, velocity: 90, glide: [0, 1, 0, 1] }];
+  const { edit, song } = setup(notes, {});
+  const g = song.tracks[0].notes[1];
+  edit.down({ beat: 2.98, pitch: 67, pf: 67 }, { tool: "draw", button: 0 });
+  edit.move({ beat: 2.98, pitch: 69, pf: 69 });
+  edit.up();
+  assert.equal(g.pitch, 69, "dragging the end up raises where it lands");
+  edit.down({ beat: 1.01, pitch: 60, pf: 60 }, { tool: "draw", button: 0 });
+  edit.move({ beat: 1.01, pitch: 62, pf: 62 });
+  edit.up();
+  assert.equal(g.from, 62, "dragging the start up: the slide begins two higher");
+  edit.down({ beat: 1.01, pitch: 62, pf: 62 }, { tool: "draw", button: 0 });
+  edit.move({ beat: 1.01, pitch: 60, pf: 60 });
+  edit.up();
+  assert.equal(g.from, undefined, "back onto the note before: it follows that note again");
+});

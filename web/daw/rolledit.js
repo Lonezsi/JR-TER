@@ -49,9 +49,13 @@ export function createRollEdit(deps) {
     return null;
   };
   const sound = (n) => { const t = track(); if (t && n) deps.preview(t, n); };
-  // An end is at most the last 40% of the note, a start only on a wide note (as daw.js).
-  const onEdge = (n, c, fat) => (n.start + n.length - c.beat) * deps.pxBeat() < Math.min(fat ? 18 : 6, 0.4 * n.length * deps.pxBeat());
-  const onStart = (n, c, fat) => n.length * deps.pxBeat() >= (fat ? 48 : 24) && (c.beat - n.start) * deps.pxBeat() < (fat ? 12 : 5);
+  // An end is at most the last 40% of the note, a start only on a wide note (as daw.js). A glidy
+  // note's two ends are always grabbable (its start is where the slide begins): a little wider, at most 30% each.
+  const onEdge = (n, c, fat) => (n.start + n.length - c.beat) * deps.pxBeat() < Math.min(n.glide ? (fat ? 18 : 9) : fat ? 18 : 6, (n.glide ? 0.3 : 0.4) * n.length * deps.pxBeat());
+  const onStart = (n, c, fat) => n.glide ? (c.beat - n.start) * deps.pxBeat() < Math.min(fat ? 18 : 9, 0.3 * n.length * deps.pxBeat())
+    : n.length * deps.pxBeat() >= (fat ? 48 : 24) && (c.beat - n.start) * deps.pxBeat() < (fat ? 12 : 5);
+  // A glidy note's slide start as it is before the drag (its own from, or the note before it's).
+  const slideStart = (t, m) => glideFrom(t.notes, m) ?? m.pitch;
 
   function removeNote(n) {
     const before = deps.snap();
@@ -80,7 +84,7 @@ export function createRollEdit(deps) {
     });
     const mode = onEdge(n, c, o.fat) ? "end" : onStart(n, c, o.fat) ? "start" : "move";
     lastLen = n.length; lastVel = n.velocity; last = n;
-    drag = { mode, n, group, before: deps.snap(), c0: c, was: group.map((m) => ({ start: m.start, pitch: m.pitch, length: m.length })) };
+    drag = { mode, n, group, before: deps.snap(), c0: c, was: group.map((m) => ({ start: m.start, pitch: m.pitch, length: m.length, from: m.from, at: m.glide ? slideStart(t, m) : null })) };
     sound(n);
   }
   function beginNew(c, o) {
@@ -171,7 +175,8 @@ export function createRollEdit(deps) {
     const { n, group, was } = drag, a = was[group.indexOf(n)];
     const room = roomLen(), mn = deps.minLen();
     deps.change(() => {
-      group.forEach((m, i) => { m.start = was[i].start; m.pitch = was[i].pitch; m.length = was[i].length; });
+      group.forEach((m, i) => { m.start = was[i].start; m.pitch = was[i].pitch; m.length = was[i].length; if (was[i].from === undefined) delete m.from; else m.from = was[i].from; });
+      const dp = c.pitch - drag.c0.pitch, glidy = group.filter((m) => m.glide);
       if (drag.mode === "move") {
         let d = sn(a.start + (c.beat - drag.c0.beat)) - a.start;
         const from = Math.min(...was.map((w) => w.start)), to = Math.max(...was.map((w) => w.start + w.length));
@@ -183,9 +188,17 @@ export function createRollEdit(deps) {
         const d = sn(a.start + a.length + (c.beat - drag.c0.beat)) - (a.start + a.length);
         stretchEnds(group, Math.min(d, room - Math.max(...was.map((w) => w.start + w.length))), mn);
         lastLen = n.length;
+        // a glidy note's end is where the slide lands: up or down moves its pitch too
+        if (n.glide && dp) { const k = transpose(glidy, dp); if (k !== drag.dp) { drag.dp = k; sound(n); } }
       } else {
         stretchStarts(group, sn(a.start + (c.beat - drag.c0.beat)) - a.start, mn);
         lastLen = n.length;
+        // a glidy note's start is where the slide begins: up or down sets the pitch it slides from
+        if (n.glide && dp) for (const m of glidy) {
+          const w = was[group.indexOf(m)], at = clamp(w.at + dp, 0, 127);
+          delete m.from;
+          if (slideStart(t, m) !== at) m.from = at;
+        }
       }
       grow(Math.max(...group.map((m) => m.start + m.length)));
     });
@@ -357,6 +370,14 @@ export function createRollEdit(deps) {
     },
     sliceRows, chopStart, chopShow, chopAccept, chopCancel, get chopping() { return !!chopS; }, get cut() { return cut; },
     picked, pickedNotes, hit, roomLen, down, rulerDown, move, up, cancel, velDown, velMove, wheelVel, tap, longPress, act, pickAll, unpick,
+    /** The cursor over a note: grab its middle, stretch a normal note's ends, move a glidy note's ends. */
+    cursorAt(c, fat) {
+      const n = hit(c);
+      if (!n) return null;
+      if (drag && drag.mode === "move") return "grabbing";
+      if (onEdge(n, c, fat) || onStart(n, c, fat)) return n.glide ? "move" : "ew-resize";
+      return "grab";
+    },
     get box() { return box; }, get span() { return span; }, get dragging() { return !!drag; }, get dragMode() { return drag ? drag.mode : null; },
     get lastLen() { return lastLen; }, get lastVel() { return lastVel; }, get clip() { return clip; },
   };

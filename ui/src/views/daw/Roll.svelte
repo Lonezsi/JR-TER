@@ -22,7 +22,6 @@
   import { createRollEdit } from "../../../../web/daw/rolledit.js";
   import { SCALES, rowKind, noteName, NAMES, CHOP_PATTERNS, parseChop } from "../../../../web/daw/rollops.js";
   import { glideFrom, ribbonLine, ribbonOutline, VIB_DEFAULT, type Glide } from "../../../../web/daw/glide.js";
-  import Knob from "$ui/Knob.svelte";
   import { ROLL_STEPS, stepFor, autoStep, label as snapLabel, loadSnap, saveSnap } from "../../../../web/daw/snap.js";
   import { classify, type Sample } from "../../../../web/daw/gestures.js";
   import { loopLen } from "../../../../web/daw/transport.js";
@@ -192,9 +191,6 @@
   let W = 0, H = 0;
   let pickedCount = $state(0);
   // every picked note is glidy: the tray's Glide button is lit and makes them normal
-  // the picked glidy notes' vibrato (the first one's, as the knobs start from it)
-  const vibNow = $derived.by(() => { void pickedCount; void project.rev; const p = edit.pickedNotes().filter((n) => n.glide); return p.length ? (p.find((n) => n.vib)?.vib ?? [0, VIB_DEFAULT[1]]) : null; });
-  const setVib = (depth: number, rate: number) => { edit.setVib(edit.pickedNotes().filter((n) => n.glide), depth, rate); refresh(); };
   const allGlide = $derived.by(() => { void pickedCount; void project.rev; const p = edit.pickedNotes(); return p.length > 0 && p.every((n) => n.glide); });
   let redraw = $state(0); // bumped when only the screen changed (picks, box, scroll)
   let hover: { beat: number; pitch: number } | null = null;
@@ -304,6 +300,27 @@
         if (on) { g.globalAlpha = 1; g.strokeStyle = fg; g.lineWidth = 1.5; g.stroke(); }
         const end = pts[pts.length - 1];
         if (ww > 26 && ROW >= 14) { g.globalAlpha = 0.85; g.fillStyle = ink; g.font = "600 9.5px system-ui, sans-serif"; g.textAlign = "right"; g.fillText(noteName(n.pitch), end[0] - 4, end[1]); g.textAlign = "left"; g.font = "11px system-ui, sans-serif"; }
+        if (on && n.glide) {
+          // the ends you can move: where the slide begins and where it lands
+          g.globalAlpha = 1; g.fillStyle = ink; g.strokeStyle = fg; g.lineWidth = 1.5;
+          for (const p of [pts[0], end]) { g.beginPath(); g.arc(p[0], p[1], 3, 0, Math.PI * 2); g.fill(); g.stroke(); }
+          // vibrato: a little wave above the end. Its height is the depth, its width the speed; drag its dot
+          const [depth, rate] = n.vib ?? [0, VIB_DEFAULT[1]];
+          const below = mid(n.pitch) - vibDy(100) < RULER + 8; // no room above: it hangs below instead
+          const hx = end[0] - vibDx(rate), hy = mid(n.pitch) + (below ? 1 : -1) * vibDy(depth);
+          g.globalAlpha = 0.85; g.strokeStyle = fg; g.lineWidth = 1.25; g.beginPath();
+          const amp = depth ? 2 + depth / 25 : 0, cyc = 1 + rate / 4;
+          for (let i = 0; i <= 24; i++) { const t = i / 24, px = hx + t * (end[0] - hx), py = hy - amp * Math.sin(t * cyc * 2 * Math.PI); if (i) g.lineTo(px, py); else g.moveTo(px, py); }
+          g.stroke();
+          g.setLineDash([2, 3]); g.globalAlpha = 0.45; g.beginPath(); g.moveTo(end[0], hy); g.lineTo(end[0], end[1] + (below ? 1 : -1) * th / 2); g.stroke(); g.setLineDash([]);
+          g.globalAlpha = 1; g.fillStyle = depth ? fg : ink; g.strokeStyle = fg; g.lineWidth = 1.5;
+          g.beginPath(); g.rect(hx - 4.5, hy - 4.5, 9, 9); g.fill(); g.stroke();
+          if (dotDrag && dotDrag.which === 0 && dotDrag.n === n) {
+            g.fillStyle = fg; g.font = "600 10px system-ui, sans-serif"; g.textAlign = "right";
+            g.fillText(depth ? `${depth}c · ${rate.toFixed(1)} Hz` : "No vibrato", hx - 8, hy + 3); g.textAlign = "left"; g.font = "11px system-ui, sans-serif";
+          }
+          glideDots.push({ x: hx, y: hy, which: 0, n, from: from ?? n.pitch, below });
+        }
         if (on && n.glide && from !== null) {
           const [x1, y1, x2, y2] = n.glide;
           const p1: [number, number] = [x(n.start + x1 * n.length), mid(from + (n.pitch - from) * y1)];
@@ -481,8 +498,11 @@
 
   // ---- pointer: pixels to cells ----
   // The glide curve's dots (drawn by draw()), and dragging one: every note that shows dots takes the new shape.
-  let glideDots: { x: number; y: number; which: 1 | 2; n: { pitch: number; start: number; length: number }; from: number }[] = [];
-  let dotDrag: { which: 1 | 2; n: { pitch: number; start: number; length: number }; from: number } | null = null;
+  // which: 1 and 2 are the curve's dots, 0 the vibrato handle (above the note's end: up is deeper, left is faster)
+  type GNote = { pitch: number; start: number; length: number; vib?: [number, number] };
+  let glideDots: { x: number; y: number; which: 0 | 1 | 2; n: GNote; from: number; below?: boolean }[] = [];
+  let dotDrag: { which: 0 | 1 | 2; n: GNote; from: number; below?: boolean } | null = null;
+  const vibDx = (rate: number) => 14 + rate * 4, vibDy = (depth: number) => ROW / 2 + 12 + depth * 0.4;
   function dotAt(e: PointerEvent) {
     const p = rel(e), reach = e.pointerType === "mouse" ? 10 : 22;
     let best: (typeof glideDots)[number] | null = null, bd = reach;
@@ -492,8 +512,14 @@
   function dotMove(e: PointerEvent) {
     if (!dotDrag) return;
     const p = rel(e), [, hi] = range(), { n, from, which } = dotDrag;
+    if (which === 0) { // vibrato: measured from the note's end, as drawn
+      const endX = GUTTER + (n.start + n.length) * pxBeat() - scrollX, midY = RULER + (hi - n.pitch) * ROW - scrollY + ROW / 2;
+      const depth = Math.round(clamp(((dotDrag.below ? p.y - midY : midY - p.y) - ROW / 2 - 12) / 0.4, 0, 100)), rate = Math.round(clamp((endX - p.x - 14) / 4, 0.5, 12) * 10) / 10;
+      edit.setVib(edit.glideOwners() as never, depth, rate);
+      refresh(); return;
+    }
     const beat = (p.x - GUTTER + scrollX) / pxBeat(), pitchF = hi - (p.y - RULER + scrollY - ROW / 2) / ROW;
-    edit.setGlidePoint(edit.glideOwners() as never, which, (beat - n.start) / n.length, (pitchF - from) / (n.pitch - from));
+    edit.setGlidePoint(edit.glideOwners() as never, which as 1 | 2, (beat - n.start) / n.length, (pitchF - from) / (n.pitch - from));
     refresh();
   }
 
@@ -782,12 +808,6 @@
           <button class="icon-btn" data-tip="Quantize the starts to the snap (Ctrl+Q)" aria-label="Quantize" onclick={() => act("quantize")}><Icon name="quantize" size={16} /></button>
           <button class="icon-btn" class:on={allGlide} aria-pressed={allGlide} data-tip={allGlide ? "Make them normal notes" : "Make them glide into their pitch"} aria-label="Glide"
                   onclick={() => act("glide", allGlide ? 0 : 1)}><Icon name="glide" size={16} /></button>
-          {#if vibNow}
-            <span class="vib" data-tip="Vibrato on the picked glidy notes: how far the pitch wavers (0 is none)">
-              <Knob value={vibNow[0]} min={0} max={100} step={1} reset={0} size={26} label="Vibrato depth" format={(v) => (v ? `${v} cents` : "Off")} oninput={(v) => setVib(v, vibNow![1])} /><span class="vl">Vibrato</span></span>
-            <span class="vib" data-tip="How fast the vibrato wavers">
-              <Knob value={vibNow[1]} min={0.5} max={12} step={0.1} reset={VIB_DEFAULT[1]} size={26} label="Vibrato rate" format={(v) => `${v.toFixed(1)} Hz`} oninput={(v) => setVib(vibNow![0] || VIB_DEFAULT[0], v)} /><span class="vl">Rate</span></span>
-          {/if}
           {#if !chop}<button class="icon-btn" data-tip="Chop them into a rhythm (Ctrl+U)" aria-label="Chop" onclick={openChop}><Icon name="chop" size={16} /></button>{/if}
           <button class="icon-btn" data-tip="Delete them (Delete)" aria-label="Delete" onclick={() => act("delete")}><Icon name="trash" size={16} /></button>
           <button class="icon-btn" data-tip="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
@@ -834,7 +854,8 @@
       {laneWhat === "fine" ? "Pitch" : "Vel"}<Icon name="chev-down" size={10} /></button>
     <canvas bind:this={cv} tabindex="0" aria-label="Notes: click a square to add one" data-daw="roll-canvas"
             onpointerdown={(e) => { cv?.focus({ preventScroll: true }); if (e.pointerType === "mouse") mouseDown(e); else touchDown(e); }}
-            onpointermove={(e) => { hover = cell(e); if (e.pointerType !== "mouse") touchMove(e); else if (dotDrag) dotMove(e); else if (edit.dragging) {
+            onpointermove={(e) => { hover = cell(e); if (e.pointerType === "mouse") cv!.style.cursor = dotDrag || dotAt(e) ? (dotDrag?.which === 0 || (!dotDrag && dotAt(e)?.which === 0) ? "move" : "pointer") : inRuler(e) || inLane(e) || inGutter(e) ? "" : edit.cursorAt(cell(e)) ?? "";
+              if (e.pointerType !== "mouse") touchMove(e); else if (dotDrag) dotMove(e); else if (edit.dragging) {
               if (edit.dragMode === "vel") laneMove(e); else { edit.move(cell(e), { alt: e.altKey }); refresh(); } } }}
             onpointerleave={() => { hover = null; }}
             onpointerup={(e) => { if (e.pointerType === "mouse") endDrag(); else touchUp(e, false); }}
@@ -902,8 +923,6 @@
   .count { color: var(--text-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .picked { gap: 2px; align-self: flex-start; max-width: 100%; overflow-x: auto; }
   .picked .count { padding: 0 var(--s2); }
-  .vib { display: inline-flex; align-items: center; gap: var(--s1); padding: 0 var(--s1); }
-  .vib .vl { font-size: var(--t-xs); color: var(--text-2); }
   .picked .icon-btn.on { color: var(--accent-text); background: var(--accent-soft); }
   .chopbar { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3); min-width: 0; border-radius: var(--r-md); }
   .chop-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
