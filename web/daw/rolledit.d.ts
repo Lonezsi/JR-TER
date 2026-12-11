@@ -19,7 +19,7 @@ export interface RollDeps {
 export interface Cell { beat: number; pitch: number; /** the pitch under the pointer, with fractions */ pf?: number }
 export interface Press { tool: string; button?: number; shift?: boolean; ctrl?: boolean; alt?: boolean; fat?: boolean }
 export interface RollEdit {
-  picked: Set<Note>; pickedNotes(): Note[]; hit(c: Cell): Note | null; roomLen(): number;
+  picked: Set<Note>; pickedNotes(): Note[]; hit(c: Cell, fat?: boolean): Note | null; roomLen(): number;
   down(c: Cell, o: Press): void; rulerDown(c: Cell, add: boolean): void;
   move(c: Cell, o?: { alt?: boolean }): void; up(): string | null; cancel(): void;
   velDown(beat: number, v: number, tol: number, what?: "velocity" | "fine", ramp?: boolean): void; velMove(beat: number, v: number, tol: number): void;
