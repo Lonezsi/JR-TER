@@ -7,6 +7,10 @@
   "Add an effect sits as far from the last effect as the effects sit from each other.",
   "Picking a tool says nothing; click the tool you already have to hear what it does.",
   "The Mixer's side panel: a pencil beside the name renames it in place, and an arrow beside that says where the strip goes and changes it.",
-  "Between Play and Pattern/Song, record, position, tempo, loop and the keyboard are one tray of same-sized parts; the keyboard is a button like Loop."
+  "Between Play and Pattern/Song, record, position, tempo, loop and the keyboard are one tray of same-sized parts; the keyboard is a button like Loop.",
+  "Smaller things made calmer: the master's output button is lit like any toggle instead of solid pink, and its Limiter is a chip in the row where tracks have M and S.",
+  "Render's titles are plain words and its two-way switches are sized for two choices.",
+  "In the Roll the track and bar count sits beside More instead of on its caption, and an empty velocity lane says what it is for.",
+  "An empty Layout says how to start: click a lane to place the pattern."
  ]
 }

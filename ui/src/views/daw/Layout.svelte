@@ -42,6 +42,8 @@
 
   let zoom = $state(1);
   let snapSetting = $state(loadSnap(localStorage).song);
+  let scrollW = $state(0);
+  const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   let brush = $state<number | string>(untrack(() => project.takePaint()) ?? 0); // the Browser's "Place on the Layout" leaves one
   let selected = $state(-1);
   // What dragging a clip's end does: repeat the pattern (more of it) or stretch it (the same notes,
@@ -389,7 +391,7 @@
   </div>
 
   <!-- data-swipe: a sideways drag in here (the loop, a clip) is the Layout's, never the sidebar's, even when the song fits and nothing scrolls -->
-  <div class="scroll" bind:this={scroller} data-swipe>
+  <div class="scroll" bind:this={scroller} bind:clientWidth={scrollW} data-swipe>
     <div class="grid" bind:this={grid} style="--bar:{BP}px;--lane:{LANE_PX}px;width:{view.bars * BP}px">
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="ruler" title="Drag to loop a range, click to start there" data-daw="ruler"
@@ -408,6 +410,8 @@
       </div>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="lanes" bind:this={lanesEl} style="height:{view.lanes * LANE_PX}px" onclick={place} title="Click to place the pattern you paint with">
+        <!-- empty, it says how to start, the way the Roll does; it stays in view however far you scroll -->
+        {#if !view.clips.length}<p class="lhint" style:width="{scrollW}px"><span>{coarse ? "Tap" : "Click"} a lane to place <b>{typeof paint === "number" ? view.paint[paint] : "the sound"}</b> there</span></p>{/if}
         {#if view.loop}<div class="band" style="left:{view.loop.from * BP}px;width:{(view.loop.to - view.loop.from) * BP}px"></div>{/if}
         {#each view.clips as c (c.i)}
           <button class="clip" class:audio={c.track != null} class:sel={c.i === selected} data-daw-clip={c.i}
@@ -466,6 +470,9 @@
     overscroll-behavior-x: contain;
   }
   .grid { position: relative; min-width: 100%; }
+  .lhint { position: sticky; left: 0; height: 100%; margin: 0; display: grid; place-items: center; pointer-events: none;
+    font-size: var(--t-sm); color: var(--text-3); }
+  .lhint b { color: var(--text-2); font-weight: 600; }
   .ruler {
     position: sticky; top: 0; z-index: 3; display: flex; height: 26px;
     background: var(--surface); border-bottom: 1px solid var(--line);

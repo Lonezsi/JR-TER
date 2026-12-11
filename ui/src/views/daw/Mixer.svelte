@@ -661,7 +661,10 @@
     .ms { flex-direction: column; min-height: 0; gap: var(--s2); }
     .msb { width: 40px; height: 40px; }
   }
-  .lim { font-size: var(--t-xs, 11px); color: var(--text-3); }
+  /* a part, not a word: a small chip in the row where the tracks have M and S, its dot saying it works */
+  .lim { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--line);
+    background: var(--well-2); color: var(--text-2); font: 600 10px/1 var(--font); }
+  .lim::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--good, #7c7); }
   .out { font-size: var(--t-xs, 11px); color: var(--text-3); min-height: 1.2em; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .foot { min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
   .route {
@@ -669,7 +672,8 @@
     color: var(--text-3); cursor: pointer; display: grid; place-items: center; transition: background var(--fast), color var(--fast);
   }
   .route.on { color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent-line); }
-  .route.main { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
+  /* where the picked strip goes: lit like any other on toggle, with a ring, not a solid blob */
+  .route.main { color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent-line); box-shadow: 0 0 0 2px var(--accent-soft); }
   @media (pointer: coarse) { .route { width: 40px; height: 40px; } }
   .send { width: 44px; }
 

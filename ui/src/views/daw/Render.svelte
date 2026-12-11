@@ -115,10 +115,13 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s4); }
   .full { grid-column: 1 / -1; }
   .opt { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
-  h3 { margin: 0; font-size: var(--t-xs); font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+  h3 { margin: 0; font-size: var(--t-xs); font-weight: 600; color: var(--text-2); }
+  /* two choices don't need the card's width */
+  .opt.full > :global(.seg) { width: min(100%, 340px); }
   .tail { display: flex; align-items: center; gap: var(--s2); }
   .val { min-width: 5ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
   .hint { margin: 0; font-size: var(--t-xs); color: var(--text-3); }
+  @media (pointer: coarse) { .hint { display: none; } } /* no keyboard, no shortcut hint */
   .line { display: flex; align-items: center; gap: var(--s3); min-height: 40px; cursor: pointer; }
   .line span { display: flex; flex-direction: column; min-width: 0; }
   .line small { color: var(--text-3); font-size: var(--t-xs); }

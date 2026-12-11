@@ -315,6 +315,12 @@
     g.fillStyle = well; g.fillRect(0, top + 2, W, h - 2);
     g.fillStyle = grid; g.fillRect(0, top + 1, W, 1);
     g.fillStyle = mute; g.font = "10px system-ui, sans-serif"; g.fillText("Vel", 8, top + h / 2);
+    // empty, it says what it is for, the way the grid says how to start
+    if (cur && !(cur.notes as unknown[]).length && h > 28) {
+      g.save(); g.globalAlpha = 0.8; g.font = "12px system-ui, sans-serif"; g.textAlign = "center";
+      g.fillText("How hard each note plays. Draw a note and its bar appears here", GUTTER + (W - GUTTER) / 2, top + h / 2);
+      g.restore();
+    }
     if (cur) {
       const lane = h - 12;
       g.save(); g.beginPath(); g.rect(GUTTER, top, W - GUTTER, h); g.clip();
@@ -636,7 +642,7 @@
   /* .room is the space between the tools and More. The facts are absolute inside it, so they
      never add to the bar's width (or make it wrap); they show only where they fit whole. */
   .room { flex: 1 1 0; min-width: 0; align-self: stretch; position: relative; }
-  .facts { position: absolute; left: 0; right: 0; top: calc(var(--ctl) + 2px); overflow: hidden; text-align: right; font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; }
+  .facts { position: absolute; left: 0; right: 0; top: 0; padding-right: var(--s1); overflow: hidden; text-align: right; font: 600 10px/var(--ctl) var(--font); color: var(--text-3); white-space: nowrap; }
   /* the names are labels, not values: the smaller size, so more of them shows */
   .rbar :global(.patpick .truncate), .rbar :global(.chip.split .truncate) { font-size: var(--t-xs); }
   /* the pattern and the sound stay side by side, however narrow: both shrink, the names cut short */
