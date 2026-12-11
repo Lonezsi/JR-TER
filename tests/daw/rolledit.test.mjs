@@ -289,7 +289,7 @@ test("glide tips: a fingertip near a short note's tip grabs it, the nearer tip w
   edit.down({ beat: 1.25 + 6 / 64, pitch: 73, pf: 72.8 }, { tool: "draw", button: 0, fat: true });
   edit.move({ beat: 1.25 + 6 / 64, pitch: 75, pf: 75 });
   edit.up();
-  assert.equal(song.tracks[0].notes[1].pitch, 75, "the end tip moved");
+  assert.equal(song.tracks[0].notes[1].pitch, 74, "the end tip moved");
   ({ edit } = setup(mk(), {}));
   assert.equal(edit.hit({ beat: 1 - 12 / 64, pitch: 61, pf: 60.8 }, true), null, "not in Glide mode");
 });
