@@ -133,7 +133,7 @@
     </div>
     <div class="line" role="group" aria-label="Give it a sound">
       <button class="btn sm tint" onclick={(e) => showMenu(instrumentMenu(project, ti, () => { project.editing = null; }), { anchor: e.currentTarget as Element })} aria-haspopup="menu" data-daw="inst-pick"><Icon name="plus" size={14} /> Pick a sound</button>
-      <button class="btn sm" onclick={() => { project.swapTo = ti; project.sel = ti; project.editing = null; toast("Tap a sound in the Browser (the sidebar) to put it on this track."); }} data-daw="inst-browser"><Icon name="folder" size={14} /> From the Browser</button>
+      <button class="btn sm" onclick={() => { project.swapTo = ti; project.sel = ti; project.editing = null; toast("Tap a sound in the Browser (the sidebar) to put it on this track."); }} data-daw="inst-browser"><Icon name="sidebar" size={14} /> From the Browser</button>
       {#if samplers.length}<Dropdown size="sm" label="Sampler instruments in this song" value={ti} options={samplers} placeholder="Other samplers" onchange={(v) => project.openInstrument(v)} />{/if}
     </div>
     <p class="doc">Pick a sound, or hold one in the sidebar and drop it on this track's instrument chip. It becomes an instrument you can play, chop and shape here.</p>

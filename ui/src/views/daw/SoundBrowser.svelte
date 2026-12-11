@@ -52,7 +52,7 @@
   }
   const hasPc = !share && !!desktopPair(localStorage);
   const mmss = (s: number) => (s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "");
-  const KIND_ICON: Record<string, string> = { take: "songs", vocal: "mic", render: "album", oneshot: "wave", midi: "piano" };
+  const KIND_ICON: Record<string, string> = { take: "songs", vocal: "mic", render: "render", oneshot: "wave", midi: "pattern" };
 
   let open = $state<string[]>(opened());
   let query = $state("");
@@ -123,7 +123,7 @@
   // Effects: the mixer's own, the sound scripts, and an empty plugin slot. Nothing to fetch.
   const EFFECTS = [
     ...DAW_ADDABLE.filter((k) => FX[k]).map((k) => ({ name: FX[k].label, icon: "eq", what: { type: k as string } })),
-    ...DSP_PRESETS.map((d) => ({ name: d.name, icon: "bolt", what: { type: "dsp", name: d.name, code: d.code } })),
+    ...DSP_PRESETS.map((d) => ({ name: d.name, icon: "dsp", what: { type: "dsp", name: d.name, code: d.code } })),
     { name: "Plugin (web address)", icon: "plug", what: { type: "wam" } },
   ];
   const payloadOf = (x: LibSound): Payload => (x.kind === "midi" ? { kind: "midi", sound: x } : { kind: "sound", sound: x });

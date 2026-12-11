@@ -144,7 +144,7 @@
     </div>
     <div class="foot">
       <button type="button" class="btn ghost sm" onclick={() => recolor(null)} data-tip="The colour it had by its number">
-        <Icon name="undo" size={14} /> Default colour
+        <Icon name="palette" size={14} /> Default colour
       </button>
       <button type="button" class="icon-btn sm del" disabled={pats.length < 2} aria-label="Delete pattern"
               data-tip={pats.length < 2 ? "A song keeps at least one pattern" : "Delete this pattern (Undo brings it back)"}

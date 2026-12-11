@@ -34,7 +34,7 @@ export function libraryMenu(pick: (x: LibSound) => void, opts: { share?: string 
     { label: "Your one-shots", icon: "folder", items: [], load: tree(mySamples, "shot:") },
     desktopPair(localStorage) ? { label: "This PC", icon: "folder", items: [], load: tree(pcSounds, "pcd:") } : null,
     { label: "Samples", icon: "wave", sub: "Renders and each song's takes", items: [], load: async () => [
-      { label: "Renders waiting", icon: "album", items: [], load: async () => soundItems(await waitingRenders(), pick) },
+      { label: "Renders waiting", icon: "render", items: [], load: async () => soundItems(await waitingRenders(), pick) },
       ...(await librarySongs()).map((s): MenuItem => ({ label: s.title, icon: "songs", items: [], load: async () => soundItems(await soundsOf(s.id), pick) })),
     ] },
   ];
@@ -47,7 +47,7 @@ function soundChoices(project: DawProject, except: number, cur: ReturnType<typeo
   const inSong = songSounds(project.song, except);
   return [
     { group: "Synth" },
-    ...SYNTHS.map((x) => ({ label: x.label, icon: x.name === "drums" ? "grid" : "piano", checked: !!cur && cur.kind === "synth" && cur.name === x.name,
+    ...SYNTHS.map((x) => ({ label: x.label, icon: x.name === "drums" ? "inst-drums" : "inst-keys", checked: !!cur && cur.kind === "synth" && cur.name === x.name,
       run: () => pick({ kind: "synth", name: x.name }) })),
     { group: "JR!TER synth" },
     ...JSYNTHS.map((x) => ({ label: x.label, icon: "inst-jsynth", checked: !!cur && cur.kind === "jsynth" && cur.label === x.label,

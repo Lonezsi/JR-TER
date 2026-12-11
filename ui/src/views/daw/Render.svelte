@@ -16,7 +16,7 @@
   const r = $derived(project.render);
   const hasLoop = $derived.by(() => { void project.rev; return !!project.song.loop; });
   const whatOptions = $derived([
-    { value: "pattern", label: "Pattern", icon: "grid", title: "Render the pattern" },
+    { value: "pattern", label: "Pattern", icon: "pattern", title: "Render the pattern" },
     { value: "song", label: "Song", icon: "timeline", title: "Render the whole layout" },
     ...(hasLoop ? [{ value: "loop", label: "Loop", icon: "repeat", title: "Render only the loop range of the layout" }] : []),
   ]);
@@ -25,7 +25,7 @@
   $effect(() => { if (r.what !== what) project.setRender({ what }); });
 
   const whereOptions = $derived([
-    { value: "keep", label: project.songId ? "Song" : "Inbox", icon: project.songId ? "songs" : "album", title: project.songId ? "Keep it as a new version of the song" : "Keep it in the Inbox, to give to a song later" },
+    { value: "keep", label: project.songId ? "Song" : "Inbox", icon: project.songId ? "songs" : "inbox", title: project.songId ? "Keep it as a new version of the song" : "Keep it in the Inbox, to give to a song later" },
     { value: "download", label: "File", icon: "download", title: "Only download the .wav" },
   ]);
 
@@ -98,12 +98,12 @@
       </span><span class="cap" aria-hidden="true">Tail</span></span>
     {/if}
     <span class="cp"><button class="icon-btn" class:on={r.normalize} aria-pressed={r.normalize} aria-label="Normalize" data-tip="Normalize: the loudest point at −1 dB"
-            onclick={() => project.setRender({ normalize: !r.normalize })}><Icon name="volume" size={18} /></button><span class="cap" aria-hidden="true">Normalize</span></span>
+            onclick={() => project.setRender({ normalize: !r.normalize })}><Icon name="normalize" size={18} /></button><span class="cap" aria-hidden="true">Normalize</span></span>
     <span class="cp"><button class="icon-btn" class:on={r.stems} aria-pressed={r.stems} aria-label="Stems" data-tip="Stems: one file per track"
             onclick={() => project.setRender({ stems: !r.stems })}><Icon name="split" size={18} /></button><span class="cap" aria-hidden="true">Stems</span></span>
     {#if !narrow}<span class="room"></span>{/if}
     <span class="cp go"><button class="btn accent" onclick={() => project.bounce()} disabled={project.bouncing} data-daw="render-go" data-tip={fine ? "Render (Ctrl+R)" : undefined}>
-        <Icon name="wave" size={16} /> {project.bouncing ? "Rendering…" : r.stems ? "Render stems" : "Render"}
+        <Icon name="render" size={16} /> {project.bouncing ? "Rendering…" : r.stems ? "Render stems" : "Render"}
       </button></span>
   </div>
 

@@ -31,8 +31,8 @@
     <Switch checked={f.on} label="Script {n + 1} on or off" onchange={() => onedit((x) => { x.on = !x.on; })} />
     <input class="field sm name" type="text" value={String(f.name || "Script")} maxlength="80" spellcheck="false"
            aria-label="Name of script {n + 1}" onchange={(e) => { const v = e.currentTarget.value.trim().slice(0, 80) || "Script"; onedit((x) => { x.name = v; }); }} />
-    <button class="icon-btn sm" onclick={() => onmove(-1)} disabled={n === 0} aria-label="Move up" title="Move up"><Icon name="chev-up" size={15} /></button>
-    <button class="icon-btn sm" onclick={() => onmove(1)} disabled={n === count - 1} aria-label="Move down" title="Move down"><Icon name="chev-down" size={15} /></button>
+    <button class="icon-btn sm" onclick={() => onmove(-1)} disabled={n === 0} aria-label="Move up" title="Move up"><Icon name="arrow-up" size={15} /></button>
+    <button class="icon-btn sm" onclick={() => onmove(1)} disabled={n === count - 1} aria-label="Move down" title="Move down"><Icon name="arrow-down" size={15} /></button>
     <button class="icon-btn sm" onclick={ondrop} aria-label="Remove the script" title="Remove"><Icon name="close" size={15} /></button>
   </div>
   <textarea class="field code" {rows} spellcheck="false" autocomplete="off" aria-label="Script {n + 1}" value={code}

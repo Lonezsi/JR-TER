@@ -73,11 +73,11 @@
     ...VIEWS.map((v, i) => ({ id: `daw.view.${v.value}`, group: "DAW", title: `Go to ${v.label}`, icon: v.icon, keywords: "view tab open switch", hint: matchMedia("(pointer: coarse)").matches ? undefined : `Alt+${i + 1}`, run: () => pickView(v.value) })),
     { id: "daw.play", group: "DAW", title: project.playing ? "Stop" : "Play", sub: project.mode === "song" ? "the Layout" : "the pattern", icon: project.playing ? "stop" : "play", hint: fine ? "Space" : undefined, keywords: "start pause transport", run: () => project.toggle() },
     ...(fine ? [{ id: "daw.rec", group: "DAW", title: project.recording ? "Stop recording" : "Record from the keyboard", icon: "record", keywords: "capture notes keys", run: toggleRec },
-      { id: "daw.keys", group: "DAW", title: keysOn ? "Stop playing notes from the keyboard" : "Play notes from the keyboard", icon: "piano", keywords: "computer keyboard typing", run: toggleKeys }] : []),
+      { id: "daw.keys", group: "DAW", title: keysOn ? "Stop playing notes from the keyboard" : "Play notes from the keyboard", icon: "keyboard", keywords: "computer keyboard typing", run: toggleKeys }] : []),
     { id: "daw.loop", group: "DAW", title: project.looping ? "Turn the loop off" : "Turn the loop on", icon: "repeat", keywords: "repeat cycle", run: () => project.setLooping(!project.looping) },
-    { id: "daw.mode", group: "DAW", title: project.mode === "song" ? "Play the pattern" : "Play the whole Layout", sub: "what Play plays", icon: project.mode === "song" ? "grid" : "timeline", keywords: "pattern song mode", run: () => project.setMode(project.mode === "song" ? "pattern" : "song") },
+    { id: "daw.mode", group: "DAW", title: project.mode === "song" ? "Play the pattern" : "Play the whole Layout", sub: "what Play plays", icon: project.mode === "song" ? "pattern" : "timeline", keywords: "pattern song mode", run: () => project.setMode(project.mode === "song" ? "pattern" : "song") },
     ...(share ? [] : [
-      { id: "daw.render", group: "DAW", title: "Render", sub: "to the Inbox or a file, as the Render view is set", icon: "wave", hint: fine ? "Ctrl+R" : undefined, keywords: "bounce export audio wav mixdown", run: () => project.bounce() },
+      { id: "daw.render", group: "DAW", title: "Render", sub: "to the Inbox or a file, as the Render view is set", icon: "render", hint: fine ? "Ctrl+R" : undefined, keywords: "bounce export audio wav mixdown", run: () => project.bounce() },
       { id: "daw.chords", group: "DAW", title: "Chords", sub: "write a progression into the pattern", icon: "chords", keywords: "progression harmony", run: () => openChords(project) },
       { id: "daw.script", group: "DAW", title: "Script", sub: "make notes with a few lines of code", icon: "script", keywords: "code generate program", run: () => openScript(project) },
       { id: "daw.instrument", group: "DAW", title: "Instrument settings", sub: String(project.song.tracks[project.sel]?.name ?? ""), icon: "settings", keywords: "sound synth sampler edit", run: () => project.openInstrument(project.sel) },
@@ -248,7 +248,7 @@
               data-tip="Loop" aria-label="Loop"><Icon name="repeat" size={18} /></button>
     {#if fine}
         <button class="icon-btn" class:on={keysOn} aria-pressed={keysOn} onclick={toggleKeys} data-daw="keys" aria-label="Play notes with the computer keyboard"
-                data-tip="Play notes with the computer keyboard: the picked track, and the sound or instrument in an open window"><Icon name="piano" size={18} /></button>
+                data-tip="Play notes with the computer keyboard: the picked track, and the sound or instrument in an open window"><Icon name="keyboard" size={18} /></button>
       {/if}
     {/snippet}
     <!-- everything between Play and Pattern/Song is one tray of same-sized parts -->
@@ -265,7 +265,7 @@
     {/if}
     {#if !narrow}<span class="grow"></span>{/if}
     <Segmented size="sm" captions label="What Play plays" value={project.mode}
-               options={[{ value: "pattern", label: "Pattern", icon: "grid", title: "Play the pattern" }, { value: "song", label: "Song", icon: "timeline", title: "Play the layout" }]}
+               options={[{ value: "pattern", label: "Pattern", icon: "pattern", title: "Play the pattern" }, { value: "song", label: "Song", icon: "timeline", title: "Play the layout" }]}
                tips={{ pattern: "Pattern: Play loops the pattern you are editing.", song: "Song: Play plays the whole Layout." }}
                onchange={(m) => project.setMode(m)} />
     {#if narrow}

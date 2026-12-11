@@ -37,7 +37,7 @@
     if (!sel) return;
     showMenu([
       { group: "The picked clip" },
-      { label: "Edit", sub: "its pattern in the Roll", icon: "piano", run: () => edit(selected) },
+      { label: "Edit", sub: "its pattern in the Roll", icon: "roll", run: () => edit(selected) },
       { label: "Split", sub: "cut it in half", icon: "scissors", disabled: sel.length < 2 / QB, run: split },
       { label: "Delete", icon: "trash", danger: true, run: () => remove(selected) },
     ], { anchor: e.currentTarget as HTMLElement });
@@ -63,7 +63,7 @@
   const ENDS_KEY = "jriter.layout.ends";
   let ends = $state<"repeat" | "stretch">(localStorage.getItem(ENDS_KEY) === "stretch" ? "stretch" : "repeat");
   const ENDS = [
-    { value: "repeat" as const, label: "Repeat", icon: "repeat", title: "Dragging a clip's end plays more of its pattern, again and again" },
+    { value: "repeat" as const, label: "Repeat", icon: "tile", title: "Dragging a clip's end plays more of its pattern, again and again" },
     { value: "stretch" as const, label: "Stretch", icon: "stretch", title: "Dragging a clip's end stretches its notes: slower when longer, faster when shorter" },
   ];
   function setEnds(v: "repeat" | "stretch") { ends = v; localStorage.setItem(ENDS_KEY, v); }
@@ -355,8 +355,8 @@
     showMenu([
       ...(c && c.track == null ? [
         { group: "The picked clip" },
-        { label: "Render to audio", icon: "wave", id: "clip-render", sub: "Bounce it to a sound, and play that", run: () => project.renderClip(selected) },
-        c.span ? { label: "Play at normal speed", icon: "repeat", id: "clip-unstretch", hint: c.speed, run: () => project.change((s) => unstretchClip(s, selected)) } : null,
+        { label: "Render to audio", icon: "render", id: "clip-render", sub: "Bounce it to a sound, and play that", run: () => project.renderClip(selected) },
+        c.span ? { label: "Play at normal speed", icon: "tile", id: "clip-unstretch", hint: c.speed, run: () => project.change((s) => unstretchClip(s, selected)) } : null,
       ] : []),
       ...(k >= 0 ? [
         { label: "One pattern per instrument", icon: "split", id: "pattern-split", sub: `Each track of ${pname} its own pattern`, run: () => splitPattern(k) },
@@ -368,8 +368,8 @@
       { label: "Zoom", icon: "zoom-in", hint: `${Math.round(zoom * 100)}% × ${Math.round(zoomY * 100)}%`, items: [
         { label: "Wider", icon: "zoom-in", hint: "Ctrl+wheel", keep: true, run: () => zoomBy(1) },
         { label: "Narrower", icon: "zoom-out", keep: true, run: () => zoomBy(-1) },
-        { label: "Taller lanes", icon: "zoom-in", hint: "Ctrl+Shift+wheel", keep: true, run: () => setZoomY(zoomY * 1.25) },
-        { label: "Shorter lanes", icon: "zoom-out", keep: true, run: () => setZoomY(zoomY / 1.25) },
+        { label: "Taller lanes", icon: "rows-taller", hint: "Ctrl+Shift+wheel", keep: true, run: () => setZoomY(zoomY * 1.25) },
+        { label: "Shorter lanes", icon: "rows-shorter", keep: true, run: () => setZoomY(zoomY / 1.25) },
         { label: "Back to 100%", run: () => { setZoom(1); setZoomY(1); } },
       ] },
     ], { anchor: e.currentTarget as Element });
@@ -406,10 +406,10 @@
       <!-- the picked clip's actions, in the Roll's tool capsule (controls.css .capsule); narrow, folded to one -->
       {#if foldClip}
         <span class="cp onclip"><button class="foldcap" aria-haspopup="menu" aria-label="The picked clip" data-daw="clipfold" onclick={clipMenu}>
-            <span class="knob"><Icon name="piano" size={14} /></span><Icon name="chev-down" size={10} /></button><span class="cap" aria-hidden="true">Clip</span></span>
+            <span class="knob"><Icon name="roll" size={14} /></span><Icon name="chev-down" size={10} /></button><span class="cap" aria-hidden="true">Clip</span></span>
       {:else}
         <span class="capsule onclip" role="group" aria-label="The picked clip">
-          <button class="cb" onclick={() => edit(selected)} data-tip="Edit this clip's pattern in the Roll (Enter)" aria-label="Edit the clip"><Icon name="piano" size={14} /><span class="cap" aria-hidden="true">Edit</span></button>
+          <button class="cb" onclick={() => edit(selected)} data-tip="Edit this clip's pattern in the Roll (Enter)" aria-label="Edit the clip"><Icon name="roll" size={14} /><span class="cap" aria-hidden="true">Edit</span></button>
           <button class="cb" disabled={sel.length < 2 / QB} onclick={split} data-tip="Cut the clip in half" aria-label="Split the clip"><Icon name="scissors" size={14} /><span class="cap" aria-hidden="true">Split</span></button>
           <button class="cb danger" onclick={() => remove(selected)} data-tip="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={14} /><span class="cap" aria-hidden="true">Delete</span></button>
         </span>
