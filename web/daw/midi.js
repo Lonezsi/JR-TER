@@ -16,6 +16,10 @@ import { cleanClips, cleanLoop } from "./playlist.js";
 import { cleanTrackMix, cleanMixer, defaultMixer, upgradeOldFx } from "./mixer.js";
 import { withPatterns, cleanSteps, stepsToNotes, STEP_BEATS, defaultKey } from "./pattern.js";
 
+// Pitch bend <-> cents, for a bend range of 2 semitones (the General MIDI default): 100 cents = 4096.
+const bendOfCents = (c) => (Number.isFinite(c) && c ? Math.max(0, Math.min(16383, 8192 + Math.round((Math.max(-100, Math.min(100, c)) / 100) * 4096))) : 8192);
+const centsOfBend = (b) => { const c = Math.max(-100, Math.min(100, Math.round(((b - 8192) / 4096) * 100))); return Math.abs(c) < 1 ? 0 : c; };
+
 export function parseMidi(buf) {
   const d = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   let p = 0;
@@ -36,12 +40,13 @@ export function parseMidi(buf) {
     const track = { name: "", channel: 0, program: 0, notes: [] };
     const open = new Map();
     let tick = 0, status = 0, sawChannel = false;
+    const bend = new Array(16).fill(8192); // per channel; a note takes the bend it starts under as its fine pitch
     const vlq = () => { let v = 0, b; do { b = d[p++]; v = (v << 7) | (b & 0x7f); } while (b & 0x80 && p < end); return v; };
     const close = (key, at) => {
       const o = open.get(key);
       if (!o) return;
       open.delete(key);
-      track.notes.push({ pitch: o.pitch, start: o.tick / ppq, length: Math.max(1 / 64, (at - o.tick) / ppq), velocity: o.vel });
+      track.notes.push({ pitch: o.pitch, start: o.tick / ppq, length: Math.max(1 / 64, (at - o.tick) / ppq), velocity: o.vel, ...(o.fine ? { fine: o.fine } : {}) });
     };
     while (p < end) {
       tick += vlq();
@@ -63,9 +68,10 @@ export function parseMidi(buf) {
       if (hi === 0x90 && v > 0) {
         if (!sawChannel) { track.channel = ch; sawChannel = true; }
         close(ch * 128 + a, tick); // a retriggered note ends the earlier one
-        open.set(ch * 128 + a, { pitch: a, tick, vel: v });
+        open.set(ch * 128 + a, { pitch: a, tick, vel: v, fine: centsOfBend(bend[ch]) });
       } else if (hi === 0x80 || hi === 0x90) close(ch * 128 + a, tick);
       else if (hi === 0xc0) track.program = a;
+      else if (hi === 0xe0) bend[ch] = (v << 7) | a;
     }
     for (const key of [...open.keys()]) close(key, tick);
     track.notes.sort((x, y) => x.start - y.start || x.pitch - y.pitch);
@@ -99,11 +105,16 @@ export function writeMidi(song) {
       list.push({ at: s, on: 1, n }, { at: e, on: 0, n });
     }
     list.sort((x, y) => x.at - y.at || x.on - y.on);
-    let at = 0;
+    // fine pitch goes out as pitch bend (the common range of 2 semitones each way), set just before
+    // each note that needs a different one; it is per channel, so notes that overlap share the latest
+    let at = 0, bent = 8192;
     for (const x of list) {
+      const want = x.on ? bendOfCents(x.n.fine) : bent;
+      if (want !== bent) { ev.push(...vlq(x.at - at), 0xe0 | ch, want & 0x7f, (want >> 7) & 0x7f); at = x.at; bent = want; }
       ev.push(...vlq(x.at - at), (x.on ? 0x90 : 0x80) | ch, x.n.pitch, x.on ? x.n.velocity : 0);
       at = x.at;
     }
+    if (bent !== 8192) ev.push(0, 0xe0 | ch, 0, 0x40);
     ev.push(0, 0xff, 0x2f, 0);
     chunk(ev);
   });
@@ -128,7 +139,7 @@ export function songToText(song) {
       "(-1..1), sends (one per bus, in bus order: how much goes to that bus, 0..1), out (where its fader goes: m for the " +
       "master, b0 for the first bus, and so on) and fx, its insert effects in order " +
       "(eq, comp (threshold dB, ratio, attack and release ms, knee dB, makeup dB), drive (amount %, mix %, output dB), delay (time ms, feedback %, tone Hz, mix %), reverb (size seconds, predelay ms, tone Hz, mix %), limiter (threshold, ceiling in dB, attack, release in ms), each with its settings; on = false bypasses it; fold = true shows only its name in the mixer; eq has bands instead, up to 24 of { id, type, freq in Hz, gain in dB, q, on }, the same as a song's Sound tab). mixer holds the master " +
-      "(volume, fx; a limiter always follows) and the buses (2 to 16; each has name, volume, pan, mute, out and fx; " +
+      "(volume, fx, whose last card starts as a limiter at -1 dB so the sum never clips; limited = true once that card exists, so taking it out sticks) and the buses (2 to 16; each has name, volume, pan, mute, out and fx; " +
       "a bus may go out to another bus but never in a loop). A track with instrument sampler has a sample " +
       "from the library: src is where its audio comes from, start and end are seconds (end 0 = to the end), root is the " +
       "MIDI pitch that plays it as it is, slices are cut points in seconds (with cuts, root plays piece 1, root+1 piece 2, and so on). oneshot true means every note plays the whole sound, whatever the note length (a drum hit or an effect); src may be /api/samples/ID/audio, one of your own one-shots. " +

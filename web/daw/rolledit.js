@@ -180,10 +180,31 @@ export function createRollEdit(deps) {
 
   // The lane under the notes: each note you pass takes the height you are at; with notes picked, only those.
   // what is "velocity" (1..127) or "fine" (cents off the pitch, -100..100; 0 is left out of the note).
-  function velDown(beat, v, tol, what = "velocity") { drag = { mode: "vel", lastB: beat, what }; velMove(beat, v, tol); }
+  // With ramp (Shift), the drag draws a straight line from where it started: every note between takes its height on it.
+  function velDown(beat, v, tol, what = "velocity", ramp = false) {
+    drag = { mode: "vel", lastB: beat, what, ramp: ramp ? { b0: beat, v0: v, was: new Map() } : null };
+    velMove(beat, v, tol);
+  }
+  const laneSet = (n, what, x) => {
+    if (what === "fine") { const c = clamp(Math.round(x), -100, 100); if (Math.abs(c) < 4) delete n.fine; else n.fine = c; }
+    else n.velocity = clamp(Math.round(x), 1, 127);
+  };
   function velMove(beat, v, tol) {
     const t = track();
     if (!t || !drag || drag.mode !== "vel") return;
+    if (drag.ramp) {
+      const R = drag.ramp, a = Math.min(R.b0, beat) - tol, b = Math.max(R.b0, beat) + tol, span = beat - R.b0;
+      const pool = picked.size ? pickedNotes() : t.notes;
+      deps.change(() => {
+        for (const n of pool) {
+          const inside = n.start >= a && n.start <= b;
+          if (inside && !R.was.has(n)) R.was.set(n, { velocity: n.velocity, fine: n.fine });
+          if (inside) laneSet(n, drag.what, R.v0 + (v - R.v0) * (span ? clamp((n.start - R.b0) / span, 0, 1) : 1));
+          else if (R.was.has(n)) { const o = R.was.get(n); n.velocity = o.velocity; if (o.fine) n.fine = o.fine; else delete n.fine; R.was.delete(n); }
+        }
+      });
+      return;
+    }
     if (drag.what === "fine") {
       const c = clamp(Math.round(v), -100, 100), cents = Math.abs(c) < 4 ? 0 : c; // near the middle snaps to in tune
       const a = Math.min(drag.lastB, beat) - tol, b = Math.max(drag.lastB, beat) + tol;

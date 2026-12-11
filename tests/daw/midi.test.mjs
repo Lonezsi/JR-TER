@@ -190,3 +190,13 @@ test("fine pitch is kept per note in the text, clamped to a semitone, and left o
   assert.ok(!("fine" in notes[2]));
   assert.equal(textToSong(songToText(song)).tracks[0].notes[0].fine, 25);
 });
+
+test("fine pitch goes into a .mid as pitch bend and comes back from one", () => {
+  const song = { bpm: 120, tracks: [{ name: "P", notes: [
+    { pitch: 60, start: 0, length: 1, velocity: 90, fine: 50 },
+    { pitch: 62, start: 1, length: 1, velocity: 90 },
+    { pitch: 64, start: 2, length: 1, velocity: 90, fine: -25 }] }] };
+  const back = parseMidi(writeMidi(song)).tracks[0].notes;
+  assert.deepEqual(back.map((n) => n.fine), [50, undefined, -25]);
+  assert.deepEqual(back.map((n) => n.pitch), [60, 62, 64]);
+});

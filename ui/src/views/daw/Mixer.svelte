@@ -444,7 +444,7 @@
       <span class="db">{db(s.volume)}</span>
       <div class="ms">
         {#if s.kind === "m"}
-          <span class="lim" title="A limiter ends the master, so the sum never clips">Limiter</span>
+          <!-- the master's limiter is a card in its effects (pick the master to see it), not a word here -->
         {:else}
           <button class="msb" class:on={s.mute} aria-pressed={s.mute} aria-label="Mute {s.label}" title="Mute" onclick={() => flip(s.id, "mute")}>M</button>
           {#if s.kind === "t"}
@@ -665,9 +665,6 @@
     .ms { flex-direction: column; min-height: 0; gap: var(--s2); }
     .msb { width: 40px; height: 40px; }
   }
-  /* a part, not a word: a small chip in the row where the tracks have M and S (always on, so always full strength) */
-  .lim { display: inline-flex; align-items: center; height: 24px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--line);
-    background: var(--well-2); color: var(--text-2); font: 600 10px/1 var(--font); }
   .out { font-size: var(--t-xs, 11px); color: var(--text-3); min-height: 1.2em; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .foot { min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
   .route {

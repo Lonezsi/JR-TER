@@ -428,7 +428,7 @@
   };
   const beatX = (e: PointerEvent) => (rel(e).x - GUTTER + scrollX) / pxBeat();
   const tol = () => 4 / pxBeat();
-  function laneDown(e: PointerEvent) { edit.velDown(beatX(e), velOf(e), tol(), laneWhat); refresh(); }
+  function laneDown(e: PointerEvent) { edit.velDown(beatX(e), velOf(e), tol(), laneWhat, e.shiftKey); refresh(); }
   // What the lane under the notes edits: how loud (velocity) or how far off the pitch (fine, in cents).
   const LANE_KEY = "jriter.roll.lane";
   let laneWhat = $state<"velocity" | "fine">((() => { try { return localStorage.getItem(LANE_KEY) === "fine" ? "fine" : "velocity"; } catch { return "velocity"; } })());

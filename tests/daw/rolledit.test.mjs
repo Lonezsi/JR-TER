@@ -164,3 +164,15 @@ test("every edit goes through change() so it is saved and heard", () => {
   edit.pickAll(); edit.act("up", 1);
   assert.ok(log.changes > before);
 });
+
+test("Shift in the lane draws a ramp: notes between take their height on a straight line, and fine pitch too", () => {
+  const n = (start) => ({ pitch: 60, start, length: 0.25, velocity: 90 });
+  const { edit, notes } = setup([n(0), n(1), n(2), n(3), n(4)]);
+  edit.velDown(0, 20, 0.05, "velocity", true); edit.velMove(4, 100, 0.05); edit.up();
+  assert.deepEqual(notes().map((x) => x.velocity), [20, 40, 60, 80, 100]);
+  // pulling back un-ramps the notes the line no longer reaches
+  edit.velDown(0, 127, 0.05, "velocity", true); edit.velMove(4, 127, 0.05); edit.velMove(1, 127, 0.05); edit.up();
+  assert.deepEqual(notes().map((x) => x.velocity), [127, 127, 60, 80, 100]);
+  edit.velDown(0, -100, 0.05, "fine", true); edit.velMove(4, 100, 0.05); edit.up();
+  assert.deepEqual(notes().map((x) => x.fine), [-100, -50, undefined, 50, 100]);
+});

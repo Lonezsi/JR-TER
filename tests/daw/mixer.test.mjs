@@ -119,7 +119,8 @@ test("the text format keeps the mixer; a version 4 file opens with defaults", ()
   const old = textToSong(JSON.stringify({ format: "jriter-daw", version: 4, bpm: 100, bars: 2, tracks: [{ name: "x", instrument: "bass", notes: [] }] }));
   assert.equal(old.tracks[0].pan, 0);
   assert.deepEqual(old.tracks[0].fx, []);
-  assert.deepEqual(old.mixer, defaultMixer());
+  const noIds = (m) => JSON.parse(JSON.stringify(m, (k, v) => (k === "id" ? undefined : v)));
+  assert.deepEqual(noIds(old.mixer), noIds(defaultMixer()));
 });
 
 test("moveFx reorders in place, clamps, and ignores a bad index", () => {
@@ -224,11 +225,16 @@ test("a Limiter has rack.js's defaults, is clamped, and survives saving", () => 
   assert.ok(FX_TYPES.includes("limiter"));
 });
 
-test("the master limiter is rack.js's, and mixgraph.js has no limiter of its own", () => {
+test("the master limiter is a card in the master's effects, and mixgraph.js has no limiter of its own", () => {
   assert.deepEqual([MASTER_LIMITER.threshold, MASTER_LIMITER.ceiling, MASTER_LIMITER.attack, MASTER_LIMITER.release], [-1, -1, 3, 100]);
   const g = readFileSync(new URL("../../web/daw/mixgraph.js", import.meta.url), "utf8");
-  assert.ok(!/limiter\.threshold|ratio\.value = 20/.test(g));
-  assert.ok(g.includes("buildUnit(ctx, MASTER_LIMITER"));
+  assert.ok(!/limiter\.threshold|ratio\.value = 20|MASTER_LIMITER/.test(g));
+  const lim = defaultMixer().master.fx.at(-1);
+  assert.deepEqual([lim.type, lim.on, lim.threshold, lim.ceiling, lim.attack, lim.release], ["limiter", true, -1, -1, 3, 100]);
+  // a song from before keeps its sound: the limiter comes in once, at the end; one that took it out stays without
+  const old = cleanMixer({ master: { volume: 0.8, fx: [{ id: "e1", type: "drive", on: true }] }, buses: [] });
+  assert.deepEqual(old.master.fx.map((f) => f.type), ["drive", "limiter"]);
+  assert.deepEqual(cleanMixer({ master: { volume: 0.8, fx: [], limited: true }, buses: [] }).master.fx, []);
 });
 
 const oldSong = (fx, version = 10, extra = {}) => JSON.stringify({ format: "jriter-daw", version, bpm: 120, bars: 4, tracks: [{ name: "T", instrument: "piano", notes: [], fx }], ...extra });

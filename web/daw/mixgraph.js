@@ -15,10 +15,10 @@
 //        fader -> one send gain per bus -> that bus.
 // Bus:   input -> inserts -> width -> pan -> volume -> meter -> its out (the master or another bus), and
 //        a mute that is a gain at 0.
-// Master: bus -> inserts -> width -> volume -> limiter (rack.js, MASTER_LIMITER) -> meter -> speakers.
+// Master: bus -> inserts (its limiter is the last of them, a card like any other) -> width -> volume -> meter -> speakers.
 // A sidechain effect (sc, scmb) hears the strip fx.src before its fader (a worklet, duck-worklet.js).
 // Outputs are rewired only when they change; mixer.js keeps buses from going round in a loop.
-import { FX, MASTER_LIMITER, ensureMix, trackGain, level, chainKey } from "./mixer.js";
+import { FX, ensureMix, trackGain, level, chainKey } from "./mixer.js";
 import { allowed, loadPlugin, sitesReady } from "./wamhost.js";
 import { buildUnit } from "./rack.js";
 
@@ -168,7 +168,7 @@ export function createMixer(ctx) {
   const buf = new Float32Array(512);
 
   // master
-  const bus = gain(1), masterVol = gain(0.8), limiter = buildUnit(ctx, MASTER_LIMITER, {});
+  const bus = gain(1), masterVol = gain(0.8);
   const masterMeter = analyser();
   const masterHead = gain(1);
   bus.connect(masterHead);
@@ -176,7 +176,7 @@ export function createMixer(ctx) {
   const widthStage = (to) => { const w = buildUnit(ctx, { kind: "width", width: 100 }, {}); w.output.connect(to); return w; };
   const masterWid = widthStage(masterVol);
   const masterChain = chain(masterHead, masterWid.input);
-  masterVol.connect(limiter.input); limiter.output.connect(masterMeter); masterMeter.connect(ctx.destination);
+  masterVol.connect(masterMeter); masterMeter.connect(ctx.destination);
   const direct = gain(1); direct.connect(bus);
 
   // The buses: as many as the song has, made when first needed.
