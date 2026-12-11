@@ -59,7 +59,8 @@ export function closeMenu() { menu.open = null; }
 
 type Maker = (event: Event) => MenuItem[] | null | undefined;
 
-/** `use:contextMenu={() => items}`: right click and long press open the menu. */
+/** `use:contextMenu={() => items}`: right click and long press open the menu. A long press is a touch's;
+ *  an element with `data-hold` also takes a held mouse press (Undo and Redo: hold for the History list). */
 export function contextMenu(node: HTMLElement, make: Maker) {
   let current = make;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -81,7 +82,7 @@ export function contextMenu(node: HTMLElement, make: Maker) {
     open(e, e.clientX, e.clientY);
   };
   const onDown = (e: PointerEvent) => {
-    if (e.pointerType === "mouse") return;
+    if (e.pointerType === "mouse" && (e.button !== 0 || !node.hasAttribute("data-hold"))) return;
     fired = false;
     startX = e.clientX; startY = e.clientY;
     clearTimeout(timer);

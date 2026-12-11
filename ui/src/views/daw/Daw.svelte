@@ -20,7 +20,8 @@
   import { get, uFor } from "$lib/api";
   import { on } from "$lib/bus";
   import { href, replace } from "$lib/router.svelte";
-  import { showMenu } from "$lib/menu.svelte";
+  import { showMenu, contextMenu } from "$lib/menu.svelte";
+  import { historyItems, showHistory, showBin, buriedOf } from "./histMenu";
   import { lift, overlay } from "$lib/glass/glass.svelte";
   import { springOpen } from "$lib/dragdrop.svelte";
   import LensLight from "$lib/glass/LensLight.svelte";
@@ -109,6 +110,7 @@
     if (f) project.openFile(f.name, new Uint8Array(await f.arrayBuffer()));
   }
   function more(e: MouseEvent) {
+    const anchor = e.currentTarget as Element;
     showMenu([
       !share ? { label: "New project", sub: "the old one is kept", icon: "plus", run: () => project.newProject() } : null,
       loose ? { label: "Projects", sub: "open, duplicate or delete", icon: "projects", run: showProjects } : null,
@@ -118,7 +120,12 @@
       { label: "Export .txt", sub: "the whole project, as plain text", icon: "doc", run: () => project.exportText() },
       songId && !share ? { divider: true } : null,
       songId && !share ? { label: "From the song", sub: "its arrangement as clips, each vocal take a track", icon: "songs", run: () => project.fromSong() } : null,
-    ], { anchor: e.currentTarget as Element });
+      { divider: true },
+      // the project's past and what was thrown away (histMenu.ts): a second menu from the same place
+      { label: "History", sub: "every step back, and forward", icon: "history", run: () => setTimeout(() => showHistory(project, anchor), 0) },
+      { label: "Bin", sub: buriedOf(project).length ? `${buriedOf(project).length} deleted ${buriedOf(project).length === 1 ? "pattern" : "patterns"}` : "deleted patterns wait here", icon: "trash",
+        run: () => setTimeout(() => showBin(project, anchor), 0) },
+    ], { anchor });
   }
   // FL's keys for the whole project. Not while typing; the views keep their own keys.
   function onkey(e: KeyboardEvent) {
@@ -207,8 +214,11 @@
     {:else if songId}<a class="dawname uplink" href={share ? href.guestSong(share, songId) : href.song(songId)} data-up data-tip="Open the song">{title || "Song"}</a>
   {:else}<span class="dawname">DAW</span>{/if}
     <div class="acts" role="group" aria-label="Project">
-      <button class="icon-btn" onclick={() => project.undo()} disabled={!project.canUndo} data-tip="Undo (Ctrl+Z)" aria-label="Undo" data-daw="undo"><Icon name="undo" size={18} /></button>
-      <button class="icon-btn" onclick={() => project.redo()} disabled={!project.canRedo} data-tip="Redo (Ctrl+Y)" aria-label="Redo" data-daw="redo"><Icon name="redo" size={18} /></button>
+      <!-- a long press (or right click) on either opens the History list, as a browser's Back does -->
+      <span class="histhold" use:contextMenu={() => historyItems(project)} data-hold>
+        <button class="icon-btn" onclick={() => project.undo()} disabled={!project.canUndo} data-tip="Undo (Ctrl+Z), hold for history" aria-label="Undo" data-daw="undo"><Icon name="undo" size={18} /></button>
+        <button class="icon-btn" onclick={() => project.redo()} disabled={!project.canRedo} data-tip="Redo (Ctrl+Y), hold for history" aria-label="Redo" data-daw="redo"><Icon name="redo" size={18} /></button>
+      </span>
       <button class="icon-btn" onclick={more} data-tip="More: new, projects, open and save" aria-label="More" data-daw="more"><Icon name="more" size={18} /></button>
     </div>
   </div>
@@ -307,6 +317,7 @@
   :global(.dawhead .projname:hover) { background: var(--hover); }
   :global(.dawhead .projname:focus) { outline: none; background: var(--hover); box-shadow: inset 0 -2px 0 var(--accent-line); }
   :global(.dawhead .acts) { display: flex; align-items: center; gap: 0; flex: none; }
+  .histhold { display: contents; }
   /* in the top bar: one pane of glass like the buttons either side of it */
   :global(.pagetop .dawhead) { height: 40px; padding: 0 2px 0 var(--s1); }
   :global(.pagetop .dawhead .dawmark) { display: none; }

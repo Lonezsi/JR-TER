@@ -383,7 +383,7 @@ export class DawProject {
     fn(this.song);
     this.rev++;
     this.tp.syncGains();
-    this.history.record(this.snap(), performance.now());
+    this.history.record(this.snap(), Date.now()); // wall time: History says when (merging only needs the gap)
     this.told();
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.save(), 300);
@@ -413,6 +413,15 @@ export class DawProject {
   redo() {
     const text = this.history.redo(this.snap());
     if (text === null) { toast("Nothing to redo."); return; }
+    this.replace(JSON.parse(text) as DawSong); this.told();
+  }
+  /** The undo steps, for the History list: past oldest first, future the next Redo first (history.js). */
+  historySteps() { return { ...this.history.steps(), now: this.snap() }; }
+  /** n Undos (n < 0) or Redos (n > 0) at once: a row picked in the History list. */
+  jump(n: number) {
+    if (!n) return;
+    const text = this.history.go(this.snap(), n);
+    if (text === null) return;
     this.replace(JSON.parse(text) as DawSong); this.told();
   }
   /** The song as it is now, to put back with restore() (a toast's Undo) or with undo(). */

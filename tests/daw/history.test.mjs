@@ -52,3 +52,20 @@ test("reset forgets both ways", () => {
   assert.equal(h.canUndo, false);
   assert.equal(h.canRedo, false);
 });
+
+test("the History list: steps with times, a jump of several, and what each step changed", async () => {
+  const { createHistory, describeChange } = await import("../../web/daw/history.js");
+  const song = (bpm, notes) => JSON.stringify({ bpm, tracks: [{ notes: Array.from({ length: notes }, (_, i) => ({ pitch: 60, start: i })) }] });
+  const h = createHistory({ mergeMs: 0 });
+  h.reset(song(120, 0));
+  h.record(song(120, 2), 1000); h.record(song(128, 2), 2000); h.record(song(128, 1), 3000);
+  const { past, future } = h.steps();
+  assert.equal(past.length, 3); assert.equal(future.length, 0);
+  assert.deepEqual(past.map((e) => e.at), [1000, 2000, 3000]);
+  assert.equal(describeChange(past[0].text, past[1].text), "2 notes added");
+  assert.equal(describeChange(past[1].text, past[2].text), "Tempo 120 → 128");
+  assert.equal(describeChange(past[2].text, song(128, 1)), "1 note deleted");
+  assert.equal(h.go(song(128, 1), -2), song(120, 2));
+  assert.equal(h.steps().future.length, 2);
+  assert.equal(h.go(song(120, 2), 2), song(128, 1));
+});
