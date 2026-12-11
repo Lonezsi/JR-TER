@@ -118,15 +118,17 @@ export function createMixer(ctx) {
     if (ctx.audioWorklet && typeof AudioWorkletNode === "function") {
       const job = duckModule(ctx).then(() => {
         if (!ducks.has(st)) return;
-        node = new AudioWorkletNode(ctx, "jriter-duck", { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: duckOpts(st.fx) });
-        inp.disconnect(); inp.connect(node, 0, 0); key.connect(node, 0, 1); node.connect(out);
+        // No outputChannelCount (and one input): the output follows the input, so a mono track stays mono (no +3 dB).
+        // The key goes in on the node's `key` AudioParam.
+        node = new AudioWorkletNode(ctx, "jriter-duck", { numberOfInputs: 1, numberOfOutputs: 1, processorOptions: duckOpts(st.fx) });
+        inp.disconnect(); inp.connect(node); key.connect(node.parameters.get("key")); node.connect(out);
       }, () => { /* no worklet: the sound passes */ }).finally(() => pending.delete(job));
       pending.add(job);
     }
     return { in: inp, out, set: (f) => { st.fx = f; if (node) node.port.postMessage(duckOpts(f)); }, destroy: () => {
       ducks.delete(st);
       if (st.from) { try { st.from.disconnect(key); } catch { /* gone */ } st.from = null; }
-      if (node) { try { node.disconnect(); } catch { /* gone */ } node = null; }
+      if (node) { try { key.disconnect(); node.disconnect(); } catch { /* gone */ } node = null; }
     } };
   }
   let bpm = 120; // the song's tempo: a synced ring modulator's carrier follows it

@@ -717,7 +717,10 @@
   /* the lane's name over the gutter, a quiet word with a small arrow: it picks what the lane edits */
   .lanepick { position: absolute; left: 0; bottom: 0; width: 44px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 1px;
     padding: 0; border: 0; background: none; color: var(--text-3); font: 500 10px/1 var(--font); cursor: pointer; transition: color var(--fast); }
-  .lanepick:hover, .lanepick:focus-visible { color: var(--text); }
+  .lanepick:focus-visible { color: var(--text); }
+  @media (hover: hover) {
+    .lanepick:hover { color: var(--text); }
+  }
   .velgrip { --gh: 6px; position: absolute; left: 44px; right: 0; height: 12px; z-index: 2; cursor: row-resize; touch-action: none; }
   .velgrip::after { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; border-radius: 1px; background: transparent; transition: background var(--fast); }
   .velgrip:focus-visible::after, .velgrip:active::after { background: var(--accent); }
