@@ -293,7 +293,7 @@
         const xx = x(n.start), ww = Math.max(3, n.length * pb);
         if (xx + ww < GUTTER || xx > W) continue;
         if (!ribbon && !shaping) { // a plain note, drawn as a box above; in Glide, a mark where its slide is grabbed
-          if (noteType === "glide") { g.globalAlpha = 0.7; g.fillStyle = fg; g.beginPath(); g.arc(xx, mid(n.pitch), COARSE ? 3 : 2, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
+          if (noteType === "glide") { g.globalAlpha = 0.7; g.fillStyle = fg; g.beginPath(); g.arc(xx, mid(n.pitch), COARSE ? 4 : 2, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
           continue;
         }
         const dur = n.length * spb;
@@ -312,7 +312,7 @@
           // the ends you can move: where the slide begins and where it lands
           g.globalAlpha = 1; g.fillStyle = ink; g.strokeStyle = fg; g.lineWidth = 1.5;
           // grab here: a ring at each tip, big enough for a finger on touch screens
-          for (const p of [pts[0], end]) { g.beginPath(); g.arc(p[0], p[1], COARSE ? 7 : 4, 0, Math.PI * 2); g.fill(); g.stroke(); }
+          for (const p of [pts[0], end]) { g.beginPath(); g.arc(p[0], p[1], COARSE ? 8 : 4, 0, Math.PI * 2); g.fill(); g.stroke(); }
           // vibrato: a little wave above the end. Its height is the depth, its width the speed; drag its dot
           const [depth, rate] = n.vib ?? [0, VIB_DEFAULT[1]];
           const below = mid(n.pitch) - vibDy(100) < RULER + 8; // no room above: it hangs below instead
@@ -607,7 +607,7 @@
     const dot = inRuler(e) ? null : dotAt(e);
     if (dot) { dotDrag = dot; touch = null; return; }
     const c = cell(e), ruler = inRuler(e);
-    touch = { c, hit: ruler ? null : edit.hit(c), ruler, x0: scrollX, y0: scrollY, started: false, done: false };
+    touch = { c, hit: ruler ? null : edit.hit(c, true), ruler, x0: scrollX, y0: scrollY, started: false, done: false };
   }
   function touchMove(e: PointerEvent) {
     if (!fingers.has(e.pointerId)) return;
