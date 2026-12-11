@@ -191,9 +191,9 @@
   let tmore = $state(false);
   let tpopAt = $state({ right: 8, top: 0 });
   function outside(e: PointerEvent) { if (tmore && !(e.target as Element).closest?.(".tmore, .tpop")) tmore = false; }
-  // On a phone the name and the project's buttons go up into the app's top bar.
+  // The name and the project's buttons live in the app's top bar: between the menu and New on a phone,
+  // beside the search box on a PC.
   $effect(() => {
-    if (!shell.narrow) return;
     topBar.content = head;
     return () => { if (topBar.content === head) topBar.content = null; };
   });
@@ -203,8 +203,8 @@
 <svelte:window onkeydown={(e) => { if (e.key === "Escape" && tmore) { tmore = false; return; } onkey(e); }} onkeydowncapture={space} onkeyupcapture={spaceUp}
                onpointerdown={outside} />
 
-<!-- The name, undo and redo, More: on a phone it sits in the app's top bar between the menu and New;
-     on a wide screen it is the page's first row. The project's own actions live in More. -->
+<!-- The name, undo and redo, More: in the app's top bar, between the menu and New on a phone and
+     beside the search box on a PC. The project's own actions live in More. -->
 {#snippet head()}
   <div class="dawhead" data-daw="mark">
     <span class="dawmark"><Mark kind="daw" size={22} label="JR!TER DAW" /></span>
@@ -225,7 +225,6 @@
 {/snippet}
 
 <div class="page daw">
-  {#if !shell.narrow}{@render head()}{/if}
   <input bind:this={fileInput} type="file" accept=".mid,.midi,.json,.txt" hidden onchange={opened} data-daw="file" />
 
   <!-- The transport, one row: play, where, tempo, loop, then what Play plays (each part labelled). -->
@@ -321,6 +320,7 @@
   /* in the top bar: one pane of glass like the buttons either side of it */
   :global(.pagetop .dawhead) { height: 40px; padding: 0 2px 0 var(--s1); }
   :global(.pagetop .dawhead .dawmark) { display: none; }
+  :global(.pagetop.pcbar .dawhead .dawmark) { display: inline-flex; margin: 0 var(--s1) 0 0; }
   :global(.pagetop .dawhead .acts .icon-btn) { width: 30px; height: 34px; }
   .transport { display: flex; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
   .transport .play-btn { width: 40px; height: 40px; flex: none; }

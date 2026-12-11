@@ -853,7 +853,7 @@ export class DawProject {
   }
 
   // ---- the project as a whole: opening, files, the song, Bounce ----------------------------------
-  /** What the address asked for (#/daw/ID?version=VID, ?from=song), done once the project is
+  /** What the address asked for (#/daw/ID?version=VID, ?from=song, ?from=new), done once the project is
    *  in step with the server (at once for the loose project). */
   start(asked: { version?: string; from?: string }) {
     if (this.started) return;
@@ -867,6 +867,10 @@ export class DawProject {
     this.asked = null;
     if (a.version) this.openVersion(a.version);
     else if (a.from === "song") this.fromSong();
+    else if (a.from === "new") { // the + menu's New DAW project: once, so a reload does not make another
+      try { history.replaceState(history.state, "", location.href.replace(/([?&])from=new&?/, "$1").replace(/[?&]$/, "")); } catch { /* the address stays */ }
+      this.newProject();
+    }
     else if (this.songId && !this.share && this.isEmpty()) toast("Start from the song?", "", { label: "Bring it in", run: () => this.fromSong() });
   }
   /** Nothing in it yet: one track, no notes, no clips, no sample (a new project opens on the Chords). */

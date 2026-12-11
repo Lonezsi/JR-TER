@@ -43,18 +43,19 @@
       const y = Math.round((db / REDUCTION_MAX_DB) * split) + 0.5;
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
     }
-    const n = history.length;
+    const n = history.length, out = 4; // the shape starts and ends outside the frame
+    const yAt = (i: number) => (clamp(history.at(i) || 0, 0, REDUCTION_MAX_DB) / REDUCTION_MAX_DB) * split;
+    // From just past the left edge, along the history, to just past the right edge: one line that only
+    // goes left to right, so the shape it closes (up over the top corners) never crosses itself.
     const trace = () => {
-      for (let i = 0; i < n; i++) {
-        const y = (clamp(history.at(i), 0, REDUCTION_MAX_DB) / REDUCTION_MAX_DB) * split;
-        const x = (i / (n - 1)) * w;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
+      ctx.lineTo(-out, yAt(0));
+      for (let i = 0; i < n; i++) ctx.lineTo((i / Math.max(1, n - 1)) * w, yAt(i));
+      ctx.lineTo(w + out, yAt(n - 1));
     };
-    ctx.beginPath(); ctx.moveTo(0, 0); trace(); ctx.lineTo(w, 0); ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(-out, -out); trace(); ctx.lineTo(w + out, -out); ctx.closePath();
     ctx.fillStyle = "rgba(255,200,97,0.22)";
     ctx.fill();
-    ctx.beginPath(); trace();
+    ctx.beginPath(); ctx.moveTo(-out, yAt(0)); trace();
     ctx.strokeStyle = c.warn;
     ctx.lineWidth = 1.5;
     ctx.stroke();

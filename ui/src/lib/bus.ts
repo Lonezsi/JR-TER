@@ -26,6 +26,8 @@ export interface Events {
   "vocals:rendered": { id?: number };
   /** Space on the DAW screen: its transport plays or stops, not the library player. */
   "daw:toggle": undefined;
+  /** The shell's + on the DAW: a new project in place of the open one (Daw.svelte). */
+  "daw:new": undefined;
 }
 
 type Handler<K extends keyof Events> = (detail: Events[K]) => void;

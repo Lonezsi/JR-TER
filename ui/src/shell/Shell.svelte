@@ -211,12 +211,14 @@
       .then(() => { shell.keys = false; });
   });
 
+  const newDaw = () => (route.view === "daw" ? emit("daw:new") : go(href.daw() + "?from=new"));
   function newMenu(e: MouseEvent) {
     showMenu([
       { label: "New song", icon: "songs", hint: "N", run: newSong },
       has("albums") ? { label: "New album", icon: "album", run: newAlbum } : null,
       has("playlists") ? { label: "New playlist", icon: "playlist", run: newPlaylist } : null,
-      { label: "Open the DAW", icon: "wave", run: () => go(href.daw()) },
+      // a new DAW project: in place on the DAW (the old one is kept), or the DAW opened on a new one
+      { label: "New DAW project", icon: "wave", run: newDaw },
       has("renders") ? { divider: true } : null,
       has("renders") ? { label: "Upload renders…", icon: "upload", run: () => go(href.inbox() + "?upload=1") } : null,
     ], { anchor: e.currentTarget as Element });
@@ -239,7 +241,7 @@
       { id: "new.song", group: "Create", title: "New song", icon: "plus", hint: "N", run: newSong },
       has("albums") ? { id: "new.album", group: "Create", title: "New album", icon: "plus", run: newAlbum } : null,
       has("playlists") ? { id: "new.playlist", group: "Create", title: "New playlist", icon: "plus", run: newPlaylist } : null,
-      { id: "new.daw", group: "Create", title: "Open the DAW", icon: "wave", keywords: "midi daw bounce sequencer beat", run: () => go(href.daw()) },
+      route.view === "daw" ? null : { id: "new.daw", group: "Create", title: "New DAW project", icon: "wave", keywords: "midi daw bounce sequencer beat open", run: newDaw },
       has("renders") ? { id: "new.upload", group: "Create", title: "Upload renders", icon: "upload", keywords: "bounce audio file add", run: () => go(href.inbox() + "?upload=1") } : null,
 
       player.song ? { id: "p.toggle", group: "Player", title: player.playing ? "Pause" : "Play", icon: player.playing ? "pause" : "play", hint: "Space", run: toggle } : null,
@@ -392,6 +394,7 @@
           <span class="grow truncate">Search, or jump to anything</span>
           <span class="combo"><kbd>Ctrl</kbd><kbd>K</kbd></span>
         </button>
+        {#if topBar.content}<div class="pagetop pcbar glass" use:pane>{@render topBar.content()}</div>{/if}
         {:else if topBar.content}<div class="pagetop glass" use:pane>{@render topBar.content()}</div>
         {:else}<span class="grow"></span>{/if}
         {#if shell.updateReady}
@@ -548,6 +551,8 @@
   .combo { display: flex; gap: var(--s1); flex: none; }
   /* a page's own bit of the top bar (phone): it takes the room between the menu and New */
   .pagetop { flex: 1 1 0; min-width: 0; display: flex; align-items: center; border-radius: var(--r-pill); }
+  /* on a PC it sits beside the search box, which keeps most of the room */
+  .pagetop.pcbar { flex: 0 1 380px; }
 
   /* The page scrolls BETWEEN the floating bars, never under them. Every pane of glass then
      has only the ground behind it, which the shader blurs and splits for real; page content
