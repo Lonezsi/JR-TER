@@ -14,6 +14,7 @@
   "In the Roll the track and bar count sits beside More instead of on its caption, and an empty velocity lane says what it is for.",
   "An empty Layout says how to start: click a lane to place the pattern.",
   "The command palette knows the DAW: go to any view, play, record, loop, the keyboard, what Play plays, render, Chords, Script and the instrument's settings.",
-  "In the Mixer a muted strip, or one a solo silences, is dimmed; it comes up when you reach for it."
+  "In the Mixer a muted strip, or one a solo silences, is dimmed; it comes up when you reach for it.",
+  "The Roll's and Layout's bars are the same shared captioned bar as Chords and Script, so they look and size alike (on a phone too)."
  ]
 }

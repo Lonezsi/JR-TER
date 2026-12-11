@@ -372,7 +372,7 @@
        clip, zoom and automation buttons. The same Pattern picker as the Roll's. -->
   <!-- Few things in sight, like the Roll's: what a tap places and its sound, the picked clip's own buttons only while
        a clip is picked, and one More (⋯) for the rest: automation (by strip, then knob), snap and zoom. -->
-  <div class="ltop" role="toolbar" aria-label="Clip tools">
+  <div class="ltop capbar" role="toolbar" aria-label="Clip tools">
     <div class="duo">
       <span class="cp"><PatternPicker {project} value={paint} onpick={(v) => (brush = v)}
                      extra={view.samplers.map((t) => ({ value: `t${t.i}`, label: `Audio: ${t.name}`, icon: "wave" }))} /><span class="cap" aria-hidden="true">Pattern</span></span>
@@ -434,15 +434,9 @@
 
 <style>
   .layout { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-  /* The same bar as the Roll's (Roll.svelte .rbar): --ctl tall controls with a caption under each. */
-  .ltop { --ctl: 42px; display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--s2); row-gap: 22px; padding-bottom: 14px; min-width: 0; }
-  @media (pointer: coarse) { .ltop { --ctl: 50px; } }
-  .cp { position: relative; display: flex; min-width: 0; }
-  .cp > .cap { position: absolute; top: calc(var(--ctl) + 2px); left: 50%; translate: -50% 0;
-    font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; pointer-events: none; }
-  .ltop :global(.patpick), .ltop .more > .icon-btn { height: var(--ctl); }
+  /* The same bar as the Roll's: the shared .capbar (controls.css), --ctl tall with a caption under each. */
+  .ltop :global(.patpick) { height: var(--ctl); }
   .ltop :global(.patpick .what) { display: none; }
-  .ltop .more > .icon-btn { width: var(--ctl); border-radius: 50%; }
   .ltop .onclip { align-self: center; }
   .ltop :global(.patpick .truncate) { font-size: var(--t-xs); }
   /* the pattern shrinks (its name cut short) before anything wraps */
@@ -461,7 +455,6 @@
     .ltop .duo { flex: 1 1 0; }
     .ltop .onclip { order: 3; }
   }
-  .tset { display: inline-flex; align-items: center; gap: 2px; }
   .snap { display: inline-flex; align-items: center; gap: var(--s2); }
 
   .scroll {

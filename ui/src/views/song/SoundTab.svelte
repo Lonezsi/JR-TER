@@ -18,7 +18,7 @@
   import { toast } from "$lib/toast.svelte";
   import { engine, SLOTS, type Slot } from "$lib/audio/engine";
   import { RANGES, DEFAULT_RANGE } from "$lib/audio/eq";
-  import { ADDABLE, UNITS, rackOf, summary, valueOf } from "$lib/audio/rack";
+  import { ADDABLE, UNITS, FAMILIES, familyOf, rackOf, summary, valueOf } from "$lib/audio/rack";
   import { presetsFor, valuesOf, matching, saveMine, deleteMine } from "$lib/audio/fxpresets";
   import { store } from "$lib/util";
   import type { Preset, RackUnit, LimiterSettings } from "$lib/types";
@@ -129,7 +129,7 @@
     { id: "sound.bypass", title: data?.bypass ? "Turn the preset back on" : "Bypass the preset",
       sub: "Effects", group: "Effects", icon: "eq", keywords: "eq bypass rack effects", run: () => editor.toggleBypass() },
     { id: "sound.limiter", title: "Toggle the limiter", sub: "Effects", group: "Effects", icon: "eq", keywords: "limiter", run: () => editor.toggleLimiter() },
-    ...ADDABLE.map((kind) => ({ id: `sound.add.${kind}`, title: `Add ${UNITS[kind].name.toLowerCase()}`, sub: "Effects",
+    ...ADDABLE.map((kind) => ({ id: `sound.add.${kind}`, title: `Add ${UNITS[kind].name.toLowerCase()}`, sub: `Effects · ${FAMILIES[familyOf(kind)].label}`,
       group: "Effects", icon: "plus", keywords: "effect rack", run: () => { editor.addUnit(kind); } })),
   ] : []));
 

@@ -560,7 +560,7 @@
        chords/script/grid trio), how (the tool), and the view (pattern, snap, highlight). -->
   <!-- Few things in sight: what you edit (the pattern and the track's sound), the tool, and one More (⋯) for the
        rest, each one click away: piano roll or drum grid, snap, highlight, chords and script. -->
-  <div class="rbar" class:narrow>
+  <div class="rbar capbar" class:narrow>
     <div class="duo">
       <span class="cp"><PatternPicker {project} compact={narrow} value={(project.song as unknown as { pattern?: number }).pattern || 0}
                      onpick={(k) => { if (k !== ((project.song as unknown as { pattern?: number }).pattern || 0)) project.change((s) => usePattern(s as never, Number(k))); }} /><span class="cap" aria-hidden="true">Pattern</span></span>
@@ -612,7 +612,7 @@
      --ctl tall (the tool capsule) with a caption under each. Too narrow for one row, the bar
      wraps as two groups: pattern and instrument, then the tools with More (.rest), so More is
      never left alone. The row gap leaves room for the captions. */
-  .rbar { --ctl: 42px; display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--s2); row-gap: 22px; min-width: 0; }
+  /* the bar itself, its captions and its round buttons are the shared .capbar (controls.css) */
   /* Narrow (a phone, under NARROW px of Roll): the pattern and the instrument lose their names and are plain
      buttons (the pattern's number on its colour, the instrument's mark; tap the mark to open it, hold for the other
      sounds), and the bar spreads its four things over the row with the same gap between each. The names are in the
@@ -631,18 +631,12 @@
   /* Very narrow: the tool circles close up, so the tools and More still fit side by side. */
   .roll { container: roll / inline-size; }
   @container roll (max-width: 300px) { .rest :global(.seg.captions) { gap: 2px; padding-inline: 4px; } .rest { gap: var(--s1); } }
-  .cp { position: relative; display: flex; min-width: 0; }
-  .cp > .cap { position: absolute; top: calc(var(--ctl) + 2px); left: 50%; translate: -50% 0;
-    font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; pointer-events: none; }
-  .rbar :global(.patpick), .rbar :global(.chip.split), .rbar .more > .icon-btn { height: var(--ctl); }
+  .rbar :global(.patpick), .rbar :global(.chip.split) { height: var(--ctl); }
   .rbar :global(.patpick .what) { display: none; }
   .rbar :global(.chip.split) { --ph: var(--ctl); }
-  .rbar .more > .icon-btn { width: var(--ctl); border-radius: 50%; }
   /* Only in room that is left over: a flex basis of 0 never makes the bar wrap, and it hides when it would be cut. */
   /* .room is the space between the tools and More. The facts are absolute inside it, so they
      never add to the bar's width (or make it wrap); they show only where they fit whole. */
-  .room { flex: 1 1 0; min-width: 0; align-self: stretch; position: relative; }
-  .facts { position: absolute; left: 0; right: 0; top: 0; padding-right: var(--s1); overflow: hidden; text-align: right; font: 600 10px/var(--ctl) var(--font); color: var(--text-3); white-space: nowrap; }
   /* the names are labels, not values: the smaller size, so more of them shows */
   .rbar :global(.patpick .truncate), .rbar :global(.chip.split .truncate) { font-size: var(--t-xs); }
   /* the pattern and the sound stay side by side, however narrow: both shrink, the names cut short */
@@ -656,7 +650,6 @@
   .duo .snd > :global(*) { min-width: 0; max-width: 100%; overflow: hidden; }
   .flip.on { color: var(--accent); }
   .stage.off { display: none; }
-  .trk { display: inline-flex; min-width: 0; max-width: 220px; }
   .count { color: var(--text-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .picked { gap: 2px; align-self: flex-start; max-width: 100%; overflow-x: auto; }
   .picked .count { padding: 0 var(--s2); }

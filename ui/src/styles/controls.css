@@ -356,6 +356,7 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: 0.45; c
 .capbar .cp > .btn { border-radius: var(--r-pill); padding-inline: var(--s4); }
 .capbar .cp .dropdown-field, .capbar .cp > .field { font-size: var(--t-xs); }
 .capbar .room { flex: 1 1 0; min-width: 0; align-self: stretch; position: relative; }
-/* a quiet line of facts under the room, shown only when it fits whole */
-.capbar .room > .facts { position: absolute; left: 0; right: 0; top: calc(var(--ctl) + 2px); overflow: hidden; text-align: right;
-  font: 600 10px/1 var(--font); color: var(--text-3); white-space: nowrap; }
+/* a quiet line of facts in the room, level with the controls (not on the caption line, where it
+   would run into the next caption), shown only when it fits whole */
+.capbar .room > .facts { position: absolute; left: 0; right: 0; top: 0; padding-right: var(--s1); overflow: hidden; text-align: right;
+  font: 600 10px/var(--ctl) var(--font); color: var(--text-3); white-space: nowrap; }
