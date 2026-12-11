@@ -12,6 +12,7 @@ import { DEFAULT_PROGRESSION } from "./chords.js";
 import { defaultScripts } from "./script.js";
 import { cleanSample } from "./sampler.js";
 import { cleanJsynth } from "./jsynth.js";
+import { cleanGlide } from "./glide.js";
 import { cleanClips, cleanLoop } from "./playlist.js";
 import { cleanTrackMix, cleanMixer, defaultMixer, upgradeOldFx } from "./mixer.js";
 import { withPatterns, cleanSteps, stepsToNotes, STEP_BEATS, defaultKey, BURIED_DAYS, BURIED_MOST } from "./pattern.js";
@@ -129,7 +130,7 @@ export function songToText(song) {
       "starts exactly on an odd sixteenth (the 2nd, 4th, ... of a bar) by swing times an eighth of a beat when it plays; the notes stay on the grid. tracks are the channels: instrument (piano, pad, bass, pluck, drums, jsynth, sampler), " +
       "key = the pitch a new drum grid cell plays, volume 0-1. roll (optional) is how the Roll shows the track: piano (the piano roll) or drums (the drum grid); left out, drum channels and one-shot samples show the grid. patterns hold the music: each pattern has, per " +
       "track in the same order, notes (pitch is a MIDI number, 60 = middle C; start and length are in " +
-      "beats; velocity 1-127; fine, optional, is cents off the pitch, -100 to 100, and drums ignore it). The drum grid is a grid of sixteenths over these same notes: one note, a sixteenth long, " +
+      "beats; velocity 1-127; fine, optional, is cents off the pitch, -100 to 100, and drums ignore it; glide, optional, makes it a glidy note: it slides into its pitch from the latest note before it on the track (of a chord, the nearest in pitch) over its length, along a curve written like CSS easing, [x1, y1, x2, y2], x 0-1 through the note, y 0 the old pitch to 1 its own). The drum grid is a grid of sixteenths over these same notes: one note, a sixteenth long, " +
       "starting on the grid is one lit cell (versions before 12 had steps too; they open as notes). A pattern may have a hue (0-359), the colour it shows with; left out, it is its index times 67. pattern = the index of the pattern open in " +
       "the editor. buried (optional) holds deleted patterns for 30 days, newest first: at (ms since 1970), pattern (as in patterns), clips (as below, without pattern); " +
       "the pattern menu brings one back. clips place patterns on the song timeline: pattern (index), lane, start, length and offset, all in bars (down to a sixteenth of a bar); " +
@@ -186,6 +187,8 @@ export function textToSong(text) {
     velocity: Math.min(127, Math.max(1, Math.round(num(n.velocity, 90)))),
     // fine pitch in cents, only when it is not 0 (so older songs and files stay as they were)
     ...(Math.round(num(n.fine, 0)) ? { fine: Math.min(100, Math.max(-100, Math.round(n.fine))) } : {}),
+    // a glidy note's curve (glide.js), only on glidy notes
+    ...(cleanGlide(n.glide) ? { glide: cleanGlide(n.glide) } : {}),
   }));
   const rawTracks = Array.isArray(j.tracks) ? j.tracks : [];
   const song = {

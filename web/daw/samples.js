@@ -11,6 +11,7 @@
 // where, LICENSES.txt where each came from; tools/daw_sounds.py makes them). Decoded buffers are
 // kept once for every audio context, so a bounce reuses what Play already loaded.
 
+import { bendParam } from "./glide.js";
 const DIR = "/daw/sounds/";
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -68,7 +69,8 @@ export function createSampled(ctx, { fetchBytes = defaultFetch, base = DIR } = {
     return f.length > 0 && f.every((x) => loaded(x));
   }
 
-  function play({ instrument, pitch, time, length, velocity }, dest) {
+  function play(note, dest) {
+    const { instrument, pitch, time, length, velocity } = note;
     const k = kits && kits.instruments && kits.instruments[instrument];
     if (!k || !ready(instrument)) return null;
     const vol = Math.pow(clamp((velocity || 90) / 127, 0.02, 1), 1.5) * (k.gain || 1);
@@ -88,6 +90,7 @@ export function createSampled(ctx, { fetchBytes = defaultFetch, base = DIR } = {
     const buf = loaded(pick.zone.file), rate = pick.rate;
     const hold = time + Math.max(0.05, length), attack = k.attack || 0.003, rel = k.release || 0.2;
     src.buffer = buf; src.playbackRate.value = rate;
+    bendParam(src.playbackRate, "rate", rate, note, time, Math.max(0.05, length)); // a glidy note (glide.js)
     g.gain.setValueAtTime(0.0001, time);
     g.gain.linearRampToValueAtTime(vol, time + Math.min(attack, hold - time));
     g.gain.setValueAtTime(vol, hold);

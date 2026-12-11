@@ -12,6 +12,7 @@
 // (the 2nd, 4th, ... of a bar) plays swing * 1/8 beat late. The notes themselves stay on the grid.
 
 import { fixClipsAfterInsert, fixClipsAfterRemove } from "./playlist.js";
+import { withSlides } from "./glide.js";
 import { fixAutomationAfterTrackRemove } from "./automation.js";
 import { shiftTrackOuts, ensureMix, slot, mapId, fxLists } from "./mixer.js";
 
@@ -62,9 +63,9 @@ export function swingNotes(notes, swing = 0) {
   });
 }
 
-// Everything a channel plays: its notes, swung.
+// Everything a channel plays: its notes, swung, with what each glidy note slides from (glide.js).
 export function allNotes(track, song) {
-  return swingNotes(track.notes, song.swing || 0);
+  return withSlides(swingNotes(track.notes, song.swing || 0));
 }
 
 export function ensureChannel(t) {

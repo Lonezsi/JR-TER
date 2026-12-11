@@ -11,6 +11,7 @@
 // song.mode is "pattern" (Play loops the pattern being edited) or "song" (Play runs the clips).
 // song.loop (optional) = { from, to } in bars: in song mode Play loops that range.
 import { withPatterns, swingNotes } from "./pattern.js";
+import { withSlides } from "./glide.js";
 
 export const MAX_LANES = 16;
 export const MAX_BARS = 256;
@@ -96,7 +97,7 @@ export function songNotes(song) {
     song.tracks.forEach((_, i) => {
       const src = p.tracks[i];
       if (!src) return;
-      const base = swingNotes(src.notes, song.swing || 0);
+      const base = withSlides(swingNotes(src.notes, song.swing || 0));
       // span bars of the pattern squeezed or spread into length bars (k = 1 unless stretched)
       const span = c.span > 0 ? c.span : c.length, k = c.length / span;
       for (let r = 0; r * patLen < (c.offset + span) * 4 + patLen; r++) {

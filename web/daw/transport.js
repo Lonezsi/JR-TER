@@ -122,12 +122,12 @@ export function createTransport(deps) {
       const s = t.sample, buf = sampleBuf(getBuf, s), sl0 = sliceFor(s, n.pitch), sl = sl0 && fine ? { ...sl0, rate: sl0.rate * Math.pow(2, fine / 12) } : sl0;
       if (!buf || !sl) return;
       if (s.cut) cutVoice(sounding.get(t), time);
-      const v = playSlice(c, buf, sl, time, gateFor(s, len), n.velocity, dest, { env: s.env, loop: s.loop });
+      const v = playSlice(c, buf, sl, time, gateFor(s, len), n.velocity, dest, { env: s.env, loop: s.loop, bend: n.slide ? { slide: n.slide, glide: n.glide, len } : null });
       if (v) sounding.set(t, v);
       return;
     }
     if (t.instrument === "sampler") return; // no sound picked yet: nothing to play
-    syn.playNote({ instrument: t.instrument, pitch: n.pitch + fine, time, length: len, velocity: n.velocity, synth: t.synth, voice: t }, dest);
+    syn.playNote({ instrument: t.instrument, pitch: n.pitch + fine, time, length: len, velocity: n.velocity, synth: t.synth, voice: t, slide: n.slide, glide: n.glide }, dest);
   }
   function voice(t, n, time, len, dest) { voiceOn(ctx, synth, bufferNow, t, n, time, len, dest); }
 

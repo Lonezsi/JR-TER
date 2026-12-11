@@ -37,6 +37,7 @@
 //   createJsynth(ctx)       { playNote(settings, { pitch, time, length, velocity }, dest, key): end time }
 //                           key (the track object) is what mono and glide remember the last note by
 
+import { bendParam } from "./glide.js";
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const num = (v, d, lo, hi) => clamp(Number.isFinite(+v) && v !== null && v !== "" && v !== true && v !== false ? +v : d, lo, hi);
 const pick = (v, list, d) => (list.includes(v) ? v : d);
@@ -235,6 +236,7 @@ export function createJsynth(ctx) {
           osc.frequency.exponentialRampToValueAtTime(f, t0 + s.glide);
         } else osc.frequency.value = f;
         osc.detune.value = o.detune + (n > 1 ? (u / (n - 1) - 0.5) * 2 * s.unison.spread : 0);
+        bendParam(osc.detune, "detune", osc.detune.value, note, t0, hold); // a glidy note (glide.js)
         osc.connect(og);
         osc.start(t0); osc.stop(stopAt);
         oscs.push(osc);

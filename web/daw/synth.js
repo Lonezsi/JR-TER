@@ -8,6 +8,7 @@
 
 import { createSampled } from "./samples.js";
 import { createJsynth } from "./jsynth.js";
+import { bendParam } from "./glide.js";
 
 export const INSTRUMENTS = ["piano", "pad", "bass", "pluck", "drums"];
 
@@ -43,9 +44,11 @@ export function createSynth(ctx, opts = {}) {
     return { g, end: time + Math.max(attack, hold) + release };
   }
 
+  let bending = null; // the glidy note synthNote is playing, if it is one
   function osc(type, freq, time, end, dest, detune = 0) {
     const o = ctx.createOscillator();
     o.type = type; o.frequency.value = freq; o.detune.value = detune;
+    if (bending) bendParam(o.detune, "detune", detune, bending, time, bending.length);
     o.connect(dest); o.start(time); o.stop(end + 0.05);
   }
 
@@ -73,7 +76,11 @@ export function createSynth(ctx, opts = {}) {
     else noiseHit(time, 0.08, "bandpass", 400 + (pitch % 12) * 150, vel * 0.5, dest);
   }
 
-  function synthNote({ instrument, pitch, time, length, velocity }, dest) {
+  function synthNote(note, dest) {
+    bending = note.slide ? note : null;
+    try { return synthNoteOf(note, dest); } finally { bending = null; }
+  }
+  function synthNoteOf({ instrument, pitch, time, length, velocity }, dest) {
     const vel = Math.max(0.02, Math.min(1, (velocity || 90) / 127));
     const f = hz(pitch), stop = time + Math.max(0.05, length);
     if (instrument === "drums") return drum(pitch, time, vel, dest);

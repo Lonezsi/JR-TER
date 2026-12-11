@@ -24,6 +24,7 @@
 //   offset bars past the sample's start, for length bars. With sample.bpm set it plays at the song's
 //   tempo (see clipPlay); notes are not affected by the tempo.
 
+import { bendParam } from "./glide.js";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d) => (Number.isFinite(v) ? v : d);
 
@@ -170,6 +171,7 @@ export function playSlice(ctx, buffer, { from, to, rate }, time, gate, velocity,
   const rel = gate > 0 ? e.r : Math.min(0.01, len / 2);
   const src = ctx.createBufferSource();
   src.buffer = buffer; src.playbackRate.value = rate;
+  if (opts.bend) bendParam(src.playbackRate, "rate", rate, opts.bend, time, opts.bend.len); // a glidy note (glide.js)
   if (loop) { src.loop = true; src.loopStart = from; src.loopEnd = to; }
   const g = ctx.createGain(), low = 0.0001, susLevel = Math.max(low, sus);
   // Attack up to the velocity, decay down to sustain, hold while the note is down, then release.
