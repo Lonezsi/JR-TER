@@ -4,9 +4,10 @@
 // roll, which keeps its own copy until the classic page is deleted. Tested in tests/daw/rolledit.test.mjs.
 //
 // deps: { song(), sel(), step(), minLen(), pxBeat(), change(fn), preview(track, note),
-//         snap() -> text to put back, undoToast(text, before), coarse }
+//         snap() -> text to put back, undoToast(text, before), coarse, glidy() -> new notes glide }
 import { spanOf, transpose, nudge, duplicate, placeAt, quantize, inBox, stretchEnds, stretchStarts, inRange, sliceAt, chopNotes } from "./rollops.js";
 import { snapFloor, snapRound } from "./snap.js";
+import { GLIDE_DEFAULT } from "./glide.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Past the pattern's end the roll keeps going for two shaded bars; a note put there grows the pattern. */
@@ -17,6 +18,9 @@ export function createRollEdit(deps) {
   let lastLen = deps.coarse ? 0.5 : 0.25; // a thumb can grab an eighth
   let lastVel = 90; // a new note is as loud as the last one you touched, as in FL
   let drag = null, box = null, span = null, clip = [], cut = null, chopS = null;
+  let last = null; // the note touched last (its glide curve shows handles when nothing is picked)
+  // A new note: normal, or glidy with the default curve when the note type is Glide.
+  const fresh = (pitch, start, length) => ({ pitch, start, length, velocity: lastVel, ...(deps.glidy?.() ? { glide: [...GLIDE_DEFAULT] } : {}) });
 
   const track = () => deps.song().tracks[deps.sel()];
   const roomLen = () => Math.min(MOST_BARS, deps.song().bars + RUNWAY) * 4;
@@ -47,8 +51,9 @@ export function createRollEdit(deps) {
   function addNote(c, free) {
     const start = Math.max(0, free ? c.beat : snapFloor(c.beat, deps.step()));
     if (start >= roomLen()) return null;
-    const n = { pitch: c.pitch, start, length: Math.max(lastLen, deps.minLen()), velocity: lastVel };
+    const n = fresh(c.pitch, start, Math.max(lastLen, deps.minLen()));
     deps.change(() => { track().notes.push(n); grow(n.start + n.length); });
+    last = n;
     return n;
   }
 
@@ -64,7 +69,7 @@ export function createRollEdit(deps) {
       }
     });
     const mode = onEdge(n, c, o.fat) ? "end" : onStart(n, c, o.fat) ? "start" : "move";
-    lastLen = n.length; lastVel = n.velocity;
+    lastLen = n.length; lastVel = n.velocity; last = n;
     drag = { mode, n, group, before: deps.snap(), c0: c, was: group.map((m) => ({ start: m.start, pitch: m.pitch, length: m.length })) };
     sound(n);
   }
@@ -72,7 +77,8 @@ export function createRollEdit(deps) {
     const before = deps.snap(), start = Math.max(0, o.alt ? c.beat : snapFloor(c.beat, deps.step()));
     if (start >= roomLen()) return;
     picked.clear();
-    const n = { pitch: c.pitch, start, length: Math.max(lastLen, deps.minLen()), velocity: lastVel };
+    const n = fresh(c.pitch, start, Math.max(lastLen, deps.minLen()));
+    last = n;
     deps.change(() => { track().notes.push(n); grow(n.start + n.length); });
     sound(n);
     drag = { mode: "move", n, group: [n], before, c0: c, was: [{ start: n.start, pitch: n.pitch, length: n.length }] };
@@ -250,7 +256,7 @@ export function createRollEdit(deps) {
       return n;
     }
     if (tool === "slice") { if (n) sliceRows(sliceBeat(c.beat), n.pitch, n.pitch); return n; }
-    if (n) { lastLen = n.length; lastVel = n.velocity; sound(n); return n; }
+    if (n) { lastLen = n.length; lastVel = n.velocity; last = n; sound(n); return n; }
     const m = addNote(c);
     sound(m);
     return m;
@@ -283,6 +289,7 @@ export function createRollEdit(deps) {
       } else if (what === "up") { transpose(group, arg); sound(group[0]); }
       else if (what === "left") nudge(group, arg);
       else if (what === "quantize") quantize(group, deps.step() || 0.25);
+      else if (what === "glide") { for (const n of group) { if (arg) n.glide = n.glide || [...GLIDE_DEFAULT]; else delete n.glide; } }
       else if (what === "dup" || what === "paste") {
         const made = what === "dup" ? duplicate(group) : placeAt(clip, hoverBeat != null ? Math.max(0, snapFloor(hoverBeat, deps.step())) : spanOf(clip)?.from || 0);
         t.notes.push(...made); picked.clear(); for (const n of made) picked.add(n);
@@ -328,6 +335,12 @@ export function createRollEdit(deps) {
   }
 
   return {
+    /** The glidy notes whose curves can be dragged: the picked ones, or the last one touched. */
+    glideOwners() { const t = track(); if (!t) return []; const p = pickedNotes().filter((n) => n.glide); return p.length ? p : last && last.glide && t.notes.includes(last) ? [last] : []; },
+    /** Set one inner point of the curve (1 or 2) on every note given: they share the shape. */
+    setGlidePoint(notes, which, x, y) {
+      deps.change(() => { for (const n of notes) { const g = [...(n.glide || GLIDE_DEFAULT)]; g[which === 1 ? 0 : 2] = clamp(x, 0, 1); g[which === 1 ? 1 : 3] = clamp(y, -1, 2); n.glide = g; } });
+    },
     sliceRows, chopStart, chopShow, chopAccept, chopCancel, get chopping() { return !!chopS; }, get cut() { return cut; },
     picked, pickedNotes, hit, roomLen, down, rulerDown, move, up, cancel, velDown, velMove, wheelVel, tap, longPress, act, pickAll, unpick,
     get box() { return box; }, get span() { return span; }, get dragging() { return !!drag; }, get dragMode() { return drag ? drag.mode : null; },

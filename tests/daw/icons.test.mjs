@@ -49,6 +49,8 @@ const MEANING = {
   // Tools and settings
   pen: "the Draw tool",
   knife: "the Slice tool: cut notes in two",
+  "note-plain": "a normal note (the note type)",
+  glide: "a glidy note: it slides into its pitch (the note type, the picked notes' Glide)",
   chop: "Chop: cut notes into a rhythm",
   eraser: "the Delete tool",
   select: "the Select tool",

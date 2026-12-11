@@ -60,6 +60,10 @@
     send: "M4 12h6l5-5M10 12l5 5M12 7h3v3M12 17h3v-3",
     normalize: "M4 4.5h16M8 20V7.5M12 20V7.5M16 20V7.5M10 10l2-2 2 2",
     brush: "M14.5 4.5l5 5-8 8-5-5zM6.5 12.5l-2 2c-1 1-1 4-1 5 1 0 4 0 5-1l2-2",
+    // a plain note: a bar on one pitch
+    "note-plain": "M4 9.500h16v5H4z",
+    // a note that slides up into its pitch: a curve rising into a bar
+    glide: "M3 19c4 0 5-10 9-10M12 6.500h9v5h-9z",
     // a blade over a line: Slice, a cut at one point in time
     knife: "M5 19L15.500 8.500M15.500 8.500l3-3c1 1 1 3 0 4l-3 3-2.500-2.500M3 21h4",
     // one bar cut into pieces of a rhythm: Chop

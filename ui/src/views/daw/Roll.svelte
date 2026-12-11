@@ -21,6 +21,7 @@
   import { tellTool } from "$lib/tooltell";
   import { createRollEdit } from "../../../../web/daw/rolledit.js";
   import { SCALES, rowKind, noteName, NAMES, CHOP_PATTERNS, parseChop } from "../../../../web/daw/rollops.js";
+  import { glideAt, glideFrom, type Glide } from "../../../../web/daw/glide.js";
   import { ROLL_STEPS, stepFor, autoStep, label as snapLabel, loadSnap, saveSnap } from "../../../../web/daw/snap.js";
   import { classify, type Sample } from "../../../../web/daw/gestures.js";
   import { loopLen } from "../../../../web/daw/transport.js";
@@ -155,13 +156,26 @@
         ] },
       ]),
       { divider: true as const },
+      drums || !narrow ? null : { label: "Note type", icon: noteType === "glide" ? "glide" : "note-plain", hint: noteType === "glide" ? "Glide" : "Normal",
+        items: NOTE_TYPES.map((t) => ({ label: t.label, icon: t.icon, checked: noteType === t.value, run: () => setNoteType(t.value) })) },
       drums ? null : { label: "Chop", sub: "Cut the picked notes (or all) into a rhythm", icon: "chop", hint: COARSE ? undefined : "Ctrl+U", run: () => openChop() },
       drums ? null : { label: "Chords", sub: "Build a progression and write it into a track", icon: "chords", run: () => openChords(project) },
       { label: "Script", sub: "Run or edit a note script on this track", icon: "script", run: () => openScript(project) },
     ], { anchor: e.currentTarget as Element });
   }
 
+  // The note type new notes get: normal, or glidy (glide.js: it slides into its pitch from the note
+  // before it). Next to the tools when they have room, in More when they don't. Kept per browser.
+  const TYPE_KEY = "jriter-daw-notetype";
+  let noteType = $state<"normal" | "glide">((() => { try { return localStorage.getItem(TYPE_KEY) === "glide" ? "glide" : "normal"; } catch { return "normal"; } })());
+  function setNoteType(t: "normal" | "glide") { noteType = t; try { localStorage.setItem(TYPE_KEY, t); } catch { /* storage off */ } }
+  const NOTE_TYPES = [
+    { value: "normal", label: "Normal", icon: "note-plain", title: "New notes are normal notes" },
+    { value: "glide", label: "Glide", icon: "glide", title: "New notes glide into their pitch from the note before them. Drag the curve's dots to shape the slide" },
+  ] as const;
+
   const edit = createRollEdit({
+    glidy: () => noteType === "glide",
     song: () => project.song as never,
     sel: () => project.sel,
     step, minLen, pxBeat, coarse: COARSE,
@@ -175,6 +189,8 @@
   let stage = $state<HTMLDivElement>();
   let W = 0, H = 0;
   let pickedCount = $state(0);
+  // every picked note is glidy: the tray's Glide button is lit and makes them normal
+  const allGlide = $derived.by(() => { void pickedCount; void project.rev; const p = edit.pickedNotes(); return p.length > 0 && p.every((n) => n.glide); });
   let redraw = $state(0); // bumped when only the screen changed (picks, box, scroll)
   let hover: { beat: number; pitch: number } | null = null;
 
@@ -260,6 +276,44 @@
       }
     });
     g.globalAlpha = 1;
+    // Glidy notes: the slide drawn as it sounds, from the note before it into this one, and the
+    // curve's two dots on the picked glidy notes (or the last one touched) to shape it.
+    const curT = song.tracks[project.sel];
+    glideDots = [];
+    if (curT) {
+      const notes = curT.notes as { pitch: number; start: number; length: number; velocity: number; glide?: Glide }[];
+      const owners = new Set(edit.glideOwners() as unknown[]);
+      const mid = (p: number) => y(p) + ROW / 2;
+      for (const n of notes) {
+        if (!n.glide) continue;
+        const from = glideFrom(notes, n), xx = x(n.start), ww = n.length * pb;
+        if (xx + ww < GUTTER || xx > W) continue;
+        g.strokeStyle = fg; g.lineWidth = 2; g.lineCap = "round";
+        if (from === null) { // nothing to slide from: a small curl says it is glidy all the same
+          g.globalAlpha = 0.6; g.beginPath(); g.moveTo(xx + 2, mid(n.pitch) + ROW * 0.35); g.quadraticCurveTo(xx + 6, mid(n.pitch), xx + 12, mid(n.pitch)); g.stroke(); g.globalAlpha = 1;
+          continue;
+        }
+        const at = (t: number): [number, number] => [x(n.start + t * n.length), mid(from + (n.pitch - from) * glideAt(n.glide!, t))];
+        g.globalAlpha = 0.95; g.beginPath();
+        for (let i = 0; i <= 32; i++) { const [px, py] = at(i / 32); if (i) g.lineTo(px, py); else g.moveTo(px, py); }
+        g.stroke();
+        g.fillStyle = fg; g.beginPath(); g.arc(xx, mid(from), 2.5, 0, Math.PI * 2); g.fill();
+        if (owners.has(n)) {
+          const [x1, y1, x2, y2] = n.glide;
+          const p1: [number, number] = [x(n.start + x1 * n.length), mid(from + (n.pitch - from) * y1)];
+          const p2: [number, number] = [x(n.start + x2 * n.length), mid(from + (n.pitch - from) * y2)];
+          g.globalAlpha = 0.5; g.lineWidth = 1; g.strokeStyle = acc;
+          g.beginPath(); g.moveTo(xx, mid(from)); g.lineTo(...p1); g.moveTo(x(n.start + n.length), mid(n.pitch)); g.lineTo(...p2); g.stroke();
+          g.globalAlpha = 1;
+          for (const [i, p] of [p1, p2].entries()) {
+            g.fillStyle = acc; g.strokeStyle = ink; g.lineWidth = 1.5;
+            g.beginPath(); g.arc(p[0], p[1], COARSE ? 7 : 5, 0, Math.PI * 2); g.fill(); g.stroke();
+            glideDots.push({ x: p[0], y: p[1], which: (i + 1) as 1 | 2, n, from });
+          }
+        }
+      }
+      g.globalAlpha = 1; g.lineCap = "butt";
+    }
     // Keys held while recording: a note growing from where it was pressed to the playhead.
     if (project.held.length && project.beat >= 0) {
       const now = project.beat;
@@ -420,6 +474,23 @@
   $effect(() => { void project.rev; const k = edit.pickedNotes().length; if (k !== pickedCount) pickedCount = k; });
 
   // ---- pointer: pixels to cells ----
+  // The glide curve's dots (drawn by draw()), and dragging one: every note that shows dots takes the new shape.
+  let glideDots: { x: number; y: number; which: 1 | 2; n: { pitch: number; start: number; length: number }; from: number }[] = [];
+  let dotDrag: { which: 1 | 2; n: { pitch: number; start: number; length: number }; from: number } | null = null;
+  function dotAt(e: PointerEvent) {
+    const p = rel(e), reach = e.pointerType === "mouse" ? 10 : 22;
+    let best: (typeof glideDots)[number] | null = null, bd = reach;
+    for (const d of glideDots) { const k = Math.hypot(d.x - p.x, d.y - p.y); if (k < bd) { bd = k; best = d; } }
+    return best;
+  }
+  function dotMove(e: PointerEvent) {
+    if (!dotDrag) return;
+    const p = rel(e), [, hi] = range(), { n, from, which } = dotDrag;
+    const beat = (p.x - GUTTER + scrollX) / pxBeat(), pitchF = hi - (p.y - RULER + scrollY - ROW / 2) / ROW;
+    edit.setGlidePoint(edit.glideOwners() as never, which, (beat - n.start) / n.length, (pitchF - from) / (n.pitch - from));
+    refresh();
+  }
+
   function cell(e: { clientX: number; clientY: number }) {
     const r = cv!.getBoundingClientRect(), [lo, hi] = range();
     const beat = (e.clientX - r.left - GUTTER + scrollX) / pxBeat();
@@ -456,6 +527,8 @@
     if (inGutter(e)) return keyPreview(e);
     cv!.setPointerCapture(e.pointerId);
     if (inLane(e)) { if (e.button === 0) laneDown(e); return; }
+    const dot = e.button === 0 && !inRuler(e) ? dotAt(e) : null;
+    if (dot) { dotDrag = dot; return; }
     const c = cell(e), mod = e.ctrlKey || e.metaKey;
     if (inRuler(e)) {
       // the ruler picks a time range with any tool: the strip along the top is always "select these bars"
@@ -465,7 +538,7 @@
     edit.down(c, { tool, button: e.button, shift: e.shiftKey, ctrl: mod, alt: e.altKey });
     refresh();
   }
-  function endDrag() { edit.up(); refresh(); }
+  function endDrag() { dotDrag = null; edit.up(); refresh(); }
 
   // Touch: tap, drag, long press and pinch, told apart by gestures.js.
   const fingers = new Set<number>();
@@ -490,6 +563,8 @@
     }
     if (inGutter(e)) { keyPreview(e); touch = null; return; }
     if (inLane(e)) { touch = { lane: true }; laneDown(e); return; }
+    const dot = inRuler(e) ? null : dotAt(e);
+    if (dot) { dotDrag = dot; touch = null; return; }
     const c = cell(e), ruler = inRuler(e);
     touch = { c, hit: ruler ? null : edit.hit(c), ruler, x0: scrollX, y0: scrollY, started: false, done: false };
     longTimer = setTimeout(() => {
@@ -503,6 +578,7 @@
   }
   function touchMove(e: PointerEvent) {
     if (!fingers.has(e.pointerId)) return;
+    if (dotDrag) { dotMove(e); return; }
     sample(e, "move");
     if (pinch) {
       const k = classify(gs);
@@ -535,6 +611,7 @@
   }
   function touchUp(e: PointerEvent, cancelled: boolean) {
     if (!fingers.delete(e.pointerId)) return;
+    if (dotDrag) { dotDrag = null; touchEnd(); refresh(); return; }
     sample(e, cancelled ? "cancel" : "up");
     if (pinch) { if (!fingers.size) touchEnd(); return; }
     const t = touch;
@@ -680,6 +757,7 @@
         <span class="cp"><button class="foldcap" aria-haspopup="menu" aria-label="Tool: {cur.label}" data-daw="toolpick" onclick={toolMenu}>
             <span class="knob"><Icon name={cur.icon} size={14} /></span><Icon name="chev-down" size={10} /></button><span class="cap" aria-hidden="true">{cur.label}</span></span>
       {:else}
+        {#if !narrow}<span class="tool"><Segmented size="sm" captions label="Note type" value={noteType} options={[...NOTE_TYPES]} onchange={(t) => setNoteType(t)} /></span>{/if}
         <span class="tool"><Segmented size="sm" captions label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t, title: COARSE ? t.title.replace(/ \([A-Z]\)/, "") : t.title }))} tips={TOOL_TIPS} onchange={(t) => (tool = t)} /></span>
       {/if}
     {/if}
@@ -696,6 +774,8 @@
           <button class="icon-btn" data-tip="Down a semitone (Down, Shift+Down an octave)" aria-label="Down a semitone" onclick={() => act("up", -1)}><Icon name="arrow-down" size={16} /></button>
           <button class="icon-btn" data-tip="Duplicate after them (Ctrl+B)" aria-label="Duplicate" onclick={() => act("dup")}><Icon name="copy" size={16} /></button>
           <button class="icon-btn" data-tip="Quantize the starts to the snap (Ctrl+Q)" aria-label="Quantize" onclick={() => act("quantize")}><Icon name="quantize" size={16} /></button>
+          <button class="icon-btn" class:on={allGlide} aria-pressed={allGlide} data-tip={allGlide ? "Make them normal notes" : "Make them glide into their pitch"} aria-label="Glide"
+                  onclick={() => act("glide", allGlide ? 0 : 1)}><Icon name="glide" size={16} /></button>
           {#if !chop}<button class="icon-btn" data-tip="Chop them into a rhythm (Ctrl+U)" aria-label="Chop" onclick={openChop}><Icon name="chop" size={16} /></button>{/if}
           <button class="icon-btn" data-tip="Delete them (Delete)" aria-label="Delete" onclick={() => act("delete")}><Icon name="trash" size={16} /></button>
           <button class="icon-btn" data-tip="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
@@ -742,7 +822,7 @@
       {laneWhat === "fine" ? "Pitch" : "Vel"}<Icon name="chev-down" size={10} /></button>
     <canvas bind:this={cv} tabindex="0" aria-label="Notes: click a square to add one" data-daw="roll-canvas"
             onpointerdown={(e) => { cv?.focus({ preventScroll: true }); if (e.pointerType === "mouse") mouseDown(e); else touchDown(e); }}
-            onpointermove={(e) => { hover = cell(e); if (e.pointerType !== "mouse") touchMove(e); else if (edit.dragging) {
+            onpointermove={(e) => { hover = cell(e); if (e.pointerType !== "mouse") touchMove(e); else if (dotDrag) dotMove(e); else if (edit.dragging) {
               if (edit.dragMode === "vel") laneMove(e); else { edit.move(cell(e), { alt: e.altKey }); refresh(); } } }}
             onpointerleave={() => { hover = null; }}
             onpointerup={(e) => { if (e.pointerType === "mouse") endDrag(); else touchUp(e, false); }}
@@ -810,6 +890,7 @@
   .count { color: var(--text-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .picked { gap: 2px; align-self: flex-start; max-width: 100%; overflow-x: auto; }
   .picked .count { padding: 0 var(--s2); }
+  .picked .icon-btn.on { color: var(--accent-text); background: var(--accent-soft); }
   .chopbar { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3); min-width: 0; border-radius: var(--r-md); }
   .chop-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
   .chop-name { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--t-sm); font-weight: 600; color: var(--text-2); }
