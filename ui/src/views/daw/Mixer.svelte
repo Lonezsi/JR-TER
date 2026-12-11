@@ -202,6 +202,7 @@
     });
     toast(said, "", { label: "Undo", run: () => project.restore(before) });
   }
+  const anySolo = $derived(view.strips.some((x) => x.solo));
   const setOut = (to: string) => edit(cur, (w) => { w.obj.out = to; });
 
   // Drag a strip's grip: tracks move among tracks, inserts among inserts, and the picked strip stays picked.
@@ -414,7 +415,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="mixer" role="group" aria-label="Mixer" onkeydown={onkey} data-daw="mixer">
   {#snippet card(s: (typeof view.strips)[number])}
-    <div class="strip" class:sel={s.id === cur} class:master={s.kind === "m"} class:bus={s.kind === "b"} class:dest={!!s.route}
+    <div class="strip" class:sel={s.id === cur} class:silent={s.kind !== "m" && (s.mute || (anySolo && !s.solo))} class:master={s.kind === "m"} class:bus={s.kind === "b"} class:dest={!!s.route}
          data-strip={s.id} data-reorder-item={s.kind === "m" ? undefined : ""} use:dropTarget={zoneTarget(project, "strip", s.id)}>
       <button class="mx-name" data-row role="option" aria-selected={s.id === cur} onclick={() => pickStrip(s.id)}
               use:contextMenu={() => holdMenu(s)}
@@ -597,6 +598,9 @@
   @media (pointer: coarse) { .strip { flex-basis: 58px; } }
   .strip.master { background: rgba(0, 0, 0, 0.4); }
   .strip.sel { border-color: var(--accent-line); }
+  /* off is dimmer, not marked: a muted strip, or one a solo elsewhere silences; it comes up while you reach for it */
+  .strip.silent { opacity: 0.5; transition: opacity var(--fast); }
+  .strip.silent:hover, .strip.silent:focus-within { opacity: 0.85; }
   .strip:global(.lifted) { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); opacity: 0.95; z-index: 5; }
   /* The Insert tile: the dashed look, at the end of the strips. */
   .strip.add {
@@ -661,10 +665,9 @@
     .ms { flex-direction: column; min-height: 0; gap: var(--s2); }
     .msb { width: 40px; height: 40px; }
   }
-  /* a part, not a word: a small chip in the row where the tracks have M and S, its dot saying it works */
-  .lim { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--line);
+  /* a part, not a word: a small chip in the row where the tracks have M and S (always on, so always full strength) */
+  .lim { display: inline-flex; align-items: center; height: 24px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--line);
     background: var(--well-2); color: var(--text-2); font: 600 10px/1 var(--font); }
-  .lim::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--good, #7c7); }
   .out { font-size: var(--t-xs, 11px); color: var(--text-3); min-height: 1.2em; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .foot { min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
   .route {
