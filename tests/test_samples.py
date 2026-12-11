@@ -54,6 +54,18 @@ def test_delete_hides_it_and_restore_brings_it_back(library):
     assert said["sample"]["name"] == "boom" and said["sample"]["folder"] == "Hits"
 
 
+def test_what_the_daw_heard_is_kept_with_the_sound(library):
+    """A sound's key, BPM or note is worked out once and kept, not again in every browser."""
+    owner, _ = _owner_and_friend(library)
+    sid = _send(library, owner)[1]["sample"]["id"]
+    assert owner.call("GET", "/api/samples")[1]["samples"][0]["heard"] is None
+    heard = {"v": 1, "type": "oneshot", "note": 36, "name": "C2", "cents": 0, "fit": 0.8, "typeFit": 0.9}
+    assert owner.call("PATCH", "/api/samples/%d" % sid, {"heard": heard})[0] == 200
+    assert owner.call("GET", "/api/samples")[1]["samples"][0]["heard"] == heard
+    assert owner.call("PATCH", "/api/samples/%d" % sid, {"heard": "C2"})[0] == 400
+    assert owner.call("PATCH", "/api/samples/%d" % sid, {"heard": {"x": "y" * 700}})[0] == 400
+
+
 def test_somebody_elses_library_has_none_of_it(library):
     owner, friend = _owner_and_friend(library)
     sid = _send(library, owner)[1]["sample"]["id"]

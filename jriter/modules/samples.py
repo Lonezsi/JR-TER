@@ -7,6 +7,7 @@ sits in the blob store like every other sound; this table is the list with names
 Deleting one only hides it (deleted_at), so a project that still points at it keeps playing
 and Undo brings it back.
 """
+import json
 import os
 import time
 
@@ -45,6 +46,23 @@ MOST = 50 * 1024 * 1024
 FOLDER = 240
 
 
+#: What the DAW heard in a sound (its note, or its key and BPM: ui/src/lib/audio/soundread.ts), kept
+#: with the sound so it is worked out once, not again in every browser that lists it. A small JSON object.
+HEARD_MOST = 600
+
+
+def MIGRATE():
+    db.add_column_if_missing("samples", "heard", "TEXT NOT NULL DEFAULT ''")
+
+
+def _heard(text):
+    try:
+        value = json.loads(text) if text else None
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
 def _row(sample_id):
     row = db.one("SELECT * FROM samples WHERE id = ?", (as_int(sample_id, "id"),))
     if not row:
@@ -53,7 +71,9 @@ def _row(sample_id):
 
 
 def _out(row):
-    return {k: row[k] for k in ("id", "name", "folder", "ext", "size", "duration", "created_at")}
+    out = {k: row[k] for k in ("id", "name", "folder", "ext", "size", "duration", "created_at")}
+    out["heard"] = _heard(row["heard"] if "heard" in row.keys() else "")
+    return out
 
 
 def _clean(text, most):
@@ -115,6 +135,14 @@ def change_sample(req):
         fields["name"] = _clean(body["name"], 80) or row["name"]
     if "folder" in body:
         fields["folder"] = _clean(body["folder"], FOLDER)
+    if "heard" in body:
+        heard = body["heard"]
+        text = json.dumps(heard, separators=(",", ":")) if isinstance(heard, dict) else ""
+        if heard is not None and not isinstance(heard, dict):
+            raise Error("heard is an object")
+        if len(text) > HEARD_MOST:
+            raise Error("heard is too long")
+        fields["heard"] = text
     if fields:
         db.update("samples", row["id"], fields)
     return {"sample": _out(_row(row["id"]))}
