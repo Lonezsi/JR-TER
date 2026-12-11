@@ -341,10 +341,13 @@
   .fx.dragging { opacity: 0.4; }
   /* Its family's colour, very faint: a wash from the left edge and a thin mark by the name.
      Off, it goes grey like the rest of the card. */
-  .fxhead { border-radius: var(--r-lg); background: linear-gradient(90deg, hsl(var(--fh) 70% 60% / 0.08), transparent 45%); }
-  .fx.off .fxhead { background: none; }
-  .fxname .name::before { content: ""; flex: none; width: 3px; height: 14px; margin-right: 2px; border-radius: 2px; background: hsl(var(--fh) 65% 62% / 0.75); }
-  .fx.off .fxname .name::before { background: var(--line-2); }
+  /* the family's colour, faint, across the whole card: the head, and the body when it's open (the
+     gradient runs sideways, so the two halves meet without a seam) */
+  .fxhead, .fxbody { background: linear-gradient(90deg, hsl(var(--fh) 70% 60% / 0.08), transparent 45%); }
+  .fxhead { border-radius: var(--r-lg); }
+  .fx.open .fxhead { border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .fxbody { border-radius: 0 0 var(--r-lg) var(--r-lg); }
+  .fx.off .fxhead, .fx.off .fxbody { background: none; }
   /* as far from the last effect as the effects are from each other */
   .chain + .addfx { margin-top: var(--s2); }
   .fxhead { display: flex; align-items: center; gap: var(--s2); min-height: 52px; padding: 0 var(--s2) 0 var(--s3); }

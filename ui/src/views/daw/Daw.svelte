@@ -17,7 +17,6 @@
   import Icon from "$ui/Icon.svelte";
   import Mark from "$ui/Mark.svelte";
   import Segmented from "$ui/Segmented.svelte";
-  import Switch from "$ui/Switch.svelte";
   import { get, uFor } from "$lib/api";
   import { on } from "$lib/bus";
   import { href, replace } from "$lib/router.svelte";
@@ -207,13 +206,6 @@
             aria-label={project.playing ? "Stop" : "Play"} data-tip="{project.playing ? 'Stop' : 'Play'} (Space)">
       <Icon name={project.playing ? "stop" : "play"} size={18} />
     </button>
-    {#if fine}
-      <button class="icon-btn rec" class:on={project.recording} aria-pressed={project.recording} onclick={toggleRec} data-daw="recbtn"
-              aria-label="Record" data-tip={project.recording ? "Stop recording" : "Record: play the computer keyboard (Z to M, Q to P) and the notes go into the pattern at the playhead"}>
-        <Icon name="record" size={18} />
-      </button>
-    {/if}
-    <output class="pos" aria-label="Song position, bar and beat" data-tip="Bar and beat" data-daw="pos">{barBeat(project.pos)}</output>
     {#snippet tempoLoop()}
       <label class="bpm" data-tip="Tempo, beats a minute">
         <input class="field" type="number" min="20" max="300" step="1" inputmode="numeric" bind:value={bpmText}
@@ -223,13 +215,21 @@
       <button class="icon-btn" class:on={project.looping} aria-pressed={project.looping} onclick={() => project.setLooping(!project.looping)}
               data-tip="Loop" aria-label="Loop"><Icon name="repeat" size={18} /></button>
     {#if fine}
-        <label class="keysw" data-tip="Play notes with the computer keyboard: the picked track, and the sound or instrument in an open window" data-daw="keys">
-          <Icon name="piano" size={16} />
-          <Switch checked={keysOn} label="Play notes with the computer keyboard" onchange={toggleKeys} />
-        </label>
+        <button class="icon-btn" class:on={keysOn} aria-pressed={keysOn} onclick={toggleKeys} data-daw="keys" aria-label="Play notes with the computer keyboard"
+                data-tip="Play notes with the computer keyboard: the picked track, and the sound or instrument in an open window"><Icon name="piano" size={18} /></button>
       {/if}
     {/snippet}
+    <!-- everything between Play and Pattern/Song is one tray of same-sized parts -->
+    <div class="tray ttray" role="group" aria-label="Recording, position, tempo and loop">
+    {#if fine}
+      <button class="icon-btn rec" class:on={project.recording} aria-pressed={project.recording} onclick={toggleRec} data-daw="recbtn"
+              aria-label="Record" data-tip={project.recording ? "Stop recording" : "Record: play the computer keyboard (Z to M, Q to P) and the notes go into the pattern at the playhead"}>
+        <Icon name="record" size={18} />
+      </button>
+    {/if}
+    <output class="pos" aria-label="Song position, bar and beat" data-tip="Bar and beat" data-daw="pos">{barBeat(project.pos)}</output>
     {#if !narrow}{@render tempoLoop()}{/if}
+    </div>
     <span class="grow"></span>
     <Segmented size="sm" captions label="What Play plays" value={project.mode}
                options={[{ value: "pattern", label: "Pattern", icon: "grid", title: "Play the pattern" }, { value: "song", label: "Song", icon: "timeline", title: "Play the layout" }]}
@@ -290,6 +290,10 @@
   :global(.pagetop .dawhead .acts .icon-btn) { width: 30px; height: 34px; }
   .transport { display: flex; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
   .transport .play-btn { width: 40px; height: 40px; flex: none; }
+  /* in the tray: the readout and the tempo are flat parts of it, as tall as its buttons */
+  .ttray .pos { display: inline-grid; place-items: center; height: 36px; padding: 0 var(--s2); }
+  .ttray .bpm .field { height: 36px; background: none; border-color: transparent; border-radius: var(--r-pill); }
+  .ttray .bpm .field:hover, .ttray .bpm .field:focus-visible { background: var(--hover); }
   .pos {
     min-width: 4ch; font-variant-numeric: tabular-nums; font-size: var(--t-md); font-weight: 600;
     color: var(--text);
@@ -317,7 +321,6 @@
   .bpm { position: relative; display: inline-flex; align-items: center; color: var(--text-3); font-size: var(--t-xs, 11px); }
   .bpm .field { width: 76px; height: 32px; padding: 0 30px 0 var(--s2); text-align: left; font-variant-numeric: tabular-nums; }
   .bpm span { position: absolute; right: var(--s2); pointer-events: none; }
-  .keysw { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-3); cursor: pointer; }
   .views { min-width: 0; overflow-x: auto; }
   .pane { padding: var(--s4); min-height: 320px; display: flex; flex-direction: column; gap: var(--s3); }
   .pane .empty { flex: 1; }

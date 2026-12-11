@@ -23,6 +23,7 @@
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
+  import { tick as settle } from "svelte";
   import { overlay } from "$lib/glass/glass.svelte";
   import LensLight from "$lib/glass/LensLight.svelte";
   import Icon from "$ui/Icon.svelte";
@@ -250,9 +251,22 @@
     project.removing(w.label + " taken out.", (s) => { removeBus(s, w.i); });
     pick = "m";
   }
-  function renameBus(name: string) {
-    const n = name.trim().slice(0, 40);
-    if (n) edit(cur, (w) => { if (w.kind === "b") w.obj.name = n; });
+  // Renaming in place: the pencil turns the name into its field; Enter or leaving it keeps it, Escape doesn't.
+  let naming = $state(false);
+  let nameEl = $state<HTMLInputElement>();
+  async function startNaming() { naming = true; await settle(); nameEl?.focus(); nameEl?.select(); }
+  function named(keep: boolean) {
+    if (!naming) return;
+    naming = false;
+    const n = (nameEl?.value || "").trim().slice(0, 40);
+    if (keep && n && n !== view.from.label) edit(cur, (w) => { if (w.kind !== "m") w.obj.name = n; });
+  }
+  const outName = $derived(view.outs.find((o) => o.value === (view.from.obj.out || "m"))?.label ?? "Master");
+  function outMenu(e: MouseEvent) {
+    const now = view.from.obj.out || "m";
+    showMenu([{ group: `${view.from.label} goes to` },
+      ...view.outs.map((o) => ({ label: o.label, icon: o.value === "m" ? "volume" : "arrow-right", checked: o.value === now, run: () => setOut(o.value) }))],
+      { anchor: e.currentTarget as Element });
   }
 
   // ---- plugins ------------------------------------------------------------------------------------
@@ -479,21 +493,25 @@
   </div>
 
   <aside class="side" aria-label="{view.from.label}: routing and effects" use:dropTarget={zoneTarget(project, "strip", cur)}>
-    <b class="who-name">{view.from.label}</b>
-    {#if view.from.kind !== "m"}
-      <div class="row">
-        <span class="lbl">Out</span>
-        <Dropdown size="sm" label="Where {view.from.label} goes" value={view.from.obj.out || "m"} options={view.outs} onchange={setOut} />
-      </div>
-    {/if}
-    {#if view.from.kind === "b"}
-      <div class="row">
-        <input class="field sm" type="text" value={view.from.label} maxlength="40" aria-label="Name of this insert"
-               onchange={(e) => renameBus(e.currentTarget.value)} />
+    <!-- The name, and what you do to the strip itself: rename it in place (the pencil), send it
+         somewhere (the arrow; the menu ticks where it goes now), take an insert out. -->
+    <div class="who">
+      {#if naming}
+        <input class="field sm" bind:this={nameEl} type="text" value={view.from.label} maxlength="40" aria-label="Name of {view.from.label}"
+               onkeydown={(e) => { if (e.key === "Enter") named(true); else if (e.key === "Escape") { e.stopPropagation(); named(false); } }} onblur={() => named(true)} />
+      {:else}
+        <b class="who-name">{view.from.label}</b>
+      {/if}
+      {#if view.from.kind !== "m"}
+        {#if !naming}<button class="icon-btn sm" onclick={startNaming} aria-label="Rename {view.from.label}" data-tip="Rename"><Icon name="edit" size={15} /></button>{/if}
+        <button class="icon-btn sm" onclick={outMenu} aria-haspopup="menu" aria-label="Where {view.from.label} goes: {outName}" data-tip="Goes to {outName}"><Icon name="arrow-right" size={15} /></button>
+      {/if}
+      {#if view.from.kind === "b"}
+        <span class="gap"></span>
         <button class="icon-btn sm" onclick={dropBus} disabled={view.buses <= 2} aria-label="Take this insert out"
-                title="Take this insert out; what went into it goes to the master"><Icon name="trash" size={16} /></button>
-      </div>
-    {/if}
+                data-tip="Take this insert out; what went into it goes to the master"><Icon name="trash" size={15} /></button>
+      {/if}
+    </div>
 
     {#if view.plugins.length}
       <ul class="plugins" aria-label="Plugins">
@@ -595,6 +613,9 @@
   @media (hover: hover) { .grip:not(.blank):hover { color: var(--text); } }
   @media (pointer: coarse) { .grip { height: 40px; } }
   .scb { display: inline-flex; align-items: center; gap: 2px; font-size: 10px; font-weight: 700; color: var(--accent-text); }
+  .who { display: flex; align-items: center; gap: var(--s1); min-width: 0; min-height: 32px; }
+  .who .field { flex: 1 1 auto; min-width: 0; max-width: 280px; font-weight: 600; }
+  .who .gap { flex: 1; }
   .who-name { font-size: var(--t-md, 14px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .mx-name {
