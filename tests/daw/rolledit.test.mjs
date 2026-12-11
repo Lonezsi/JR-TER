@@ -194,3 +194,13 @@ test("Shift in the lane draws a ramp: notes between take their height on a strai
   edit.velDown(0, -100, 0.05, "fine", true); edit.velMove(4, 100, 0.05); edit.up();
   assert.deepEqual(notes().map((x) => x.fine), [-100, -50, undefined, 50, 100]);
 });
+
+test("a glidy note is hit where its ribbon is, not on its own row", () => {
+  const { edit } = setup([{ pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 72, start: 1, length: 1, velocity: 90, glide: [0, 1, 0, 1] }], {});
+  // [0, 1, 0, 1] jumps up at once: almost the whole note sits on its own row...
+  assert.ok(edit.hit({ beat: 1.5, pitch: 72, pf: 72 }));
+  // ...and a curve that stays low until the end sits on the old row instead
+  const s2 = setup([{ pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 72, start: 1, length: 1, velocity: 90, glide: [1, 0, 1, 0] }], {});
+  assert.ok(s2.edit.hit({ beat: 1.3, pitch: 60, pf: 60.1 }), "on the ribbon, down at the old pitch");
+  assert.equal(s2.edit.hit({ beat: 1.3, pitch: 72, pf: 72 }), null, "its own row there is empty");
+});

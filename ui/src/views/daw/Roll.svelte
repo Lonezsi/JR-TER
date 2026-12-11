@@ -21,7 +21,8 @@
   import { tellTool } from "$lib/tooltell";
   import { createRollEdit } from "../../../../web/daw/rolledit.js";
   import { SCALES, rowKind, noteName, NAMES, CHOP_PATTERNS, parseChop } from "../../../../web/daw/rollops.js";
-  import { glideAt, glideFrom, type Glide } from "../../../../web/daw/glide.js";
+  import { glideFrom, ribbonLine, ribbonOutline, VIB_DEFAULT, type Glide } from "../../../../web/daw/glide.js";
+  import Knob from "$ui/Knob.svelte";
   import { ROLL_STEPS, stepFor, autoStep, label as snapLabel, loadSnap, saveSnap } from "../../../../web/daw/snap.js";
   import { classify, type Sample } from "../../../../web/daw/gestures.js";
   import { loopLen } from "../../../../web/daw/transport.js";
@@ -176,6 +177,7 @@
 
   const edit = createRollEdit({
     glidy: () => noteType === "glide",
+    rowPx: () => ROW, bpm: () => (project.song as unknown as { bpm: number }).bpm,
     song: () => project.song as never,
     sel: () => project.sel,
     step, minLen, pxBeat, coarse: COARSE,
@@ -190,6 +192,9 @@
   let W = 0, H = 0;
   let pickedCount = $state(0);
   // every picked note is glidy: the tray's Glide button is lit and makes them normal
+  // the picked glidy notes' vibrato (the first one's, as the knobs start from it)
+  const vibNow = $derived.by(() => { void pickedCount; void project.rev; const p = edit.pickedNotes().filter((n) => n.glide); return p.length ? (p.find((n) => n.vib)?.vib ?? [0, VIB_DEFAULT[1]]) : null; });
+  const setVib = (depth: number, rate: number) => { edit.setVib(edit.pickedNotes().filter((n) => n.glide), depth, rate); refresh(); };
   const allGlide = $derived.by(() => { void pickedCount; void project.rev; const p = edit.pickedNotes(); return p.length > 0 && p.every((n) => n.glide); });
   let redraw = $state(0); // bumped when only the screen changed (picks, box, scroll)
   let hover: { beat: number; pitch: number } | null = null;
@@ -262,6 +267,7 @@
       for (const n of t.notes as { pitch: number; start: number; length: number; velocity: number }[]) {
         const xx = x(n.start), ww = Math.max(3, n.length * pb), yy = y(n.pitch);
         if (xx + ww < GUTTER || xx > W || yy + ROW < RULER || yy > nh) continue;
+        if (here && ((n as { glide?: unknown }).glide || (n as { vib?: unknown }).vib)) continue; // drawn as a ribbon below
         const on = here && edit.picked.has(n as never);
         const x0 = Math.max(xx, GUTTER), w0 = ww - (x0 - xx) - 1;
         g.globalAlpha = here ? (any && !on ? 0.3 : 0.45 + 0.55 * (n.velocity / 127)) : 0.16;
@@ -276,43 +282,43 @@
       }
     });
     g.globalAlpha = 1;
-    // Glidy notes: the slide drawn as it sounds, from the note before it into this one, and the
-    // curve's two dots on the picked glidy notes (or the last one touched) to shape it.
+    // Glidy notes (and notes with vibrato) are a ribbon that goes where the pitch goes: from the note
+    // before into this one along the curve, with the vibrato's wave on it. The picked glidy notes
+    // show the curve's two dots: drag one and every picked one takes the same shape.
     const curT = song.tracks[project.sel];
     glideDots = [];
     if (curT) {
-      const notes = curT.notes as { pitch: number; start: number; length: number; velocity: number; glide?: Glide }[];
-      const owners = new Set(edit.glideOwners() as unknown[]);
-      const mid = (p: number) => y(p) + ROW / 2;
+      const notes = curT.notes as { pitch: number; start: number; length: number; velocity: number; glide?: Glide; vib?: [number, number] }[];
+      const mid = (p: number) => y(p) + ROW / 2, spb = 60 / (song.bpm || 120), th = ROW - 2;
       for (const n of notes) {
-        if (!n.glide) continue;
-        const from = glideFrom(notes, n), xx = x(n.start), ww = n.length * pb;
+        if (!n.glide && !n.vib) continue;
+        const from = n.glide ? glideFrom(notes, n) : null, xx = x(n.start), ww = Math.max(3, n.length * pb);
         if (xx + ww < GUTTER || xx > W) continue;
-        g.strokeStyle = fg; g.lineWidth = 2; g.lineCap = "round";
-        if (from === null) { // nothing to slide from: a small curl says it is glidy all the same
-          g.globalAlpha = 0.6; g.beginPath(); g.moveTo(xx + 2, mid(n.pitch) + ROW * 0.35); g.quadraticCurveTo(xx + 6, mid(n.pitch), xx + 12, mid(n.pitch)); g.stroke(); g.globalAlpha = 1;
-          continue;
-        }
-        const at = (t: number): [number, number] => [x(n.start + t * n.length), mid(from + (n.pitch - from) * glideAt(n.glide!, t))];
-        g.globalAlpha = 0.95; g.beginPath();
-        for (let i = 0; i <= 32; i++) { const [px, py] = at(i / 32); if (i) g.lineTo(px, py); else g.moveTo(px, py); }
-        g.stroke();
-        g.fillStyle = fg; g.beginPath(); g.arc(xx, mid(from), 2.5, 0, Math.PI * 2); g.fill();
-        if (owners.has(n)) {
+        const on = edit.picked.has(n as never), dur = n.length * spb;
+        // the middle line, and the band around it turned with it (the same shape a press lands on, rolledit.js)
+        const pts = ribbonLine(n, from, dur, x, mid, Math.round(clamp(ww / 2, 12, 400)));
+        g.beginPath();
+        ribbonOutline(pts, th).forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+        g.closePath();
+        g.globalAlpha = any && !on ? 0.3 : 0.45 + 0.55 * (n.velocity / 127); g.fillStyle = acc; g.fill();
+        if (on) { g.globalAlpha = 1; g.strokeStyle = fg; g.lineWidth = 1.5; g.stroke(); }
+        const end = pts[pts.length - 1];
+        if (ww > 26 && ROW >= 14) { g.globalAlpha = 0.85; g.fillStyle = ink; g.font = "600 9.5px system-ui, sans-serif"; g.textAlign = "right"; g.fillText(noteName(n.pitch), end[0] - 4, end[1]); g.textAlign = "left"; g.font = "11px system-ui, sans-serif"; }
+        if (on && n.glide && from !== null) {
           const [x1, y1, x2, y2] = n.glide;
           const p1: [number, number] = [x(n.start + x1 * n.length), mid(from + (n.pitch - from) * y1)];
           const p2: [number, number] = [x(n.start + x2 * n.length), mid(from + (n.pitch - from) * y2)];
-          g.globalAlpha = 0.5; g.lineWidth = 1; g.strokeStyle = acc;
-          g.beginPath(); g.moveTo(xx, mid(from)); g.lineTo(...p1); g.moveTo(x(n.start + n.length), mid(n.pitch)); g.lineTo(...p2); g.stroke();
+          g.globalAlpha = 0.6; g.lineWidth = 1; g.strokeStyle = fg;
+          g.beginPath(); g.moveTo(xx, mid(from)); g.lineTo(...p1); g.moveTo(xx + ww, mid(n.pitch)); g.lineTo(...p2); g.stroke();
           g.globalAlpha = 1;
           for (const [i, p] of [p1, p2].entries()) {
-            g.fillStyle = acc; g.strokeStyle = ink; g.lineWidth = 1.5;
+            g.fillStyle = fg; g.strokeStyle = ink; g.lineWidth = 1.5;
             g.beginPath(); g.arc(p[0], p[1], COARSE ? 7 : 5, 0, Math.PI * 2); g.fill(); g.stroke();
             glideDots.push({ x: p[0], y: p[1], which: (i + 1) as 1 | 2, n, from });
           }
         }
       }
-      g.globalAlpha = 1; g.lineCap = "butt";
+      g.globalAlpha = 1;
     }
     // Keys held while recording: a note growing from where it was pressed to the playhead.
     if (project.held.length && project.beat >= 0) {
@@ -494,8 +500,8 @@
   function cell(e: { clientX: number; clientY: number }) {
     const r = cv!.getBoundingClientRect(), [lo, hi] = range();
     const beat = (e.clientX - r.left - GUTTER + scrollX) / pxBeat();
-    const pitch = hi - Math.floor((e.clientY - r.top - RULER + scrollY) / ROW);
-    return { beat, pitch: clamp(pitch, lo, hi) };
+    const v = (e.clientY - r.top - RULER + scrollY) / ROW, pitch = hi - Math.floor(v);
+    return { beat, pitch: clamp(pitch, lo, hi), pf: hi - v + 0.5 };
   }
   const rel = (e: { clientX: number; clientY: number }) => { const r = cv!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const inGutter = (e: PointerEvent) => rel(e).x < GUTTER;
@@ -776,6 +782,12 @@
           <button class="icon-btn" data-tip="Quantize the starts to the snap (Ctrl+Q)" aria-label="Quantize" onclick={() => act("quantize")}><Icon name="quantize" size={16} /></button>
           <button class="icon-btn" class:on={allGlide} aria-pressed={allGlide} data-tip={allGlide ? "Make them normal notes" : "Make them glide into their pitch"} aria-label="Glide"
                   onclick={() => act("glide", allGlide ? 0 : 1)}><Icon name="glide" size={16} /></button>
+          {#if vibNow}
+            <span class="vib" data-tip="Vibrato on the picked glidy notes: how far the pitch wavers (0 is none)">
+              <Knob value={vibNow[0]} min={0} max={100} step={1} reset={0} size={26} label="Vibrato depth" format={(v) => (v ? `${v} cents` : "Off")} oninput={(v) => setVib(v, vibNow![1])} /><span class="vl">Vibrato</span></span>
+            <span class="vib" data-tip="How fast the vibrato wavers">
+              <Knob value={vibNow[1]} min={0.5} max={12} step={0.1} reset={VIB_DEFAULT[1]} size={26} label="Vibrato rate" format={(v) => `${v.toFixed(1)} Hz`} oninput={(v) => setVib(vibNow![0] || VIB_DEFAULT[0], v)} /><span class="vl">Rate</span></span>
+          {/if}
           {#if !chop}<button class="icon-btn" data-tip="Chop them into a rhythm (Ctrl+U)" aria-label="Chop" onclick={openChop}><Icon name="chop" size={16} /></button>{/if}
           <button class="icon-btn" data-tip="Delete them (Delete)" aria-label="Delete" onclick={() => act("delete")}><Icon name="trash" size={16} /></button>
           <button class="icon-btn" data-tip="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
@@ -890,6 +902,8 @@
   .count { color: var(--text-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .picked { gap: 2px; align-self: flex-start; max-width: 100%; overflow-x: auto; }
   .picked .count { padding: 0 var(--s2); }
+  .vib { display: inline-flex; align-items: center; gap: var(--s1); padding: 0 var(--s1); }
+  .vib .vl { font-size: var(--t-xs); color: var(--text-2); }
   .picked .icon-btn.on { color: var(--accent-text); background: var(--accent-soft); }
   .chopbar { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3); min-width: 0; border-radius: var(--r-md); }
   .chop-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }

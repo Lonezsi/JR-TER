@@ -34,3 +34,14 @@ test("a song keeps its glidy notes, and a normal note stays normal", () => {
   assert.deepEqual(back[1].glide, [0.2, 0.5, 0.4, 1]);
   assert.equal(back[0].glide, undefined);
 });
+
+test("vibrato: a wave that grows in, and a song keeps it", async () => {
+  const { vibAt, cleanVib, bendCents } = await import("../../web/daw/glide.js");
+  assert.equal(vibAt([40, 5], 0, 1), 0);
+  assert.ok(Math.abs(vibAt([40, 5], 0.05, 1)) < 40 * 0.17 + 1e-9, "still growing in");
+  assert.ok(Math.abs(vibAt([40, 5], 0.45, 1)) > 39, "full depth at a crest once grown");
+  assert.equal(cleanVib([0, 5]), null);
+  assert.deepEqual(cleanVib([500, 50]), [200, 12]);
+  const c = bendCents(0, null, 101, [40, 5], 1);
+  assert.ok(Math.max(...c) > 35 && Math.min(...c) < -35);
+});

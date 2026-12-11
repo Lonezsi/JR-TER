@@ -6,6 +6,9 @@
 // pitch to the new one (0 the old, 1 the new; down to -1 and up to 2, so it can dip or overshoot).
 // A note without `glide` is a normal note.
 //
+// note.vib = [depth, rate]: vibrato, a wave on top of the pitch, `depth` cents each way at `rate`
+// times a second. It grows in over the first VIB_IN of the note, so a slide lands before it wobbles.
+//
 // The note it slides from: the latest one on the track that starts before it; of a chord there,
 // the one nearest in pitch (so a chord of glidy notes slides voice by voice). No note before it,
 // or one at the same pitch: it plays without a slide.
@@ -34,6 +37,28 @@ export function glideAt(g, x) {
   return by(u);
 }
 
+export const VIB_IN = 0.3, VIB_DEFAULT = [30, 5.5];
+
+/** A clean vibrato: [depth 1..200 cents, rate 0.5..12 Hz]; none (or no depth) is null. */
+export function cleanVib(v) {
+  if (!Array.isArray(v) || v.length !== 2 || !v.every((x) => Number.isFinite(x)) || v[0] < 0.5) return null;
+  return [Math.round(clamp(v[0], 1, 200)), Math.round(clamp(v[1], 0.5, 12) * 10) / 10];
+}
+
+/** The vibrato in cents at `t` seconds into a note `dur` seconds long. */
+export function vibAt(vib, t, dur) {
+  if (!vib) return 0;
+  const grow = dur > 0 ? clamp(t / (dur * VIB_IN), 0, 1) : 1;
+  return vib[0] * grow * Math.sin(2 * Math.PI * vib[1] * t);
+}
+
+/** Where a note's pitch is (a MIDI number with fractions) `x` (0..1) through it: the slide from
+ *  `from` (null: none) and the vibrato. dur is the note's length in seconds. */
+export function pitchAt(n, from, x, dur) {
+  const p = n.glide && from !== null ? from + (n.pitch - from) * glideAt(n.glide, x) : n.pitch;
+  return p + vibAt(n.vib, x * dur, dur) / 100;
+}
+
 /** The pitch a glidy note in `notes` slides from, or null (no note before it, or the same pitch). */
 export function glideFrom(notes, n) {
   let best = null;
@@ -55,19 +80,58 @@ export function withSlides(notes) {
   });
 }
 
-/** The bend over a note, in cents off its pitch, as `count` points from its start to its end. */
-export function bendCents(slide, g, count = 64) {
+/** The bend over a note, in cents off its pitch, as `count` points from its start to its end:
+ *  the slide (when slide and g are given) and the vibrato (vib over dur seconds). */
+export function bendCents(slide, g, count = 64, vib = null, dur = 1) {
   const out = new Float32Array(count);
-  for (let i = 0; i < count; i++) out[i] = (1 - glideAt(g, i / (count - 1))) * slide * 100;
+  for (let i = 0; i < count; i++) {
+    const x = i / (count - 1);
+    out[i] = (slide && g ? (1 - glideAt(g, x)) * slide * 100 : 0) + vibAt(vib, x * dur, dur);
+  }
   return out;
 }
 
 /** Bend an AudioParam over a note: `detune` params (cents) get base + the bend, `rate` params
  *  (playbackRate) get base times the bend as a ratio. Nothing happens for a note with no slide. */
 export function bendParam(param, kind, base, note, time, dur) {
-  if (!note || !note.slide || !note.glide || !(dur > 0.005)) return false;
-  const c = bendCents(note.slide, note.glide, Math.max(8, Math.min(256, Math.round(dur * 200))));
+  if (!note || !((note.slide && note.glide) || note.vib) || !(dur > 0.005)) return false;
+  const c = bendCents(note.slide, note.glide, Math.max(8, Math.min(512, Math.round(dur * (note.vib ? 400 : 200)))), note.vib, dur);
   const v = kind === "rate" ? c.map((x) => base * Math.pow(2, x / 1200)) : c.map((x) => base + x);
   try { param.cancelScheduledValues(time); param.setValueCurveAtTime(v, time, dur); } catch { return false; }
   return true;
+}
+
+/** The ribbon a glidy note (or one with vibrato) is drawn as: its middle line, in pixels, from
+ *  beats and pitches through px(beat) and py(pitch). `k` points; dur is its length in seconds. */
+export function ribbonLine(n, from, dur, px, py, k) {
+  const out = [];
+  for (let i = 0; i <= k; i++) { const t = i / k; out.push([px(n.start + t * n.length), py(pitchAt(n, from, t, dur))]); }
+  return out;
+}
+
+/** How far the ribbon's band turns with the slide: 0 stands straight up and down (a steep slide
+ *  goes thin), 1 is at right angles to the line (as thick everywhere). Halfway between. */
+export const RIBBON_TURN = 0.5;
+
+/** The ribbon's outline: the middle line pushed half the thickness out each side, in a direction
+ *  between straight up-down and at right angles to the line (RIBBON_TURN). */
+export function ribbonOutline(line, th, turn = RIBBON_TURN) {
+  const side = (sign) => line.map(([x, y], i) => {
+    const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)];
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    let nx = (-dy / l) * turn, ny = (dx / l) * turn + (1 - turn); // the blend of the two directions
+    const k = Math.hypot(nx, ny) || 1; nx /= k; ny /= k;
+    return [x + (sign * nx * th) / 2, y + (sign * ny * th) / 2];
+  });
+  return [...side(-1), ...side(1).reverse()];
+}
+
+/** Is the point inside the outline (the same shape that is drawn)? */
+export function insideOutline(poly, x, y) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
