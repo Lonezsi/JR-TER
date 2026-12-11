@@ -65,3 +65,27 @@ test("a track added later is empty in older patterns; removing a track clears it
   assert.equal(song.tracks.length, 1);
   assert.ok(withPatterns(song).every((p) => p.tracks.length <= 1));
 });
+
+test("a deleted pattern waits in the song's bin with its clips, survives a save, and comes back", async () => {
+  const { removePattern, unburyPattern, forgetBuried } = await import("../../web/daw/pattern.js");
+  const { songToText, textToSong } = await import("../../web/daw/midi.js");
+  const song = textToSong(songToText({ bpm: 120, bars: 4, tracks: [{ name: "P", instrument: "piano", notes: [] }],
+    patterns: [{ name: "A", tracks: [{ notes: [{ pitch: 60, start: 0, length: 1, velocity: 90 }] }] }, { name: "B", hue: 40, tracks: [{ notes: [{ pitch: 64, start: 1, length: 1, velocity: 80 }] }] }],
+    pattern: 0, clips: [{ pattern: 1, lane: 0, start: 2, length: 1, offset: 0 }] }));
+  assert.equal(removePattern(song, 1), true);
+  assert.deepEqual(song.patterns.map((p) => p.name), ["A"]);
+  assert.equal(song.clips.length, 0);
+  const back = textToSong(songToText(song));
+  assert.equal(back.buried.length, 1);
+  assert.equal(unburyPattern(back, 0), true);
+  assert.deepEqual(back.patterns.map((p) => p.name), ["A", "B"]);
+  assert.equal(back.patterns[1].hue, 40);
+  assert.deepEqual(back.tracks[0].notes.map((n) => n.pitch), [64]);
+  assert.deepEqual(back.clips.map((c) => [c.pattern, c.start]), [[1, 2]]);
+  assert.equal(back.buried.length, 0);
+  removePattern(back, 1); forgetBuried(back);
+  assert.equal(back.buried.length, 0);
+  // too old: gone on open
+  const old = textToSong(songToText({ ...back, buried: [{ at: Date.now() - 40 * 864e5, pattern: { name: "Z", tracks: [] }, clips: [] }] }));
+  assert.equal((old.buried || []).length, 0);
+});

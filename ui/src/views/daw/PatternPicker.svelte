@@ -17,7 +17,7 @@
   import { lift, overlay } from "$lib/glass/glass.svelte";
   import LensLight from "$lib/glass/LensLight.svelte";
   import { showMenu, contextMenu, type MenuItem } from "$lib/menu.svelte";
-  import { addPattern, removePattern, renamePattern, recolorPattern, patternHue } from "../../../../web/daw/pattern.js";
+  import { addPattern, removePattern, renamePattern, recolorPattern, patternHue, unburyPattern, forgetBuried, BURIED_DAYS } from "../../../../web/daw/pattern.js";
   import type { DawProject } from "./project.svelte";
 
   interface Extra { value: string; label: string; icon?: string }
@@ -54,7 +54,7 @@
   function drop(k: number) {
     if (pats.length < 2) return;
     let now = 0;
-    project.removing(`${pats[k]?.name || "Pattern"} deleted.`, (s) => { removePattern(s as never, k); now = (s as unknown as { pattern: number }).pattern; });
+    project.removing(`${pats[k]?.name || "Pattern"} is in the bin.`, (s) => { removePattern(s as never, k); now = (s as unknown as { pattern: number }).pattern; });
     onpick(now);
   }
 
@@ -63,6 +63,25 @@
     { label: "Name and colour", icon: "edit", run: () => edit(k) },
     { label: "Delete pattern", icon: "trash", danger: true, disabled: pats.length < 2, run: () => drop(k) },
   ];
+
+  // ---- the song's bin (pattern.js): deleted patterns wait there BURIED_DAYS days ----
+  type Buried = { at: number; pattern: { name?: string; hue?: number; tracks?: { notes?: unknown[] }[] } };
+  const buried = $derived.by(() => { void project.rev; return ((project.song as unknown as { buried?: Buried[] }).buried) || []; });
+  const ago = (t: number) => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
+  const left = (t: number) => Math.max(1, BURIED_DAYS - Math.floor((Date.now() - t) / 864e5));
+  function bin() {
+    if (!btn) return;
+    showMenu([
+      { group: "Deleted patterns" },
+      ...buried.map((b, j) => ({
+        label: b.pattern.name || "Pattern", icon: "undo", sub: `Deleted ${ago(b.at)} · ${left(b.at)} days left`,
+        tag: { text: "·", hue: Number.isFinite(b.pattern.hue) ? (b.pattern.hue as number) : 0, label: "its colour" },
+        run: () => { let k = 0; project.change((s) => { unburyPattern(s as never, j); k = (s as unknown as { pattern: number }).pattern; }); onpick(k); },
+      })),
+      { divider: true as const },
+      { label: "Empty the bin", icon: "trash", danger: true, run: () => project.removing("Bin emptied.", (s) => forgetBuried(s as never)) },
+    ], { anchor: btn });
+  }
 
   function open() {
     if (!btn) return;
@@ -75,6 +94,7 @@
       { label: "New pattern", icon: "plus", run: () => make(false) },
       cur ? { label: "Duplicate this pattern", icon: "copy", run: () => make(true) } : null,
       ...(cur ? [{ divider: true as const }, ...own(cur.k)] : []),
+      ...(buried.length ? [{ divider: true as const }, { label: "Deleted patterns", icon: "trash", sub: `${buried.length} in the bin`, faint: true, run: () => setTimeout(bin, 0) }] : []),
     ], { anchor: btn });
   }
 

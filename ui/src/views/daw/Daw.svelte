@@ -69,7 +69,7 @@
   ]);
   // Everything the transport and the view tabs do, typed instead of clicked (the palette is the front door).
   useCommands(() => [
-    ...VIEWS.map((v) => ({ id: `daw.view.${v.value}`, group: "DAW", title: `Go to ${v.label}`, icon: v.icon, keywords: "view tab open switch", run: () => pickView(v.value) })),
+    ...VIEWS.map((v, i) => ({ id: `daw.view.${v.value}`, group: "DAW", title: `Go to ${v.label}`, icon: v.icon, keywords: "view tab open switch", hint: matchMedia("(pointer: coarse)").matches ? undefined : `Alt+${i + 1}`, run: () => pickView(v.value) })),
     { id: "daw.play", group: "DAW", title: project.playing ? "Stop" : "Play", sub: project.mode === "song" ? "the Layout" : "the pattern", icon: project.playing ? "stop" : "play", hint: fine ? "Space" : undefined, keywords: "start pause transport", run: () => project.toggle() },
     ...(fine ? [{ id: "daw.rec", group: "DAW", title: project.recording ? "Stop recording" : "Record from the keyboard", icon: "record", keywords: "capture notes keys", run: toggleRec },
       { id: "daw.keys", group: "DAW", title: keysOn ? "Stop playing notes from the keyboard" : "Play notes from the keyboard", icon: "piano", keywords: "computer keyboard typing", run: toggleKeys }] : []),
@@ -122,6 +122,9 @@
   }
   // FL's keys for the whole project. Not while typing; the views keep their own keys.
   function onkey(e: KeyboardEvent) {
+    // Alt+1..4: the views in their order (bare digits are piano keys when the keyboard plays)
+    const n = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey ? /^Digit([1-9])$/.exec(e.code) : null;
+    if (n && VIEWS[+n[1] - 1]) { e.preventDefault(); pickView(VIEWS[+n[1] - 1].value); return; }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     if ((e.target as HTMLElement).closest?.("input, textarea, select, [contenteditable]")) return;
     const k = e.key.toLowerCase();
