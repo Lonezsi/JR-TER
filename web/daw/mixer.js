@@ -49,6 +49,8 @@ export const FX = {
   // Only the DAW mixer has these two (rack.js DAW_ADDABLE). Ring mod's sync is a pick: "off" or a note value of the tempo.
   softclip: { label: "Softclip", params: fromRack("softclip") },
   ringmod: { label: "Ring mod", params: fromRack("ringmod"), picks: picksFromRack("ringmod") },
+  // cuts every note outside a key and scale (rack.js keyFilterNotes); key and scale are picks
+  keyfilter: { label: "Key filter", params: fromRack("keyfilter"), picks: picksFromRack("keyfilter") },
   // rack.js's limiter; its knobs (ranges, defaults) are read off rack.js, so there is one set of numbers.
   limiter: { label: "Limiter", params: fromRack("limiter") },
   // The mixer's own: an LFO, and two ducking effects keyed by another strip (fx.src, "t<i>" or "b<i>").
@@ -60,7 +62,7 @@ export const FX = {
   // A sound script (dsp.js): { name, code, values }. Its sliders are the script's own param lines, kept in values.
   dsp:    { label: "Script", params: {} },
 };
-export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter", "softclip", "ringmod", "lfo", "sc", "scmb", "wam", "dsp"];
+export const FX_TYPES = ["eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter", "softclip", "ringmod", "keyfilter", "lfo", "sc", "scmb", "wam", "dsp"];
 // Plugins and sound scripts have their own cards above the effects chain, and come first on a strip.
 export const ownCard = (f) => !!f && (f.type === "wam" || f.type === "dsp");
 export const DSP_CODE_MAX = 4000;

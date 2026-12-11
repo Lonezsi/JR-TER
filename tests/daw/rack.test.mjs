@@ -188,3 +188,19 @@ test("both build, take new numbers, and the ring modulator stops its oscillators
     if (kind === "ringmod") u.stop();
   }
 });
+
+test("key filter: cuts every note outside the scale, and nothing in it", async () => {
+  const { keyFilterNotes, keyFilterDb, centsQ } = await import("../../web/daw/rack.js");
+  const midi = (f) => Math.round(69 + 12 * Math.log2(f / 440));
+  const cMajor = keyFilterNotes(0, "major", 8000);
+  assert.ok(cMajor.length > 30 && cMajor.length <= 64);
+  assert.deepEqual([...new Set(cMajor.map((f) => midi(f) % 12))].sort((a, b) => a - b), [1, 3, 6, 8, 10]); // the black keys
+  assert.ok(cMajor.every((f) => f <= 8000));
+  const aMinPenta = keyFilterNotes(9, "minor pentatonic", 16000);
+  assert.ok(aMinPenta.every((f) => ![9, 0, 2, 4, 7].includes(midi(f) % 12)));
+  assert.ok(centsQ(100) > 17 && centsQ(100) < 17.5 && centsQ(20) > centsQ(100));
+  const u = { kind: "keyfilter", key: 0, scale: "major", amount: 24, width: 20, top: 8000 };
+  const [inKey, outKey] = keyFilterDb(u, [440, 466.16]);                 // A is in C major, A# is not
+  assert.ok(inKey > -2, `in key ${inKey}`);
+  assert.ok(outKey < -20, `out of key ${outKey}`);
+});

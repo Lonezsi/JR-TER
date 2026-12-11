@@ -85,7 +85,7 @@ export interface LimiterSettings {
 }
 
 /** An effect in a preset's rack (lib/audio/rack). Its numbers sit beside these, by key. */
-export type UnitKind = "eq" | "comp" | "drive" | "delay" | "reverb" | "width" | "gain" | "limiter" | "softclip" | "ringmod" | "lfo" | "sc" | "scmb" | "autotune" | "sidechain";
+export type UnitKind = "eq" | "comp" | "drive" | "delay" | "reverb" | "width" | "gain" | "limiter" | "softclip" | "ringmod" | "keyfilter" | "lfo" | "sc" | "scmb" | "autotune" | "sidechain";
 export interface RackUnit {
   id: string;
   kind: UnitKind;

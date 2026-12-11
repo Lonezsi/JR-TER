@@ -1,6 +1,6 @@
 // Types for rack.js (plain JS): the one effects engine, shared by the DAW and the ui app
 // (ui/src/lib/audio/rack.ts and eq.ts re-export it). The shapes match ui/src/lib/types.ts.
-export type UnitKind = "eq" | "comp" | "drive" | "delay" | "reverb" | "width" | "gain" | "limiter" | "softclip" | "ringmod" | "lfo" | "sc" | "scmb" | "autotune" | "sidechain";
+export type UnitKind = "eq" | "comp" | "drive" | "delay" | "reverb" | "width" | "gain" | "limiter" | "softclip" | "ringmod" | "keyfilter" | "lfo" | "sc" | "scmb" | "autotune" | "sidechain";
 export interface Band { id: string | number; type: BiquadFilterType; freq: number; gain: number; q: number; on: boolean }
 export interface LimiterSettings { on: boolean; threshold?: number; ceiling?: number; release?: number; attack?: number }
 export interface RackUnit { id: string; kind: UnitKind; on: boolean; [key: string]: unknown }
@@ -90,3 +90,7 @@ export function limiterValues(limiter: LimiterSettings | null | undefined): { th
 export function limiterLineAt(limiter: LimiterSettings | null | undefined, x: number, width: number, radius?: number): "threshold" | "ceiling" | null;
 export function setLimiterLine(limiter: LimiterSettings, which: "threshold" | "ceiling", db: number): void;
 export class ReductionHistory { push(db: number): void; at(i: number): number; readonly length: number }
+
+export function keyFilterNotes(key: unknown, scale: unknown, top?: number): number[];
+export function centsQ(cents: number): number;
+export function keyFilterDb(unit: unknown, freqs: number[], sr?: number): number[];

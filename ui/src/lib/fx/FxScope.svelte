@@ -10,6 +10,7 @@
        width      the stereo field between two speakers: a line (mono) to wider than the speakers
        gain       a wave at that level, red where it would clip
        ringmod    the input wave multiplied by the carrier
+       keyfilter  the response across the spectrum: a dip at every note outside the scale
        lfo        the movement over one second, at its depth
        sc, scmb   a hit on the key strip and how far this strip ducks under it (scmb: a curve per band, Detail sets how many)
        autotune   a wobbly voice line pulled onto the note lines, faster with a shorter retune
@@ -21,7 +22,7 @@
      on a handle holds; anywhere else it scrolls the page. Everything here is also a knob below. -->
 <script lang="ts">
   import type { RackUnit } from "$lib/types";
-  import { valueOf, UNITS, driveCurve, softclip } from "$lib/audio/rack";
+  import { valueOf, UNITS, driveCurve, softclip, keyFilterDb, keyFilterNotes } from "$lib/audio/rack";
   import { holdTouchOn } from "$lib/actions";
   import { bandDepths } from "../../../../web/daw/duck-worklet.js";
 
@@ -237,6 +238,27 @@
       handles: [],
     };
   }
+  function keyfilter(): Drawing {
+    // 30 Hz to 16 kHz across, 0 dB at the top down to -48; fine steps so a 10-cent dip still shows
+    const lo = Math.log(30), hi = Math.log(16000), at = (t: number) => Math.exp(lo + t * (hi - lo));
+    const M = 1400, fs = Array.from({ length: M + 1 }, (_, i) => at(i / M));
+    const yy = (d: number) => Y(0.94 + clamp(d, -48, 0) / 48 * 0.94);
+    const dbs = keyFilterDb(unit, fs);
+    const pts = fs.map((_, i) => [X(i / M), yy(dbs[i])] as [number, number]);
+    const cuts = keyFilterNotes(unit.key, unit.scale, v("top"));
+    const near = cuts.reduce((b, f) => (Math.abs(Math.log(f / 1000)) < Math.abs(Math.log(b / 1000)) ? f : b), cuts[0] ?? 1000);
+    const tx = (f: number) => (Math.log(f) - lo) / (hi - lo);
+    const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    return {
+      lines: [
+        { d: path([[X(0), yy(0)], [X(1), yy(0)]]), cls: "ref" },
+        { d: path([[X(tx(v("top"))), Y(0)], [X(tx(v("top"))), Y(1)]]), cls: "mark" },
+        { d: path(pts), cls: "curve" },
+      ],
+      handles: [{ x: X(tx(near)), y: yy(-v("amount")), label: "Amount", drag: (_px, py) => put("amount", clamp((Y(0.94) - py) / (Y(0.94) - Y(0)), 0, 1) * 48) }],
+      notes: [{ x: W - P, y: H - P - 2, text: `${names[Math.round(Number(unit.key) || 0) % 12]} ${unit.scale ?? "major"}`, end: true }],
+    };
+  }
   function bands(): Drawing {
     const ks = [["low", "Low"], ["mid", "Mid"], ["high", "High"]];
     const bw = (W - 2 * P) / 3;
@@ -259,6 +281,7 @@
       case "width": return width();
       case "gain": return gain();
       case "ringmod": return ring();
+      case "keyfilter": return keyfilter();
       case "lfo": return lfo();
       case "sc": return duck([{ key: "depth", f: v("depth") / 100, cls: "curve" }]);
       // one curve per band (the Detail knob), low band in the effect's colour, the top band in the third colour

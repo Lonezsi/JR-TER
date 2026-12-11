@@ -46,6 +46,7 @@
 // Sizes are CSS pixels. A band is { id, type, freq, gain, q, on }.
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+import { SCALES } from "./rollops.js";
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 // ── rack ────────────────────────────────────────────────────────────────────
@@ -63,7 +64,7 @@ export const FAMILIES = {
 };
 const FAMILY_OF = {
   eq: "tone", comp: "dynamics", limiter: "dynamics", gain: "dynamics", sc: "dynamics", scmb: "dynamics", sidechain: "dynamics",
-  drive: "colour", softclip: "colour", ringmod: "colour", delay: "space", reverb: "space", width: "space", lfo: "motion", autotune: "pitch",
+  drive: "colour", softclip: "colour", ringmod: "colour", keyfilter: "tone", delay: "space", reverb: "space", width: "space", lfo: "motion", autotune: "pitch",
 };
 export const familyOf = (kind) => FAMILY_OF[kind] || "tone";
 
@@ -172,6 +173,21 @@ export const UNITS = {
       { key: "release", label: "Release", min: 10, max: 1000, step: 1, unit: "ms", value: 150 },
     ],
   },
+  // Key filter: a cut at every note outside the key and scale, in every octave up to `top` (keyFilterNotes),
+  // each `width` cents wide and `amount` dB deep. What is left is the notes of the scale. Like a "scale EQ".
+  keyfilter: {
+    name: "Key filter", blurb: "Takes out the notes that are not in the scale", only: "daw",
+    picks: [
+      { key: "key", label: "Key", value: 0, options: NOTE_NAMES.map((n, i) => [i, n]) },
+      { key: "scale", label: "Scale", value: "major", options: Object.keys(SCALES).map((k) => [k, k[0].toUpperCase() + k.slice(1)]) },
+    ],
+    knobs: [
+      { key: "amount", label: "Amount", min: 0, max: 48, step: 0.5, unit: "dB", value: 24 },
+      // a bell's foot is wide: at 20 cents and 24 dB a note in the key next to a cut loses about 1.5 dB
+      { key: "width", label: "Width", min: 5, max: 60, step: 1, unit: "cents", value: 20 },
+      { key: "top", label: "Up to", min: 500, max: 16000, step: 10, unit: "Hz", value: 8000 },
+    ],
+  },
   // The DAW mixer's own three (DAW_ADDABLE). mixgraph.js builds the two ducking ones (they need a key input and a worklet).
   lfo: {
     name: "LFO", blurb: "Moves volume, pan or a filter in time",
@@ -213,7 +229,42 @@ export const ADDABLE = ["eq", "comp", "drive", "delay", "reverb", "width", "gain
 /** What a vocal take's chain offers: everything, and the two that only a voice has. */
 export const VOCAL_ADDABLE = [...ADDABLE, "autotune", "sidechain"];
 /** What the DAW mixer offers: everything a song's chain has, plus the effects only the mixer has (softclip, ring mod, LFO, sidechain, multiband sidechain). */
-export const DAW_ADDABLE = [...ADDABLE, "softclip", "ringmod", "lfo", "sc", "scmb"];
+export const DAW_ADDABLE = [...ADDABLE, "softclip", "ringmod", "keyfilter", "lfo", "sc", "scmb"];
+
+// ── key filter ──────────────────────────────────────────────────────────────
+const KF_LOW = 24, KF_MOST = 64; // the lowest note cut (C1, 32.7 Hz), and how many cuts at most (7 notes out x 9 octaves)
+const hzOf = (midi) => 440 * 2 ** ((midi - 69) / 12);
+/** The frequencies a key filter cuts: every note from C1 up to `top` Hz whose pitch class is not in the scale. */
+export function keyFilterNotes(key, scale, top = 8000) {
+  const steps = SCALES[scale] || SCALES.major, root = ((Math.round(Number(key) || 0) % 12) + 12) % 12;
+  const out = [];
+  for (let m = KF_LOW; out.length < KF_MOST; m++) {
+    const f = hzOf(m);
+    if (f > top) break;
+    if (!steps.includes((m - root + 120) % 12)) out.push(f);
+  }
+  return out;
+}
+/** The Q of a bell `cents` wide (the RBJ bandwidth form). */
+export const centsQ = (cents) => { const bw = Math.max(1, cents) / 1200; return 1 / (2 * Math.sinh((Math.LN2 / 2) * bw)); };
+/** The key filter's response in dB at each frequency in `freqs` (worked out here, no audio context needed). */
+export function keyFilterDb(unit, freqs, sr = 48000) {
+  const cuts = keyFilterNotes(unit.key, unit.scale, valueOf(unit, "top")), g = -valueOf(unit, "amount"), q = centsQ(valueOf(unit, "width"));
+  const A = 10 ** (g / 40);
+  const coefs = cuts.map((f) => {
+    const w = 2 * Math.PI * f / sr, al = Math.sin(w) / (2 * q), c = -2 * Math.cos(w);
+    return [1 + al * A, c, 1 - al * A, 1 + al / A, c, 1 - al / A];
+  });
+  return freqs.map((f) => {
+    const w = 2 * Math.PI * f / sr, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+    let total = 0;
+    for (const [b0, b1, b2, a0, a1, a2] of coefs) {
+      const nr = b0 + b1 * c1 + b2 * c2, ni = -(b1 * s1 + b2 * s2), dr = a0 + a1 * c1 + a2 * c2, di = -(a1 * s1 + a2 * s2);
+      total += 10 * Math.log10((nr * nr + ni * ni) / (dr * dr + di * di));
+    }
+    return total;
+  });
+}
 export const MAX_UNITS = 16;
 
 let unitCounter = 0;
@@ -260,6 +311,7 @@ export function summary(unit, data) {
     case "comp": return `${fmt(v("threshold"), "dB")} · ${fmt(v("ratio"), ":1")}`;
     case "drive": return `${fmt(v("amount"), "%")} drive`;
     case "softclip": return `${fmt(v("ceiling"), "dB")} ceiling`;
+    case "keyfilter": return `${NOTE_NAMES[clamp(Math.round(Number(unit.key) || 0), 0, 11)]} ${unit.scale || "major"} · −${fmt(v("amount"), "dB")}`;
     case "ringmod": return unit.sync && unit.sync !== "off" ? `${unit.sync} sync` : fmt(v("freq"), "Hz");
     case "delay": return `${fmt(v("time"), "ms")} · ${fmt(v("mix"), "%")} wet`;
     case "reverb": return `${fmt(v("size"), "s")} · ${fmt(v("mix"), "%")} wet`;
@@ -464,6 +516,21 @@ export function buildUnit(ctx, unit, data) {
       set(unit, data);
       const stop = () => { for (const o of [carrier, lfo]) { try { o.stop(); } catch { /* already stopped */ } } };
       return { input: b.input, output: b.output, nodes: [...b.nodes, ring, carrier, lfo, lfoGain], set, stop };
+    }
+    case "keyfilter": {
+      // KF_MOST bells in a row, made once; a change of key or scale moves them, and the spare ones sit at 0 dB
+      const input = ctx.createGain(), bells = Array.from({ length: KF_MOST }, () => ctx.createBiquadFilter());
+      let prev = input;
+      for (const b of bells) { b.type = "peaking"; b.gain.value = 0; prev.connect(b); prev = b; }
+      const set = (u) => {
+        const cuts = keyFilterNotes(u.key, u.scale, valueOf(u, "top")), q = centsQ(valueOf(u, "width")), g = -clamp(valueOf(u, "amount"), 0, 48);
+        bells.forEach((b, i) => {
+          if (i < cuts.length) { b.frequency.value = Math.min(cuts[i], ctx.sampleRate / 2 - 100); b.Q.value = q; b.gain.value = g; }
+          else b.gain.value = 0;
+        });
+      };
+      set(unit);
+      return { input, output: prev, nodes: [input, ...bells], set };
     }
     case "delay": {
       const b = blend(ctx), delay = ctx.createDelay(2.5), feedback = ctx.createGain(), tone = ctx.createBiquadFilter();
