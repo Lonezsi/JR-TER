@@ -82,7 +82,7 @@ const MEANING = {
   copy: "duplicate",
   edit: "rename",
   palette: "colour",
-  undo: "undo",
+  undo: "undo, and bring back something deleted",
   redo: "redo",
   more: "more actions",
   drag: "drag to reorder",

@@ -600,7 +600,10 @@
   .strip.sel { border-color: var(--accent-line); }
   /* off is dimmer, not marked: a muted strip, or one a solo elsewhere silences; it comes up while you reach for it */
   .strip.silent { opacity: 0.5; transition: opacity var(--fast); }
-  .strip.silent:hover, .strip.silent:focus-within { opacity: 0.85; }
+  .strip.silent:focus-within { opacity: 0.85; }
+  @media (hover: hover) {
+    .strip.silent:hover { opacity: 0.85; }
+  }
   .strip:global(.lifted) { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); opacity: 0.95; z-index: 5; }
   /* The Insert tile: the dashed look, at the end of the strips. */
   .strip.add {

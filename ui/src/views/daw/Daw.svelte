@@ -330,7 +330,10 @@
     font: 600 10px/1 var(--font); color: var(--text-2); white-space: nowrap; }
   /* in the tray: the tempo is a flat part of it, as tall as its buttons */
   .ttray .bpm .field { height: 36px; background: none; border-color: transparent; border-radius: var(--r-pill); }
-  .ttray .bpm .field:hover, .ttray .bpm .field:focus-visible { background: var(--hover); }
+  .ttray .bpm .field:focus-visible { background: var(--hover); }
+  @media (hover: hover) {
+    .ttray .bpm .field:hover { background: var(--hover); }
+  }
   .pos { font-variant-numeric: tabular-nums; }
   .grow { flex: 1 1 auto; }
   .transport > :global(.seg) { flex: none; }
