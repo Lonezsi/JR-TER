@@ -11,7 +11,8 @@
 //
 // The note it slides from: the latest one on the track that starts before it; of a chord there,
 // the one nearest in pitch (so a chord of glidy notes slides voice by voice). No note before it,
-// or one at the same pitch: it plays without a slide.
+// or one at the same pitch: it plays without a slide. note.from (a MIDI pitch) overrides that: the
+// slide starts there whatever comes before (the Roll sets it when you drag a slide's start).
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const EPS = 1e-9;
@@ -61,6 +62,7 @@ export function pitchAt(n, from, x, dur) {
 
 /** The pitch a glidy note in `notes` slides from, or null (no note before it, or the same pitch). */
 export function glideFrom(notes, n) {
+  if (Number.isInteger(n.from)) return n.from === n.pitch ? null : n.from;
   let best = null;
   for (const m of notes) {
     if (m === n || m.start >= n.start - EPS) continue;
