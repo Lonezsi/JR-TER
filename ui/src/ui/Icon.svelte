@@ -60,6 +60,10 @@
     send: "M4 12h6l5-5M10 12l5 5M12 7h3v3M12 17h3v-3",
     normalize: "M4 4.5h16M8 20V7.5M12 20V7.5M16 20V7.5M10 10l2-2 2 2",
     brush: "M14.5 4.5l5 5-8 8-5-5zM6.5 12.5l-2 2c-1 1-1 4-1 5 1 0 4 0 5-1l2-2",
+    // a blade over a line: Slice, a cut at one point in time
+    knife: "M5 19L15.500 8.500M15.500 8.500l3-3c1 1 1 3 0 4l-3 3-2.500-2.500M3 21h4",
+    // one bar cut into pieces of a rhythm: Chop
+    chop: "M3 7h4.500v10H3zM9.500 7H12v10H9.500zM14 7h2.500v10H14zM18.500 7H21v10h-2.500z",
     eraser: "M8.5 20h11M4.9 14.1l8.5-8.5a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L10.5 18.5a2 2 0 0 1-1.4.6H8a2 2 0 0 1-1.4-.6l-1.7-1.6a2 2 0 0 1 0-2.8zM9 10l5 5",
     select: "M4.5 8V5.5a1 1 0 0 1 1-1H8M11 4.5h2M16 4.5h2.5a1 1 0 0 1 1 1V8M19.5 11v2M19.5 16v2.5a1 1 0 0 1-1 1H16M13 19.5h-2M8 19.5H5.5a1 1 0 0 1-1-1V16M4.5 13v-2",
     velocity: "M5 20h14M7 17V11M12 17V5M17 17v-4",

@@ -57,14 +57,32 @@ test("Shift-drag copies the note and drags the copy", () => {
   assert.deepEqual(notes().map((n) => n.start).sort(), [0, 2]);
 });
 
-test("Paint lays a run of notes and takes them back when you drag back", () => {
-  const { edit, notes } = setup();
-  edit.down({ beat: 0, pitch: 64 }, press({ tool: "paint" }));
-  edit.move({ beat: 1, pitch: 64 });
-  assert.equal(notes().length, 5); // 0, .25, .5, .75, 1
-  edit.move({ beat: 0.5, pitch: 64 });
-  assert.equal(notes().length, 3);
+test("Slice cuts every note its line crosses, on the rows it was dragged over", () => {
+  const { edit, notes } = setup([
+    { pitch: 60, start: 0, length: 2, velocity: 90 }, { pitch: 62, start: 0, length: 2, velocity: 90 },
+    { pitch: 70, start: 0, length: 2, velocity: 90 },
+  ]);
+  edit.down({ beat: 1.1, pitch: 60 }, press({ tool: "slice" }));
+  edit.move({ beat: 0.9, pitch: 62 });
+  assert.deepEqual(edit.cut, { beat: 1, p0: 60, p1: 62 }); // snapped to the grid
   edit.up();
+  assert.equal(notes().length, 5);
+  assert.deepEqual(notes().filter((n) => n.pitch === 60).map((n) => [n.start, n.length]), [[0, 1], [1, 1]]);
+  assert.equal(notes().filter((n) => n.pitch === 70).length, 1, "a row the line did not reach stays whole");
+});
+
+test("Chop shows the cut while you change it, and puts the notes back on cancel", async () => {
+  const { parseChop } = await import("../../web/daw/rollops.js");
+  const { edit, notes } = setup([{ pitch: 60, start: 0, length: 1, velocity: 90 }]);
+  assert.equal(edit.chopStart(), 1);
+  assert.equal(edit.chopShow(parseChop("1/16").steps, {}), 4);
+  assert.equal(edit.chopShow(parseChop("1/8").steps, {}), 2);
+  assert.equal(notes().length, 2);
+  edit.chopCancel();
+  assert.deepEqual(notes().map((n) => [n.start, n.length]), [[0, 1]]);
+  edit.chopStart(); edit.chopShow(parseChop("1/8").steps, {});
+  assert.equal(edit.chopAccept(), 2);
+  assert.equal(notes().length, 2);
 });
 
 test("Delete sweeps over notes, and says Undo once when it took more than one", () => {

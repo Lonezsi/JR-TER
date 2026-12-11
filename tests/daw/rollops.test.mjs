@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spanOf, transpose, nudge, duplicateOffset, duplicate, placeAt, quantize, inBox, paintStarts, stretchEnds, stretchStarts, noteName } from "../../web/daw/rollops.js";
+import { spanOf, transpose, nudge, duplicateOffset, duplicate, placeAt, quantize, inBox, stretchEnds, stretchStarts, noteName } from "../../web/daw/rollops.js";
 
 const n = (pitch, start, length = 1, velocity = 90) => ({ pitch, start, length, velocity });
 
@@ -48,9 +48,34 @@ test("a box catches what it touches, in any direction", () => {
   assert.deepEqual(inBox(a, { b0: 2.5, b1: 0.5, p0: 65, p1: 59 }), [a[0], a[1]]);
 });
 
-test("paint lays notes along the drag", () => {
-  assert.deepEqual(paintStarts(0, 1, 0.25), [0, 0.25, 0.5, 0.75, 1]);
-  assert.deepEqual(paintStarts(2, 1, 0.25), [2]);
+test("slice cuts the notes a time runs across, and leaves the rest", async () => {
+  const { sliceAt } = await import("../../web/daw/rollops.js");
+  const a = [n(60, 0, 2), n(62, 1, 0.5), n(64, 1.5, 1)];
+  const made = sliceAt(a, 1.5);
+  assert.deepEqual(a.map((x) => [x.start, x.length]), [[0, 1.5], [1, 0.5], [1.5, 1]]);
+  assert.deepEqual(made.map((x) => [x.pitch, x.start, x.length]), [[60, 1.5, 0.5]]);
+});
+
+test("chop: patterns, gaps, levels, speed and absolute against relative", async () => {
+  const { parseChop, chopNotes, CHOP_PATTERNS } = await import("../../web/daw/rollops.js");
+  for (const p of CHOP_PATTERNS) assert.ok(parseChop(p.text).steps, p.id);
+  assert.ok(parseChop("1/16 hello").error);
+  assert.ok(parseChop("-1/8").error);
+  const sixteenth = parseChop("1/16").steps;
+  assert.equal(chopNotes([n(60, 0, 1)], sixteenth).length, 4);                     // a beat in sixteenths
+  assert.equal(chopNotes([n(60, 0, 1)], sixteenth, { speed: 2 }).length, 2);        // slowed down: eighths
+  const dotted = parseChop("1/8.").steps[0].len, trip = parseChop("1/8t").steps[0].len;
+  assert.equal(dotted, 0.75); assert.ok(Math.abs(trip - 1 / 3) < 1e-9);
+  const gate = chopNotes([n(60, 0, 1)], parseChop("1/16 -1/16").steps);
+  assert.deepEqual(gate.map((x) => x.start), [0, 0.5]);
+  const lv = parseChop("1/16:50^12").steps;
+  const none = chopNotes([{ ...n(60, 0, 0.25), velocity: 100 }], lv, { level: 0 })[0];
+  const full = chopNotes([{ ...n(60, 0, 0.25), velocity: 100 }], lv, { level: 1 })[0];
+  assert.deepEqual([none.velocity, none.pitch, full.velocity, full.pitch], [100, 60, 50, 72]);
+  // a note starting off the grid: relative starts its pattern there, absolute keeps to the grid
+  const off = [n(60, 0.1, 0.5)], eighth = parseChop("1/8").steps;
+  assert.deepEqual(chopNotes(off, eighth).map((x) => +x.start.toFixed(3)), [0.1, 0.6].filter((b) => b < 0.6));
+  assert.deepEqual(chopNotes(off, eighth, { absolute: true }).map((x) => +x.start.toFixed(3)), [0.1, 0.5]);
 });
 
 test("stretching a group keeps every note long enough", () => {

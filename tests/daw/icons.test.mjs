@@ -48,7 +48,8 @@ const MEANING = {
   stretch: "a clip stretches its notes when made longer",
   // Tools and settings
   pen: "the Draw tool",
-  brush: "the Paint tool",
+  knife: "the Slice tool: cut notes in two",
+  chop: "Chop: cut notes into a rhythm",
   eraser: "the Delete tool",
   select: "the Select tool",
   magnet: "snap",
@@ -78,6 +79,8 @@ const MEANING = {
   plus: "add, new, more",
   minus: "less",
   close: "close, take off, deselect",
+  check: "accept, keep what is shown (Chop)",
+  refresh: "back to the start settings (Chop's Reset)",
   trash: "delete",
   copy: "duplicate",
   paste: "put what was copied here",

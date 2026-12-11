@@ -8,16 +8,25 @@
 //   h.steps()              { past, future }: past oldest first, future the next Redo first; each { text, at },
 //                          the song before (past) or after (future) that step and when it was made
 //   h.go(current, n)       n Undos (n < 0) or Redos (n > 0) at once: the History list's jump
+//   h.hold(on)             while held, every edit is one step however long it takes (Chop's live
+//                          preview); an edit that puts the song back as it was before takes the step away
 // A new edit after an Undo drops what Redo could bring back, as everywhere else.
 export function createHistory({ limit = 50, mergeMs = 500 } = {}) {
   let undo = [], redo = [], base = null, lastAt = -Infinity;
+  let held = 0; // 0 not held, 1 held with no step made yet, 2 held and its step is made
   // undo and redo hold { text, at }: the snapshot, and when the edit that left it happened
   return {
-    reset(text) { undo = []; redo = []; base = text; lastAt = -Infinity; },
+    reset(text) { undo = []; redo = []; base = text; lastAt = -Infinity; held = held ? 1 : 0; },
+    hold(on) { held = on ? 1 : 0; },
     record(text, now = Date.now()) {
       if (base === null) { base = text; return false; }
       if (text === base) return false;
-      if (!undo.length || now - lastAt >= mergeMs) {
+      if (held === 2 && undo.length && undo[undo.length - 1].text === text) {
+        undo.pop(); base = text; held = 1; return false; // back where the held edit started: no step
+      }
+      const fresh = held === 2 ? false : held === 1 ? true : !undo.length || now - lastAt >= mergeMs;
+      if (held === 1) held = 2;
+      if (fresh) {
         undo.push({ text: base, at: now });
         if (undo.length > limit) undo.shift();
       }

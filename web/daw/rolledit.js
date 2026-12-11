@@ -5,7 +5,7 @@
 //
 // deps: { song(), sel(), step(), minLen(), pxBeat(), change(fn), preview(track, note),
 //         snap() -> text to put back, undoToast(text, before), coarse }
-import { spanOf, transpose, nudge, duplicate, placeAt, quantize, inBox, paintStarts, stretchEnds, stretchStarts, inRange } from "./rollops.js";
+import { spanOf, transpose, nudge, duplicate, placeAt, quantize, inBox, stretchEnds, stretchStarts, inRange, sliceAt, chopNotes } from "./rollops.js";
 import { snapFloor, snapRound } from "./snap.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -16,7 +16,7 @@ export function createRollEdit(deps) {
   const picked = new Set(); // notes of the selected track
   let lastLen = deps.coarse ? 0.5 : 0.25; // a thumb can grab an eighth
   let lastVel = 90; // a new note is as loud as the last one you touched, as in FL
-  let drag = null, box = null, span = null, clip = [];
+  let drag = null, box = null, span = null, clip = [], cut = null, chopS = null;
 
   const track = () => deps.song().tracks[deps.sel()];
   const roomLen = () => Math.min(MOST_BARS, deps.song().bars + RUNWAY) * 4;
@@ -75,9 +75,28 @@ export function createRollEdit(deps) {
     const n = { pitch: c.pitch, start, length: Math.max(lastLen, deps.minLen()), velocity: lastVel };
     deps.change(() => { track().notes.push(n); grow(n.start + n.length); });
     sound(n);
-    drag = o.tool === "paint"
-      ? { mode: "paint", before, made: [n], from: start, len: n.length }
-      : { mode: "move", n, group: [n], before, c0: c, was: [{ start: n.start, pitch: n.pitch, length: n.length }] };
+    drag = { mode: "move", n, group: [n], before, c0: c, was: [{ start: n.start, pitch: n.pitch, length: n.length }] };
+  }
+  // Slice: a line at one time; drag up or down and it reaches over more rows. Every note it crosses is cut there.
+  const sliceBeat = (b, free) => { const q = free ? b : snapRound(b, deps.step()); return Math.max(0, q || b); };
+  function beginSlice(c, o) {
+    drag = { mode: "slice", before: deps.snap() };
+    cut = { beat: sliceBeat(c.beat, o.alt), p0: c.pitch, p1: c.pitch };
+  }
+  /** Cut the selected track's notes at `beat` on the rows p0..p1. Returns how many were cut. */
+  function sliceRows(beat, p0, p1) {
+    const t = track();
+    if (!t) return 0;
+    const lo = Math.min(p0, p1), hi = Math.max(p0, p1);
+    const hits = t.notes.filter((n) => n.pitch >= lo && n.pitch <= hi && n.start < beat && n.start + n.length > beat);
+    if (!hits.length) return 0;
+    let made = [];
+    deps.change(() => {
+      made = sliceAt(hits, beat);
+      t.notes.push(...made);
+      hits.forEach((n, i) => { if (picked.has(n)) picked.add(made[i]); });
+    });
+    return made.length;
   }
   function beginSpan(c, add) {
     const b = Math.max(0, snapFloor(c.beat, deps.step()));
@@ -109,6 +128,7 @@ export function createRollEdit(deps) {
       if (n) { if (picked.has(n)) picked.delete(n); else picked.add(n); return; } // Shift or Ctrl click: add or take away
       return beginBox(c, add);
     }
+    if (o.tool === "slice") return beginSlice(c, o);
     if (n) beginDrag(n, c, o); else beginNew(c, o);
   }
   /** The ruler, with any tool: drag a time range and every note in it is picked (Shift or Ctrl adds). */
@@ -131,18 +151,7 @@ export function createRollEdit(deps) {
       return;
     }
     if (drag.mode === "sweep") return sweepAt(c);
-    if (drag.mode === "paint") {
-      const want = paintStarts(drag.from, Math.min(sn(c.beat), roomLen() - drag.len), drag.len);
-      deps.change(() => {
-        while (drag.made.length > want.length) { const n = drag.made.pop(); t.notes.splice(t.notes.indexOf(n), 1); }
-        while (drag.made.length < want.length) {
-          const n = { pitch: c.pitch, start: want[drag.made.length], length: drag.len, velocity: lastVel };
-          t.notes.push(n); drag.made.push(n); sound(n);
-        }
-        grow(drag.made[drag.made.length - 1].start + drag.len);
-      });
-      return;
-    }
+    if (drag.mode === "slice") { cut.beat = sliceBeat(c.beat, free); cut.p1 = c.pitch; return; }
     const { n, group, was } = drag, a = was[group.indexOf(n)];
     const room = roomLen(), mn = deps.minLen();
     deps.change(() => {
@@ -171,12 +180,13 @@ export function createRollEdit(deps) {
     const d = drag;
     if (d.mode === "move") lastLen = d.n.length;
     if (d.mode === "box" || d.mode === "span") { box = null; span = null; }
+    if (d.mode === "slice") { const k = cut; cut = null; d.cuts = sliceRows(k.beat, k.p0, k.p1); }
     if (d.mode === "sweep" && d.gone > 1) deps.undoToast(`${d.gone} notes deleted.`, d.before);
     drag = null;
     return d.mode;
   }
   /** Let go of a drag in progress without keeping it (a second finger came down). */
-  function cancel() { if (drag && (drag.mode === "box" || drag.mode === "paint")) { drag = null; box = null; } }
+  function cancel() { if (drag && (drag.mode === "box" || drag.mode === "slice")) { drag = null; box = null; cut = null; } }
 
   // The lane under the notes: each note you pass takes the height you are at; with notes picked, only those.
   // what is "velocity" (1..127) or "fine" (cents off the pitch, -100..100; 0 is left out of the note).
@@ -239,6 +249,7 @@ export function createRollEdit(deps) {
       if (n) { if (picked.has(n)) picked.delete(n); else picked.add(n); sound(n); } else picked.clear();
       return n;
     }
+    if (tool === "slice") { if (n) sliceRows(sliceBeat(c.beat), n.pitch, n.pitch); return n; }
     if (n) { lastLen = n.length; lastVel = n.velocity; sound(n); return n; }
     const m = addNote(c);
     sound(m);
@@ -282,7 +293,42 @@ export function createRollEdit(deps) {
     return count;
   }
 
+  // Chop: the picked notes (or all of the track's) are cut by a pattern, and shown cut while you
+  // change the settings; chopAccept keeps it (Ctrl+Z takes it back), chopCancel puts the notes back.
+  function chopStart() {
+    const t = track(), group = workOn(true);
+    if (!t || !group.length) return 0;
+    chopS = { t, src: group, was: group.map((n) => ({ ...n })), made: [] };
+    return group.length;
+  }
+  function chopShow(steps, o) {
+    const S = chopS;
+    if (!S || track() !== S.t) { chopS = null; return 0; }
+    deps.change(() => {
+      const gone = new Set([...S.src, ...S.made]);
+      S.t.notes = S.t.notes.filter((n) => !gone.has(n));
+      S.made = chopNotes(S.was, steps, o);
+      S.t.notes.push(...S.made);
+      picked.clear(); for (const n of S.made) picked.add(n);
+    });
+    return S.made.length;
+  }
+  function chopAccept() { const S = chopS; chopS = null; return S && track() === S.t ? S.made.length : 0; }
+  function chopCancel() {
+    const S = chopS;
+    chopS = null;
+    if (!S || !S.made.length || track() !== S.t) return;
+    deps.change(() => {
+      const gone = new Set(S.made);
+      S.t.notes = S.t.notes.filter((n) => !gone.has(n));
+      S.src.forEach((n, i) => Object.assign(n, S.was[i]));
+      S.t.notes.push(...S.src);
+      picked.clear(); for (const n of S.src) picked.add(n);
+    });
+  }
+
   return {
+    sliceRows, chopStart, chopShow, chopAccept, chopCancel, get chopping() { return !!chopS; }, get cut() { return cut; },
     picked, pickedNotes, hit, roomLen, down, rulerDown, move, up, cancel, velDown, velMove, wheelVel, tap, longPress, act, pickAll, unpick,
     get box() { return box; }, get span() { return span; }, get dragging() { return !!drag; }, get dragMode() { return drag ? drag.mode : null; },
     get lastLen() { return lastLen; }, get lastVel() { return lastVel; }, get clip() { return clip; },

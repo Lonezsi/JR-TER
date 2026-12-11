@@ -405,6 +405,8 @@ export class DawProject {
     this.tp.syncGains();
     if (keep) { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.save(), 300); }
   }
+  /** While held, every edit is one Undo step (Chop's live preview; history.js hold). */
+  holdHistory(on: boolean) { this.history.hold(on); }
   private told() { this.canUndo = this.history.canUndo; this.canRedo = this.history.canRedo; }
   /** Undo the last edit (Ctrl+Z). Edits less than half a second apart go back together. */
   undo() {

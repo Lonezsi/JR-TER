@@ -1,23 +1,26 @@
 <!-- The Roll, in #/daw: the piano roll, or (the switch at its top right, remembered per track) the drum grid
      (Rack.svelte). Beside the switch, the chords icon opens the chord editor (chordSheet.ts) and the script icon the note scripts (scriptSheet.ts), each in a dialog. The piano roll is a canvas with the keys on the left, a
-     ruler on top and the velocity lane underneath. Draw (P), Paint (B), Delete (D) and Select (E)
-     work as FL's do; the right mouse button deletes in every tool; Alt lets go of the snap. A phone
+     ruler on top and the velocity lane underneath. Draw (P), Slice (C), Delete (D) and Select (E)
+     work as FL's do, and Chop (Ctrl+U, the picked notes' tray, More) cuts notes into a rhythm with a live preview; the right mouse button deletes in every tool; Alt lets go of the snap. A phone
      gets the same: one finger works the tool, two pan and zoom, a long press deletes.
 
      What a note edit does lives in web/daw/rolledit.js (no screen in it, tested in Node); this
      file draws, turns pointer events into cells, and every edit goes through project.change(). -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import Icon from "$ui/Icon.svelte";
   import { dropTarget } from "$lib/dragdrop.svelte";
   import { zoneTarget } from "./drops";
   import Segmented from "$ui/Segmented.svelte";
+  import Dropdown from "$ui/Dropdown.svelte";
+  import Slider from "$ui/Slider.svelte";
   import { showMenu } from "$lib/menu.svelte";
   import PatternPicker from "./PatternPicker.svelte";
   import { usePattern } from "../../../../web/daw/pattern.js";
   import { toast } from "$lib/toast.svelte";
   import { tellTool } from "$lib/tooltell";
   import { createRollEdit } from "../../../../web/daw/rolledit.js";
-  import { SCALES, rowKind, noteName, NAMES } from "../../../../web/daw/rollops.js";
+  import { SCALES, rowKind, noteName, NAMES, CHOP_PATTERNS, parseChop } from "../../../../web/daw/rollops.js";
   import { ROLL_STEPS, stepFor, autoStep, label as snapLabel, loadSnap, saveSnap } from "../../../../web/daw/snap.js";
   import { classify, type Sample } from "../../../../web/daw/gestures.js";
   import { loopLen } from "../../../../web/daw/transport.js";
@@ -75,22 +78,22 @@
   }
   const HL_KEY = "jriter-daw-highlight";
 
-  type Tool = "draw" | "paint" | "erase" | "select";
+  type Tool = "draw" | "slice" | "erase" | "select";
   const TOOLS = [
     { value: "draw", label: "Draw", icon: "pen", title: "Draw: click to place a note, drag to move it (P)" },
-    { value: "paint", label: "Paint", icon: "brush", title: "Paint: drag to lay a run of notes (B)" },
+    { value: "slice", label: "Slice", icon: "knife", title: "Slice: click a note to cut it there, drag up or down to cut every note the line crosses (C)" },
     { value: "erase", label: "Delete", icon: "eraser", title: "Delete: click or sweep over notes (D). The right button deletes in every tool" },
     { value: "select", label: "Select", icon: "select", title: "Select: drag a box, Shift adds (E). Ctrl+drag selects in any tool" },
   ] as const;
   const TOOL_TIPS: Record<Tool, string> = {
     draw: "Draw: tap a square to add a note, drag one to move it.",
-    paint: "Paint: drag along a row to lay a run of notes.",
+    slice: "Slice: tap a note to cut it in two, or drag a line up or down across several. For a rhythm, pick notes and Chop them.",
     erase: "Delete: tap a note, or sweep over several.",
     select: "Select: tap notes to pick them, or drag a box. Picked notes get their own buttons.",
   };
 
   let tool = $state<Tool>("draw");
-  const TOOL_SHORT: Record<Tool, string> = { draw: "place and move notes", paint: "lay a run of notes", erase: "tap or sweep notes away", select: "pick notes to change together" };
+  const TOOL_SHORT: Record<Tool, string> = { draw: "place and move notes", slice: "cut notes in two", erase: "tap or sweep notes away", select: "pick notes to change together" };
   function toolMenu(e: MouseEvent) {
     showMenu([{ group: "Tool" }, ...TOOLS.map((t) => ({ label: t.label, sub: TOOL_SHORT[t.value], icon: t.icon, hint: COARSE ? undefined : t.title.match(/\(([A-Z])\)/)?.[1], checked: tool === t.value, run: () => setTool(t.value) }))],
       { anchor: e.currentTarget as Element });
@@ -152,6 +155,7 @@
         ] },
       ]),
       { divider: true as const },
+      drums ? null : { label: "Chop", sub: "Cut the picked notes (or all) into a rhythm", icon: "chop", hint: COARSE ? undefined : "Ctrl+U", run: () => openChop() },
       drums ? null : { label: "Chords", sub: "Build a progression and write it into a track", icon: "chords", run: () => openChords(project) },
       { label: "Script", sub: "Run or edit a note script on this track", icon: "script", run: () => openScript(project) },
     ], { anchor: e.currentTarget as Element });
@@ -276,6 +280,12 @@
       g.fillStyle = acc; g.globalAlpha = 0.12; g.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
       g.globalAlpha = 0.9; g.strokeStyle = acc; g.lineWidth = 1; g.strokeRect(bx0 + 0.5, by0 + 0.5, bx1 - bx0 - 1, by1 - by0 - 1);
       g.globalAlpha = 1;
+    }
+    // the Slice line: where it cuts, over the rows it reaches
+    const cut = edit.cut;
+    if (cut) {
+      const cx = Math.round(x(cut.beat)), cy0 = y(Math.max(cut.p0, cut.p1)), cy1 = y(Math.min(cut.p0, cut.p1)) + ROW;
+      g.fillStyle = fg; g.globalAlpha = 0.9; g.fillRect(cx - 1, cy0 - 4, 2, cy1 - cy0 + 8); g.globalAlpha = 1;
     }
     const head = project.beat;
     if (head >= 0) { g.fillStyle = acc; g.fillRect(Math.round(x(head)), 0, 2, H); }
@@ -472,7 +482,7 @@
     if (fingers.size >= 2) {
       clearTimeout(longTimer);
       const m = edit.dragMode;
-      if (m && m !== "box" && m !== "paint") return; // already moving notes: leave it be
+      if (m && m !== "box" && m !== "slice") return; // already moving notes: leave it be
       edit.cancel();
       touch = null; pinch = { zoom0: zoom, zy0: zoomY, sx0: scrollX, sy0: scrollY, beat0: null, row0: null };
       refresh();
@@ -484,6 +494,7 @@
     touch = { c, hit: ruler ? null : edit.hit(c), ruler, x0: scrollX, y0: scrollY, started: false, done: false };
     longTimer = setTimeout(() => {
       if (!touch || touch.started || !touch.hit || tool === "select" || classify(gs, performance.now()).kind !== "long") return;
+      if (tool === "slice") return;
       touch.done = true;
       navigator.vibrate?.(12);
       edit.longPress(touch.c!);
@@ -514,10 +525,9 @@
       touch.started = true; clearTimeout(longTimer);
       const c = touch.c!;
       if (touch.ruler) edit.rulerDown(c, false);
-      else if (tool === "erase") edit.down(c, { tool, button: 0 });
+      else if (tool === "erase" || tool === "slice") edit.down(c, { tool, button: 0 });
       else if (touch.hit) edit.down(c, { tool: tool === "select" ? "select" : "draw", button: 0, fat: true });
       else if (tool === "select") edit.down(c, { tool, button: 0 });
-      else if (tool === "paint") edit.down(c, { tool, button: 0 });
       refresh();
     }
     if (edit.dragging) { edit.move(cell(e), { alt: false }); refresh(); }
@@ -559,6 +569,62 @@
     redraw++;
   }
 
+  // ---- Chop: the picked notes (or all of the track's) cut by a rhythm, shown as you change it ----
+  // FL's Chop: a pattern, how fast it runs (Time), how much of the pattern's loudness and pitch the
+  // pieces take (Levels), and whether it runs on the grid or from each note's start. The pattern is
+  // text (rollops.js parseChop), so you can write your own; the presets fill it in.
+  const SPEEDS = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 1, 3 / 2, 2, 3, 4];
+  const SPEED_WORDS = ["×1/4", "×1/3", "×1/2", "×2/3", "×1", "×1.5", "×2", "×3", "×4"];
+  const CHOP_OWN = "jriter-chop-own";
+  const chopDefault = () => ({ pattern: "1/8", text: "1/8", speed: 4, level: 100, absolute: true });
+  let chop = $state<null | { pattern: string; text: string; speed: number; level: number; absolute: boolean; error: string; count: number }>(null);
+  const chopOptions = [...CHOP_PATTERNS.map((p) => ({ value: p.id, label: p.label })), { value: "own", label: "Your own" }];
+  function openChop() {
+    if (drums || chop) return;
+    if (!edit.chopStart()) { toast("No notes to chop: draw some first."); return; }
+    project.holdHistory(true);
+    chop = { ...chopDefault(), error: "", count: 0 };
+    showChop();
+  }
+  function showChop() {
+    if (!chop) return;
+    const got = parseChop(chop.text);
+    if (!got.steps) { chop.error = got.error; return; }
+    chop.error = "";
+    chop.count = edit.chopShow(got.steps, { speed: SPEEDS[chop.speed], level: chop.level / 100, absolute: chop.absolute });
+    if (!edit.chopping) { chop = null; project.holdHistory(false); } // the track changed under it (an Undo)
+    refresh();
+  }
+  function pickChop(id: string) {
+    if (!chop) return;
+    chop.pattern = id;
+    chop.text = id === "own" ? (localStorage.getItem(CHOP_OWN) || "1/16 1/16 -1/8") : CHOP_PATTERNS.find((p) => p.id === id)!.text;
+    showChop();
+  }
+  function typeChop(text: string) {
+    if (!chop) return;
+    chop.text = text;
+    const preset = CHOP_PATTERNS.find((p) => p.text === text.trim());
+    chop.pattern = preset ? preset.id : "own";
+    if (!preset) { try { localStorage.setItem(CHOP_OWN, text); } catch { /* storage off */ } }
+    showChop();
+  }
+  function resetChop() { if (!chop) return; Object.assign(chop, chopDefault()); showChop(); }
+  function acceptChop() {
+    const k = edit.chopAccept();
+    project.holdHistory(false);
+    chop = null; refresh();
+    if (k) toast(`Chopped into ${k} notes. Ctrl+Z takes it back.`);
+  }
+  function cancelChop() { edit.chopCancel(); project.holdHistory(false); chop = null; refresh(); }
+  $effect(() => () => project.holdHistory(false)); // the Roll closes with Chop open
+  // another track, or the drum grid: the chop is let go, the notes as they were
+  $effect(() => { void project.sel; void drums; if (untrack(() => chop)) untrack(() => cancelChop()); });
+  function chopKeys(e: KeyboardEvent) {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelChop(); }
+    else if (e.key === "Enter" && !(e.target as HTMLElement).closest("button, [role=listbox]")) { e.preventDefault(); e.stopPropagation(); acceptChop(); }
+  }
+
   // ---- FL's keys, only while the roll has the focus ----
   const rollStep = () => step() || 0.25;
   function onkey(e: KeyboardEvent) {
@@ -569,14 +635,14 @@
     if (ctrl && !e.altKey) {
       const map: Record<string, () => void> = {
         a: () => edit.pickAll(), d: () => edit.unpick(), c: () => toastCount(edit.act("copy"), "copied"),
-        x: () => edit.act("cut"), v: () => edit.act("paste", 0, hover ? hover.beat : null), b: () => edit.act("dup"), q: () => edit.act("quantize"),
+        u: () => openChop(), x: () => edit.act("cut"), v: () => edit.act("paste", 0, hover ? hover.beat : null), b: () => edit.act("dup"), q: () => edit.act("quantize"),
       };
       if (!map[lk] || e.shiftKey) return;
       map[lk]();
     } else if (e.altKey) return;
     else if (k === "Delete" || k === "Backspace") edit.act("delete");
     else if (!ctrl && lk === "p") setTool("draw");
-    else if (!ctrl && lk === "b") setTool("paint");
+    else if (!ctrl && lk === "c") setTool("slice");
     else if (!ctrl && lk === "d") setTool("erase");
     else if (!ctrl && lk === "e") setTool("select");
     else if (e.altKey && (k === "+" || k === "=")) setZoomY(zoomY * 1.25);
@@ -630,10 +696,40 @@
           <button class="icon-btn" data-tip="Down a semitone (Down, Shift+Down an octave)" aria-label="Down a semitone" onclick={() => act("up", -1)}><Icon name="arrow-down" size={16} /></button>
           <button class="icon-btn" data-tip="Duplicate after them (Ctrl+B)" aria-label="Duplicate" onclick={() => act("dup")}><Icon name="copy" size={16} /></button>
           <button class="icon-btn" data-tip="Quantize the starts to the snap (Ctrl+Q)" aria-label="Quantize" onclick={() => act("quantize")}><Icon name="quantize" size={16} /></button>
+          {#if !chop}<button class="icon-btn" data-tip="Chop them into a rhythm (Ctrl+U)" aria-label="Chop" onclick={openChop}><Icon name="chop" size={16} /></button>{/if}
           <button class="icon-btn" data-tip="Delete them (Delete)" aria-label="Delete" onclick={() => act("delete")}><Icon name="trash" size={16} /></button>
           <button class="icon-btn" data-tip="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
         </span>
     {/if}
+  {#if chop && !drums}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div class="chopbar tray" role="group" aria-label="Chop" data-daw="chop" onkeydown={chopKeys}>
+      <div class="chop-row">
+        <span class="chop-name"><Icon name="chop" size={15} />Chop</span>
+        <Dropdown size="sm" label="Chop pattern" value={chop.pattern} options={chopOptions} onchange={(v) => pickChop(String(v))} />
+        <input class="field chop-text" type="text" spellcheck="false" aria-label="The pattern, as text" value={chop.text}
+               data-tip="One step per word: 1/16, 1/8. (dotted), 1/8t (triplet), -1/16 (a gap), 1/16:60 (60% as loud), 1/16^12 (an octave up)"
+               oninput={(e) => typeChop(e.currentTarget.value)} />
+      </div>
+      <div class="chop-row">
+        <label class="chop-k" data-tip="How fast the pattern runs: left is faster, right is slower">Time
+          <span class="chop-s"><Slider label="Chop time" min={0} max={SPEEDS.length - 1} step={1} reset={4} value={chop.speed} oninput={(v) => { chop!.speed = v; showChop(); }} /></span>
+          <b class="num">{SPEED_WORDS[chop.speed]}</b></label>
+        <label class="chop-k" data-tip="How much the pieces take the pattern's loudness and pitch, against the notes' own">Levels
+          <span class="chop-s"><Slider label="Chop levels" min={0} max={100} step={1} reset={100} value={chop.level} oninput={(v) => { chop!.level = v; showChop(); }} /></span>
+          <b class="num">{chop.level}%</b></label>
+        <Segmented size="sm" label="Where the pattern starts" value={chop.absolute ? "grid" : "note"}
+                   options={[{ value: "grid", label: "Grid", title: "Every note follows one pattern, on the grid" }, { value: "note", label: "Each note", title: "Each note starts the pattern where it starts" }]}
+                   onchange={(v) => { chop!.absolute = v === "grid"; showChop(); }} />
+        <span class="gap"></span>
+        <span class="chop-n" aria-live="polite">{chop.error ? "" : `${chop.count} notes`}</span>
+        <button class="icon-btn" data-tip="Back to the start settings" aria-label="Reset" onclick={resetChop}><Icon name="refresh" size={16} /></button>
+        <button class="icon-btn" data-tip="Leave the notes as they were (Esc)" aria-label="Cancel" onclick={cancelChop}><Icon name="close" size={16} /></button>
+        <button class="icon-btn on" data-tip="Keep the chop (Enter)" aria-label="Accept" disabled={!!chop.error} onclick={acceptChop}><Icon name="check" size={16} /></button>
+      </div>
+      {#if chop.error}<p class="chop-err" role="alert">{chop.error}</p>{/if}
+    </div>
+  {/if}
   <div class="stage" class:off={drums} bind:this={stage}>
     <!-- the line between the notes and the velocity lane: drag it (or arrow keys) to give the lane more or less room; a double click resets it -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable separator is the ARIA window splitter) -->
@@ -714,6 +810,17 @@
   .count { color: var(--text-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .picked { gap: 2px; align-self: flex-start; max-width: 100%; overflow-x: auto; }
   .picked .count { padding: 0 var(--s2); }
+  .chopbar { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3); min-width: 0; border-radius: var(--r-md); }
+  .chop-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
+  .chop-name { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--t-sm); font-weight: 600; color: var(--text-2); }
+  .chop-text { flex: 1 1 180px; min-width: 0; font-family: var(--mono, ui-monospace, monospace); font-size: var(--t-xs); }
+  .chop-k { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--t-xs); color: var(--text-2); }
+  .chop-s { width: 96px; display: inline-flex; }
+  .chop-k .num { min-width: 34px; font-variant-numeric: tabular-nums; color: var(--text); }
+  .chop-n { font-size: var(--t-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .chopbar .gap { flex: 1; }
+  .chopbar .icon-btn.on { color: var(--accent-text); }
+  .chop-err { margin: 0; font-size: var(--t-xs); color: var(--bad); }
   /* the lane's name over the gutter, a quiet word with a small arrow: it picks what the lane edits */
   .lanepick { position: absolute; left: 0; bottom: 0; width: 44px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 1px;
     padding: 0; border: 0; background: none; color: var(--text-3); font: 500 10px/1 var(--font); cursor: pointer; transition: color var(--fast); }

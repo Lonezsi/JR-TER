@@ -69,3 +69,18 @@ test("the History list: steps with times, a jump of several, and what each step 
   assert.equal(h.steps().future.length, 2);
   assert.equal(h.go(song(120, 2), 2), song(128, 1));
 });
+
+test("hold: a held edit is one step however long it takes, and none if it ends where it began", () => {
+  const h = createHistory({ mergeMs: 500 });
+  h.reset("a");
+  h.hold(true);
+  h.record("b", 0); h.record("c", 5000); h.record("d", 9000);
+  h.hold(false);
+  assert.equal(h.undo("d"), "a");
+  assert.equal(h.canUndo, false);
+  h.reset("a");
+  h.hold(true);
+  h.record("b", 0); h.record("a", 3000); // a cancelled chop
+  h.hold(false);
+  assert.equal(h.canUndo, false);
+});
