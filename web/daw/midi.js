@@ -14,7 +14,7 @@ import { cleanSample } from "./sampler.js";
 import { cleanJsynth } from "./jsynth.js";
 import { cleanClips, cleanLoop } from "./playlist.js";
 import { cleanTrackMix, cleanMixer, defaultMixer, upgradeOldFx } from "./mixer.js";
-import { withPatterns, cleanSteps, stepsToNotes, STEP_BEATS, defaultKey } from "./pattern.js";
+import { withPatterns, cleanSteps, stepsToNotes, STEP_BEATS, defaultKey, BURIED_DAYS, BURIED_MOST } from "./pattern.js";
 
 // Pitch bend <-> cents, for a bend range of 2 semitones (the General MIDI default): 100 cents = 4096.
 const bendOfCents = (c) => (Number.isFinite(c) && c ? Math.max(0, Math.min(16383, 8192 + Math.round((Math.max(-100, Math.min(100, c)) / 100) * 4096))) : 8192);
@@ -131,7 +131,8 @@ export function songToText(song) {
       "track in the same order, notes (pitch is a MIDI number, 60 = middle C; start and length are in " +
       "beats; velocity 1-127; fine, optional, is cents off the pitch, -100 to 100, and drums ignore it). The drum grid is a grid of sixteenths over these same notes: one note, a sixteenth long, " +
       "starting on the grid is one lit cell (versions before 12 had steps too; they open as notes). A pattern may have a hue (0-359), the colour it shows with; left out, it is its index times 67. pattern = the index of the pattern open in " +
-      "the editor. clips place patterns on the song timeline: pattern (index), lane, start, length and offset, all in bars (down to a sixteenth of a bar); " +
+      "the editor. buried (optional) holds deleted patterns for 30 days, newest first: at (ms since 1970), pattern (as in patterns), clips (as below, without pattern); " +
+      "the pattern menu brings one back. clips place patterns on the song timeline: pattern (index), lane, start, length and offset, all in bars (down to a sixteenth of a bar); " +
       "a clip longer than its pattern repeats it; a clip with span is stretched: it plays span bars of its pattern (from offset) in its length bars, faster or slower (older versions of the DAW play it 1:1); mode is song or pattern, what Play plays; loop (optional) is the Layout's loop range, from and to in bars, and in song mode Play loops it (older versions of the DAW ignore it). Edit it by hand and open it again in the DAW (#/daw, More, Open a song file). chords is the chord editor's " +
       "progression (symbols like Cmaj9 or G13/B, beats each, how to voice them); it is only a way to " +
       "write notes, so the notes are the music. scripts are note scripts (see web/daw/script.js for " +
@@ -167,6 +168,7 @@ export function songToText(song) {
       ...(t.roll === "piano" || t.roll === "drums" ? { roll: t.roll } : {}),
     })),
     patterns: withPatterns(song),
+    ...(song.buried && song.buried.length ? { buried: song.buried } : {}),
   }, null, 1);
 }
 
@@ -230,6 +232,16 @@ export function textToSong(text) {
     song.patterns = [{ name: "Pattern 1", tracks: [] }];
     song.pattern = 0;
     song.patterns[0].tracks = rawTracks.map((t) => ({ notes: readNotes(t && t.notes) }));
+  }
+  // the bin: entries past BURIED_DAYS leave on open; a pattern reads like the others, its clips like clips
+  if (Array.isArray(j.buried)) {
+    const since = Date.now() - BURIED_DAYS * 864e5;
+    song.buried = j.buried.filter((b) => b && b.pattern && Number(b.at) > since).slice(0, BURIED_MOST).map((b) => ({
+      at: Number(b.at),
+      pattern: { name: String(b.pattern.name ?? "Pattern"), ...(Number.isFinite(b.pattern.hue) ? { hue: ((Math.round(b.pattern.hue) % 360) + 360) % 360 } : {}),
+        tracks: (Array.isArray(b.pattern.tracks) ? b.pattern.tracks : []).map(readTrack) },
+      clips: cleanClips((Array.isArray(b.clips) ? b.clips : []).map((c) => ({ ...c, pattern: 0 })), 1, song.tracks.length).map(({ pattern, ...c }) => c),
+    }));
   }
   song.mode = j.mode === "song" ? "song" : "pattern";
   song.clips = cleanClips(j.clips, song.patterns.length, song.tracks.length);

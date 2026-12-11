@@ -11,7 +11,10 @@ export function renamePattern(song: DawSong, k: number, name: string): void;
 /** Give pattern k a hue 0-359, or null for its default colour. */
 export function recolorPattern(song: DawSong, k: number, hue: number | null): void;
 /** Take pattern k away (false if it's the only one). */
-export function removePattern(song: DawSong, k: number): boolean;
+export function removePattern(song: DawSong, k: number, now?: number): boolean;
+export const BURIED_DAYS: number, BURIED_MOST: number;
+export function unburyPattern(song: DawSong, j: number): boolean;
+export function forgetBuried(song: DawSong, j?: number): void;
 /** A copy of channel i at the end; its index, or -1. */
 export function cloneTrack(song: DawSong, i: number): number;
 export const STEPS: number;

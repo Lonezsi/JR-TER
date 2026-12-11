@@ -126,19 +126,44 @@ export function recolorPattern(song, k, hue) {
   else song.patterns[k].hue = ((Math.round(hue) % 360) + 360) % 360;
 }
 
-export function removePattern(song, k) {
+export function removePattern(song, k, now = Date.now()) {
   song.patterns = withPatterns(song);
   if (song.patterns.length <= 1) return false;
+  // into the song's bin first, with the clips that placed it, so it can come back after undo is gone
+  const clips = (song.clips || []).filter((c) => c.pattern === k).map(({ pattern, ...c }) => ({ ...c }));
+  song.buried = [{ at: now, pattern: copy(song.patterns[k]), clips }, ...(song.buried || [])].slice(0, BURIED_MOST);
   song.patterns.splice(k, 1);
   fixClipsAfterRemove(song, k);
   load(song, clamp(k > 0 ? k - 1 : 0, 0, song.patterns.length - 1));
   return true;
 }
 
+// ---- the song's bin: deleted patterns wait here BURIED_DAYS days (midi.js drops older ones on open),
+// newest first, at most BURIED_MOST. Each is { at (ms), pattern: { name, hue?, tracks }, clips (no pattern index) }.
+// Its tracks line up with song.tracks, so removing or moving a track does the same to them.
+export const BURIED_DAYS = 30, BURIED_MOST = 20;
+
+/** Bring buried pattern j back at the end of the list, with its clips, and open it. */
+export function unburyPattern(song, j) {
+  const b = song.buried && song.buried[j];
+  if (!b) return false;
+  song.patterns = withPatterns(song);
+  const k = song.patterns.length;
+  song.patterns.push(copy(b.pattern));
+  song.clips = [...(song.clips || []), ...b.clips.map((c) => ({ ...c, pattern: k }))];
+  song.buried.splice(j, 1);
+  load(song, k);
+  return true;
+}
+/** Empty one bin slot for good (j), or all of them (no j). */
+export function forgetBuried(song, j) {
+  if (j == null) song.buried = []; else if (song.buried) song.buried.splice(j, 1);
+}
+
 // Take a track out of the song (the caller splices song.tracks) and out of every pattern.
 export function removeTrackEverywhere(song, i) {
   song.patterns = withPatterns(song);
-  for (const p of song.patterns) if (i < p.tracks.length) p.tracks.splice(i, 1);
+  for (const p of [...song.patterns, ...(song.buried || []).map((b) => b.pattern)]) if (i < p.tracks.length) p.tracks.splice(i, 1);
   song.tracks.splice(i, 1);
   shiftTrackOuts(song, i);
   fixAutomationAfterTrackRemove(song, i);
@@ -157,7 +182,7 @@ export function moveTrack(song, from, to) {
   if (from === to || !song.tracks[from]) return false;
   const f = (x) => slot(x, from, to);
   song.patterns = withPatterns(song); // the pattern being edited is refreshed from the tracks first
-  for (const p of song.patterns) {
+  for (const p of [...song.patterns, ...(song.buried || []).map((b) => b.pattern)]) {
     while (p.tracks.length < song.tracks.length) p.tracks.push({ notes: [] });
     p.tracks.splice(to, 0, p.tracks.splice(from, 1)[0]);
   }
