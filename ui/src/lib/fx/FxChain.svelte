@@ -1,9 +1,9 @@
 <!-- An effects chain: the one way JR!TER shows and edits effects (a song's Effects tab, a
      vocal take, a DAW track). The sound comes in at the top, goes through each effect in turn
      and leaves at the bottom. An effect opens where it sits; drag (or its menu) reorders it.
-     On a touch screen an open effect is locked until you press Edit (or hold it for half a second),
-     so a swipe over a curve or a slider scrolls the page instead of changing the sound. A locked
-     effect says so: dashed outline, dimmed, a lock and "Hold to edit"; editing it gets a solid outline.
+     On a touch screen nothing is locked: a swipe up or down scrolls the page everywhere, a slider takes
+     only sideways drags (and puts itself back if the swipe turned into a scroll, ui/Slider.svelte), and
+     the curves keep only a touch that lands on a dot or a line ($lib/actions holdTouchOn).
 
      It draws and asks; whoever holds the effects does the work, through `ops` (SoundEditor
      for a song's preset, VocalEdit for a vocal take, fxops.js for a DAW strip). `data` carries
@@ -71,32 +71,12 @@
     coarse.addEventListener("change", on);
     return () => coarse.removeEventListener("change", on);
   });
-  let editing = $state<string | null>(null);
   const keptRange = store.get<number>(RANGE_KEY, DEFAULT_RANGE);
   let range = $state(RANGES.includes(keptRange) ? keptRange : DEFAULT_RANGE);
   let selected = $state<string | number | null>(null);
   const pick = (which: string) => { focus = which; store.set(focusKey, which); };
   const setRange = (r: number) => { range = r; store.set(RANGE_KEY, r); };
 
-  // A press held on a locked effect (touch) starts editing it: 480 ms, still, like every long press in the app.
-  function hold(node: HTMLElement, p: { on: boolean; go: () => void }) {
-    let opts = p, timer: ReturnType<typeof setTimeout> | undefined, x0 = 0, y0 = 0;
-    const move = (e: PointerEvent) => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) off(); };
-    const off = () => {
-      clearTimeout(timer);
-      node.removeEventListener("pointermove", move); node.removeEventListener("pointerup", off); node.removeEventListener("pointercancel", off);
-    };
-    const down = (e: PointerEvent) => {
-      if (!opts.on || e.button !== 0) return;
-      x0 = e.clientX; y0 = e.clientY;
-      node.addEventListener("pointermove", move); node.addEventListener("pointerup", off); node.addEventListener("pointercancel", off);
-      timer = setTimeout(() => { off(); navigator.vibrate?.(10); opts.go(); }, 480);
-    };
-    node.addEventListener("pointerdown", down);
-    return { update(next: { on: boolean; go: () => void }) { opts = next; }, destroy() { off(); node.removeEventListener("pointerdown", down); } };
-  }
-
-  const lockedFor = (id: string) => touch && !readonly && editing !== id;
 
   const bands = $derived(data?.bands ?? []);
   const rack = $derived(rackOf(data));
@@ -104,8 +84,6 @@
   const unit = $derived(rack.find((u) => u.id === shown) ?? null);
 
   $effect(() => { if (selected !== null && !bands.some((b) => b.id === selected)) selected = null; });
-  // Closing an effect ends its edit.
-  $effect(() => { if (editing !== null && editing !== shown) editing = null; });
 
   const fmtKnob = (v: number, step: number, u: string) =>
     `${step < 1 ? v.toFixed(1) : v.toFixed(0)}${u === ":1" || u === "%" ? u : ` ${u}`}`;
@@ -247,18 +225,9 @@
                   </button>
                   {#if u.kind === "limiter" || u.kind === "comp"}<span class="gr num faint" title="Gain reduction right now">gr <b>{reduction.toFixed(1)}</b> dB</span>{/if}
                   <span class="grow"></span>
-                  {#if touch && !readonly}
-                    <button class="chip editfx" class:on={editing === u.id} type="button" aria-pressed={editing === u.id}
-                            onclick={() => (editing = editing === u.id ? null : u.id)}>
-                      <Icon name={editing === u.id ? "check" : "edit"} size={14} />{editing === u.id ? "Done" : "Edit"}</button>
-                  {/if}
                 </div>
 
-                <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <div class="fxlock" class:locked={lockedFor(u.id)} class:editing={touch && !readonly && editing === u.id}
-                     use:hold={{ on: lockedFor(u.id), go: () => (editing = u.id) }} oncontextmenu={(e) => { if (lockedFor(u.id)) e.preventDefault(); }}>
-                {#if lockedFor(u.id)}<span class="lockbadge" aria-hidden="true"><Icon name="lock" size={14} />Hold to edit</span>{/if}
-                <div class="fxwork" class:locked={readonly || (touch && editing !== u.id)} inert={readonly || (touch && editing !== u.id)}>
+                <div class="fxwork" class:locked={readonly} inert={readonly}>
                   {#if u.kind === "eq"}
                     <EqCanvas {data} {slot} {live} {range} bind:selected onedit={ops.edit} />
                     <div class="toolbar">
@@ -316,7 +285,6 @@
                       {/each}
                     </div>
                   {/if}
-                </div>
                 </div>
               </div>
             {/if}
@@ -398,19 +366,8 @@
   .fx.off .knob b { color: var(--text-3); }
   .fxbar { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
   .fxwork { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; transition: opacity var(--fast), filter var(--fast); }
-  /* Locked (touch, not editing): it reads, it scrolls, it doesn't take a touch. */
-  .fxwork.locked { pointer-events: none; touch-action: pan-y; opacity: 0.55; filter: saturate(0.4); }
-  .fxlock { position: relative; border-radius: var(--r-md); }
-  .fxlock.locked { touch-action: pan-y; outline: 1px dashed var(--line-2); outline-offset: 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  .fxlock.editing { outline: 1px solid var(--accent-line); outline-offset: 6px; }
-  .lockbadge {
-    position: absolute; z-index: 1; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: var(--s1);
-    padding: 6px 12px; border-radius: 999px; background: var(--well-2); border: 1px solid var(--line-2);
-    font: 600 var(--t-xs)/1 var(--font); color: var(--text); pointer-events: none; white-space: nowrap;
-  }
-  @media (prefers-reduced-motion: no-preference) { .lockbadge { animation: lb-in 200ms var(--pop, ease-out); } }
-  @keyframes lb-in { from { opacity: 0; } }
-  .editfx { gap: var(--s1); }
+  /* Read-only: it reads, it scrolls, it doesn't take a touch. */
+  .fxwork.locked { pointer-events: none; opacity: 0.55; filter: saturate(0.4); }
   .addfx {
     display: flex; width: 100%; box-sizing: border-box; align-items: center; justify-content: center; gap: var(--s2); height: 44px; border-radius: var(--r-lg);
     border: 1px dashed var(--line-2); color: var(--text-2); font-size: var(--t-sm);

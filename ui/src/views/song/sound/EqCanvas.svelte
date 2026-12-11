@@ -13,6 +13,7 @@
   const ink = (a: number) => document.documentElement.getAttribute("data-theme") === "light"
     ? `rgba(30,24,36,${Math.min(1, a * 1.7).toFixed(3)})` : `rgba(255,255,255,${a})`;
   import { onMount, untrack } from "svelte";
+  import { holdTouchOn } from "$lib/actions";
   import { engine, type Slot } from "$lib/audio/engine";
   import {
     F_MAX, F_MIN, GRID_F, LABEL_F, bandAt, addBand, bandAtPoint, dragBand, fmtHz, freqToX,
@@ -190,6 +191,18 @@
   const size = () => ({ width: view?.w || 1, height: view?.h || 1 });
   const nodeAt = (p: { x: number; y: number }) => bandAt(bands, p.x, p.y, size(), range, radius());
 
+  // Touch: only a touch on a band's dot is the curve's (holdTouchOn stops the page scrolling for it). Anywhere
+  // else the page scrolls, and a tap that didn't scroll adds a band where it landed (tapAt, placed on up).
+  let tapAt: { x: number; y: number; cx: number; cy: number } | null = null;
+  const onDot = (t: Touch) => !!nodeAt(at(t));
+  function place(p: { x: number; y: number }) {
+    if (bands.length >= MAX_BANDS) { toast(`A preset holds up to ${MAX_BANDS} bands.`); return null; }
+    const made = bandAtPoint(p.x, p.y, size(), range);
+    onedit((d) => addBand(d.bands, made), { wake: "eq" });
+    selected = made.id;
+    return made.id;
+  }
+
   function down(e: PointerEvent) {
     coarse = e.pointerType !== "mouse";
     if (e.button !== 0) return;       // a right press is the menu's
@@ -199,6 +212,9 @@
     if (found) {
       selected = found.id;
       dragging = found.id;
+    } else if (e.pointerType === "touch") {
+      tapAt = { ...p, cx: e.clientX, cy: e.clientY };
+      return;
     } else {
       if (bands.length >= MAX_BANDS) { toast(`A preset holds up to ${MAX_BANDS} bands.`); return; }
       const made = bandAtPoint(p.x, p.y, size(), range);
@@ -225,6 +241,12 @@
   }
 
   function up(e: PointerEvent) {
+    if (tapAt) {
+      const t = tapAt;
+      tapAt = null;
+      if (e.type === "pointerup" && Math.hypot(e.clientX - t.cx, e.clientY - t.cy) < 10) place(t);
+      return;
+    }
     if (dragging === null) return;
     dragging = null;
     try { canvas!.releasePointerCapture(e.pointerId); } catch { /* already */ }
@@ -360,7 +382,7 @@
           aria-describedby="eq-readout"
           onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}
           onlostpointercapture={up} onpointerleave={() => { if (dragging === null) hover = null; }}
-          ondblclick={dbl} oncontextmenu={context} onkeydown={key} use:wheel={roll}></canvas>
+          use:holdTouchOn={onDot} ondblclick={dbl} oncontextmenu={context} onkeydown={key} use:wheel={roll}></canvas>
   <div class="readout num" id="eq-readout" aria-live="polite">{readout}</div>
   <div class="hint">press to place a band · drag it · double click to remove</div>
 </div>
@@ -369,9 +391,10 @@
   .wrap {
     position: relative; border-radius: var(--r-lg); overflow: hidden;
     background: var(--well); border: 1px solid var(--line);
-    user-select: none; touch-action: none;
+    user-select: none; touch-action: pan-y;
   }
-  canvas { width: 100%; height: 300px; cursor: crosshair; touch-action: none; }
+  /* pan-y: a swipe over the curve scrolls the page; a touch on a dot is held (holdTouchOn) */
+  canvas { width: 100%; height: 300px; cursor: crosshair; touch-action: pan-y; }
   canvas.hot { cursor: grab; }
   canvas.dragging { cursor: grabbing; }
   canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-lg); }

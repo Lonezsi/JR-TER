@@ -4,6 +4,7 @@
      starts holding the signal down and ceiling is where the output may reach; attack and
      release are the only numbers left over, and they are sliders beside this. -->
 <script lang="ts">
+  import { holdTouchOn } from "$lib/actions";
   /* Lines and labels are light ink on the dark display, dark ink on the light one. */
   const ink = (a: number) => document.documentElement.getAttribute("data-theme") === "light"
     ? `rgba(30,24,36,${Math.min(1, a * 1.7).toFixed(3)})` : `rgba(255,255,255,${a})`;
@@ -128,10 +129,11 @@
     untrack(() => view?.schedule());
   });
 
-  const xOf = (e: PointerEvent) => e.clientX - canvas!.getBoundingClientRect().left;
-  const near = (e: PointerEvent) => limiterLineAt(limiter, xOf(e), view?.w || 1, coarse ? 26 : 16);
+  const xOf = (e: { clientX: number }) => e.clientX - canvas!.getBoundingClientRect().left;
+  const near = (e: { clientX: number }) => limiterLineAt(limiter, xOf(e), view?.w || 1, coarse ? 26 : 16);
 
-  /* Only a press that landed on one of the two lines is a drag. */
+  /* Only a press that landed on one of the two lines is a drag; on touch, a swipe anywhere else scrolls. */
+  const onLine = (t: Touch) => { coarse = true; return !!near(t); };
   function down(e: PointerEvent) {
     coarse = e.pointerType !== "mouse";
     if (e.button !== 0) return;
@@ -163,7 +165,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_static_element_interactions -->
   <canvas bind:this={canvas} class:hot={hover !== null} class:dragging={dragging !== null}
           aria-label="Limiter: gain reduction over time, and the output level with the threshold and ceiling lines"
-          onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}
+          use:holdTouchOn={onLine} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}
           onlostpointercapture={up} onpointerleave={() => { if (!dragging) hover = null; }}></canvas>
   <div class="hint">drag the two lines</div>
 </div>
@@ -172,9 +174,9 @@
   .wrap {
     position: relative; border-radius: var(--r-lg); overflow: hidden;
     background: var(--well); border: 1px solid var(--line);
-    user-select: none; touch-action: none;
+    user-select: none; touch-action: pan-y;
   }
-  canvas { width: 100%; height: 190px; touch-action: none; }
+  canvas { width: 100%; height: 190px; touch-action: pan-y; }
   canvas.hot, canvas.dragging { cursor: ew-resize; }
   .hint {
     position: absolute; right: var(--s4); bottom: var(--s3);
