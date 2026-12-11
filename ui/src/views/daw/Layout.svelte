@@ -16,7 +16,7 @@
   import { zoneTarget } from "./drops";
   import { patternHue } from "../../../../web/daw/pattern.js";
   import PatternPicker from "./PatternPicker.svelte";
-  import { addClip, addAudioClip, moveClip, resizeClip, stretchClip, unstretchClip, splitByTrack, trimClipStart, splitClip, removeClip, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS, QB, type Clip } from "../../../../web/daw/playlist.js";
+  import { addClip, addAudioClip, moveClip, resizeClip, stretchClip, unstretchClip, splitByTrack, trimClipStart, splitClip, removeClip, moveClips, duplicateClips, removeClips, songBars, setLoop, moveLoop, cleanLoop, MAX_LANES, MAX_BARS, QB, type Clip } from "../../../../web/daw/playlist.js";
   import { SONG_STEPS, stepFor, snapFloor, snapRound, loadSnap, saveSnap, label as snapLabel } from "../../../../web/daw/snap.js";
   import { clipBars } from "../../../../web/daw/sampler.js";
   import { usePattern } from "../../../../web/daw/pattern.js";
@@ -58,6 +58,38 @@
   const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   let brush = $state<number | string>(untrack(() => project.takePaint()) ?? 0); // the Browser's "Place on the Layout" leaves one
   let selected = $state(-1);
+  // A group of clips picked at once (Shift-drag on the ruler, or More's "Pick the clips in the loop"): indices
+  // into song.clips. Dragging one of them moves them all; Delete, Duplicate and the arrows act on all of them
+  // (playlist.js moveClips, duplicateClips, removeClips). Tapping any clip alone ends the group.
+  let picked = $state<number[]>([]);
+  const group = $derived(picked.length > 1);
+  const pickedSet = $derived(new Set(picked));
+  const pickedClips = (s: unknown) => picked.map((i) => ((s as { clips?: Clip[] }).clips || [])[i]).filter(Boolean) as Clip[];
+  function pickBars(from: number, to: number) {
+    const a = Math.min(from, to), b = Math.max(from, to);
+    picked = clipsOf().map((c, i) => (c.start < b && c.start + c.length > a ? i : -1)).filter((i) => i >= 0);
+    selected = picked.length === 1 ? picked[0] : -1;
+    if (picked.length === 1) picked = [];
+  }
+  function dropGroup() {
+    const n = picked.length;
+    project.removing(`${n} clips deleted.`, (s) => removeClips(s, pickedClips(s)));
+    picked = []; selected = -1;
+  }
+  function dupGroup() {
+    let made: Clip[] = [];
+    project.change((s) => { made = duplicateClips(s, pickedClips(s)); });
+    const all = clipsOf();
+    picked = made.map((m) => all.indexOf(m)).filter((i) => i >= 0);
+  }
+  function groupMenu(e: MouseEvent) {
+    showMenu([
+      { group: `${picked.length} picked clips` },
+      { label: "Duplicate", sub: "right after them (Ctrl+B)", icon: "copy", run: dupGroup },
+      { label: "Delete", sub: "Delete", icon: "trash", danger: true, run: dropGroup },
+      { label: "Let go of them", sub: "Escape", icon: "close", run: () => (picked = []) },
+    ], { anchor: e.currentTarget as HTMLElement });
+  }
   // What dragging a clip's end does: repeat the pattern (more of it) or stretch it (the same notes,
   // slower or faster). Alt while dragging does the other one.
   const ENDS_KEY = "jriter.layout.ends";
@@ -142,7 +174,7 @@
 
   function remove(i: number) {
     project.removing("Clip deleted.", (s) => removeClip(s, i));
-    selected = -1;
+    selected = -1; picked = [];
   }
 
   function edit(i: number) {
@@ -158,7 +190,7 @@
     project.change((s) => { splitClip(s, selected, c.start + Math.max(1 / QB, Math.round((c.length / 2) * QB) / QB)); });
   }
 
-  type Drag = { i: number; kind: "move" | "start" | "end"; id: number; x0: number; y0: number; bar0: number; start0: number; len0: number; off0: number; span0: number; stretch: boolean; moved: boolean; before: string };
+  type Drag = { grp?: { lane: number; start: number }[]; i: number; kind: "move" | "start" | "end"; id: number; x0: number; y0: number; bar0: number; start0: number; len0: number; off0: number; span0: number; stretch: boolean; moved: boolean; before: string };
   let drag: Drag | null = null;
   let hold: ReturnType<typeof setTimeout> | undefined;
 
@@ -168,11 +200,12 @@
     if (e.button === 2) { e.preventDefault(); remove(i); return; } // FL: right click deletes
     if (e.button !== 0) return;
     e.stopPropagation();
+    if (!pickedSet.has(i)) picked = [];
     selected = i;
     if (c.pattern != null) brush = c.pattern;
     const t = e.target as Element;
     const kind = t.closest(".end") ? "end" : t.closest(".start") ? "start" : "move";
-    drag = { i, kind, id: e.pointerId, x0: e.clientX, y0: e.clientY, bar0: where(e).bar, start0: c.start, len0: c.length, off0: c.offset || 0, span0: c.span || 0, stretch: (ends === "stretch") !== e.altKey, moved: false, before: project.snap() };
+    drag = { grp: group && pickedSet.has(i) && kind === "move" ? pickedClips(project.song as never).map((x) => ({ lane: x.lane, start: x.start })) : undefined, i, kind, id: e.pointerId, x0: e.clientX, y0: e.clientY, bar0: where(e).bar, start0: c.start, len0: c.length, off0: c.offset || 0, span0: c.span || 0, stretch: (ends === "stretch") !== e.altKey, moved: false, before: project.snap() };
     try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
     clearTimeout(hold);
     // A long press deletes on touch only: a mouse has its right button for that.
@@ -197,6 +230,12 @@
       const len = Math.max(stepBars, snapped(d.len0 + db));
       if (d.stretch) stretchClip(s, d.i, len); else resizeClip(s, d.i, len);
     }
+    else if (d.grp) {
+      // the group: back to where it began, then moved as one by how far the held clip went (snapped)
+      const g = pickedClips(s as never), c = clipsOf()[d.i];
+      g.forEach((x, k) => { x.lane = d.grp![k].lane; x.start = d.grp![k].start; });
+      moveClips(g, at.lane - c.lane, snapped(d.start0 + db) - d.start0);
+    }
     else moveClip(s, d.i, at.lane, snapped(d.start0 + db));
     moved();
   }
@@ -211,6 +250,14 @@
   async function clipKey(e: KeyboardEvent, i: number) {
     const s = project.song, c = clipsOf()[i], k = e.key;
     if (!c) return;
+    if (group && pickedSet.has(i)) {
+      const d = k === "ArrowRight" || k === "ArrowDown" ? 1 : -1;
+      if (k === "Delete" || k === "Backspace") { e.preventDefault(); return dropGroup(); }
+      if (k === "Escape") { e.preventDefault(); picked = []; return; }
+      if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "b") { e.preventDefault(); return dupGroup(); }
+      if (k === "ArrowLeft" || k === "ArrowRight") { e.preventDefault(); project.change((s2) => moveClips(pickedClips(s2 as never), 0, d * stepBars)); return; }
+      if (k === "ArrowUp" || k === "ArrowDown") { e.preventDefault(); project.change((s2) => moveClips(pickedClips(s2 as never), d, 0)); return; }
+    }
     if (k === "Delete" || k === "Backspace") { e.preventDefault(); return remove(i); }
     if (k === "Enter") { e.preventDefault(); return edit(i); }
     const d = k === "ArrowRight" || k === "ArrowDown" ? 1 : -1;
@@ -235,7 +282,8 @@
   function rulerDown(e: PointerEvent) {
     if (e.button !== 0) return;
     const l = view.loop, bar0 = where(e).bar;
-    const kind = (e.target as HTMLElement).closest<HTMLElement>("[data-loop]")?.dataset.loop || "draw";
+    // Shift: pick the clips in the bars dragged over, instead of setting the loop
+    const kind = e.shiftKey ? "pick" : (e.target as HTMLElement).closest<HTMLElement>("[data-loop]")?.dataset.loop || "draw";
     ldrag = { kind, id: e.pointerId, x0: e.clientX, bar0, from0: l ? l.from : bar0, to0: l ? l.to : bar0, moved: false, before: project.snap() };
     try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* moves still arrive */ }
   }
@@ -246,6 +294,7 @@
     d.moved = true;
     const s = project.song, db = where(e).bar - d.bar0, sb = step / 4, sm = stepBars;
     const snapped = (x: number) => (sb > 0 ? snapRound(x, sb) : Math.round(x * QB) / QB);
+    if (d.kind === "pick") { pickBars(snapped(d.bar0), snapped(d.bar0 + db)); return; }
     if (d.kind === "draw") setLoop(s, snapped(d.bar0), snapped(d.bar0 + db));
     else if (d.kind === "from") setLoop(s, Math.min(snapped(d.from0 + db), d.to0 - sm), d.to0);
     else if (d.kind === "to") setLoop(s, d.from0, Math.max(snapped(d.to0 + db), d.from0 + sm));
@@ -257,7 +306,8 @@
     if (!d || e.pointerId !== d.id) return;
     ldrag = null;
     // A click on the ruler (no drag) puts the song position there, as in FL.
-    if (!d.moved) { if (d.kind === "draw") project.setCue(Math.max(0, d.bar0) * 4); return; }
+    if (!d.moved) { if (d.kind === "draw" || d.kind === "pick") project.setCue(Math.max(0, d.bar0) * 4); return; }
+    if (d.kind === "pick") return;
     if (project.snap() !== d.before) project.change(() => {});
   }
   async function loopKey(e: KeyboardEvent, kind: string) {
@@ -353,6 +403,7 @@
     const c = sel, k = c ? (c.pattern ?? -1) : typeof paint === "number" ? paint : -1;
     const pname = k >= 0 ? view.paint[k] : "";
     showMenu([
+      ...(view.loop ? [{ label: "Pick the clips in the loop", icon: "select", sub: "then move, duplicate or delete them together", run: () => pickBars(view.loop!.from, view.loop!.to) }, { divider: true as const }] : []),
       ...(c && c.track == null ? [
         { group: "The picked clip" },
         { label: "Render to audio", icon: "wave", id: "clip-render", sub: "Bounce it to a sound, and play that", run: () => project.renderClip(selected) },
@@ -402,7 +453,19 @@
     {:else}
       <span class="tool" data-daw="ends"><Segmented size="sm" captions label="Clip ends" value={ends} options={ENDS} tips={{ repeat: "Repeat: drag a clip's end to play more of its pattern, again and again.", stretch: "Stretch: drag a clip's end to stretch its notes, slower when longer." }} onchange={(v) => setEnds(v)} /></span>
     {/if}
-    {#if sel}
+    {#if group}
+      <!-- several picked: their actions, the same capsule (folded when narrow), captioned with how many -->
+      {#if foldClip}
+        <span class="cp onclip"><button class="foldcap" aria-haspopup="menu" aria-label="{picked.length} picked clips" data-daw="groupfold" onclick={groupMenu}>
+            <span class="knob num">{picked.length}</span><Icon name="chev-down" size={10} /></button><span class="cap" aria-hidden="true">{picked.length} clips</span></span>
+      {:else}
+        <span class="capsule onclip" role="group" aria-label="{picked.length} picked clips" data-daw="group">
+          <button class="cb" onclick={dupGroup} data-tip="Duplicate them right after (Ctrl+B)" aria-label="Duplicate the picked clips"><Icon name="copy" size={14} /><span class="cap" aria-hidden="true">Copy</span></button>
+          <button class="cb danger" onclick={dropGroup} data-tip="Delete them (Delete)" aria-label="Delete the picked clips"><Icon name="trash" size={14} /><span class="cap" aria-hidden="true">Delete</span></button>
+          <button class="cb" onclick={() => (picked = [])} data-tip="Let go of them (Escape)" aria-label="Let go of the picked clips"><Icon name="close" size={14} /><span class="cap" aria-hidden="true">{picked.length} clips</span></button>
+        </span>
+      {/if}
+    {:else if sel}
       <!-- the picked clip's actions, in the Roll's tool capsule (controls.css .capsule); narrow, folded to one -->
       {#if foldClip}
         <span class="cp onclip"><button class="foldcap" aria-haspopup="menu" aria-label="The picked clip" data-daw="clipfold" onclick={clipMenu}>
@@ -444,7 +507,7 @@
         {#if !view.clips.length}<p class="lhint" style:width="{scrollW}px"><span>{coarse ? "Tap" : "Click"} a lane to place <b>{typeof paint === "number" ? view.paint[paint] : "the sound"}</b> there</span></p>{/if}
         {#if view.loop}<div class="band" style="left:{view.loop.from * BP}px;width:{(view.loop.to - view.loop.from) * BP}px"></div>{/if}
         {#each view.clips as c (c.i)}
-          <button class="clip" class:audio={c.track != null} class:sel={c.i === selected} data-daw-clip={c.i}
+          <button class="clip" class:audio={c.track != null} class:sel={c.i === selected || pickedSet.has(c.i)} data-daw-clip={c.i}
                   style="left:{c.start * BP}px;top:{c.lane * LANE_PX}px;width:{c.length * BP}px;--h:{c.hue}"
                   aria-label="{c.name}{c.track != null ? ', audio' : ''}{c.speed ? `, stretched ${c.speed}` : ''}, bar {c.start + 1}, {c.length} bars"
                   onpointerdown={(e) => clipDown(e, c.i)} onpointermove={clipMove} onpointerup={clipUp} onpointercancel={clipUp}
@@ -478,6 +541,7 @@
   .duo > .cp:first-child { flex: 0 3 auto; min-width: 0; }
   .duo :global(.patpick) { flex: 0 1 auto; min-width: 72px; max-width: 200px; }
   .ltop .onclip { flex: none; }
+  .knob.num { font: 600 11px/1 var(--font); font-variant-numeric: tabular-nums; }
   /* the narrowest: controls.css .capbar.tight, with the gap this bar's own rules would otherwise win */
   .ltop.tight { column-gap: 3px; }
   .ltop.tight .duo, .ltop.tight .rest { gap: 3px; }
