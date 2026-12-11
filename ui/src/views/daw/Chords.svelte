@@ -26,7 +26,7 @@
 
   const PANELS = [
     { value: "chord", label: "Chord", icon: "chords", title: "Root, type and extensions of the picked chord" },
-    { value: "voicing", label: "Voicing", icon: "eq", title: "Inversion, octave, length, drops, voice leading, strum, velocity" },
+    { value: "voicing", label: "Voicing", icon: "voicing", title: "Inversion, octave, length, drops, voice leading, strum, velocity" },
     { value: "progression", label: "Progression", icon: "list", title: "The progression as text; move or delete the picked chord" },
   ] as const;
   let panel = $state<"chord" | "voicing" | "progression">("chord");
@@ -101,8 +101,8 @@
     showMenu([
       { group: `${view.c.symbol}, the picked chord` },
       { label: "Add a chord after it", icon: "plus", run: () => edit(() => { si = addChordAfter(prog(), view.i); }, true) },
-      { label: "Move earlier", icon: "chev-left", disabled: view.i === 0, run: () => edit(() => { si = moveChord(prog(), view.i, -1); }) },
-      { label: "Move later", icon: "chev-right", disabled: view.i >= last, run: () => edit(() => { si = moveChord(prog(), view.i, 1); }) },
+      { label: "Move earlier", icon: "arrow-left", disabled: view.i === 0, run: () => edit(() => { si = moveChord(prog(), view.i, -1); }) },
+      { label: "Move later", icon: "arrow-right", disabled: view.i >= last, run: () => edit(() => { si = moveChord(prog(), view.i, 1); }) },
       { divider: true },
       { label: "Delete", icon: "trash", id: "delchord", danger: true, hint: "hold it, or Delete", disabled: last < 1, run: () => remove(view.i) },
     ], { anchor: e.currentTarget as Element });

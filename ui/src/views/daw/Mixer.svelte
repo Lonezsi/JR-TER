@@ -236,8 +236,8 @@
       { label: has("sc") ? "Stop ducking " + s.label : "Sidechain: duck " + s.label + " under " + from, icon: "bolt", run: () => sidechain(s.id, "sc") },
       { label: has("scmb") ? "Stop multiband ducking" : "Multiband sidechain under " + from, icon: "bolt", run: () => sidechain(s.id, "scmb") },
       { divider: true },
-      { label: "Send " + from + " here", icon: "arrow-up", disabled: view.from.kind !== "t" || s.id[0] !== "b", run: () => routeClick(s.id) },
-      { label: "Make this the output of " + from, icon: "arrow-up", run: () => routeMain(s.id) },
+      { label: "Send " + from + " here", icon: "send", disabled: view.from.kind !== "t" || s.id[0] !== "b", run: () => routeClick(s.id) },
+      { label: "Make this the output of " + from, icon: "route", run: () => routeMain(s.id) },
     ];
   }
 
@@ -266,7 +266,7 @@
   function outMenu(e: MouseEvent) {
     const now = view.from.obj.out || "m";
     showMenu([{ group: `${view.from.label} goes to` },
-      ...view.outs.map((o) => ({ label: o.label, icon: o.value === "m" ? "volume" : "arrow-right", checked: o.value === now, run: () => setOut(o.value) }))],
+      ...view.outs.map((o) => ({ label: o.label, icon: o.value === "m" ? "volume" : "route", checked: o.value === now, run: () => setOut(o.value) }))],
       { anchor: e.currentTarget as Element });
   }
 
@@ -459,7 +459,7 @@
                   aria-label={s.route.tip} data-tip={s.route.tip + ". Hold for sidechain"} data-route={s.id}
                   use:contextMenu={() => holdMenu(s)}
                   onclick={() => routeClick(s.id)} ondblclick={() => routeMain(s.id)}>
-            <Icon name="arrow-up" size={14} />
+            <Icon name="route" size={14} />
           </button>
           {#if s.route.send > 0 && !s.route.main}
             <div class="send" title="Send from {view.from.label}: {db(s.route.send)} dB">
@@ -505,7 +505,7 @@
       {/if}
       {#if view.from.kind !== "m"}
         {#if !naming}<button class="icon-btn sm" onclick={startNaming} aria-label="Rename {view.from.label}" data-tip="Rename"><Icon name="edit" size={15} /></button>{/if}
-        <button class="icon-btn sm" onclick={outMenu} aria-haspopup="menu" aria-label="Where {view.from.label} goes: {outName}" data-tip="Goes to {outName}"><Icon name="arrow-right" size={15} /></button>
+        <button class="icon-btn sm" onclick={outMenu} aria-haspopup="menu" aria-label="Where {view.from.label} goes: {outName}" data-tip="Goes to {outName}"><Icon name="route" size={15} /></button>
       {/if}
       {#if view.from.kind === "b"}
         <span class="gap"></span>
@@ -535,8 +535,8 @@
               {#if p.status === "on"}
                 <button class="icon-btn sm" onclick={() => openPlugin(p)} aria-label="Open the plugin" title="Open the plugin"><Icon name="external" size={15} /></button>
               {/if}
-              <button class="icon-btn sm" onclick={() => movePlugin(p.i, -1)} disabled={n === 0} aria-label="Move up" title="Move up"><Icon name="chev-up" size={15} /></button>
-              <button class="icon-btn sm" onclick={() => movePlugin(p.i, 1)} disabled={n === view.plugins.length - 1} aria-label="Move down" title="Move down"><Icon name="chev-down" size={15} /></button>
+              <button class="icon-btn sm" onclick={() => movePlugin(p.i, -1)} disabled={n === 0} aria-label="Move up" title="Move up"><Icon name="arrow-up" size={15} /></button>
+              <button class="icon-btn sm" onclick={() => movePlugin(p.i, 1)} disabled={n === view.plugins.length - 1} aria-label="Move down" title="Move down"><Icon name="arrow-down" size={15} /></button>
               <button class="icon-btn sm" onclick={() => dropPlugin(p.i)} aria-label="Remove the plugin" title="Remove"><Icon name="close" size={15} /></button>
             </div>
           </li>
@@ -557,7 +557,7 @@
         <FxChain data={view.data} {ops} slot="A" addable={DAW_ADDABLE} keys={view.keys} focusKey={"jriter.daw.fx." + cur}
                  more={(anchor) => [
                    { label: "Plugin", sub: "A Web Audio Module, by its address", icon: "plug", disabled: view.full, run: addPlugin },
-                   { label: "Sound script", sub: "A few lines that change or make the sound", icon: "script", disabled: view.full, run: () => setTimeout(() => addScript(anchor), 0) },
+                   { label: "Sound script", sub: "A few lines that change or make the sound", icon: "dsp", disabled: view.full, run: () => setTimeout(() => addScript(anchor), 0) },
                  ]} />
       {/key}
     </div>

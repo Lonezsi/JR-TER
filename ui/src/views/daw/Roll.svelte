@@ -133,7 +133,7 @@
   function rollMore(e: MouseEvent) {
     showMenu([
       { group: "Notes as" },
-      { label: "Piano roll", id: "roll-piano", icon: "piano", checked: !drums, run: () => { if (drums) flip(); } },
+      { label: "Piano roll", id: "roll-piano", icon: "roll", checked: !drums, run: () => { if (drums) flip(); } },
       { label: "Drum grid", id: "roll-drums", icon: "steps", checked: drums, run: () => { if (!drums) flip(); } },
       ...(drums ? [] : [
         { divider: true as const },
@@ -146,8 +146,8 @@
         { label: "Zoom", icon: "zoom-in", hint: `${Math.round(zoom * 100)}% × ${Math.round(zoomY * 100)}%`, items: [
           { label: "Wider", icon: "zoom-in", hint: "+, Ctrl+wheel", keep: true, run: () => setZoom(zoom * 1.25) },
           { label: "Narrower", icon: "zoom-out", hint: "−", keep: true, run: () => setZoom(zoom / 1.25) },
-          { label: "Taller rows", icon: "zoom-in", hint: "Alt++, Ctrl+Shift+wheel", keep: true, run: () => setZoomY(zoomY * 1.25) },
-          { label: "Shorter rows", icon: "zoom-out", hint: "Alt+−", keep: true, run: () => setZoomY(zoomY / 1.25) },
+          { label: "Taller rows", icon: "rows-taller", hint: "Alt++, Ctrl+Shift+wheel", keep: true, run: () => setZoomY(zoomY * 1.25) },
+          { label: "Shorter rows", icon: "rows-shorter", hint: "Alt+−", keep: true, run: () => setZoomY(zoomY / 1.25) },
           { label: "Back to 100%", run: () => { setZoom(1); setZoomY(1); } },
         ] },
       ]),
@@ -435,8 +435,8 @@
   function setLane(w: "velocity" | "fine") { laneWhat = w; try { if (w === "fine") localStorage.setItem(LANE_KEY, w); else localStorage.removeItem(LANE_KEY); } catch { /* storage off */ } redraw++; }
   function laneMenu(e: MouseEvent) {
     showMenu([{ group: "The lane shows" },
-      { label: "Velocity", sub: "how hard each note plays", icon: "volume", checked: laneWhat === "velocity", run: () => setLane("velocity") },
-      { label: "Fine pitch", sub: "cents sharp or flat, per note", icon: "wave", checked: laneWhat === "fine", run: () => setLane("fine") }],
+      { label: "Velocity", sub: "how hard each note plays", icon: "velocity", checked: laneWhat === "velocity", run: () => setLane("velocity") },
+      { label: "Fine pitch", sub: "cents sharp or flat, per note", icon: "cents", checked: laneWhat === "fine", run: () => setLane("fine") }],
       { anchor: e.currentTarget as Element });
   }
   function laneMove(e: PointerEvent) { edit.velMove(beatX(e), velOf(e), tol()); refresh(); }
@@ -629,7 +629,7 @@
           <button class="icon-btn" data-tip="Up a semitone (Up, Shift+Up an octave)" aria-label="Up a semitone" onclick={() => act("up", 1)}><Icon name="arrow-up" size={16} /></button>
           <button class="icon-btn" data-tip="Down a semitone (Down, Shift+Down an octave)" aria-label="Down a semitone" onclick={() => act("up", -1)}><Icon name="arrow-down" size={16} /></button>
           <button class="icon-btn" data-tip="Duplicate after them (Ctrl+B)" aria-label="Duplicate" onclick={() => act("dup")}><Icon name="copy" size={16} /></button>
-          <button class="icon-btn" data-tip="Quantize the starts to the snap (Ctrl+Q)" aria-label="Quantize" onclick={() => act("quantize")}><Icon name="grid" size={16} /></button>
+          <button class="icon-btn" data-tip="Quantize the starts to the snap (Ctrl+Q)" aria-label="Quantize" onclick={() => act("quantize")}><Icon name="quantize" size={16} /></button>
           <button class="icon-btn" data-tip="Delete them (Delete)" aria-label="Delete" onclick={() => act("delete")}><Icon name="trash" size={16} /></button>
           <button class="icon-btn" data-tip="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
         </span>

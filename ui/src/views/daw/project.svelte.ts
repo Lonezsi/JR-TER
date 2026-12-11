@@ -52,10 +52,10 @@ import { reads, readBuffer } from "$lib/audio/soundreads.svelte";
  *  The Script is a dialog on the Roll since revamp 6/9 (scriptSheet.ts); ?v=script opens it there.
  *  So are the Chords since revamp 7/9 (chordSheet.ts); ?v=chords opens them there. */
 export const VIEWS = [
-  { value: "roll", label: "Roll", icon: "piano" },
+  { value: "roll", label: "Roll", icon: "roll" },
   { value: "song", label: "Layout", icon: "timeline" },
-  { value: "mixer", label: "Mixer", icon: "eq" },
-  { value: "render", label: "Render", icon: "wave" },
+  { value: "mixer", label: "Mixer", icon: "mixer" },
+  { value: "render", label: "Render", icon: "render" },
 ] as const;
 export type DawView = (typeof VIEWS)[number]["value"];
 export const isView = (v: string | undefined): v is DawView => VIEWS.some((x) => x.value === v);

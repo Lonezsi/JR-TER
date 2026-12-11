@@ -1,6 +1,6 @@
 <!-- The marks, drawn inline so they follow the app's theme rather than the system's.
      "jriter": the quarter rest and the "!" (ui/public/img/jriter-mark.svg, the tab icon).
-     "daw": the same tile and rest with three piano-roll notes for the "!" (img/daw-mark.svg).
+     "daw": the same tile and rest with a mixer fader (slot and cap) for the "!" (img/daw-mark.svg).
      The paths are the files' paths; tests/daw/logo.test.mjs keeps them identical. -->
 <script lang="ts">
   let { kind = "jriter", size = 28, label }: { kind?: "jriter" | "daw"; size?: number; label?: string } = $props();
@@ -14,7 +14,7 @@
     <path d="M3.5 21c3.2.6 4.9 2.4 4.9 4.6 0 1.6-1 2.6-2.4 2.6" fill="none" stroke-width="2.2"/>
   </g>
   {#if kind === "daw"}
-    <g class="i"><rect x="16.5" y="6.5" width="10" height="4.5" rx="2.25"/><rect x="20" y="13.75" width="8" height="4.5" rx="2.25"/><rect x="16.5" y="21" width="7" height="4.5" rx="2.25"/></g>
+    <g class="i"><rect x="20.2" y="4" width="1.6" height="24" rx=".8"/><rect x="16.5" y="17" width="9" height="6.5" rx="2"/></g>
   {:else}
     <g class="i"><rect x="18.5" y="5" width="5" height="15" rx="2.5"/><circle cx="21" cy="25.5" r="2.8"/></g>
   {/if}
