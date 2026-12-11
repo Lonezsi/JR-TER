@@ -7,6 +7,7 @@
   import { onDestroy } from "svelte";
   import Icon from "$ui/Icon.svelte";
   import Segmented from "$ui/Segmented.svelte";
+  import { showMenu } from "$lib/menu.svelte";
   import type { DawProject, RenderResult } from "./project.svelte";
 
   let { project }: { project: DawProject } = $props();
@@ -57,13 +58,35 @@
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 4000);
   }
+  // Narrow (a phone): What, Where and Tail fold into the shared one-button capsules (controls.css .foldcap),
+  // so the settings stay one row, and Render becomes the full-width action under them.
+  let w = $state(0);
+  const narrow = $derived(w > 0 && w < (matchMedia("(pointer: coarse)").matches ? 570 : 520));
+  const pickFrom = <T extends string>(head: string, opts: { value: string; label: string; icon: string; title: string }[], cur: string, set: (v: T) => void) =>
+    (e: MouseEvent) => showMenu([{ group: head }, ...opts.map((o) => ({ label: o.label, sub: o.title, icon: o.icon, checked: o.value === cur, run: () => set(o.value as T) }))], { anchor: e.currentTarget as HTMLElement });
+  const TAILS = [0, 0.5, 1, 2, 3, 4, 6, 8];
+  function tailMenu(e: MouseEvent) {
+    showMenu([{ group: "Tail: room after the end" }, ...TAILS.map((t) => ({ label: `${t} s`, checked: r.tail === t, run: () => setTail(t) }))], { anchor: e.currentTarget as HTMLElement });
+  }
   function setTail(v: number) { if (Number.isFinite(v)) project.setRender({ tail: Math.max(0, Math.min(8, Math.round(v * 2) / 2)) }); }
 </script>
 
-<div class="render" data-daw="render">
+<div class="render" class:narrow data-daw="render" bind:clientWidth={w}>
   <!-- One captioned bar, like the Roll's and the Layout's: what, where, the tail and the two options,
        then Render at the end. Each choice is the thing itself (a switch, a stepper, a toggle), not a form. -->
   <div class="capbar" role="toolbar" aria-label="Render settings">
+    {#if narrow}
+      {@const wo = whatOptions.find((o) => o.value === what) ?? whatOptions[0]}
+      {@const wh = whereOptions.find((o) => o.value === r.where) ?? whereOptions[0]}
+      <span class="cp"><button class="foldcap" aria-haspopup="menu" aria-label="What to render: {wo.label}" data-daw="render-what"
+          onclick={pickFrom("What to render", whatOptions, what, (v: "pattern" | "song" | "loop") => project.setRender({ what: v }))}>
+          <span class="knob"><Icon name={wo.icon} size={14} /></span><Icon name="chev-down" size={10} /></button><span class="cap" aria-hidden="true">{wo.label}</span></span>
+      <span class="cp"><button class="foldcap" aria-haspopup="menu" aria-label="Where it goes: {wh.label}" data-daw="render-where"
+          onclick={pickFrom("Where it goes", whereOptions, r.where, (v: "keep" | "download") => project.setRender({ where: v }))}>
+          <span class="knob"><Icon name={wh.icon} size={14} /></span><Icon name="chev-down" size={10} /></button><span class="cap" aria-hidden="true">{wh.label}</span></span>
+      <span class="cp"><button class="foldcap" aria-haspopup="menu" aria-label="Tail: {r.tail} seconds" data-daw="tail" onclick={tailMenu}>
+          <span class="knob num">{r.tail}s</span><Icon name="chev-down" size={10} /></button><span class="cap" aria-hidden="true">Tail</span></span>
+    {:else}
     <span class="tool"><Segmented size="sm" captions label="What to render" value={what} options={whatOptions}
                onchange={(v) => project.setRender({ what: v as "pattern" | "song" | "loop" })} /></span>
     <span class="tool"><Segmented size="sm" captions label="Where the render goes" value={r.where} options={whereOptions}
@@ -73,12 +96,13 @@
         <output class="val" aria-label="Tail in seconds" data-daw="tail">{r.tail.toFixed(1)} s</output>
         <button class="icon-btn" onclick={() => setTail(r.tail + 0.5)} disabled={r.tail >= 8} aria-label="Longer tail"><Icon name="plus" size={14} /></button>
       </span><span class="cap" aria-hidden="true">Tail</span></span>
+    {/if}
     <span class="cp"><button class="icon-btn" class:on={r.normalize} aria-pressed={r.normalize} aria-label="Normalize" data-tip="Normalize: the loudest point at −1 dB"
             onclick={() => project.setRender({ normalize: !r.normalize })}><Icon name="volume" size={18} /></button><span class="cap" aria-hidden="true">Normalize</span></span>
     <span class="cp"><button class="icon-btn" class:on={r.stems} aria-pressed={r.stems} aria-label="Stems" data-tip="Stems: one file per track"
             onclick={() => project.setRender({ stems: !r.stems })}><Icon name="split" size={18} /></button><span class="cap" aria-hidden="true">Stems</span></span>
-    <span class="room"></span>
-    <span class="cp"><button class="btn accent" onclick={() => project.bounce()} disabled={project.bouncing} data-daw="render-go" data-tip={fine ? "Render (Ctrl+R)" : undefined}>
+    {#if !narrow}<span class="room"></span>{/if}
+    <span class="cp go"><button class="btn accent" onclick={() => project.bounce()} disabled={project.bouncing} data-daw="render-go" data-tip={fine ? "Render (Ctrl+R)" : undefined}>
         <Icon name="wave" size={16} /> {project.bouncing ? "Rendering…" : r.stems ? "Render stems" : "Render"}
       </button></span>
   </div>
@@ -124,6 +148,11 @@
 <style>
   .render { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
   .tool { flex: none; }
+  /* narrow: one row of settings spread evenly, then Render across the card */
+  .narrow .capbar { justify-content: space-between; column-gap: var(--s1); }
+  .narrow .go { flex: 1 0 100%; }
+  .narrow .go > :global(.btn) { width: 100%; justify-content: center; }
+  .knob.num { font: 600 10px/1 var(--font); font-variant-numeric: tabular-nums; }
   .tail { height: var(--ctl); }
   .tail .icon-btn { width: 32px; height: 32px; }
   .val { min-width: 5ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; font-size: var(--t-sm); }

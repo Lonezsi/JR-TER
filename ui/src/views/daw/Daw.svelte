@@ -219,7 +219,7 @@
   <input bind:this={fileInput} type="file" accept=".mid,.midi,.json,.txt" hidden onchange={opened} data-daw="file" />
 
   <!-- The transport, one row: play, where, tempo, loop, then what Play plays (each part labelled). -->
-  <section class="transport" aria-label="Transport" bind:clientWidth={tw}>
+  <section class="transport" class:narrow aria-label="Transport" bind:clientWidth={tw}>
     <!-- the playhead's bar:beat floats, tiny, just over Play: where you are sits on the thing that moves you -->
     <span class="playwrap">
       <output class="pos" aria-label="Song position, bar and beat" data-tip="Bar and beat" data-daw="pos">{barBeat(project.pos)}</output>
@@ -253,7 +253,7 @@
     {#if !narrow}{@render tempoLoop()}{/if}
     </div>
     {/if}
-    <span class="grow"></span>
+    {#if !narrow}<span class="grow"></span>{/if}
     <Segmented size="sm" captions label="What Play plays" value={project.mode}
                options={[{ value: "pattern", label: "Pattern", icon: "grid", title: "Play the pattern" }, { value: "song", label: "Song", icon: "timeline", title: "Play the layout" }]}
                tips={{ pattern: "Pattern: Play loops the pattern you are editing.", song: "Song: Play plays the whole Layout." }}
@@ -261,7 +261,7 @@
     {#if narrow}
       <span class="tmorewrap">
         <button class="tmore" class:on={tmore} aria-expanded={tmore} aria-label="Tempo and loop" data-tip="Tempo and loop" onclick={(e) => { const r = e.currentTarget.getBoundingClientRect(); tpopAt = { right: innerWidth - r.right, top: r.bottom + 6 }; tmore = !tmore; }}>
-          <Icon name="more" size={18} /><small>{bpmText} bpm</small>
+          <b class="num">{bpmText}</b><small>bpm</small>
         </button>
         {#if tmore}<div class="tpop glass-2" use:lift use:overlay style:right="{tpopAt.right}px" style:top="{tpopAt.top}px" role="group" aria-label="Tempo and loop"><LensLight />{@render tempoLoop()}</div>{/if}
       </span>
@@ -329,6 +329,9 @@
     height: 40px; min-width: 44px; padding: 0 var(--s1); border: 0; border-radius: var(--r-sm); background: transparent;
     color: var(--text-2); cursor: pointer;
   }
+  /* the tempo button is the tempo: its number, "bpm" small under it; it opens tempo and loop */
+  .tmore b { font: 600 var(--t-md)/1 var(--font); color: var(--text); }
+  .transport.narrow { justify-content: space-between; }
   .tmore small { font-size: 10px; line-height: 1; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tmore.on { background: var(--hover); color: var(--text); }
   @media (hover: hover) {
