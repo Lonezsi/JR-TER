@@ -143,7 +143,7 @@
     {:else if "group" in item}
       <div class="group">{item.group}</div>
     {:else if runnable(item)}
-      <button role="menuitem" class="entry" class:danger={item.danger} disabled={item.disabled} data-menu={item.id}
+      <button role="menuitem" class="entry" class:danger={item.danger} class:faint={item.faint} disabled={item.disabled} data-menu={item.id}
               onclick={(e) => run(item, e)}
               data-open={stack[depth]?.from === item ? "" : undefined}
               onkeydown={(e) => { if (e.key === "ArrowRight" && (item.items || item.load)) run(item, e); }}>
@@ -151,6 +151,7 @@
           {#if item.checked}<Icon name="check" size={15} />{:else if item.icon}<Icon name={item.icon} size={15} />{/if}
         </span>
         <span class="label">{item.label}{#if item.sub}<span class="sub">{item.sub}</span>{/if}</span>
+        {#if item.tag}<span class="tag" style:--h={item.tag.hue} title={item.tag.label}><span class="sr">{item.tag.label}</span><span aria-hidden="true">{item.tag.text}</span></span>{/if}
         {#if item.items || item.load}<Icon name="chev-right" size={14} />{:else if item.hint}<span class="hint">{item.hint}</span>{/if}
       </button>
     {/if}
@@ -209,6 +210,11 @@
     .entry.danger:hover { background: var(--bad-soft); color: var(--bad); }
   }
   .entry:disabled { opacity: 0.4; pointer-events: none; }
+  .entry.faint:not(:hover):not(:focus-visible) { opacity: 0.5; }
+  /* the pattern picker's swatch, small (PatternPicker.svelte .sw) */
+  .tag { flex: none; display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 4px;
+    font: 700 10px/1 var(--font); font-variant-numeric: tabular-nums; color: #fff; background: hsl(var(--h) 55% 42%); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .mark { width: 16px; flex: none; display: grid; place-items: center; }
   .label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hint { font: 600 var(--t-xs)/1 var(--mono); color: var(--text-3); flex: none; }

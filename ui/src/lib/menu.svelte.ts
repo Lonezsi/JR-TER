@@ -11,6 +11,10 @@ export type MenuItem =
       danger?: boolean; disabled?: boolean; checked?: boolean; items?: MenuItem[];
       /** Drawn as data-menu on the row, so a test or a bot can find it. */
       id?: string;
+      /** A small badge at the row's end: a pattern's number on its colour, saying the row belongs to it. */
+      tag?: { text: string; hue: number; label: string };
+      /** Dimmed, still clickable: a row that is there but not part of what the menu is about. */
+      faint?: boolean;
       /** The menu stays open after it runs: a step you press again (zoom in, nudge). */
       keep?: boolean;
       /** A submenu fetched when it is opened, so a tree (folders of folders) never has to be loaded whole.

@@ -11,6 +11,7 @@ import { desktopPair, pcSounds } from "../../../../web/daw/thispc.js";
 import { soundTree, sampleOf, type SoundNode } from "../../../../web/daw/samplerops.js";
 import { SYNTHS, JSYNTHS, soundOf, songSounds, instrumentGlyph, type SoundChoice } from "../../../../web/daw/soundops.js";
 import { toast } from "$lib/toast.svelte";
+import { patternHue } from "../../../../web/daw/pattern.js";
 import type { DawProject } from "./project.svelte";
 
 const count = (n: number) => `${n} ${n === 1 ? "sound" : "sounds"}`;
@@ -82,20 +83,19 @@ export function newInstrumentMenu(project: DawProject): MenuItem[] {
 export function trackMenu(project: DawProject): MenuItem[] {
   const tracks = project.song.tracks;
   const cur = tracks[project.sel];
-  // The open pattern's notes are in the tracks (pattern.js usePattern): the instruments that
-  // play in it come first, each with how many notes; the rest of the song's follow.
+  // The open pattern's notes are in the tracks (pattern.js usePattern). The list keeps the song's
+  // order; an instrument that plays in the open pattern wears that pattern's badge (its number on
+  // its colour, as in the Pattern picker), and one that doesn't is dimmed.
   const pats = project.song.patterns as { name?: string }[] | undefined, k = Number(project.song.pattern) || 0;
-  const pname = pats?.[k]?.name || `Pattern ${k + 1}`;
-  const row = (t: (typeof tracks)[number], i: number, n: number): MenuItem => {
-    const snd = soundOf(t);
-    return { label: String(t.name), sub: snd.label, icon: instrumentGlyph(snd), hint: n ? `${n} ${n === 1 ? "note" : "notes"}` : undefined,
-      checked: i === project.sel, run: () => { project.sel = i; } };
-  };
-  const all = tracks.map((t, i) => ({ t, i, n: ((t.notes as unknown[] | undefined) || []).length }));
-  const used = all.filter((x) => x.n > 0), rest = all.filter((x) => x.n === 0);
+  const pname = pats?.[k]?.name || `Pattern ${k + 1}`, hue = patternHue(project.song as never, k);
   return [
-    ...(used.length ? [{ group: `Playing in ${pname}` }, ...used.map((x) => row(x.t, x.i, x.n))] : []),
-    ...(rest.length ? [{ group: used.length ? "Not in this pattern" : `Nothing plays in ${pname} yet` }, ...rest.map((x) => row(x.t, x.i, 0))] : []),
+    { group: "Instruments in this song" },
+    ...tracks.map((t, i): MenuItem => {
+      const snd = soundOf(t), n = ((t.notes as unknown[] | undefined) || []).length;
+      return { label: String(t.name), sub: snd.label, icon: instrumentGlyph(snd), checked: i === project.sel, faint: !n,
+        tag: n ? { text: String(k + 1), hue, label: `Plays in ${pname}: ${n} ${n === 1 ? "note" : "notes"}` } : undefined,
+        run: () => { project.sel = i; } };
+    }),
     { divider: true },
     { label: "New instrument", icon: "plus", sub: "Any synth or sound, as a new track", items: [], load: async () => newInstrumentMenu(project) },
     cur && { label: `Duplicate ${cur.name}`, icon: "copy", sub: "A copy with its sound, settings and notes", run: () => project.duplicateTrack(project.sel) },
