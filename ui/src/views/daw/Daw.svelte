@@ -320,6 +320,8 @@
   /* in the top bar: one pane of glass like the buttons either side of it */
   :global(.pagetop .dawhead) { height: 40px; padding: 0 2px 0 var(--s1); }
   :global(.pagetop .dawhead .dawmark) { display: none; }
+  /* the mark as far from the pill's left end as from its top and bottom: (40 - 22) / 2 */
+  :global(.pagetop.pcbar .dawhead) { padding-left: 9px; }
   :global(.pagetop.pcbar .dawhead .dawmark) { display: inline-flex; margin: 0 var(--s1) 0 0; }
   :global(.pagetop .dawhead .acts .icon-btn) { width: 30px; height: 34px; }
   .transport { display: flex; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
