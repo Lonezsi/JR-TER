@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.101.1",
+  "date": "2026-12-12",
+  "name": "JR!TER",
+  "title": "The phone's sidebar is glass again after you come back to the app",
+  "notes": [
+   "Coming back to the app on a phone could leave the sidebar as a white slab with unreadable text until you reloaded. The glass now rebuilds itself when the tab returns.",
+   "The light effect inside panes also recovers on its own if the browser drops its graphics memory."
+  ]
+ }, {
   "version": "4.101.0",
   "date": "2026-12-11",
   "name": "JR!TER",
