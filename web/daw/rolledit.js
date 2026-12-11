@@ -8,7 +8,7 @@
 //         rowPx() -> a row's height, bpm() } (the last two let a press land exactly on a glidy note's ribbon)
 import { spanOf, transpose, nudge, duplicate, placeAt, quantize, inBox, stretchEnds, stretchStarts, inRange, sliceAt, chopNotes } from "./rollops.js";
 import { snapFloor, snapRound } from "./snap.js";
-import { GLIDE_DEFAULT, GLIDE_BELOW, glideFrom, ribbonLine, ribbonOutline, insideOutline } from "./glide.js";
+import { GLIDE_DEFAULT, glideFrom, ribbonLine, ribbonOutline, insideOutline } from "./glide.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Past the pattern's end the roll keeps going for two shaded bars; a note put there grows the pattern. */
@@ -26,9 +26,13 @@ export function createRollEdit(deps) {
   // note never pulls the slides around it over to it.
   const pin = (t, n) => { if (n.glide && n.from === undefined) n.from = glideFrom(t.notes, n) ?? n.pitch; };
   const pinAll = (t) => { for (const n of t.notes) pin(t, n); };
-  // A new glidy note starts with no slide (GLIDE_BELOW is 0): it plays like a plain note and links to no
-  // other note. Dragging its start tip up or down is what gives it a slide.
-  const fresh = (pitch, start, length) => ({ pitch, start, length, velocity: lastVel, ...(deps.glidy?.() ? { glide: [...GLIDE_DEFAULT], from: Math.max(0, pitch - GLIDE_BELOW) } : {}) });
+  // Every new note is a plain note. The note type (deps.glidy) is only how notes are handled: with Glide,
+  // a note's two tips shape its slide (drag the start tip and any note gets one), and the picked notes
+  // show the curve and vibrato handles.
+  const fresh = (pitch, start, length) => ({ pitch, start, length, velocity: lastVel });
+  const glideMode = () => !!deps.glidy?.();
+  // A note that really slides (a curve and somewhere else to start) is drawn, and hit, as a ribbon.
+  const slid = (t, n) => !!n.glide && glideFrom(t.notes, n) !== null;
 
   const track = () => deps.song().tracks[deps.sel()];
   const roomLen = () => Math.min(MOST_BARS, deps.song().bars + RUNWAY) * 4;
@@ -50,7 +54,7 @@ export function createRollEdit(deps) {
     if (!t) return null;
     for (let i = t.notes.length - 1; i >= 0; i--) {
       const n = t.notes[i];
-      if (n.glide || n.vib) { if (onRibbon(t, n, c)) return n; continue; }
+      if (slid(t, n) || n.vib) { if (onRibbon(t, n, c)) return n; continue; }
       if (n.pitch === c.pitch && c.beat >= n.start && c.beat <= n.start + n.length) return n;
     }
     return null;
@@ -65,11 +69,11 @@ export function createRollEdit(deps) {
     const r = Math.min(fat ? 14 : 7, (n.length * pb) / 3 + 3);
     return Math.hypot((c.beat - b) * pb, ((c.pf ?? c.pitch) - p) * row) <= r;
   };
-  const onEdge = (n, c, fat) => n.glide ? tip(n, c, fat, "end") : (n.start + n.length - c.beat) * deps.pxBeat() < Math.min(fat ? 18 : 6, 0.4 * n.length * deps.pxBeat());
-  const onStart = (n, c, fat) => n.glide ? tip(n, c, fat, "start")
+  const onEdge = (n, c, fat) => glideMode() ? tip(n, c, fat, "end") : (n.start + n.length - c.beat) * deps.pxBeat() < Math.min(fat ? 18 : 6, 0.4 * n.length * deps.pxBeat());
+  const onStart = (n, c, fat) => glideMode() ? tip(n, c, fat, "start")
     : n.length * deps.pxBeat() >= (fat ? 48 : 24) && (c.beat - n.start) * deps.pxBeat() < (fat ? 12 : 5);
   // A glidy note's slide start as it is before the drag (its own from, or the note before it's).
-  const slideStart = (t, m) => glideFrom(t.notes, m) ?? m.pitch;
+  const slideStart = (t, m) => (m.glide ? glideFrom(t.notes, m) : null) ?? m.pitch;
 
   function removeNote(n) {
     const before = deps.snap();
@@ -99,13 +103,13 @@ export function createRollEdit(deps) {
     });
     const mode = onEdge(n, c, o.fat) ? "end" : onStart(n, c, o.fat) ? "start" : "move";
     lastLen = n.length; lastVel = n.velocity; last = n;
-    drag = { mode, n, group, before: deps.snap(), c0: c, was: group.map((m) => ({ start: m.start, pitch: m.pitch, length: m.length, from: m.from, at: m.glide ? slideStart(t, m) : null })) };
+    drag = { mode, n, group, before: deps.snap(), c0: c, was: group.map((m) => ({ start: m.start, pitch: m.pitch, length: m.length, from: m.from, glide: m.glide, at: slideStart(t, m) })) };
     sound(n);
   }
   function beginNew(c, o) {
     const before = deps.snap(), start = Math.max(0, o.alt ? c.beat : snapFloor(c.beat, deps.step()));
     if (start >= roomLen()) return;
-    picked.clear();
+    if (picked.size) { picked.clear(); return; } // with notes picked, a click on empty space only unpicks them
     const n = fresh(c.pitch, start, Math.max(lastLen, deps.minLen()));
     last = n;
     deps.change(() => { const t = track(); pinAll(t); t.notes.push(n); grow(n.start + n.length); });
@@ -190,7 +194,7 @@ export function createRollEdit(deps) {
     const { n, group, was } = drag, a = was[group.indexOf(n)];
     const room = roomLen(), mn = deps.minLen();
     deps.change(() => {
-      group.forEach((m, i) => { m.start = was[i].start; m.pitch = was[i].pitch; m.length = was[i].length; if (was[i].from === undefined) delete m.from; else m.from = was[i].from; });
+      group.forEach((m, i) => { m.start = was[i].start; m.pitch = was[i].pitch; m.length = was[i].length; if (was[i].from === undefined) delete m.from; else m.from = was[i].from; if (was[i].glide) m.glide = was[i].glide; else delete m.glide; });
       const dp = c.pitch - drag.c0.pitch, glidy = group.filter((m) => m.glide);
       if (drag.mode === "move") {
         let d = sn(a.start + (c.beat - drag.c0.beat)) - a.start;
@@ -205,13 +209,14 @@ export function createRollEdit(deps) {
         stretchEnds(group, Math.min(d, room - Math.max(...was.map((w) => w.start + w.length))), mn);
         lastLen = n.length;
         // a glidy note's end is where the slide lands: up or down moves its pitch too
-        if (n.glide && dp) { const k = transpose(glidy, dp); if (k !== drag.dp) { drag.dp = k; sound(n); } }
+        if (glideMode() && dp) { const k = transpose(group, dp); if (k !== drag.dp) { drag.dp = k; sound(n); } }
       } else {
         stretchStarts(group, sn(a.start + (c.beat - drag.c0.beat)) - a.start, mn);
         lastLen = n.length;
         // a glidy note's start is where the slide begins: up or down sets the pitch it slides from
-        if (n.glide && dp) for (const m of glidy) {
+        if (glideMode() && dp) for (const m of group) {
           const w = was[group.indexOf(m)];
+          if (!m.glide) m.glide = [...GLIDE_DEFAULT]; // any note: dragging its start tip gives it a slide
           m.from = clamp(w.at + dp, 0, 127);
         }
       }
@@ -295,6 +300,7 @@ export function createRollEdit(deps) {
     }
     if (tool === "slice") { if (n) sliceRows(sliceBeat(c.beat), n.pitch, n.pitch); return n; }
     if (n) { lastLen = n.length; lastVel = n.velocity; last = n; sound(n); return n; }
+    if (picked.size) { picked.clear(); return null; } // with notes picked, a tap on empty space only unpicks them
     const m = addNote(c);
     sound(m);
     return m;
@@ -327,7 +333,7 @@ export function createRollEdit(deps) {
       } else if (what === "up") { transpose(group, arg); sound(group[0]); }
       else if (what === "left") nudge(group, arg);
       else if (what === "quantize") quantize(group, deps.step() || 0.25);
-      else if (what === "glide") { for (const n of group) { if (arg) { n.glide = n.glide || [...GLIDE_DEFAULT]; pin(track(), n); } else { delete n.glide; delete n.from; } } }
+      else if (what === "glide") { for (const n of group) { delete n.glide; delete n.from; } } // take the slides off
       else if (what === "dup" || what === "paste") {
         const made = what === "dup" ? duplicate(group) : placeAt(clip, hoverBeat != null ? Math.max(0, snapFloor(hoverBeat, deps.step())) : spanOf(clip)?.from || 0);
         pinAll(t); t.notes.push(...made); picked.clear(); for (const n of made) picked.add(n);
@@ -374,7 +380,7 @@ export function createRollEdit(deps) {
 
   return {
     /** The glidy notes whose curves can be dragged: the picked ones. */
-    glideOwners() { return pickedNotes().filter((n) => n.glide); },
+    glideOwners() { return glideMode() ? pickedNotes() : []; },
     /** Vibrato on the notes given: depth in cents (0 takes it off) and rate in Hz. */
     setVib(notes, depth, rate) {
       deps.change(() => { for (const n of notes) { if (depth >= 0.5) n.vib = [Math.round(depth), Math.round(rate * 10) / 10]; else delete n.vib; } });
@@ -390,7 +396,7 @@ export function createRollEdit(deps) {
       const n = hit(c);
       if (!n) return null;
       if (drag && drag.mode === "move") return "grabbing";
-      if (onEdge(n, c, fat) || onStart(n, c, fat)) return n.glide ? "move" : "ew-resize";
+      if (onEdge(n, c, fat) || onStart(n, c, fat)) return glideMode() ? "move" : "ew-resize";
       return "grab";
     },
     get box() { return box; }, get span() { return span; }, get dragging() { return !!drag; }, get dragMode() { return drag ? drag.mode : null; },

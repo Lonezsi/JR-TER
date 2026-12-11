@@ -208,7 +208,7 @@ test("a glidy note is hit where its ribbon is, not on its own row", () => {
 
 test("a glidy note's ends: the end moves where it lands, the start sets where it slides from", () => {
   const notes = [{ pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 67, start: 1, length: 2, velocity: 90, glide: [0, 1, 0, 1] }];
-  const { edit, song } = setup(notes, {});
+  const { edit, song } = setup(notes, { glidy: () => true });
   const g = song.tracks[0].notes[1];
   edit.down({ beat: 2.98, pitch: 67, pf: 67 }, { tool: "draw", button: 0 });
   edit.move({ beat: 2.98, pitch: 69, pf: 69 });
@@ -245,13 +245,27 @@ test("the middle of a steep glidy note moves it; only its tips change the slide"
   assert.equal(g.length, 0.25);
 });
 
-test("a new glidy note is a plain note until its start tip is dragged, and drags like one", () => {
-  const notes = [{ pitch: 60, start: 0, length: 1, velocity: 90 }];
-  const { edit, song } = setup(notes, { glidy: () => true });
+test("every new note is plain, Glide or not; in Glide its start tip gives it a slide", () => {
+  const { edit, song } = setup([], { glidy: () => true });
   edit.down({ beat: 1, pitch: 64, pf: 64 }, { tool: "draw", button: 0 });
   edit.move({ beat: 1, pitch: 67, pf: 67 });
   edit.up();
-  const g = song.tracks[0].notes.find((n) => n.glide);
-  assert.equal(g.pitch, 67);
-  assert.equal(g.from, 67, "no slide until its start tip is dragged: not linked to the note before");
+  const n = song.tracks[0].notes[0];
+  assert.equal(n.pitch, 67, "dragged like a normal note");
+  assert.equal(n.glide, undefined, "a plain note");
+  n.length = 1;
+  edit.down({ beat: 1.01, pitch: 67, pf: 67 }, { tool: "draw", button: 0 });
+  edit.move({ beat: 1.01, pitch: 64, pf: 64 });
+  edit.up();
+  assert.ok(n.glide, "its start tip made it slide");
+  assert.equal(n.from, 64);
+});
+
+test("with notes picked, a click on empty space only unpicks them", () => {
+  const { edit, song } = setup([{ pitch: 60, start: 0, length: 1, velocity: 90 }]);
+  edit.down({ beat: 0.5, pitch: 60 }, { tool: "select", button: 0 }); edit.up();
+  assert.equal(edit.pickedNotes().length, 1);
+  edit.down({ beat: 2, pitch: 70 }, { tool: "draw", button: 0 }); edit.up();
+  assert.equal(edit.pickedNotes().length, 0);
+  assert.equal(song.tracks[0].notes.length, 1, "no note was added");
 });

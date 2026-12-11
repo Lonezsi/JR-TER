@@ -164,14 +164,15 @@
     ], { anchor: e.currentTarget as Element });
   }
 
-  // The note type new notes get: normal, or glidy (glide.js: it slides into its pitch from the note
-  // before it). Next to the tools when they have room, in More when they don't. Kept per browser.
+  // How notes are handled (every note is the same kind): Normal, or Glide, where a note's tips shape
+  // its slide (glide.js) and picked notes show the curve and vibrato handles. Next to the tools when
+  // they have room, in More when they don't. Kept per browser.
   const TYPE_KEY = "jriter-daw-notetype";
   let noteType = $state<"normal" | "glide">((() => { try { return localStorage.getItem(TYPE_KEY) === "glide" ? "glide" : "normal"; } catch { return "normal"; } })());
   function setNoteType(t: "normal" | "glide") { noteType = t; try { localStorage.setItem(TYPE_KEY, t); } catch { /* storage off */ } }
   const NOTE_TYPES = [
-    { value: "normal", label: "Normal", icon: "note-plain", title: "New notes are normal notes" },
-    { value: "glide", label: "Glide", icon: "glide", title: "New notes glide into their pitch from the note before them. Drag the curve's dots to shape the slide" },
+    { value: "normal", label: "Normal", icon: "note-plain", title: "Notes: drag an end to make it longer or shorter" },
+    { value: "glide", label: "Glide", icon: "glide", title: "Slides: drag a note's start tip up or down to slide into it. Pick notes to shape the curve and add vibrato" },
   ] as const;
 
   const edit = createRollEdit({
@@ -191,7 +192,7 @@
   let W = 0, H = 0;
   let pickedCount = $state(0);
   // every picked note is glidy: the tray's Glide button is lit and makes them normal
-  const allGlide = $derived.by(() => { void pickedCount; void project.rev; const p = edit.pickedNotes(); return p.length > 0 && p.every((n) => n.glide); });
+  const anyGlide = $derived.by(() => { void pickedCount; void project.rev; return edit.pickedNotes().some((n) => n.glide); });
   let redraw = $state(0); // bumped when only the screen changed (picks, box, scroll)
   let hover: { beat: number; pitch: number } | null = null;
 
@@ -263,7 +264,7 @@
       for (const n of t.notes as { pitch: number; start: number; length: number; velocity: number }[]) {
         const xx = x(n.start), ww = Math.max(3, n.length * pb), yy = y(n.pitch);
         if (xx + ww < GUTTER || xx > W || yy + ROW < RULER || yy > nh) continue;
-        if (here && ((n as { glide?: unknown }).glide || (n as { vib?: unknown }).vib)) continue; // drawn as a ribbon below
+        if (here && ((n as { glide?: Glide }).glide && glideFrom(t.notes as never, n as never) !== null || (n as { vib?: unknown }).vib)) continue; // drawn as a ribbon below
         const on = here && edit.picked.has(n as never);
         const x0 = Math.max(xx, GUTTER), w0 = ww - (x0 - xx) - 1;
         g.globalAlpha = here ? (any && !on ? 0.3 : 0.45 + 0.55 * (n.velocity / 127)) : 0.16;
@@ -287,20 +288,24 @@
       const notes = curT.notes as { pitch: number; start: number; length: number; velocity: number; glide?: Glide; vib?: [number, number] }[];
       const mid = (p: number) => y(p) + ROW / 2, spb = 60 / (song.bpm || 120), th = ROW - 2;
       for (const n of notes) {
-        if (!n.glide && !n.vib) continue;
-        const from = n.glide ? glideFrom(notes, n) : null, xx = x(n.start), ww = Math.max(3, n.length * pb);
+        const from = n.glide ? glideFrom(notes, n) : null, on = edit.picked.has(n as never), shaping = on && noteType === "glide";
+        const ribbon = from !== null || !!n.vib;
+        if (!ribbon && !shaping) continue; // a plain note, drawn as a box above
+        const xx = x(n.start), ww = Math.max(3, n.length * pb);
         if (xx + ww < GUTTER || xx > W) continue;
-        const on = edit.picked.has(n as never), dur = n.length * spb;
+        const dur = n.length * spb;
         // the middle line, and the band around it turned with it (the same shape a press lands on, rolledit.js)
         const pts = ribbonLine(n, from, dur, x, mid, Math.round(clamp(ww / 2, 12, 400)));
+        const end = pts[pts.length - 1];
+        if (ribbon) {
         g.beginPath();
         ribbonOutline(pts, th).forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
         g.closePath();
         g.globalAlpha = any && !on ? 0.3 : 0.45 + 0.55 * (n.velocity / 127); g.fillStyle = acc; g.fill();
         if (on) { g.globalAlpha = 1; g.strokeStyle = fg; g.lineWidth = 1.5; g.stroke(); }
-        const end = pts[pts.length - 1];
         if (ww > 26 && ROW >= 14) { g.globalAlpha = 0.85; g.fillStyle = ink; g.font = "600 9.5px system-ui, sans-serif"; g.textAlign = "right"; g.fillText(noteName(n.pitch), end[0] - 4, end[1]); g.textAlign = "left"; g.font = "11px system-ui, sans-serif"; }
-        if (on && n.glide) {
+        }
+        if (shaping) {
           // the ends you can move: where the slide begins and where it lands
           g.globalAlpha = 1; g.fillStyle = ink; g.strokeStyle = fg; g.lineWidth = 1.5;
           for (const p of [pts[0], end]) { g.beginPath(); g.arc(p[0], p[1], 3, 0, Math.PI * 2); g.fill(); g.stroke(); }
@@ -321,7 +326,7 @@
           }
           glideDots.push({ x: hx, y: hy, which: 0, n, from: from ?? n.pitch, below });
         }
-        if (on && n.glide && from !== null) {
+        if (shaping && n.glide && from !== null) {
           const [x1, y1, x2, y2] = n.glide;
           const p1: [number, number] = [x(n.start + x1 * n.length), mid(from + (n.pitch - from) * y1)];
           const p2: [number, number] = [x(n.start + x2 * n.length), mid(from + (n.pitch - from) * y2)];
@@ -806,8 +811,8 @@
           <button class="icon-btn" data-tip="Down a semitone (Down, Shift+Down an octave)" aria-label="Down a semitone" onclick={() => act("up", -1)}><Icon name="arrow-down" size={16} /></button>
           <button class="icon-btn" data-tip="Duplicate after them (Ctrl+B)" aria-label="Duplicate" onclick={() => act("dup")}><Icon name="copy" size={16} /></button>
           <button class="icon-btn" data-tip="Quantize the starts to the snap (Ctrl+Q)" aria-label="Quantize" onclick={() => act("quantize")}><Icon name="quantize" size={16} /></button>
-          <button class="icon-btn" class:on={allGlide} aria-pressed={allGlide} data-tip={allGlide ? "Make them normal notes" : "Make them glide into their pitch"} aria-label="Glide"
-                  onclick={() => act("glide", allGlide ? 0 : 1)}><Icon name="glide" size={16} /></button>
+          {#if anyGlide}<button class="icon-btn" data-tip="Take their slides off" aria-label="Take the slides off"
+                  onclick={() => act("glide", 0)}><Icon name="glide" size={16} /></button>{/if}
           {#if !chop}<button class="icon-btn" data-tip="Chop them into a rhythm (Ctrl+U)" aria-label="Chop" onclick={openChop}><Icon name="chop" size={16} /></button>{/if}
           <button class="icon-btn" data-tip="Delete them (Delete)" aria-label="Delete" onclick={() => act("delete")}><Icon name="trash" size={16} /></button>
           <button class="icon-btn" data-tip="Deselect (Ctrl+D)" aria-label="Deselect" onclick={() => { edit.unpick(); refresh(); }}><Icon name="close" size={16} /></button>
