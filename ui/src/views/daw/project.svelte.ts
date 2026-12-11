@@ -149,6 +149,9 @@ export class DawProject {
   /** Keys held down while recording: the Roll draws them as growing notes until they are released and become real ones. */
   held = $state<{ pitch: number; from: number; track: number }[]>([]);
   looping = $state(true);
+  /** Bars picked on the Layout's ruler ({from, to}): while they are, Play loops them, in song mode, and the
+   *  song's own loop waits. Not saved: it is a selection, not part of the song. */
+  spanLoop = $state.raw<{ from: number; to: number } | null>(null);
   /** The beat the readout shows: where Play starts, or where the music is. */
   pos = $state(0);
   /** The Layout's playhead, in song beats; -1 while nothing plays. */
@@ -196,7 +199,7 @@ export class DawProject {
     }
     this.history.reset(this.snap());
     this.tp = createTransport({
-      song: () => this.song,
+      song: () => (this.spanLoop && ((this.song as { clips?: unknown[] }).clips || []).length ? { ...this.song, mode: "song", loop: this.spanLoop } : this.song),
       shareId: this.share,
       toast: (text: string) => toast(text),
       onPlay: () => { this.playing = true; this.frame(); },

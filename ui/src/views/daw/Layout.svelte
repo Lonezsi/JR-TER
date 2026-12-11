@@ -62,6 +62,11 @@
   // into song.clips. Dragging one of them moves them all; Delete, Duplicate and the arrows act on all of them
   // (playlist.js moveClips, duplicateClips, removeClips). Tapping any clip alone ends the group.
   let picked = $state<number[]>([]);
+  // The bars a Shift-drag on the ruler picked: while they stay picked, Play loops them (project.spanLoop).
+  let pickSpan = $state<{ from: number; to: number } | null>(null);
+  $effect(() => { project.spanLoop = pickSpan; });
+  $effect(() => () => { project.spanLoop = null; });
+  function letGo() { picked = []; pickSpan = null; }
   const group = $derived(picked.length > 1);
   const pickedSet = $derived(new Set(picked));
   const pickedClips = (s: unknown) => picked.map((i) => ((s as { clips?: Clip[] }).clips || [])[i]).filter(Boolean) as Clip[];
@@ -74,7 +79,7 @@
   function dropGroup() {
     const n = picked.length;
     project.removing(`${n} clips deleted.`, (s) => removeClips(s, pickedClips(s)));
-    picked = []; selected = -1;
+    letGo(); selected = -1;
   }
   function dupGroup() {
     let made: Clip[] = [];
@@ -87,7 +92,7 @@
       { group: `${picked.length} picked clips` },
       { label: "Duplicate", sub: "right after them (Ctrl+B)", icon: "copy", run: dupGroup },
       { label: "Delete", sub: "Delete", icon: "trash", danger: true, run: dropGroup },
-      { label: "Let go of them", sub: "Escape", icon: "close", run: () => (picked = []) },
+      { label: "Let go of them", sub: "Escape", icon: "close", run: letGo },
     ], { anchor: e.currentTarget as HTMLElement });
   }
   // What dragging a clip's end does: repeat the pattern (more of it) or stretch it (the same notes,
@@ -174,7 +179,7 @@
 
   function remove(i: number) {
     project.removing("Clip deleted.", (s) => removeClip(s, i));
-    selected = -1; picked = [];
+    selected = -1; letGo();
   }
 
   function edit(i: number) {
@@ -200,7 +205,7 @@
     if (e.button === 2) { e.preventDefault(); remove(i); return; } // FL: right click deletes
     if (e.button !== 0) return;
     e.stopPropagation();
-    if (!pickedSet.has(i)) picked = [];
+    if (!pickedSet.has(i)) letGo();
     selected = i;
     if (c.pattern != null) brush = c.pattern;
     const t = e.target as Element;
@@ -253,7 +258,7 @@
     if (group && pickedSet.has(i)) {
       const d = k === "ArrowRight" || k === "ArrowDown" ? 1 : -1;
       if (k === "Delete" || k === "Backspace") { e.preventDefault(); return dropGroup(); }
-      if (k === "Escape") { e.preventDefault(); picked = []; return; }
+      if (k === "Escape") { e.preventDefault(); letGo(); return; }
       if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "b") { e.preventDefault(); return dupGroup(); }
       if (k === "ArrowLeft" || k === "ArrowRight") { e.preventDefault(); project.change((s2) => moveClips(pickedClips(s2 as never), 0, d * stepBars)); return; }
       if (k === "ArrowUp" || k === "ArrowDown") { e.preventDefault(); project.change((s2) => moveClips(pickedClips(s2 as never), d, 0)); return; }
@@ -282,6 +287,7 @@
   function rulerDown(e: PointerEvent) {
     if (e.button !== 0) return;
     const l = view.loop, bar0 = where(e).bar;
+    pickSpan = null; // a new press on the ruler lets go of the picked bars
     // Shift: pick the clips in the bars dragged over, instead of setting the loop
     const kind = e.shiftKey ? "pick" : (e.target as HTMLElement).closest<HTMLElement>("[data-loop]")?.dataset.loop || "draw";
     ldrag = { kind, id: e.pointerId, x0: e.clientX, bar0, from0: l ? l.from : bar0, to0: l ? l.to : bar0, moved: false, before: project.snap() };
@@ -294,7 +300,12 @@
     d.moved = true;
     const s = project.song, db = where(e).bar - d.bar0, sb = step / 4, sm = stepBars;
     const snapped = (x: number) => (sb > 0 ? snapRound(x, sb) : Math.round(x * QB) / QB);
-    if (d.kind === "pick") { pickBars(snapped(d.bar0), snapped(d.bar0 + db)); return; }
+    if (d.kind === "pick") {
+      const a = snapped(d.bar0), b = snapped(d.bar0 + db);
+      pickBars(a, b);
+      pickSpan = Math.abs(b - a) > 0 ? { from: Math.max(0, Math.min(a, b)), to: Math.max(a, b) } : null;
+      return;
+    }
     if (d.kind === "draw") setLoop(s, snapped(d.bar0), snapped(d.bar0 + db));
     else if (d.kind === "from") setLoop(s, Math.min(snapped(d.from0 + db), d.to0 - sm), d.to0);
     else if (d.kind === "to") setLoop(s, d.from0, Math.max(snapped(d.to0 + db), d.from0 + sm));
@@ -462,7 +473,7 @@
         <span class="capsule onclip" role="group" aria-label="{picked.length} picked clips" data-daw="group">
           <button class="cb" onclick={dupGroup} data-tip="Duplicate them right after (Ctrl+B)" aria-label="Duplicate the picked clips"><Icon name="copy" size={14} /><span class="cap" aria-hidden="true">Copy</span></button>
           <button class="cb danger" onclick={dropGroup} data-tip="Delete them (Delete)" aria-label="Delete the picked clips"><Icon name="trash" size={14} /><span class="cap" aria-hidden="true">Delete</span></button>
-          <button class="cb" onclick={() => (picked = [])} data-tip="Let go of them (Escape)" aria-label="Let go of the picked clips"><Icon name="close" size={14} /><span class="cap" aria-hidden="true">{picked.length} clips</span></button>
+          <button class="cb" onclick={letGo} data-tip="Let go of them (Escape)" aria-label="Let go of the picked clips"><Icon name="close" size={14} /><span class="cap" aria-hidden="true">{picked.length} clips</span></button>
         </span>
       {/if}
     {:else if sel}
@@ -487,10 +498,14 @@
   <div class="scroll" bind:this={scroller} bind:clientWidth={scrollW} data-swipe>
     <div class="grid" bind:this={grid} style="--bar:{BP}px;--lane:{LANE_PX}px;width:{view.bars * BP}px">
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="ruler" title="Drag to loop a range, click to start there" data-daw="ruler"
+      <div class="ruler" title="Drag to loop a range, Shift-drag to pick the clips there (Play loops them while picked), click to start there" data-daw="ruler"
            onpointerdown={rulerDown} onpointermove={rulerMove} onpointerup={rulerUp} onpointercancel={rulerUp}
            ondblclick={() => { if (view.loop) clearLoop(); }} oncontextmenu={(e) => e.preventDefault()}>
         {#each { length: view.bars } as _, b (b)}<span class="n">{b % every === 0 ? b + 1 : ""}</span>{/each}
+        {#if pickSpan}
+          <!-- the picked bars: Play loops them while they stay picked -->
+          <div class="pickspan" data-daw="pickspan" style="left:{pickSpan.from * BP}px;width:{(pickSpan.to - pickSpan.from) * BP}px" title="Picked bars: Play loops them until you let go"></div>
+        {/if}
         {#if view.loop}
           {@const L = view.loop}
           <div class="loop" data-loop="move" data-daw="loop" tabindex="0" role="slider" aria-valuenow={L.from + 1} aria-valuetext="bar {L.from + 1} to {L.to + 1}" style="left:{L.from * BP}px;width:{(L.to - L.from) * BP}px"
@@ -577,6 +592,10 @@
   .loop {
     position: absolute; top: 3px; bottom: 3px; border-radius: var(--r-sm);
     background: var(--accent-soft); border: 1px solid var(--accent-line); cursor: grab;
+  }
+  .pickspan {
+    position: absolute; top: 3px; bottom: 3px; border-radius: var(--r-sm); pointer-events: none;
+    border: 1.5px dashed var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent);
   }
   .loop:focus-visible, .edge:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .edge { position: absolute; top: -1px; bottom: -1px; width: 8px; cursor: ew-resize; }
