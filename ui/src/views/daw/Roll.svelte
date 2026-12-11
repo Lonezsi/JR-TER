@@ -674,7 +674,10 @@
   .rbar :global(.chip.round) { width: var(--ctl); height: var(--ctl); }
   /* a phone: one row (pattern, sound, the four tools, More), so the gaps close up and the tools touch */
   .rbar.narrow { flex-wrap: nowrap; column-gap: var(--s1); }
-  .rbar.narrow .rest :global(.seg.captions) { gap: 0; padding-inline: 1px; }
+  /* the thumb keeps the same inset at the sides as at top and bottom ((--ctl - 38px circle - border) / 2);
+     the room comes out of More, an icon that needs no full-size circle */
+  .rbar.narrow .rest :global(.seg.captions) { gap: 0; padding-inline: calc((var(--ctl) - 40px) / 2); }
+  .rbar.narrow .more > :global(.icon-btn) { width: 36px; }
   .rbar.narrow :global(.patpick.compact) { width: var(--ctl); min-width: 0; padding: 0; justify-content: center; }
   .rbar.narrow .rest, .rbar.narrow .duo { gap: var(--s1); }
   /* a phone: the four tool circles give 2px each (the facts' spacer is gone, above) */
