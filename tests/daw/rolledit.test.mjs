@@ -12,6 +12,7 @@ function setup(notes = [], opts = {}) {
     preview: () => { log.heard++; },
     snap: () => JSON.stringify(song),
     undoToast: (text, before) => log.toasts.push({ text, before }),
+    glidy: opts.glidy,
   });
   return { song, edit, log, notes: () => song.tracks[0].notes };
 }
@@ -242,4 +243,15 @@ test("the middle of a steep glidy note moves it; only its tips change the slide"
   assert.equal(g.pitch, 73, "moved as a whole");
   assert.equal(g.from, 61, "its slide moved with it");
   assert.equal(g.length, 0.25);
+});
+
+test("a glidy note being placed moves like a normal note: its slide still comes from the note before", () => {
+  const notes = [{ pitch: 60, start: 0, length: 1, velocity: 90 }];
+  const { edit, song } = setup(notes, { glidy: () => true });
+  edit.down({ beat: 1, pitch: 64, pf: 64 }, { tool: "draw", button: 0 });
+  edit.move({ beat: 1, pitch: 67, pf: 67 });
+  edit.up();
+  const g = song.tracks[0].notes.find((n) => n.glide);
+  assert.equal(g.pitch, 67);
+  assert.equal(g.from, 60, "slides from the note before, not from 60 + the drag");
 });
