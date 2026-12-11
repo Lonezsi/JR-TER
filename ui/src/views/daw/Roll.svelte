@@ -41,7 +41,7 @@
   const narrow = $derived(rollW > 0 && rollW < NARROW);
   // Too narrow even for the four tools side by side (a split screen, a very small phone): they fold into one button.
   // (the widths at which pattern, sound, the four tools and More stop fitting on one row: touch controls are bigger)
-  const tiny = $derived(rollW > 0 && rollW < (matchMedia("(pointer: coarse)").matches ? 330 : 276));
+  const tiny = $derived(rollW > 0 && rollW < (matchMedia("(pointer: coarse)").matches ? 318 : 276));
 
   // Piano roll or drum grid: each track remembers its own choice (track.roll, rackops.rollViewOf).
   // With no track yet the choice just lives here.
@@ -681,9 +681,13 @@
   .foldtool:hover, .foldtool:focus-visible { color: var(--text); }
   /* a phone: one row (pattern, sound, the four tools, More), so the gaps close up and the tools touch */
   .rbar.narrow { flex-wrap: nowrap; column-gap: var(--s1); }
-  .rbar.narrow .rest :global(.seg.captions) { gap: 0; padding-inline: 2px; }
+  .rbar.narrow .rest :global(.seg.captions) { gap: 0; padding-inline: 1px; }
   .rbar.narrow :global(.patpick.compact) { width: var(--ctl); min-width: 0; padding: 0; justify-content: center; }
   .rbar.narrow .rest, .rbar.narrow .duo { gap: var(--s1); }
+  /* a phone: the facts have no room anyway, so their spacer goes, and the four tool circles give 2px each */
+  .rbar.narrow .room { display: none; }
+  .rbar.narrow .rest { justify-content: space-between; flex: 1; }
+  .rbar.narrow .rest :global(.seg.captions button) { width: 38px; height: 38px; }
   /* wrap is the last resort (narrower than the closed-up tools and More): More goes under, never off the card */
   .rest { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); row-gap: 22px; flex: 1 1 auto; min-width: 0; }
   .rest .tool, .rest .more { flex-shrink: 0; }

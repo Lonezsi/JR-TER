@@ -30,6 +30,7 @@
   import type { DawProject, DawView } from "./project.svelte";
 
   let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
+  let layW = $state(0); // the Layout's width: narrow, the pattern picker shows only its badge
 
   const BAR_PX = 36;   // one bar at zoom 1
   const MIN_PX = 16;   // auto snap: the finest step still this wide on screen
@@ -367,14 +368,14 @@
   function pickSnap(v: string) { snapSetting = v; saveSnap(localStorage, { song: v }); }
 </script>
 
-<div class="layout" data-daw="layout" use:dropTarget={zoneTarget(project, "layout")}>
+<div class="layout" data-daw="layout" bind:clientWidth={layW} use:dropTarget={zoneTarget(project, "layout")}>
   <!-- What a tap places (a pattern, or an audio clip) and the selected clip's sound; then snap, and the
        clip, zoom and automation buttons. The same Pattern picker as the Roll's. -->
   <!-- Few things in sight, like the Roll's: what a tap places and its sound, the picked clip's own buttons only while
        a clip is picked, and one More (⋯) for the rest: automation (by strip, then knob), snap and zoom. -->
   <div class="ltop capbar" role="toolbar" aria-label="Clip tools">
     <div class="duo">
-      <span class="cp"><PatternPicker {project} value={paint} onpick={(v) => (brush = v)}
+      <span class="cp"><PatternPicker {project} compact={layW > 0 && layW <= 460} value={paint} onpick={(v) => (brush = v)}
                      extra={view.samplers.map((t) => ({ value: `t${t.i}`, label: `Audio: ${t.name}`, icon: "wave" }))} /><span class="cap" aria-hidden="true">Pattern</span></span>
     </div>
     <span class="tool" data-daw="ends"><Segmented size="sm" captions label="Clip ends" value={ends} options={ENDS} tips={{ repeat: "Repeat: drag a clip's end to play more of its pattern, again and again.", stretch: "Stretch: drag a clip's end to stretch its notes, slower when longer." }} onchange={(v) => setEnds(v)} /></span>
@@ -433,6 +434,8 @@
 </div>
 
 <style>
+  /* narrow (the container query below): the picker is its badge only, the Roll's look (Roll.svelte .patpick.compact) */
+  .ltop :global(.patpick.compact) { width: var(--ctl); min-width: 0; padding: 0; justify-content: center; }
   .layout { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
   /* The same bar as the Roll's: the shared .capbar (controls.css), --ctl tall with a caption under each. */
   .ltop :global(.patpick) { height: var(--ctl); }
@@ -448,12 +451,14 @@
   .duo :global(.patpick) { flex: 0 1 auto; min-width: 72px; max-width: 200px; }
   .ltop .onclip { display: flex; gap: 2px; }
   .ltop .more { margin-left: auto; flex: none; }
-  /* Narrow: the pattern takes the leftover room so More stays on its line (a basis of 0 never
-     pushes it off), and the picked clip's buttons get the next line. */
+  /* Narrow (a phone): one row, like the Roll's. The pattern is its badge, the gaps tighten, and a picked
+     clip's three buttons come in before More at a touch smaller, so nothing is squeezed or pushed off. */
   .layout { container: layout / inline-size; }
   @container layout (max-width: 460px) {
-    .ltop .duo { flex: 1 1 0; }
-    .ltop .onclip { order: 3; }
+    .ltop { column-gap: var(--s1); }
+    .ltop .duo { flex: none; }
+    .ltop .onclip { gap: 0; }
+    .ltop .onclip :global(.icon-btn) { width: 34px; height: 34px; }
   }
   .snap { display: inline-flex; align-items: center; gap: var(--s2); }
 
