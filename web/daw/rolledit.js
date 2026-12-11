@@ -52,7 +52,7 @@ export function createRollEdit(deps) {
     const line = ribbonLine(n, n.glide ? glideFrom(t.notes, n) : null, dur, (b) => b * pb, (p) => -p * row, Math.round(Math.min(400, Math.max(12, n.length * pb / 2))));
     return insideOutline(ribbonOutline(line, row - 2), c.beat * pb, -(c.pf ?? c.pitch) * row);
   };
-  const hit = (c) => {
+  const hit = (c, fat = false) => {
     const t = track();
     if (!t) return null;
     for (let i = t.notes.length - 1; i >= 0; i--) {
@@ -60,20 +60,25 @@ export function createRollEdit(deps) {
       if (slid(t, n) || n.vib) { if (onRibbon(t, n, c)) return n; continue; }
       if (n.pitch === c.pitch && c.beat >= n.start && c.beat <= n.start + n.length) return n;
     }
+    // Glide: a press near a tip (off the note's row) still grabs that note
+    if (glideMode()) for (let i = t.notes.length - 1; i >= 0; i--) if (nearTip(t.notes[i], c, fat)) return t.notes[i];
     return null;
   };
   const sound = (n) => { const t = track(); if (t && n) deps.preview(t, n); };
   // An end is at most the last 40% of the note, a start only on a wide note (as daw.js). A glidy note's
   // ends are its two end points only: a press right on the tip, in pixels both ways, so a steep, narrow
   // slide is still grabbed by its middle everywhere else.
-  const tip = (n, c, fat, which) => {
-    const t = track(), row = deps.rowPx?.() || 14, pb = deps.pxBeat();
-    const [b, p] = which === "end" ? [n.start + n.length, n.pitch] : [n.start, glideFrom(t.notes, n) ?? n.pitch];
-    const r = Math.min(fat ? 14 : 7, (n.length * pb) / 3 + 3);
-    return Math.hypot((c.beat - b) * pb, ((c.pf ?? c.pitch) - p) * row) <= r;
+  // The nearer of the two tips within reach (a fingertip on touch), or null. On a short note the
+  // nearer one wins, so the start tip can still be grabbed next to the end tip.
+  const nearTip = (n, c, fat) => {
+    const t = track(), row = deps.rowPx?.() || 14, pb = deps.pxBeat(), r = fat ? 22 : 8;
+    const d = (b, p) => Math.hypot((c.beat - b) * pb, ((c.pf ?? c.pitch) - p) * row);
+    const de = d(n.start + n.length, n.pitch), ds = d(n.start, glideFrom(t.notes, n) ?? n.pitch);
+    if (Math.min(de, ds) > r) return null;
+    return de <= ds ? "end" : "start";
   };
-  const onEdge = (n, c, fat) => glideMode() ? tip(n, c, fat, "end") : (n.start + n.length - c.beat) * deps.pxBeat() < Math.min(fat ? 18 : 6, 0.4 * n.length * deps.pxBeat());
-  const onStart = (n, c, fat) => glideMode() ? tip(n, c, fat, "start")
+  const onEdge = (n, c, fat) => glideMode() ? nearTip(n, c, fat) === "end" : (n.start + n.length - c.beat) * deps.pxBeat() < Math.min(fat ? 18 : 6, 0.4 * n.length * deps.pxBeat());
+  const onStart = (n, c, fat) => glideMode() ? nearTip(n, c, fat) === "start"
     : n.length * deps.pxBeat() >= (fat ? 48 : 24) && (c.beat - n.start) * deps.pxBeat() < (fat ? 12 : 5);
   // A glidy note's slide start as it is before the drag (its own from, or the note before it's).
   const slideStart = (t, m) => (m.glide ? glideFrom(t.notes, m) : null) ?? m.pitch;
@@ -163,7 +168,7 @@ export function createRollEdit(deps) {
   /** A mouse press (or a touch drag that started) on the notes: the tool decides. */
   function down(c, o) {
     if (!track()) return;
-    const n = hit(c);
+    const n = hit(c, o.fat);
     if (o.button === 2 || o.tool === "erase") return beginSweep(c);
     const add = o.shift || o.ctrl;
     if (o.tool === "select" || (o.ctrl && !n)) {

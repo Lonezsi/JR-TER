@@ -273,3 +273,23 @@ test("with notes picked, a click on empty space only unpicks them", () => {
   assert.equal(edit.pickedNotes().length, 0);
   assert.equal(song.tracks[0].notes.length, 1, "no note was added");
 });
+
+test("glide tips: a fingertip near a short note's tip grabs it, the nearer tip wins", () => {
+  const mk = () => [{ pitch: 60, start: 0, length: 1, velocity: 90 }, { pitch: 72, start: 1, length: 0.25, velocity: 90, glide: [0.5, 0, 0.5, 1] }];
+  let { edit, song } = setup(mk(), { glidy: () => true });
+  // start tip is at (1, 60); press 12px left and a row off it, on touch
+  edit.down({ beat: 1 - 12 / 64, pitch: 61, pf: 60.8 }, { tool: "draw", button: 0, fat: true });
+  edit.move({ beat: 1 - 12 / 64, pitch: 64, pf: 64 });
+  edit.up();
+  const g = song.tracks[0].notes[1];
+  assert.equal(g.length, 0.25);
+  assert.equal(g.pitch, 72, "the end did not move");
+  assert.equal(g.from, 63, "the start tip moved (dragged 3 rows from 60)");
+  ({ edit, song } = setup(mk(), { glidy: () => true }));
+  edit.down({ beat: 1.25 + 6 / 64, pitch: 73, pf: 72.8 }, { tool: "draw", button: 0, fat: true });
+  edit.move({ beat: 1.25 + 6 / 64, pitch: 75, pf: 75 });
+  edit.up();
+  assert.equal(song.tracks[0].notes[1].pitch, 74, "the end tip moved");
+  ({ edit } = setup(mk(), {}));
+  assert.equal(edit.hit({ beat: 1 - 12 / 64, pitch: 61, pf: 60.8 }, true), null, "not in Glide mode");
+});
