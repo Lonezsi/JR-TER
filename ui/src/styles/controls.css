@@ -354,6 +354,12 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: 0.45; c
 .capbar .cp > .icon-btn, .capbar .cp > .play-btn { width: var(--ctl); height: var(--ctl); border-radius: 50%; }
 .capbar .cp > .btn, .capbar .cp > .field, .capbar .cp .dropdown-field { height: var(--ctl); }
 .capbar .cp > .btn { border-radius: var(--r-pill); padding-inline: var(--s4); }
+/* a captioned Segmented (or .capsule) in the bar: exactly --ctl tall like every other control here, circles
+   centred, and no room of its own under it (the bar's padding-bottom is the captions' room for all of them) */
+.capbar .seg.captions, .capbar .capsule { box-sizing: border-box; height: var(--ctl); margin-bottom: 0; padding-block: 0; align-items: center; }
+/* and their captions on the same line as every other caption in the bar (--ctl + 2px down): a circle sits
+   (--ctl - its height) / 2 from the top, so from the circle that is (--ctl + its height) / 2 + 2px */
+.capbar .seg.captions button .cap, .capbar .capsule > .cb > .cap { top: calc((var(--ctl) + 100%) / 2 + 2px); }
 .capbar .cp .dropdown-field, .capbar .cp > .field { font-size: var(--t-xs); }
 .capbar .room { flex: 1 1 0; min-width: 0; align-self: stretch; position: relative; }
 /* a quiet line of facts in the room, level with the controls (not on the caption line, where it
