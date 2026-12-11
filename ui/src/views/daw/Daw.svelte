@@ -220,10 +220,14 @@
 
   <!-- The transport, one row: play, where, tempo, loop, then what Play plays (each part labelled). -->
   <section class="transport" aria-label="Transport" bind:clientWidth={tw}>
-    <button class="play-btn accent" onclick={() => project.toggle()} data-daw="play"
-            aria-label={project.playing ? "Stop" : "Play"} data-tip="{project.playing ? 'Stop' : 'Play'} (Space)">
-      <Icon name={project.playing ? "stop" : "play"} size={18} />
-    </button>
+    <!-- the playhead's bar:beat floats, tiny, just over Play: where you are sits on the thing that moves you -->
+    <span class="playwrap">
+      <output class="pos" aria-label="Song position, bar and beat" data-tip="Bar and beat" data-daw="pos">{barBeat(project.pos)}</output>
+      <button class="play-btn accent" onclick={() => project.toggle()} data-daw="play"
+              aria-label={project.playing ? "Stop" : "Play"} data-tip="{project.playing ? 'Stop' : 'Play'} (Space)">
+        <Icon name={project.playing ? "stop" : "play"} size={18} />
+      </button>
+    </span>
     {#snippet tempoLoop()}
       <label class="bpm" data-tip="Tempo, beats a minute">
         <input class="field" type="number" min="20" max="300" step="1" inputmode="numeric" bind:value={bpmText}
@@ -238,16 +242,17 @@
       {/if}
     {/snippet}
     <!-- everything between Play and Pattern/Song is one tray of same-sized parts -->
-    <div class="tray ttray" role="group" aria-label="Recording, position, tempo and loop">
+    {#if fine || !narrow}
+    <div class="tray ttray" role="group" aria-label="Recording, tempo and loop">
     {#if fine}
       <button class="icon-btn rec" class:on={project.recording} aria-pressed={project.recording} onclick={toggleRec} data-daw="recbtn"
               aria-label="Record" data-tip={project.recording ? "Stop recording" : "Record: play the computer keyboard (Z to M, Q to P) and the notes go into the pattern at the playhead"}>
         <Icon name="record" size={18} />
       </button>
     {/if}
-    <output class="pos" aria-label="Song position, bar and beat" data-tip="Bar and beat" data-daw="pos">{barBeat(project.pos)}</output>
     {#if !narrow}{@render tempoLoop()}{/if}
     </div>
+    {/if}
     <span class="grow"></span>
     <Segmented size="sm" captions label="What Play plays" value={project.mode}
                options={[{ value: "pattern", label: "Pattern", icon: "grid", title: "Play the pattern" }, { value: "song", label: "Song", icon: "timeline", title: "Play the layout" }]}
@@ -308,14 +313,14 @@
   :global(.pagetop .dawhead .acts .icon-btn) { width: 30px; height: 34px; }
   .transport { display: flex; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
   .transport .play-btn { width: 40px; height: 40px; flex: none; }
-  /* in the tray: the readout and the tempo are flat parts of it, as tall as its buttons */
-  .ttray .pos { display: inline-grid; place-items: center; height: 36px; padding: 0 var(--s2); }
+  /* the position: tiny text standing on top of Play, centred over it, taking no room in the row */
+  .playwrap { position: relative; display: inline-flex; flex: none; }
+  .playwrap .pos { position: absolute; bottom: calc(100% + 2px); left: 50%; translate: -50% 0; min-width: 0;
+    font: 600 10px/1 var(--font); color: var(--text-2); white-space: nowrap; }
+  /* in the tray: the tempo is a flat part of it, as tall as its buttons */
   .ttray .bpm .field { height: 36px; background: none; border-color: transparent; border-radius: var(--r-pill); }
   .ttray .bpm .field:hover, .ttray .bpm .field:focus-visible { background: var(--hover); }
-  .pos {
-    min-width: 4ch; font-variant-numeric: tabular-nums; font-size: var(--t-md); font-weight: 600;
-    color: var(--text);
-  }
+  .pos { font-variant-numeric: tabular-nums; }
   .grow { flex: 1 1 auto; }
   .transport > :global(.seg) { flex: none; }
   .tmorewrap { position: relative; flex: none; }
