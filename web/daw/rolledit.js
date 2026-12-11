@@ -106,9 +106,9 @@ export function createRollEdit(deps) {
     picked.clear();
     const n = fresh(c.pitch, start, Math.max(lastLen, deps.minLen()));
     last = n;
-    deps.change(() => { const t = track(); pinAll(t); t.notes.push(n); pin(t, n); grow(n.start + n.length); });
+    deps.change(() => { const t = track(); pinAll(t); t.notes.push(n); grow(n.start + n.length); }); // pinned when let go: while placing it slides from whatever is before it
     sound(n);
-    drag = { mode: "move", n, group: [n], before, c0: c, was: [{ start: n.start, pitch: n.pitch, length: n.length }] };
+    drag = { mode: "move", n, group: [n], before, c0: c, fresh: true, was: [{ start: n.start, pitch: n.pitch, length: n.length }] };
   }
   // Slice: a line at one time; drag up or down and it reaches over more rows. Every note it crosses is cut there.
   const sliceBeat = (b, free) => { const q = free ? b : snapRound(b, deps.step()); return Math.max(0, q || b); };
@@ -222,6 +222,7 @@ export function createRollEdit(deps) {
     if (!drag) return null;
     const d = drag;
     if (d.mode === "move") lastLen = d.n.length;
+    if (d.fresh) { const t = track(); if (t && t.notes.includes(d.n)) deps.change(() => pin(t, d.n)); }
     if (d.mode === "box" || d.mode === "span") { box = null; span = null; }
     if (d.mode === "slice") { const k = cut; cut = null; d.cuts = sliceRows(k.beat, k.p0, k.p1); }
     if (d.mode === "sweep" && d.gone > 1) deps.undoToast(`${d.gone} notes deleted.`, d.before);
