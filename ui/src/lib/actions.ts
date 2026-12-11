@@ -110,9 +110,9 @@ export async function updateNow(): Promise<"updated" | "current" | "failed"> {
 /** Touch: keep the page from scrolling only when a touch lands on something grabbable (`grabs(touch)`),
  *  so a swipe anywhere else scrolls. Svelte's own ontouchstart is passive and can't do this.
  *  The graphs in the effect cards use it (EqCanvas, LimiterCanvas): no lock, no "hold to edit". */
-export function holdTouchOn(node: HTMLElement, grabs: (t: Touch) => boolean) {
+export function holdTouchOn(node: HTMLElement | SVGElement, grabs: (t: Touch) => boolean) {
   let test = grabs;
   const start = (e: TouchEvent) => { const t = e.touches[0]; if (e.touches.length === 1 && t && test(t)) e.preventDefault(); };
-  node.addEventListener("touchstart", start, { passive: false });
-  return { update(next: (t: Touch) => boolean) { test = next; }, destroy() { node.removeEventListener("touchstart", start); } };
+  node.addEventListener("touchstart", start as EventListener, { passive: false });
+  return { update(next: (t: Touch) => boolean) { test = next; }, destroy() { node.removeEventListener("touchstart", start as EventListener); } };
 }

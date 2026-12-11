@@ -30,7 +30,8 @@
 <script lang="ts">
   import { deleteSoon } from "$lib/later.svelte";
   import Icon from "$ui/Icon.svelte";
-  import Slider from "$ui/Slider.svelte";
+  import Knob from "$ui/Knob.svelte";
+  import FxScope from "./FxScope.svelte";
   import Dropdown from "$ui/Dropdown.svelte";
   import { showMenu, contextMenu, type MenuItem } from "$lib/menu.svelte";
   import { prompt } from "$lib/dialog.svelte";
@@ -86,7 +87,9 @@
   $effect(() => { if (selected !== null && !bands.some((b) => b.id === selected)) selected = null; });
 
   const fmtKnob = (v: number, step: number, u: string) =>
-    `${step < 1 ? v.toFixed(1) : v.toFixed(0)}${u === ":1" || u === "%" ? u : ` ${u}`}`;
+    u === "Hz" && v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} kHz`
+    : u === "ms" && v >= 1000 ? `${(v / 1000).toFixed(2)} s`
+    : `${step < 1 ? v.toFixed(step < 0.1 ? 2 : 1) : v.toFixed(0)}${u === ":1" || u === "%" ? u : ` ${u}`}`;
   /* LimiterCanvas writes d.limiter's lines; here that "d.limiter" is the effect itself. */
   const limiterEdit = (id: string) => (fn: (d: { limiter: LimiterSettings }) => void) =>
     ops.editUnit(id, (u) => fn({ limiter: u as unknown as LimiterSettings }));
@@ -253,6 +256,9 @@
                   {:else}
                     {#if u.kind === "limiter"}
                       <LimiterCanvas limiter={u as unknown as LimiterSettings} {slot} {live} onedit={limiterEdit(u.id) as never} />
+                    {:else}
+                      <!-- what it does, drawn from its settings; the rings drag like the knobs turn -->
+                      <FxScope unit={u} on={u.on && !data.bypass} reduction={u.kind === "comp" ? reduction : 0} set={(key, n) => ops.setUnit(u.id, key, n)} />
                     {/if}
                     {#if (u.kind === "sc" || u.kind === "scmb") && keys.length}
                       <label class="pick">
@@ -274,13 +280,16 @@
                         {/each}
                       </div>
                     {/if}
+                    <!-- a row of knobs, each with its name and value under it (a studio's front panel) -->
                     <div class="knobs">
                       {#each kind.knobs as k (k.key)}
                         {@const value = valueOf(u, k.key)}
-                        <div class="knob">
-                          <div class="lab"><span>{k.label}</span><b class="num">{fmtKnob(value, k.step, k.unit)}</b></div>
-                          <Slider {value} min={k.min} max={k.max} step={k.step} label={k.label} accent={u.on && !data.bypass} reset={k.value}
-                                  oninput={(n) => ops.setUnit(u.id, k.key, n)} />
+                        <div class="kn">
+                          <Knob {value} min={k.min} max={k.max} step={k.step} label={k.label} reset={k.value} size={40}
+                                bipolar={k.min < 0 && k.max > 0} format={(n) => fmtKnob(n, k.step, k.unit)}
+                                oninput={(n) => ops.setUnit(u.id, k.key, n)} />
+                          <b class="num">{fmtKnob(value, k.step, k.unit)}</b>
+                          <span class="kl">{k.label}</span>
                         </div>
                       {/each}
                     </div>
@@ -363,7 +372,6 @@
 
   .fxbody { display: flex; flex-direction: column; gap: var(--s4); padding: 0 var(--s4) var(--s4); min-width: 0; }
   .fx.off .fxwork { opacity: 0.5; }
-  .fx.off .knob b { color: var(--text-3); }
   .fxbar { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
   .fxwork { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; transition: opacity var(--fast), filter var(--fast); }
   /* Read-only: it reads, it scrolls, it doesn't take a touch. */
@@ -392,8 +400,9 @@
   .flat { font-size: var(--t-sm); }
   .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--s3) var(--s5); }
   .pick { display: flex; flex-direction: column; gap: var(--s1); font-size: var(--t-sm); color: var(--text-2); min-width: 0; }
-  .knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--s3) var(--s5); }
-  .knob { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .lab { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--t-sm); color: var(--text-2); }
-  .lab b { color: var(--text); font-weight: 600; }
+  .knobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: var(--s3) var(--s2); }
+  .kn { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; text-align: center; }
+  .kn b { font-size: var(--t-sm); font-weight: 600; color: var(--text); white-space: nowrap; }
+  .kn .kl { font-size: var(--t-xs); color: var(--text-3); line-height: 1.2; overflow-wrap: anywhere; }
+  .fx.off .kn b { color: var(--text-3); }
 </style>

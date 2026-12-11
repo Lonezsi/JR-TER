@@ -6,7 +6,7 @@
  * shapeOf buildUnit VOCAL_ADDABLE DAW_ADDABLE takeChainOf).
  */
 export {
-  UNITS, FAMILIES, familyOf, ADDABLE, VOCAL_ADDABLE, DAW_ADDABLE, MAX_UNITS, newUnit, rackOf, valueOf, summary, shapeOf, buildUnit,
+  UNITS, FAMILIES, familyOf, ADDABLE, VOCAL_ADDABLE, DAW_ADDABLE, MAX_UNITS, newUnit, rackOf, valueOf, summary, shapeOf, buildUnit, driveCurve, softclip,
   takeChainOf, oldVocalEqBands,
   type Family, type Knob, type Pick, type UnitDef, type TakeEffect, type BuiltUnit,
 } from "../../../../web/daw/rack.js";

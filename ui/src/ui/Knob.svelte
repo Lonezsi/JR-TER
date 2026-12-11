@@ -1,5 +1,6 @@
-<!-- One knob for the app, as QKnob's dial but linear: drag up or down, roll the wheel, arrow keys,
-     double click (or Home) to reset. `bipolar` draws the arc from the top centre outwards (pan).
+<!-- One knob for the app, as QKnob's dial but linear: drag up or down (or sideways), roll the wheel, arrow keys,
+     double click (or Home) to reset. On a touch screen it turns with a sideways drag, so an up or down
+     swipe still scrolls the page; a swipe the page takes as a scroll puts the knob back where it was. `bipolar` draws the arc from the top centre outwards (pan).
 
        <Knob value={v} min={-1} max={1} step={0.01} reset={0} bipolar label="Pan" format={(v) => …} oninput={(v) => …} /> -->
 <script lang="ts">
@@ -22,14 +23,16 @@
 
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
-    e.preventDefault();
+    const touch = e.pointerType !== "mouse";
+    if (!touch) e.preventDefault();
     const node = e.currentTarget as HTMLElement;
-    node.focus({ preventScroll: true });
-    const y0 = e.clientY, start = f;
+    if (!touch) node.focus({ preventScroll: true });
+    const x0 = e.clientX, y0 = e.clientY, start = f, was = value;
     turning = true;
-    try { node.setPointerCapture(e.pointerId); } catch { /* the drag still works */ }
-    const move = (ev: PointerEvent) => oninput(snap(min + clamp(start + (y0 - ev.clientY) / 140, 0, 1) * (max - min)));
+    if (!touch) try { node.setPointerCapture(e.pointerId); } catch { /* the drag still works */ }
+    const move = (ev: PointerEvent) => oninput(snap(min + clamp(start + (touch ? ev.clientX - x0 : ev.clientX - x0 + y0 - ev.clientY) / 140, 0, 1) * (max - min)));
     const up = (ev: PointerEvent) => {
+      if (ev.type === "pointercancel" && touch && value !== was) oninput(was); // the page scrolled: as it was
       turning = false;
       try { node.releasePointerCapture(ev.pointerId); } catch { /* already */ }
       node.removeEventListener("pointermove", move); node.removeEventListener("pointerup", up); node.removeEventListener("pointercancel", up);
@@ -63,7 +66,7 @@
 </span>
 
 <style>
-  .knob { position: relative; display: block; flex: none; width: var(--k); height: var(--k); cursor: ns-resize; touch-action: none; border-radius: 50%; user-select: none; -webkit-user-select: none; }
+  .knob { position: relative; display: block; flex: none; width: var(--k); height: var(--k); cursor: ns-resize; touch-action: pan-y; border-radius: 50%; user-select: none; -webkit-user-select: none; }
   .knob:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (pointer: coarse) { .knob { width: calc(var(--k) + 6px); height: calc(var(--k) + 6px); } }
 </style>

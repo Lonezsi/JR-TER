@@ -49,3 +49,22 @@ test("multiband ducker: only the bands the key sits in go down", () => {
   assert.ok(run(low, mk(80)) < 0.2, "a low key ducks the lows");
   assert.ok(run(high, mk(80)) > 0.9, "and leaves the highs");
 });
+
+test("Detail: more bands split finer and still add back to the same sound", async () => {
+  const { crossovers, bandDepths, createDucker, LOW_X, HIGH_X } = await import("../../web/daw/duck-worklet.js");
+  assert.deepEqual(crossovers(3).map(Math.round), [LOW_X, HIGH_X]);           // the old three bands, unchanged
+  const x8 = crossovers(8);
+  assert.equal(x8.length, 7);
+  assert.ok(Math.abs(x8[0] - LOW_X) < 1e-6 && Math.abs(x8[6] - HIGH_X) < 1e-6 && x8.every((f, i) => !i || f > x8[i - 1]));
+  assert.deepEqual(bandDepths(3, 80, 40, 10), [80, 40, 10]);
+  const d5 = bandDepths(5, 80, 40, 10);
+  assert.deepEqual([d5[0], d5[2], d5[4]], [80, 40, 10]);
+  assert.ok(d5[1] < 80 && d5[1] > 40 && d5[3] < 40 && d5[3] > 10);
+  // no key, no ducking: 8 bands put a 1 kHz tone back at the level it went in
+  const sr = 48000, n = 4800, d = createDucker(sr, 1);
+  const tone = new Float32Array(n).map((_, i) => Math.sin((2 * Math.PI * 1000 * i) / sr));
+  const out = new Float32Array(n), silent = new Float32Array(n);
+  d.process([tone], [silent], [out], n, { threshold: -24, depth: 0, attack: 5, release: 150, multiband: true, low: 0, mid: 0, high: 0, bands: 8 });
+  const rms = (a) => Math.sqrt(a.slice(n / 2).reduce((s, v) => s + v * v, 0) / (n / 2));
+  assert.ok(Math.abs(rms(out) / rms(tone) - 1) < 0.08, `level ${rms(out) / rms(tone)}`);
+});
