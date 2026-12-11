@@ -23,6 +23,12 @@ key Escape
 wait 300ms
 key Escape
 wait 300ms
+click [data-daw=more]
+wait 400ms
+expect js (() => { const ic = (t) => [...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent.trim().startsWith(t))?.querySelector('path')?.getAttribute('d'); const h = ic('History'), b = ic('Bin'); return !!h && !!b && h !== b; })()
+shot song-menu
+key Escape
+wait 300ms
 expect js ([...document.querySelectorAll('[aria-label="DAW views"] button, [aria-label="DAW views"] [role=radio]')].find((b) => b.textContent.includes('Render')).click(), true)
 wait 1000ms
 expect js (() => { const pg = document.querySelector('.page.daw'); const opt = [...pg.querySelectorAll('[role=radio], button')].filter((b) => b.textContent.trim().startsWith('Pattern') && !b.closest('.vbar') === false || b.textContent.trim().startsWith('Pattern')); const btn = [...pg.querySelectorAll('button')].find((b) => /^Render( stems)?$/.test(b.textContent.trim()) && !b.closest('[aria-label="DAW views"]')); const pd = opt.map((o) => o.querySelector('path')?.getAttribute('d')); const rd = btn && btn.querySelector('path').getAttribute('d'); return rd && pd.length > 0 && pd.every((d) => d && d !== rd); })()
