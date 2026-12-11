@@ -54,10 +54,17 @@ export function createRollEdit(deps) {
     return null;
   };
   const sound = (n) => { const t = track(); if (t && n) deps.preview(t, n); };
-  // An end is at most the last 40% of the note, a start only on a wide note (as daw.js). A glidy
-  // note's two ends are always grabbable (its start is where the slide begins): a little wider, at most 30% each.
-  const onEdge = (n, c, fat) => (n.start + n.length - c.beat) * deps.pxBeat() < Math.min(n.glide ? (fat ? 18 : 9) : fat ? 18 : 6, (n.glide ? 0.3 : 0.4) * n.length * deps.pxBeat());
-  const onStart = (n, c, fat) => n.glide ? (c.beat - n.start) * deps.pxBeat() < Math.min(fat ? 18 : 9, 0.3 * n.length * deps.pxBeat())
+  // An end is at most the last 40% of the note, a start only on a wide note (as daw.js). A glidy note's
+  // ends are its two end points only: a press right on the tip, in pixels both ways, so a steep, narrow
+  // slide is still grabbed by its middle everywhere else.
+  const tip = (n, c, fat, which) => {
+    const t = track(), row = deps.rowPx?.() || 14, pb = deps.pxBeat();
+    const [b, p] = which === "end" ? [n.start + n.length, n.pitch] : [n.start, glideFrom(t.notes, n) ?? n.pitch];
+    const r = Math.min(fat ? 14 : 7, (n.length * pb) / 3 + 3);
+    return Math.hypot((c.beat - b) * pb, ((c.pf ?? c.pitch) - p) * row) <= r;
+  };
+  const onEdge = (n, c, fat) => n.glide ? tip(n, c, fat, "end") : (n.start + n.length - c.beat) * deps.pxBeat() < Math.min(fat ? 18 : 6, 0.4 * n.length * deps.pxBeat());
+  const onStart = (n, c, fat) => n.glide ? tip(n, c, fat, "start")
     : n.length * deps.pxBeat() >= (fat ? 48 : 24) && (c.beat - n.start) * deps.pxBeat() < (fat ? 12 : 5);
   // A glidy note's slide start as it is before the drag (its own from, or the note before it's).
   const slideStart = (t, m) => glideFrom(t.notes, m) ?? m.pitch;
@@ -80,6 +87,7 @@ export function createRollEdit(deps) {
     const t = track();
     let group = picked.has(n) ? pickedNotes() : [n];
     deps.change(() => {
+      pinAll(t); // a moved note never takes the slides of the notes around it with it
       if (o.shift) { // Shift makes copies first and drags those, as FL does
         const copies = group.map((m) => ({ ...m }));
         pinAll(t); t.notes.push(...copies);
