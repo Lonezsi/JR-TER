@@ -58,7 +58,7 @@ test("text format rejects other files and newer versions", () => {
 test("chords and scripts are saved with the song (version 7)", () => {
   const text = songToText({ ...song, chords: { chords: [{ symbol: "Dm9", beats: 2 }], voiceLead: false, strumMs: 10, velocity: 80 },
     scripts: [{ name: "Mine", code: "each note:\n  pitch += 1", values: { x: 3 } }] });
-  assert.equal(JSON.parse(text).version, 13);
+  assert.equal(JSON.parse(text).version, 14);
   const back = textToSong(text);
   assert.equal(back.chords.chords[0].symbol, "Dm9");
   assert.equal(back.chords.voiceLead, false);
@@ -85,7 +85,7 @@ test("patterns, swing and key round trip (version 12)", () => {
   assert.equal(back.tracks[0].key, 36);
   assert.deepEqual(back.tracks[0].notes, notes);
   assert.equal("steps" in back.tracks[0], false);
-  assert.equal(JSON.parse(songToText(back)).version, 13);
+  assert.equal(JSON.parse(songToText(back)).version, 14);
   assert.ok(!songToText(back).includes('"steps"'), "no steps in the saved text");
   assert.equal(back.patterns[0].tracks[0].notes.length, 1);
 });
@@ -166,7 +166,7 @@ test("a version 11 roll note on an odd sixteenth is not swung by the new rule (i
 test("a version 12 file round trips with nothing changed and no steps", () => {
   const song = textToSong(JSON.stringify(v11(0.3)));
   const text = songToText(song);
-  assert.equal(JSON.parse(text).version, 13);
+  assert.equal(JSON.parse(text).version, 14);
   assert.ok(!text.includes('"steps"'));
   const back = textToSong(text);
   assert.deepEqual(back.tracks.map((t) => t.notes), song.tracks.map((t) => t.notes));
@@ -179,4 +179,14 @@ test("a track's roll choice (piano or drums) is kept, anything else is dropped",
   const song = { bpm: 120, bars: 1, tracks: [mk("drums"), mk("piano"), mk("junk"), mk()], patterns: [{ name: "P", tracks: [{ notes: [] }, { notes: [] }, { notes: [] }, { notes: [] }] }] };
   const back = textToSong(songToText(song));
   assert.deepEqual(back.tracks.map((t) => t.roll), ["drums", "piano", undefined, undefined]);
+});
+
+test("fine pitch is kept per note in the text, clamped to a semitone, and left out when 0", () => {
+  const song = textToSong(JSON.stringify({ format: "jriter-daw", version: 14, bpm: 120, bars: 1, tracks: [{ name: "P", instrument: "piano",
+    notes: [{ pitch: 60, start: 0, length: 1, velocity: 90, fine: 25 }, { pitch: 62, start: 1, length: 1, velocity: 90, fine: 400 }, { pitch: 64, start: 2, length: 1, velocity: 90, fine: 0 }] }] }));
+  const notes = song.tracks[0].notes;
+  assert.equal(notes[0].fine, 25);
+  assert.equal(notes[1].fine, 100);
+  assert.ok(!("fine" in notes[2]));
+  assert.equal(textToSong(songToText(song)).tracks[0].notes[0].fine, 25);
 });

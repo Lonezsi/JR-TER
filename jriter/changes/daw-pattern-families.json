@@ -15,6 +15,8 @@
   "An empty Layout says how to start: click a lane to place the pattern.",
   "The command palette knows the DAW: go to any view, play, record, loop, the keyboard, what Play plays, render, Chords, Script and the instrument's settings.",
   "In the Mixer a muted strip, or one a solo silences, is dimmed; it comes up when you reach for it.",
-  "The Roll's and Layout's bars are the same shared captioned bar as Chords and Script, so they look and size alike (on a phone too)."
+  "The Roll's and Layout's bars are the same shared captioned bar as Chords and Script, so they look and size alike (on a phone too).",
+  "In the Roll, drag along the ruler to pick every note in those bars with any tool, not only Select.",
+  "Fine pitch per note: the lane under the notes has a small menu where it said Vel. Switch it to Fine pitch and drag a note's stem up for sharp or down for flat, up to a semitone. Drums ignore it; it is saved in the song text (format 14)."
  ]
 }

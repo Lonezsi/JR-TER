@@ -16,7 +16,7 @@ export interface RollEdit {
   picked: Set<Note>; pickedNotes(): Note[]; hit(c: Cell): Note | null; roomLen(): number;
   down(c: Cell, o: Press): void; rulerDown(c: Cell, add: boolean): void;
   move(c: Cell, o?: { alt?: boolean }): void; up(): string | null; cancel(): void;
-  velDown(beat: number, v: number, tol: number): void; velMove(beat: number, v: number, tol: number): void;
+  velDown(beat: number, v: number, tol: number, what?: "velocity" | "fine"): void; velMove(beat: number, v: number, tol: number): void;
   wheelVel(c: Cell, dir: number): boolean;
   tap(c: Cell, tool: string): Note | null; longPress(c: Cell): boolean;
   act(what: string, arg?: number, hoverBeat?: number | null): number;

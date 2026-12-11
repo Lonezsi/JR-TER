@@ -111,7 +111,7 @@ export function createRollEdit(deps) {
     }
     if (n) beginDrag(n, c, o); else beginNew(c, o);
   }
-  /** The ruler, in Select (or with Ctrl): drag a time range and every note in it is picked. */
+  /** The ruler, with any tool: drag a time range and every note in it is picked (Shift or Ctrl adds). */
   function rulerDown(c, add) { if (track()) beginSpan(c, add); }
 
   function move(c, o = {}) {
@@ -178,11 +178,20 @@ export function createRollEdit(deps) {
   /** Let go of a drag in progress without keeping it (a second finger came down). */
   function cancel() { if (drag && (drag.mode === "box" || drag.mode === "paint")) { drag = null; box = null; } }
 
-  // The velocity lane: each note you pass takes the height you are at; with notes picked, only those.
-  function velDown(beat, v, tol) { drag = { mode: "vel", lastB: beat }; velMove(beat, v, tol); }
+  // The lane under the notes: each note you pass takes the height you are at; with notes picked, only those.
+  // what is "velocity" (1..127) or "fine" (cents off the pitch, -100..100; 0 is left out of the note).
+  function velDown(beat, v, tol, what = "velocity") { drag = { mode: "vel", lastB: beat, what }; velMove(beat, v, tol); }
   function velMove(beat, v, tol) {
     const t = track();
     if (!t || !drag || drag.mode !== "vel") return;
+    if (drag.what === "fine") {
+      const c = clamp(Math.round(v), -100, 100), cents = Math.abs(c) < 4 ? 0 : c; // near the middle snaps to in tune
+      const a = Math.min(drag.lastB, beat) - tol, b = Math.max(drag.lastB, beat) + tol;
+      const pool = picked.size ? pickedNotes() : t.notes, hits = pool.filter((n) => n.start >= a && n.start <= b);
+      drag.lastB = beat;
+      if (hits.length) deps.change(() => { for (const n of hits) { if (cents) n.fine = cents; else delete n.fine; } });
+      return;
+    }
     v = clamp(Math.round(v), 1, 127);
     const a = Math.min(drag.lastB, beat) - tol, b = Math.max(drag.lastB, beat) + tol;
     const pool = picked.size ? pickedNotes() : t.notes, hits = pool.filter((n) => n.start >= a && n.start <= b);

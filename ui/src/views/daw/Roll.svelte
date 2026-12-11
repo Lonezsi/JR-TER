@@ -314,14 +314,31 @@
     g.clearRect(0, top, W, h);
     g.fillStyle = well; g.fillRect(0, top + 2, W, h - 2);
     g.fillStyle = grid; g.fillRect(0, top + 1, W, 1);
-    g.fillStyle = mute; g.font = "10px system-ui, sans-serif"; g.fillText("Vel", 8, top + h / 2);
+    // (its name is the .lanepick button over the gutter: Velocity or Fine pitch)
+    const fineLane = laneWhat === "fine";
     // empty, it says what it is for, the way the grid says how to start
     if (cur && !(cur.notes as unknown[]).length && h > 28) {
-      g.save(); g.globalAlpha = 0.8; g.font = "12px system-ui, sans-serif"; g.textAlign = "center";
-      g.fillText("How hard each note plays. Draw a note and its bar appears here", GUTTER + (W - GUTTER) / 2, top + h / 2);
+      g.save(); g.fillStyle = mute; g.globalAlpha = 0.8; g.font = "12px system-ui, sans-serif"; g.textAlign = "center";
+      g.fillText(fineLane ? "How far off its pitch each note plays. Draw a note, then drag up for sharp, down for flat"
+        : "How hard each note plays. Draw a note and its bar appears here", GUTTER + (W - GUTTER) / 2, top + h / 2);
       g.restore();
     }
-    if (cur) {
+    if (cur && fineLane) {
+      // fine pitch: in tune is the middle line; a stem goes up for sharp, down for flat, a full half-lane is 100 cents
+      const mid = top + 2 + (h - 2) / 2, half = (h - 14) / 2;
+      g.fillStyle = grid; g.fillRect(GUTTER, Math.round(mid), W - GUTTER, 1);
+      g.save(); g.beginPath(); g.rect(GUTTER, top, W - GUTTER, h); g.clip();
+      for (const n of cur.notes as { start: number; fine?: number }[]) {
+        const xx = Math.round(x(n.start));
+        if (xx < GUTTER - 4 || xx > W) continue;
+        const c = n.fine || 0, dy = (c / 100) * half, on = edit.picked.has(n as never);
+        g.globalAlpha = any && !on ? 0.35 : c ? 1 : 0.5;
+        g.fillStyle = any && !on ? fg : acc;
+        g.fillRect(xx, Math.min(mid, mid - dy), 2, Math.max(1, Math.abs(dy)));
+        g.fillRect(xx - 2, mid - dy - 2, 6, 4);
+      }
+      g.restore(); g.globalAlpha = 1;
+    } else if (cur) {
       const lane = h - 12;
       g.save(); g.beginPath(); g.rect(GUTTER, top, W - GUTTER, h); g.clip();
       for (const n of cur.notes as { start: number; velocity: number }[]) {
@@ -396,10 +413,24 @@
   const inLane = (e: PointerEvent) => rel(e).y > NH();
   const inRuler = (e: PointerEvent) => rel(e).y < RULER;
   function keyPreview(e: PointerEvent) { const t = track(); if (t) project.preview(t, { pitch: cell(e).pitch, velocity: 90 }); }
-  const velOf = (e: PointerEvent) => { const top = NH(), h = H - top; return ((top + h - 4 - rel(e).y) / (h - 12)) * 127; };
+  const velOf = (e: PointerEvent) => {
+    const top = NH(), h = H - top;
+    if (laneWhat === "fine") return ((top + 2 + (h - 2) / 2 - rel(e).y) / ((h - 14) / 2)) * 100;
+    return ((top + h - 4 - rel(e).y) / (h - 12)) * 127;
+  };
   const beatX = (e: PointerEvent) => (rel(e).x - GUTTER + scrollX) / pxBeat();
   const tol = () => 4 / pxBeat();
-  function laneDown(e: PointerEvent) { edit.velDown(beatX(e), velOf(e), tol()); refresh(); }
+  function laneDown(e: PointerEvent) { edit.velDown(beatX(e), velOf(e), tol(), laneWhat); refresh(); }
+  // What the lane under the notes edits: how loud (velocity) or how far off the pitch (fine, in cents).
+  const LANE_KEY = "jriter.roll.lane";
+  let laneWhat = $state<"velocity" | "fine">((() => { try { return localStorage.getItem(LANE_KEY) === "fine" ? "fine" : "velocity"; } catch { return "velocity"; } })());
+  function setLane(w: "velocity" | "fine") { laneWhat = w; try { if (w === "fine") localStorage.setItem(LANE_KEY, w); else localStorage.removeItem(LANE_KEY); } catch { /* storage off */ } redraw++; }
+  function laneMenu(e: MouseEvent) {
+    showMenu([{ group: "The lane shows" },
+      { label: "Velocity", sub: "how hard each note plays", icon: "volume", checked: laneWhat === "velocity", run: () => setLane("velocity") },
+      { label: "Fine pitch", sub: "cents sharp or flat, per note", icon: "wave", checked: laneWhat === "fine", run: () => setLane("fine") }],
+      { anchor: e.currentTarget as Element });
+  }
   function laneMove(e: PointerEvent) { edit.velMove(beatX(e), velOf(e), tol()); refresh(); }
 
   function mouseDown(e: PointerEvent) {
@@ -409,7 +440,8 @@
     if (inLane(e)) { if (e.button === 0) laneDown(e); return; }
     const c = cell(e), mod = e.ctrlKey || e.metaKey;
     if (inRuler(e)) {
-      if (e.button === 0 && (tool === "select" || mod)) { edit.rulerDown(c, e.shiftKey || mod); refresh(); }
+      // the ruler picks a time range with any tool: the strip along the top is always "select these bars"
+      if (e.button === 0) { edit.rulerDown(c, e.shiftKey || mod); refresh(); }
       return;
     }
     edit.down(c, { tool, button: e.button, shift: e.shiftKey, ctrl: mod, alt: e.altKey });
@@ -473,8 +505,7 @@
     if (!touch.started) {
       touch.started = true; clearTimeout(longTimer);
       const c = touch.c!;
-      if (touch.ruler && tool === "select") edit.rulerDown(c, false);
-      else if (touch.ruler) { /* the ruler pans like empty space */ }
+      if (touch.ruler) edit.rulerDown(c, false);
       else if (tool === "erase") edit.down(c, { tool, button: 0 });
       else if (touch.hit) edit.down(c, { tool: tool === "select" ? "select" : "draw", button: 0, fat: true });
       else if (tool === "select") edit.down(c, { tool, button: 0 });
@@ -490,7 +521,7 @@
     if (pinch) { if (!fingers.size) touchEnd(); return; }
     const t = touch;
     edit.up();
-    if (t && t.ruler && !t.started && tool === "select" && classify(gs).kind === "tap") edit.unpick();
+    if (t && t.ruler && !t.started && classify(gs).kind === "tap") edit.unpick();
     else if (t && !t.lane && !t.ruler && !t.done && !t.started && classify(gs).kind === "tap") edit.tap(t.c!, tool);
     refresh();
     touchEnd();
@@ -594,6 +625,9 @@
          aria-valuemin={VEL_MIN} aria-valuemax={velMax()} aria-valuenow={velH} data-tip="Drag to resize the velocity lane"
          style:bottom="calc({velH}px - var(--gh))" onpointerdown={velGrip} ondblclick={() => setVelH(VEL_DEFAULT)}
          onkeydown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); setVelH(velH + (e.key === "ArrowUp" ? 12 : -12)); } }}></div>
+    <button class="lanepick" type="button" style:height="{velH}px" aria-haspopup="menu" data-daw="lanepick" onclick={laneMenu}
+            aria-label="The lane shows {laneWhat === 'fine' ? 'fine pitch' : 'velocity'}. Change it" data-tip="What this lane edits: velocity or fine pitch">
+      {laneWhat === "fine" ? "Pitch" : "Vel"}<Icon name="chev-down" size={10} /></button>
     <canvas bind:this={cv} tabindex="0" aria-label="Notes: click a square to add one" data-daw="roll-canvas"
             onpointerdown={(e) => { cv?.focus({ preventScroll: true }); if (e.pointerType === "mouse") mouseDown(e); else touchDown(e); }}
             onpointermove={(e) => { hover = cell(e); if (e.pointerType !== "mouse") touchMove(e); else if (edit.dragging) {
@@ -653,6 +687,10 @@
   .count { color: var(--text-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
   .picked { gap: 2px; align-self: flex-start; max-width: 100%; overflow-x: auto; }
   .picked .count { padding: 0 var(--s2); }
+  /* the lane's name over the gutter, a quiet word with a small arrow: it picks what the lane edits */
+  .lanepick { position: absolute; left: 0; bottom: 0; width: 44px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 1px;
+    padding: 0; border: 0; background: none; color: var(--text-3); font: 500 10px/1 var(--font); cursor: pointer; transition: color var(--fast); }
+  .lanepick:hover, .lanepick:focus-visible { color: var(--text); }
   .velgrip { --gh: 6px; position: absolute; left: 44px; right: 0; height: 12px; z-index: 2; cursor: row-resize; touch-action: none; }
   .velgrip::after { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; border-radius: 1px; background: transparent; transition: background var(--fast); }
   .velgrip:focus-visible::after, .velgrip:active::after { background: var(--accent); }

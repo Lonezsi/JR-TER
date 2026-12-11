@@ -104,7 +104,7 @@ test("the loop is saved in the text, and the format version stays 11", () => {
   assert.deepEqual(j.loop, { from: 1, to: 3 });
   delete s.loop;
   assert.equal("loop" in JSON.parse(songToText(s)), false);
-  assert.equal(TEXT_VERSION, 13);
+  assert.equal(TEXT_VERSION, 14);
 });
 
 test("trimming a clip from the left moves start and offset, and the end stays", () => {
