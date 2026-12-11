@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.101.0",
+  "date": "2026-12-11",
+  "name": "JR!TER",
+  "title": "DAW: a new mark, one icon per idea",
+  "notes": [
+   "The DAW has a new mark: JR!TER's rest with a mixer fader for the exclamation mark. The sidebar's DAW entry wears the same drawing.",
+   "Every icon in the DAW now means one thing: Pattern, Quantize, Render, the Mixer, fine pitch, voicing, the computer keyboard, routing and sends, Normalize and taller or shorter rows each have their own.",
+   "Moving something (a chord, a plugin, a script card) uses arrows; the small chevrons only open lists."
+  ]
+ }, {
   "version": "4.100.1",
   "date": "2026-12-11",
   "name": "JR!TER",
