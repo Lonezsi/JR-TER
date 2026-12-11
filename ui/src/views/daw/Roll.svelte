@@ -39,6 +39,8 @@
   const NARROW = 520;
   let rollW = $state(0);
   const narrow = $derived(rollW > 0 && rollW < NARROW);
+  // Too narrow even for the four tools side by side (a split screen, a very small phone): they fold into one button.
+  const TINY = 330, tiny = $derived(rollW > 0 && rollW < TINY);
 
   // Piano roll or drum grid: each track remembers its own choice (track.roll, rackops.rollViewOf).
   // With no track yet the choice just lives here.
@@ -87,6 +89,11 @@
   };
 
   let tool = $state<Tool>("draw");
+  const TOOL_SHORT: Record<Tool, string> = { draw: "place and move notes", paint: "lay a run of notes", erase: "tap or sweep notes away", select: "pick notes to change together" };
+  function toolMenu(e: MouseEvent) {
+    showMenu([{ group: "Tool" }, ...TOOLS.map((t) => ({ label: t.label, sub: TOOL_SHORT[t.value], icon: t.icon, checked: tool === t.value, run: () => setTool(t.value) }))],
+      { anchor: e.currentTarget as Element });
+  }
   // The keys come here; the tool bar's own clicks tell through Segmented (same key, so one tip).
   function setTool(t: Tool) {
     const again = tool === t;
@@ -599,7 +606,14 @@
     </div>
     <div class="rest">
     {#if !drums}
-      <span class="tool"><Segmented size="sm" captions label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t }))} tips={TOOL_TIPS} onchange={(t) => (tool = t)} /></span>
+      {#if tiny}
+        <!-- too narrow for four: the tools fold into one button wearing the current tool; it opens the other three -->
+        {@const cur = TOOLS.find((t) => t.value === tool) ?? TOOLS[0]}
+        <span class="cp"><button class="icon-btn on" aria-haspopup="menu" aria-label="Tool: {cur.label}" data-daw="toolpick" onclick={toolMenu}>
+            <Icon name={cur.icon} size={16} /></button><span class="cap" aria-hidden="true">{cur.label}</span></span>
+      {:else}
+        <span class="tool"><Segmented size="sm" captions label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t, title: COARSE ? t.title.replace(/ \([A-Z]\)/, "") : t.title }))} tips={TOOL_TIPS} onchange={(t) => (tool = t)} /></span>
+      {/if}
     {/if}
     <span class="room">{#if facts}<span class="facts" data-daw="facts" use:wholeOrNone={facts}>{facts}</span>{/if}</span>
     <span class="cp more"><button class="icon-btn sm" aria-haspopup="menu" aria-label="More for the Roll" data-daw="rollmore" data-tip="Roll or grid, snap, highlight, chords, script" onclick={rollMore}>
@@ -656,9 +670,11 @@
   .rbar.narrow .room { display: none; }
   .rbar.narrow .rest { flex: 0 1 auto; flex-wrap: nowrap; }
   .rbar :global(.chip.round) { width: var(--ctl); height: var(--ctl); }
-  .rbar.narrow .rest :global(.seg.captions) { gap: 4px; padding-inline: 4px; }
+  /* a phone: one row (pattern, sound, the four tools, More), so the gaps close up and the tools touch */
+  .rbar.narrow { flex-wrap: nowrap; column-gap: var(--s1); }
+  .rbar.narrow .rest :global(.seg.captions) { gap: 0; padding-inline: 2px; }
   .rbar.narrow :global(.patpick.compact) { width: var(--ctl); min-width: 0; padding: 0; justify-content: center; }
-  .rbar.narrow .rest { gap: var(--s2); }
+  .rbar.narrow .rest, .rbar.narrow .duo { gap: var(--s1); }
   /* wrap is the last resort (narrower than the closed-up tools and More): More goes under, never off the card */
   .rest { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); row-gap: 22px; flex: 1 1 auto; min-width: 0; }
   .rest .tool, .rest .more { flex-shrink: 0; }

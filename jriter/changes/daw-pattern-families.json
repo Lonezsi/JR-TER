@@ -17,6 +17,8 @@
   "In the Mixer a muted strip, or one a solo silences, is dimmed; it comes up when you reach for it.",
   "The Roll's and Layout's bars are the same shared captioned bar as Chords and Script, so they look and size alike (on a phone too).",
   "In the Roll, drag along the ruler to pick every note in those bars with any tool, not only Select.",
-  "Fine pitch per note: the lane under the notes has a small menu where it said Vel. Switch it to Fine pitch and drag a note's stem up for sharp or down for flat, up to a semitone. Drums ignore it; it is saved in the song text (format 14)."
+  "Fine pitch per note: the lane under the notes has a small menu where it said Vel. Switch it to Fine pitch and drag a note's stem up for sharp or down for flat, up to a semitone. Drums ignore it; it is saved in the song text (format 14).",
+  "Render is one captioned bar like the Roll's: what, where, the tail, Normalize and Stems as toggles, and Render at the end. Before the first render, the card below says what will land there.",
+  "On a phone the Roll's bar is one row: pattern, sound, the four tools and More. Narrower still, the tools fold into one button that opens them."
  ]
 }

@@ -7,10 +7,10 @@
   import { onDestroy } from "svelte";
   import Icon from "$ui/Icon.svelte";
   import Segmented from "$ui/Segmented.svelte";
-  import Switch from "$ui/Switch.svelte";
   import type { DawProject } from "./project.svelte";
 
   let { project }: { project: DawProject } = $props();
+  const fine = !matchMedia("(pointer: coarse)").matches;
 
   const r = $derived(project.render);
   const hasLoop = $derived.by(() => { void project.rev; return !!project.song.loop; });
@@ -61,37 +61,26 @@
 </script>
 
 <div class="render" data-daw="render">
-  <div class="grid">
-    <section class="opt full" aria-label="What to render">
-      <h3>What</h3>
-      <Segmented size="sm" label="What to render" value={what} options={whatOptions} grow
-                 onchange={(v) => project.setRender({ what: v as "pattern" | "song" | "loop" })} />
-    </section>
-    <section class="opt full" aria-label="Where it goes">
-      <h3>Where</h3>
-      <Segmented size="sm" label="Where the render goes" value={r.where} options={whereOptions} grow
-                 onchange={(v) => project.setRender({ where: v as "keep" | "download" })} />
-    </section>
-    <section class="opt" aria-label="Tail">
-      <h3>Tail</h3>
-      <div class="tail" title="Room after the end for reverb and delay">
-        <button class="icon-btn" onclick={() => setTail(r.tail - 0.5)} disabled={r.tail <= 0} aria-label="Shorter tail" title="Shorter tail"><Icon name="minus" size={16} /></button>
+  <!-- One captioned bar, like the Roll's and the Layout's: what, where, the tail and the two options,
+       then Render at the end. Each choice is the thing itself (a switch, a stepper, a toggle), not a form. -->
+  <div class="capbar" role="toolbar" aria-label="Render settings">
+    <span class="tool"><Segmented size="sm" captions label="What to render" value={what} options={whatOptions}
+               onchange={(v) => project.setRender({ what: v as "pattern" | "song" | "loop" })} /></span>
+    <span class="tool"><Segmented size="sm" captions label="Where the render goes" value={r.where} options={whereOptions}
+               onchange={(v) => project.setRender({ where: v as "keep" | "download" })} /></span>
+    <span class="cp"><span class="tray tail" role="group" aria-label="Tail" data-tip="Room after the end for reverb and delay">
+        <button class="icon-btn" onclick={() => setTail(r.tail - 0.5)} disabled={r.tail <= 0} aria-label="Shorter tail"><Icon name="minus" size={14} /></button>
         <output class="val" aria-label="Tail in seconds" data-daw="tail">{r.tail.toFixed(1)} s</output>
-        <button class="icon-btn" onclick={() => setTail(r.tail + 0.5)} disabled={r.tail >= 8} aria-label="Longer tail" title="Longer tail"><Icon name="plus" size={16} /></button>
-      </div>
-    </section>
-    <section class="opt" aria-label="Options">
-      <h3>Options</h3>
-      <label class="line"><Switch checked={r.normalize} label="Normalize" onchange={(c) => project.setRender({ normalize: c })} /><span>Normalize <small>peak to −1 dB</small></span></label>
-      <label class="line"><Switch checked={r.stems} label="Stems" onchange={(c) => project.setRender({ stems: c })} /><span>Stems <small>one file per track</small></span></label>
-    </section>
-  </div>
-
-  <div class="go">
-    <button class="btn accent big" onclick={() => project.bounce()} disabled={project.bouncing} data-daw="render-go">
-      <Icon name="wave" size={18} /> {project.bouncing ? "Rendering…" : r.stems ? "Render stems" : "Render"}
-    </button>
-    <span class="hint">Ctrl+R does the same.</span>
+        <button class="icon-btn" onclick={() => setTail(r.tail + 0.5)} disabled={r.tail >= 8} aria-label="Longer tail"><Icon name="plus" size={14} /></button>
+      </span><span class="cap" aria-hidden="true">Tail</span></span>
+    <span class="cp"><button class="icon-btn" class:on={r.normalize} aria-pressed={r.normalize} aria-label="Normalize" data-tip="Normalize: the loudest point at −1 dB"
+            onclick={() => project.setRender({ normalize: !r.normalize })}><Icon name="volume" size={18} /></button><span class="cap" aria-hidden="true">Normalize</span></span>
+    <span class="cp"><button class="icon-btn" class:on={r.stems} aria-pressed={r.stems} aria-label="Stems" data-tip="Stems: one file per track"
+            onclick={() => project.setRender({ stems: !r.stems })}><Icon name="split" size={18} /></button><span class="cap" aria-hidden="true">Stems</span></span>
+    <span class="room"></span>
+    <span class="cp"><button class="btn accent" onclick={() => project.bounce()} disabled={project.bouncing} data-daw="render-go" data-tip={fine ? "Render (Ctrl+R)" : undefined}>
+        <Icon name="wave" size={16} /> {project.bouncing ? "Rendering…" : r.stems ? "Render stems" : "Render"}
+      </button></span>
   </div>
 
   {#if last}
@@ -107,29 +96,26 @@
         <button class="icon-btn" onclick={save} aria-label="Download" title="Download the .wav" data-daw="render-save"><Icon name="download" size={18} /></button>
       </div>
     </section>
+  {:else}
+    <!-- before the first render, the place it will land: a flat line and what will show there -->
+    <section class="result card none" aria-label="No render yet">
+      <div class="flat" aria-hidden="true"></div>
+      <p>Your render lands here: its waveform, length and loudest point, to hear or download.</p>
+    </section>
   {/if}
 </div>
 
 <style>
-  .render { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; max-width: 760px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s4); }
-  .full { grid-column: 1 / -1; }
-  .opt { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
-  h3 { margin: 0; font-size: var(--t-xs); font-weight: 600; color: var(--text-2); }
-  /* two choices don't need the card's width */
-  .opt.full > :global(.seg) { width: min(100%, 340px); }
-  .tail { display: flex; align-items: center; gap: var(--s2); }
-  .val { min-width: 5ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .hint { margin: 0; font-size: var(--t-xs); color: var(--text-3); }
-  @media (pointer: coarse) { .hint { display: none; } } /* no keyboard, no shortcut hint */
-  .line { display: flex; align-items: center; gap: var(--s3); min-height: 40px; cursor: pointer; }
-  .line span { display: flex; flex-direction: column; min-width: 0; }
-  .line small { color: var(--text-3); font-size: var(--t-xs); }
-  @media (hover: none) { .go .hint { display: none; } }
-  .go { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
-  .big { min-height: 44px; padding-inline: var(--s5); }
+  .render { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+  .tool { flex: none; }
+  .tail { height: var(--ctl); }
+  .tail .icon-btn { width: 32px; height: 32px; }
+  .val { min-width: 5ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; font-size: var(--t-sm); }
   .result { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); }
   .wave { width: 100%; height: 72px; display: block; fill: var(--accent, currentColor); opacity: 0.85; }
   .meta { display: flex; align-items: center; gap: var(--s3); font-variant-numeric: tabular-nums; font-size: var(--t-sm); color: var(--text-2); }
   .grow { flex: 1; }
+  .none { align-items: center; justify-content: center; min-height: 132px; }
+  .none .flat { width: 100%; height: 1px; background: var(--line-2); }
+  .none p { margin: 0; font-size: var(--t-sm); color: var(--text-3); text-align: center; }
 </style>

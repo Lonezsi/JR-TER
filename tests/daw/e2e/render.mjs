@@ -78,7 +78,7 @@ try {
   ok("the result says its length and peak", /\d:\d\d/.test(meta) && /dB/.test(meta), meta.replace(/\s+/g, " "));
   await shot("render-dark-390");
   // Normalize: the peak lands on -1 dB; Where: a file only keeps nothing in the library
-  await js(`document.querySelector('[role=switch][aria-label="Normalize"]').click(); true`); await sleep(300);
+  await js(`document.querySelector('[aria-label="Normalize"][aria-pressed]').click(); true`); await sleep(300);
   await click("[data-daw=render-go]"); await sleep(500);
   ok("Normalize brings the peak to -1.0 dB", await until(`/-1\\.0 dB/.test(document.querySelector("[data-daw=render-result] .meta")?.innerText || "")`));
   const saved = JSON.parse(await js(`localStorage.getItem("jriter-daw:render")`));
