@@ -24,6 +24,7 @@ export const DEFAULTS: Row = {
   artwork_ground: true,
   autoplay: true,
   effect_presets: {},
+  channel_presets: [],
   pinned: [],
   lyrics_view: { marks: true, highlight: false, structure: true, warnings: true, spellcheck: false },
   auto_update: true,

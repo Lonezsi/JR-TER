@@ -48,6 +48,9 @@ function checkSettings(patch: Row): Row {
     }
     patch.lyrics_view = { ...DEFAULTS.lyrics_view, ...v };
   }
+  if ("channel_presets" in patch && (!Array.isArray(patch.channel_presets) || patch.channel_presets.length > 50)) {
+    throw new GuestError("channel presets: a list of at most 50");
+  }
   if ("effect_presets" in patch && (typeof patch.effect_presets !== "object" || Array.isArray(patch.effect_presets))) {
     throw new GuestError("effect presets must be an object");
   }

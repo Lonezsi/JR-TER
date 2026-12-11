@@ -21,18 +21,21 @@
 
   const index = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
   let host = $state<HTMLElement>();
-  let thumb = $state({ left: 0, width: 0, ready: false });
+  let thumb = $state({ left: 0, width: 0, top: 0, height: 0, ready: false });
 
   function measure() {
     const node = host?.children[index + 1] as HTMLElement | undefined;   // +1: the thumb is first
     if (!node) return;
-    thumb = { left: node.offsetLeft, width: node.offsetWidth, ready: true };
+    // circles (captions): the thumb takes the button's own height and place, so the ring around it is even
+    thumb = { left: node.offsetLeft, width: node.offsetWidth, top: node.offsetTop, height: node.offsetHeight, ready: true };
   }
   $effect(() => { void index; void options.length; measure(); });
   $effect(() => {
     if (!host) return;
+    // the capsule and its buttons: a bar that narrows can shrink the buttons without the capsule changing size
     const watch = new ResizeObserver(measure);
     watch.observe(host);
+    for (const b of host.querySelectorAll(":scope > button")) watch.observe(b);
     return () => watch.disconnect();
   });
 
@@ -54,7 +57,7 @@
 </script>
 
 <div class="seg {size}" class:grow class:stack class:compact class:captions role="radiogroup" aria-label={label} bind:this={host} onkeydown={onkey} tabindex="-1">
-  <span class="thumb" class:ready={thumb.ready} style:transform="translateX({thumb.left}px)" style:width="{thumb.width}px"></span>
+  <span class="thumb" class:ready={thumb.ready} style:transform="translateX({thumb.left}px)" style:width="{thumb.width}px" style:top={captions && thumb.height ? `${thumb.top}px` : null} style:height={captions && thumb.height ? `${thumb.height}px` : null} style:bottom={captions && thumb.height ? "auto" : null}></span>
   {#each options as option (option.value)}
     <button type="button" role="radio" aria-checked={option.value === value} title={option.title} data-spring={option.value} aria-label={(compact || captions) && option.icon ? option.label : undefined}
             tabindex={option.value === value ? 0 : -1} class:on={option.value === value}

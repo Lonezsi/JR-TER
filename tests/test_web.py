@@ -1222,3 +1222,17 @@ def test_keep_playing_is_an_account_setting_that_starts_on(server):
     status, said = server.put("/api/settings", {"autoplay": "no"})
     assert status == 400 and "autoplay" in said["error"]
     server.put("/api/settings", {"autoplay": True})
+
+
+def test_saved_mixer_channels_are_an_account_setting(server):
+    """The DAW's strip menu saves a channel (volume, pan, width, effects) to the account, so a
+    saved channel is there in every song and on every device; the shape and the size are checked."""
+    assert server.get("/api/settings")[1]["channel_presets"] == []
+    one = {"name": " Vocal bus ", "channel": {"volume": 0.7, "pan": 0, "width": 100, "fx": [{"type": "comp", "id": "a"}]}}
+    status, saved = server.put("/api/settings", {"channel_presets": [one]})
+    assert status == 200 and saved["channel_presets"][0]["name"] == "Vocal bus"
+    assert server.get("/api/settings")[1]["channel_presets"][0]["channel"]["fx"][0]["type"] == "comp"
+    assert server.put("/api/settings", {"channel_presets": {"x": 1}})[0] == 400
+    assert server.put("/api/settings", {"channel_presets": [{"name": "", "channel": {}}]})[0] == 400
+    huge = {"name": "Huge", "channel": {"fx": ["x" * 70000]}}
+    assert server.put("/api/settings", {"channel_presets": [huge]})[0] == 400

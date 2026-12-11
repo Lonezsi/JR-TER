@@ -39,6 +39,9 @@
   import { showMenu, contextMenu, type MenuItem } from "$lib/menu.svelte";
   import { DSP_PRESETS } from "../../../../web/daw/dsp.js";
   import DspCard from "./DspCard.svelte";
+  import { channelOf, saved as savedChannels, save as saveChannel, forget as forgetChannel, clip, toFile, fromText, type Channel } from "./channels";
+  import { prompt } from "$lib/dialog.svelte";
+  import { newUnit } from "$lib/audio/rack";
   import type { SoundData } from "$lib/types";
   import { toast } from "$lib/toast.svelte";
   import { chainData, chainOps } from "../../../../web/daw/fxops.js";
@@ -348,6 +351,84 @@
     project.change(() => { f.state = JSON.parse(JSON.stringify(state)); });
   }
 
+  // ---- the channel: copy, paste, save and load a strip's volume, pan, width and effects (channels.ts) ----
+  // The menu opens from the ⋯ by the strip's name, and with a right click or a long press on the name row.
+  function putChannel(c: Channel, said: string) {
+    const before = project.snap();
+    edit(cur, (w) => {
+      // fresh ids, so a pasted effect never shares one with the strip it came from; the master keeps its own limiter's
+      w.obj.fx = (JSON.parse(JSON.stringify(c.fx)) as MixFx[]).slice(0, MAX_FX)
+        .map((f) => ({ ...f, id: w.kind === "m" && f.id === "master" ? "master" : newUnit("gain").id }));
+      if (typeof c.volume === "number") w.obj.volume = c.volume;
+      if (typeof c.pan === "number" && w.kind !== "m") w.obj.pan = c.pan;
+      if (typeof c.width === "number") (w.obj as { width?: number }).width = c.width;
+    });
+    toast(said, "", { label: "Undo", run: () => project.restore(before) });
+  }
+  function putEffects(c: Channel, said: string) { putChannel({ fx: c.fx }, said); }
+  async function copyChannel() {
+    const w = view.from, c = channelOf(w.obj);
+    clip.channel = c; clip.from = w.label;
+    try { await navigator.clipboard?.writeText(toFile(w.label, c)); } catch { /* the copy here still works */ }
+    toast(`${w.label} copied: its level, pan, width and ${c.fx.length} ${c.fx.length === 1 ? "effect" : "effects"}.`);
+  }
+  async function pasteClipboard() {
+    let text = "";
+    try { text = (await navigator.clipboard?.readText()) || ""; } catch { /* not allowed: say so below */ }
+    const got = fromText(text);
+    if (!got) { toast("The clipboard has no channel in it. Copy one from a strip's menu first."); return; }
+    putChannel(got.channel, `${got.name} pasted onto ${view.from.label}.`);
+  }
+  async function saveAs() {
+    const w = view.from;
+    const named = await prompt({ title: "Save this channel", placeholder: w.label, value: w.label, confirm: "Save" });
+    if (!named?.trim()) return;
+    try { await saveChannel(named.trim(), channelOf(w.obj)); toast(`Saved “${named.trim()}”. It's in every song now.`); }
+    catch { toast("That channel could not be saved (too many plugins or scripts in it?)."); }
+  }
+  function toDisk() {
+    const w = view.from;
+    const blob = new Blob([toFile(w.label, channelOf(w.obj))], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `${w.label.replace(/[\\/:*?"<>|]+/g, " ").trim() || "channel"}.channel.json`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  function fromDisk() {
+    const input = document.createElement("input");
+    input.type = "file"; input.accept = ".json,application/json,text/plain";
+    input.onchange = async () => {
+      const f = input.files?.[0]; if (!f) return;
+      const got = fromText(await f.text());
+      if (!got) { toast(`${f.name} is not a JR!TER channel.`); return; }
+      putChannel(got.channel, `${got.name} loaded onto ${view.from.label}.`);
+    };
+    input.click();
+  }
+  function channelMenu(): MenuItem[] {
+    const w = view.from, list = savedChannels(), c = clip.channel;
+    return [
+      { group: `${w.label}: the channel` },
+      { label: "Copy", sub: "level, pan, width and effects", icon: "copy", run: copyChannel },
+      { label: c ? `Paste ${clip.from}` : "Paste", sub: c ? `${c.fx.length} ${c.fx.length === 1 ? "effect" : "effects"}, and its level, pan and width` : "copy a channel first", icon: "paste", disabled: !c, run: () => c && putChannel(c, `${clip.from} pasted onto ${w.label}.`) },
+      { label: "Paste only the effects", icon: "paste", disabled: !c, run: () => c && putEffects(c, `${clip.from}'s effects pasted onto ${w.label}.`) },
+      { label: "Paste from the clipboard", sub: "a channel copied as text, here or in another tab", icon: "paste", run: pasteClipboard },
+      { divider: true },
+      { label: "Save as a channel…", sub: "kept with your account, in every song", icon: "save", run: () => setTimeout(saveAs, 0) },
+      list.length
+        ? { label: "Load a saved channel", icon: "save", sub: `${list.length} saved`, run: () => setTimeout(() => showMenu([
+            { group: "Saved channels" },
+            ...list.map((p) => ({ label: p.name, sub: `${p.channel.fx.length} ${p.channel.fx.length === 1 ? "effect" : "effects"}`, run: () => putChannel(p.channel, `${p.name} loaded onto ${view.from.label}.`) })),
+            { divider: true as const },
+            ...list.map((p) => ({ label: `Delete “${p.name}”`, icon: "trash", danger: true, faint: true, run: () => forgetChannel(p.name).then(() => toast(`“${p.name}” deleted.`)) })),
+          ], { anchor: moreBtn ?? document.body }), 0) }
+        : { label: "Load a saved channel", sub: "none saved yet", icon: "save", disabled: true },
+      { divider: true },
+      { label: "Save to a file", sub: "a text file you can keep or share", icon: "download", run: toDisk },
+      { label: "Load from a file…", icon: "upload", run: fromDisk },
+    ];
+  }
+  let moreBtn = $state<HTMLElement>();
+
   // ---- the effects: FxChain on the picked strip's list ---------------------------------------------
   let lastShape = "";
   const ops = chainOps({
@@ -496,7 +577,7 @@
   <aside class="side" aria-label="{view.from.label}: routing and effects" use:dropTarget={zoneTarget(project, "strip", cur)}>
     <!-- The name, and what you do to the strip itself: rename it in place (the pencil), send it
          somewhere (the arrow; the menu ticks where it goes now), take an insert out. -->
-    <div class="who">
+    <div class="who" use:contextMenu={() => (naming ? null : channelMenu())}>
       {#if naming}
         <input class="field sm" bind:this={nameEl} type="text" value={view.from.label} maxlength="40" aria-label="Name of {view.from.label}"
                onkeydown={(e) => { if (e.key === "Enter") named(true); else if (e.key === "Escape") { e.stopPropagation(); named(false); } }} onblur={() => named(true)} />
@@ -507,8 +588,10 @@
         {#if !naming}<button class="icon-btn sm" onclick={startNaming} aria-label="Rename {view.from.label}" data-tip="Rename"><Icon name="edit" size={15} /></button>{/if}
         <button class="icon-btn sm" onclick={outMenu} aria-haspopup="menu" aria-label="Where {view.from.label} goes: {outName}" data-tip="Goes to {outName}"><Icon name="route" size={15} /></button>
       {/if}
+      <span class="gap"></span>
+      <button class="icon-btn sm" bind:this={moreBtn} onclick={(e) => showMenu(channelMenu(), { anchor: e.currentTarget })} aria-haspopup="menu"
+              aria-label="{view.from.label}: copy, paste, save or load the channel" data-tip="Copy, paste, save or load this channel"><Icon name="more" size={16} /></button>
       {#if view.from.kind === "b"}
-        <span class="gap"></span>
         <button class="icon-btn sm" onclick={dropBus} disabled={view.buses <= 2} aria-label="Take this insert out"
                 data-tip="Take this insert out; what went into it goes to the master"><Icon name="trash" size={15} /></button>
       {/if}

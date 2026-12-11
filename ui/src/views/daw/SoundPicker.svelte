@@ -114,5 +114,7 @@
   .pick { flex: none; }
   /* An instrument chip is a pill edged in its track's hue, so it reads as that instrument wherever it sits. */
   .chip { border-radius: 999px; box-shadow: inset 0 0 0 1px hsl(var(--h, 200) 60% 55% / 0.6); }
-  .round { padding: 0; justify-content: center; }  /* the global .chip is inline-flex: keep the mark in the middle of the round button */
+  .round { padding: 0; justify-content: center; }
+  /* in a bar the round chip is the bar's height: its mark grows the same way as the pill's */
+  :global(.capbar) .round { --imark: max(22px, calc(var(--ctl, 30px) - 14px)); }  /* the global .chip is inline-flex: keep the mark in the middle of the round button */
 </style>

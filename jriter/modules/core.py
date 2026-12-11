@@ -4,6 +4,7 @@ The web UI asks this first and hides any feature the server did not report, whic
 makes removing a module from config actually remove it from the interface rather than
 leaving a button that returns 404.
 """
+import json
 import time
 
 from .. import config, registry, blobs, db, problems
@@ -63,6 +64,8 @@ def put_settings(req):
         raise Error("autoplay must be true or false")
     if "effect_presets" in patch:
         patch["effect_presets"] = _effect_presets(patch["effect_presets"])
+    if "channel_presets" in patch:
+        patch["channel_presets"] = _channel_presets(patch["channel_presets"])
     if "pinned" in patch:
         pinned = patch["pinned"]
         if (not isinstance(pinned, list) or len(pinned) > 100 or not all(
@@ -119,6 +122,30 @@ def _rail(value):
 
 
 EFFECT_KINDS = ("eq", "comp", "drive", "delay", "reverb", "width", "gain", "limiter")
+
+
+#: A saved mixer channel is a strip's volume, pan, width and effects; plugins and scripts make it the
+#: largest thing here, so each gets room for a few, and the list stays small.
+CHANNEL_MOST = 64 * 1024
+CHANNELS_MOST = 50
+
+
+def _channel_presets(value):
+    """Saved mixer channels: a list of {name, channel}, the channel an object whose JSON is at most
+    CHANNEL_MOST characters. The DAW reads it back through its own cleaning (mixer.js), so here
+    only the shape and the size are checked."""
+    if not isinstance(value, list) or len(value) > CHANNELS_MOST:
+        raise Error("channel presets: a list of at most %d" % CHANNELS_MOST)
+    out = []
+    for p in value:
+        name = p.get("name") if isinstance(p, dict) else None
+        channel = p.get("channel") if isinstance(p, dict) else None
+        if not isinstance(name, str) or not name.strip() or len(name) > 80 or not isinstance(channel, dict):
+            raise Error("channel presets: each needs a name and a channel")
+        if len(json.dumps(channel, separators=(",", ":"))) > CHANNEL_MOST:
+            raise Error("channel presets: %s is too big to keep" % name.strip())
+        out.append({"name": name.strip(), "channel": channel})
+    return out
 
 
 def _effect_presets(value):

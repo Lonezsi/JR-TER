@@ -80,6 +80,8 @@ const MEANING = {
   close: "close, take off, deselect",
   trash: "delete",
   copy: "duplicate",
+  paste: "put what was copied here",
+  save: "kept with your account (saved channels)",
   edit: "rename",
   palette: "colour",
   undo: "undo, and bring back something deleted",

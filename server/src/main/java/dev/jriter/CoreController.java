@@ -90,6 +90,7 @@ public class CoreController {
         if (!unknown.isEmpty()) throw new ApiError("not a setting: " + String.join(", ", unknown));
         checkAutoplay(patch);
         if (patch.containsKey("effect_presets")) patch.put("effect_presets", effectPresets(patch.get("effect_presets")));
+        if (patch.containsKey("channel_presets")) patch.put("channel_presets", channelPresets(patch.get("channel_presets")));
         if (patch.containsKey("pinned")) {
             Object pinned = patch.get("pinned");
             boolean ok = pinned instanceof List<?> l && l.size() <= 100;
@@ -163,6 +164,24 @@ public class CoreController {
             throw new ApiError("rail: a thing is {kind, id}");
         out.put("kind", n.get("kind"));
         out.put("id", n.get("id"));
+        return out;
+    }
+
+    /** Saved mixer channels (core.py _channel_presets): [{name, channel}], each channel's JSON at most 64 KB. */
+    private static Object channelPresets(Object value) {
+        if (!(value instanceof List<?> list) || list.size() > 50) throw new ApiError("channel presets: a list of at most 50");
+        List<Object> out = new ArrayList<>();
+        for (Object p : list) {
+            Object name = p instanceof Map<?, ?> m ? m.get("name") : null, ch = p instanceof Map<?, ?> m2 ? m2.get("channel") : null;
+            if (!(name instanceof String n) || n.isBlank() || n.length() > 80 || !(ch instanceof Map<?, ?>))
+                throw new ApiError("channel presets: each needs a name and a channel");
+            String text;
+            try { text = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(ch); } catch (Exception e) { throw new ApiError("channel presets: bad channel"); }
+            if (text.length() > 64 * 1024) throw new ApiError("channel presets: " + n.strip() + " is too big to keep");
+            Map<String, Object> o = new LinkedHashMap<>();
+            o.put("name", n.strip()); o.put("channel", ch);
+            out.add(o);
+        }
         return out;
     }
 
