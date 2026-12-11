@@ -162,7 +162,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" onpointerdown={() => close(false)} oncontextmenu={(e) => { e.preventDefault(); close(false); }}></div>
   <div class="menu glass-2" use:overlay role="menu" bind:this={node} style:left="{at.x}px" style:top="{at.y}px">
-    {@render list(menu.open.items, 0)}
+    <div class="rows">{@render list(menu.open.items, 0)}</div>
   </div>
   {#each stack as level, d}
     <div class="menu glass-2" class:over={level.over} use:overlay role="menu" style:left="{level.x}px" style:top="{level.y}px">
@@ -172,10 +172,12 @@
         </button>
         <div class="divider" role="separator"></div>
       {/if}
-      {#if level.loading}<div class="group" role="status">Loading…</div>
-      {:else if level.failed}<div class="group">Could not load this.</div>
-      {:else if !level.items.length}<div class="group">Nothing here.</div>
-      {:else}{@render list(level.items, d + 1)}{/if}
+      <div class="rows">
+        {#if level.loading}<div class="group" role="status">Loading…</div>
+        {:else if level.failed}<div class="group">Could not load this.</div>
+        {:else if !level.items.length}<div class="group">Nothing here.</div>
+        {:else}{@render list(level.items, d + 1)}{/if}
+      </div>
     </div>
   {/each}
 {/if}
@@ -184,10 +186,13 @@
   /* Only catches the click that closes the menu: no dim and no blur behind a menu. */
   .scrim { position: fixed; inset: 0; z-index: 800; touch-action: none; }
   .menu.over { box-shadow: 0 12px 40px rgb(0 0 0 / 0.45); }
-  .entry.back { color: var(--text-2); }
+  .entry.back { color: var(--text-2); flex: none; }
+  .rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
   .menu {
     position: fixed; z-index: 801; min-width: 210px; max-width: min(320px, 92vw);
-    max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain;
+    /* The rows scroll, not the menu: the glass edge is the menu's ::after, and in a box that
+       scrolls it would scroll away with the rows. A submenu's Back row stays put above them. */
+    max-height: calc(100dvh - 16px); display: flex; flex-direction: column; overflow: hidden;
     padding: var(--s1); border-radius: var(--r-md);
     animation: pop 140ms var(--ease) both; transform-origin: top left;
   }
@@ -225,7 +230,8 @@
   @media (hover: hover) {
     .entry:hover .label .sub { color: var(--text-2); }
   }
-  .divider { height: 1px; margin: var(--s1) var(--s2); background: var(--line-2); }
+  .divider { height: 1px; flex: none; margin: var(--s1) var(--s2); background: var(--line-2); }
+  .rows > * { flex: none; }
   .group { padding: var(--s2) var(--s3) var(--s1); font: 600 var(--t-xs)/1.2 var(--font);
  color: var(--text-3);
            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
