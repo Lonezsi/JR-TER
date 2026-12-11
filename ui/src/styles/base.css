@@ -316,6 +316,12 @@ html[data-blur="off"] .under-glass {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+/* Just after the tab comes back (lib/glass revive): without a blur for two frames, so the
+   browser throws away a stale or white backdrop and reads it again. */
+html[data-reviving] :is(.glass, .glass-2, .card, .under-glass) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 html[data-blur="off"] :is(.glass, .glass-2, .card) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

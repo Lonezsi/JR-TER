@@ -17,7 +17,7 @@ import { GlassGL, type PaneInfo, type Speck } from "./gl";
 import { dust as dust2d } from "../ambient";
 import { clamp } from "../util";
 
-export const glass = $state({ active: false, held: false });
+export const glass = $state({ active: false, held: false, revived: 0 });
 
 let gl: GlassGL | null = null;
 let canvas: HTMLCanvasElement | null = null;
@@ -417,8 +417,26 @@ export const glassGL = {
   },
 };
 
+/* The tab came back (Android drops a background tab's graphics memory): rebuild the canvas,
+ * draw it once more even while it is held, and have the browser's blur re-read its backdrop. */
+function revive() {
+  const root = document.documentElement;
+  root.setAttribute("data-reviving", "");
+  requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute("data-reviving")));
+  glass.revived++;
+  if (!wanted) return;
+  if (gl && gl.lost) { stop(); start(); return; }
+  if (!gl) { if (canvas) start(); return; }
+  size();
+  gl.redrawAll();
+  heldDrawn = ""; heldKey = ""; heldSince = 0;
+  try { draw(performance.now()); } catch (e) { console.warn("[glass] redraw failed", e); }
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener("resize", size);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) revive(); });
+  window.addEventListener("pageshow", revive);
   // The theme switches without a reload: the dust goes with the dark and comes back with it.
   new MutationObserver(() => {
     if (!gl) return;

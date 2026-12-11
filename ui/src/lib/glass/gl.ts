@@ -686,6 +686,12 @@ export class GlassGL {
   /** Is a cross fade still running, so the caller keeps asking for frames. */
   get busy() { return this.fading; }
 
+  /** The browser took the graphics memory away (a tab left in the background). */
+  get lost() { return this.gl.isContextLost(); }
+
+  /** Draw every stage again on the next render(), as after a tab comes back. */
+  redrawAll() { this.dirtyGround = this.dirtySpecks = this.dirtyBlur = this.dirtyFrame = true; }
+
   /** Ask for the frame to be drawn again on the next render(). */
   touch() { this.dirtyFrame = true; }
 

@@ -122,8 +122,13 @@ void main() {
 }`;
 
   onMount(() => {
-    const gl = cv.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
-    if (!gl) return;
+    let gl!: WebGL2RenderingContext;
+    let draw: ((t: number) => void) | null = null;
+    let raf = 0, last = 0;
+    const init = () => {
+    const ctx = cv.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!ctx) return;
+    gl = ctx;
     const sh = (type: number, src: string) => {
       const s = gl.createShader(type)!;
       gl.shaderSource(s, src); gl.compileShader(s);
@@ -147,9 +152,8 @@ void main() {
     // The blur below spreads a few px; it stops at the pane's own edge.
     cv.style.clipPath = `inset(0 round ${radius}px)`;
 
-    let raf = 0, last = 0;
-    const frame = (t: number) => {
-      raf = requestAnimationFrame(frame);
+    draw = (t: number) => {
+      if (gl.isContextLost()) return;
       if (t - last < 1000 / 30) return;
       last = t;
       const box = cv.getBoundingClientRect();
@@ -178,8 +182,21 @@ void main() {
       gl.uniform4fv(uSpeck, data);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     };
+    };
+    init();
+    const frame = (t: number) => { raf = requestAnimationFrame(frame); draw?.(t); };
+    // A tab left in the background can lose its graphics memory: set up again when it is back.
+    const lost = (e: Event) => { e.preventDefault(); draw = null; };
+    const back = () => init();
+    cv.addEventListener("webglcontextlost", lost);
+    cv.addEventListener("webglcontextrestored", back);
     raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); gl.getExtension("WEBGL_lose_context")?.loseContext(); };
+    return () => {
+      cancelAnimationFrame(raf);
+      cv.removeEventListener("webglcontextlost", lost);
+      cv.removeEventListener("webglcontextrestored", back);
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    };
   });
 </script>
 
