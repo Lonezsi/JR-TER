@@ -7,7 +7,7 @@
   import { onDestroy } from "svelte";
   import Icon from "$ui/Icon.svelte";
   import Segmented from "$ui/Segmented.svelte";
-  import type { DawProject } from "./project.svelte";
+  import type { DawProject, RenderResult } from "./project.svelte";
 
   let { project }: { project: DawProject } = $props();
   const fine = !matchMedia("(pointer: coarse)").matches;
@@ -30,28 +30,28 @@
 
   const db = (p: number) => (Number.isFinite(p) ? `${p.toFixed(1)} dB` : "silent");
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-  const last = $derived(project.last);
+  const renders = $derived(project.renders);
+  const last = $derived(renders[0] ?? null);
+  const WHAT: Record<string, string> = { pattern: "Pattern", song: "Song", loop: "Loop" };
+  const when = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-  // Hearing the last render.
+  // Hearing a render: one plays at a time, so going from one to the next is A/B.
   let audio: HTMLAudioElement | null = null, url = "";
-  let playing = $state(false);
-  function drop() { audio?.pause(); audio = null; playing = false; if (url) URL.revokeObjectURL(url); url = ""; }
-  $effect(() => { void last; drop(); });
+  let playing = $state<number | null>(null); // the `at` of the one playing
+  function drop() { audio?.pause(); audio = null; playing = null; if (url) URL.revokeObjectURL(url); url = ""; }
   onDestroy(drop);
-  function hear() {
-    if (!last) return;
-    if (audio && playing) { audio.pause(); audio.currentTime = 0; playing = false; return; }
-    if (!audio) {
-      url = URL.createObjectURL(new Blob([last.bytes as BlobPart], { type: "audio/wav" }));
-      audio = new Audio(url);
-      audio.onended = () => { playing = false; };
-    }
+  function hear(x: RenderResult) {
+    const same = playing === x.at;
+    drop();
+    if (same) return;
+    url = URL.createObjectURL(new Blob([x.bytes as BlobPart], { type: "audio/wav" }));
+    audio = new Audio(url);
+    audio.onended = () => { playing = null; };
     project.stop();
-    audio.play().then(() => { playing = true; }).catch(() => { playing = false; });
+    audio.play().then(() => { playing = x.at; }).catch(() => { playing = null; });
   }
-  function save() {
-    if (!last) return;
-    const u = URL.createObjectURL(new Blob([last.bytes as BlobPart], { type: "audio/wav" }));
+  function save(x: RenderResult) {
+    const u = URL.createObjectURL(new Blob([x.bytes as BlobPart], { type: "audio/wav" }));
     const a = document.createElement("a");
     a.href = u; a.download = (project.name || "daw-render") + ".wav";
     document.body.append(a); a.click(); a.remove();
@@ -92,9 +92,25 @@
         <span title="Length">{clock(last.secs)}</span>
         <span title="Loudest point">{db(last.peak)}</span>
         <span class="grow"></span>
-        <button class="icon-btn" class:on={playing} onclick={hear} aria-label={playing ? "Stop" : "Hear it"} title={playing ? "Stop" : "Hear the render"} data-daw="render-hear"><Icon name={playing ? "stop" : "play"} size={18} /></button>
-        <button class="icon-btn" onclick={save} aria-label="Download" title="Download the .wav" data-daw="render-save"><Icon name="download" size={18} /></button>
+        <button class="icon-btn" class:on={playing === last.at} onclick={() => hear(last)} aria-label={playing === last.at ? "Stop" : "Hear it"} title={playing === last.at ? "Stop" : "Hear the render"} data-daw="render-hear"><Icon name={playing === last.at ? "stop" : "play"} size={18} /></button>
+        <button class="icon-btn" onclick={() => save(last)} aria-label="Download" title="Download the .wav" data-daw="render-save"><Icon name="download" size={18} /></button>
       </div>
+      {#if renders.length > 1}
+        <!-- the ones before, this visit only: hear one, then the newest, to compare two mixes -->
+        <ul class="before" aria-label="Earlier renders" data-daw="render-before">
+          {#each renders.slice(1) as x (x.at)}
+            <li>
+              <svg class="mini" viewBox="0 0 160 40" preserveAspectRatio="none" aria-hidden="true">
+                {#each x.wave as p, i (i)}<rect x={i} y={20 - Math.max(0.5, p * 19)} width="0.7" height={Math.max(1, p * 38)} />{/each}
+              </svg>
+              <span class="what">{WHAT[x.what] ?? "Render"} · {when(x.at)}</span>
+              <span class="num">{clock(x.secs)} · {db(x.peak)}</span>
+              <button class="icon-btn sm" class:on={playing === x.at} onclick={() => hear(x)} aria-label={playing === x.at ? "Stop" : `Hear the ${when(x.at)} render`} title={playing === x.at ? "Stop" : "Hear it"}><Icon name={playing === x.at ? "stop" : "play"} size={14} /></button>
+              <button class="icon-btn sm" onclick={() => save(x)} aria-label={`Download the ${when(x.at)} render`} title="Download the .wav"><Icon name="download" size={14} /></button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </section>
   {:else}
     <!-- before the first render, the place it will land: a flat line and what will show there -->
@@ -111,6 +127,11 @@
   .tail { height: var(--ctl); }
   .tail .icon-btn { width: 32px; height: 32px; }
   .val { min-width: 5ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; font-size: var(--t-sm); }
+  .before { list-style: none; margin: 0; padding: var(--s2) 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--s1); }
+  .before li { display: flex; align-items: center; gap: var(--s2); min-width: 0; font-size: var(--t-xs); color: var(--text-2); }
+  .before .mini { width: 56px; height: 18px; flex: none; fill: var(--text-3); }
+  .before .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .before .num { font-variant-numeric: tabular-nums; color: var(--text-3); white-space: nowrap; }
   .result { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); }
   .wave { width: 100%; height: 72px; display: block; fill: var(--accent, currentColor); opacity: 0.85; }
   .meta { display: flex; align-items: center; gap: var(--s3); font-variant-numeric: tabular-nums; font-size: var(--t-sm); color: var(--text-2); }

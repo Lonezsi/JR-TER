@@ -72,7 +72,8 @@ export const dawNow = $state<{ project: DawProject | null }>({ project: null });
 /** Save a file the browser offers as a download. */
 /** The Render tab's settings. */
 export type RenderSettings = { what: "pattern" | "song" | "loop"; tail: number; normalize: boolean; stems: boolean; where: "keep" | "download" };
-export type RenderResult = { bytes: Uint8Array; secs: number; peak: number; wave: number[]; at: number };
+const RENDERS_KEPT = 4;
+export type RenderResult = { bytes: Uint8Array; secs: number; peak: number; wave: number[]; at: number; what: string };
 const RENDER_KEY = "jriter-daw:render";
 function loadRender(): RenderSettings {
   const d: RenderSettings = { what: "song", tail: 2, normalize: false, stems: false, where: "keep" };
@@ -128,7 +129,10 @@ export class DawProject {
   bouncing = $state(false);
   /** The Render tab's settings (remembered in this browser) and what the last render made. */
   render = $state<RenderSettings>(loadRender());
-  last = $state.raw<RenderResult | null>(null);
+  /** This visit's renders, newest first: a few, to hear two mixes side by side. Kept in memory only
+   *  (the kept ones are in the song's versions or the Inbox), so at most RENDERS_KEPT and about 150 MB. */
+  renders = $state.raw<RenderResult[]>([]);
+  get last(): RenderResult | null { return this.renders[0] ?? null; }
   /** The view on screen, told to friends ("X is on the mixer"). Set by the screen. */
   view = "song";
   private history = createHistory();
@@ -961,7 +965,11 @@ export class DawProject {
         return;
       }
       const o = await renderBounce(this.song, this.tp, (text) => toast(text), opts);
-      this.last = { bytes: o.bytes, secs: o.secs, peak: o.peak, wave: waveOf(o.channels[0]), at: Date.now() };
+      {
+        const one: RenderResult = { bytes: o.bytes, secs: o.secs, peak: o.peak, wave: waveOf(o.channels[0]), at: Date.now(), what: r.what };
+        let size = 0;
+        this.renders = [one, ...this.renders].slice(0, RENDERS_KEPT).filter((x) => (size += x.bytes.length) <= 150e6 || x === one);
+      }
       if (r.where === "download") { download((this.name || "daw-render") + ".wav", o.bytes as BlobPart, "audio/wav"); toast("Rendered and downloaded."); }
       else {
         const j = await keepBounce({ bytes: o.bytes, secs: o.secs, songId: id, api: apiPrefix(this.share), text: id ? songToText(this.song) : "" });
