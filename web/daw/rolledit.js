@@ -4,10 +4,11 @@
 // roll, which keeps its own copy until the classic page is deleted. Tested in tests/daw/rolledit.test.mjs.
 //
 // deps: { song(), sel(), step(), minLen(), pxBeat(), change(fn), preview(track, note),
-//         snap() -> text to put back, undoToast(text, before), coarse, glidy() -> new notes glide }
+//         snap() -> text to put back, undoToast(text, before), coarse, glidy() -> new notes glide,
+//         rowPx() -> a row's height, bpm() } (the last two let a press land exactly on a glidy note's ribbon)
 import { spanOf, transpose, nudge, duplicate, placeAt, quantize, inBox, stretchEnds, stretchStarts, inRange, sliceAt, chopNotes } from "./rollops.js";
 import { snapFloor, snapRound } from "./snap.js";
-import { GLIDE_DEFAULT } from "./glide.js";
+import { GLIDE_DEFAULT, glideFrom, ribbonLine, ribbonOutline, insideOutline } from "./glide.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Past the pattern's end the roll keeps going for two shaded bars; a note put there grows the pattern. */
@@ -29,11 +30,20 @@ export function createRollEdit(deps) {
     if (need > song.bars) song.bars = need;
   };
   const pickedNotes = () => { const t = track(); return t ? t.notes.filter((n) => picked.has(n)) : []; };
+  // A glidy note (or one with vibrato) is where its ribbon is drawn: inside the very outline the Roll
+  // draws (same points, same thickness). c.pf is the pitch under the pointer with fractions.
+  const onRibbon = (t, n, c) => {
+    const row = deps.rowPx?.() || 14, pb = deps.pxBeat(), dur = (n.length * 60) / (deps.bpm?.() || 120);
+    if (c.beat < n.start - 0.5 * row / pb || c.beat > n.start + n.length + 0.5 * row / pb) return false;
+    const line = ribbonLine(n, n.glide ? glideFrom(t.notes, n) : null, dur, (b) => b * pb, (p) => -p * row, Math.round(Math.min(400, Math.max(12, n.length * pb / 2))));
+    return insideOutline(ribbonOutline(line, row - 2), c.beat * pb, -(c.pf ?? c.pitch) * row);
+  };
   const hit = (c) => {
     const t = track();
     if (!t) return null;
     for (let i = t.notes.length - 1; i >= 0; i--) {
       const n = t.notes[i];
+      if (n.glide || n.vib) { if (onRibbon(t, n, c)) return n; continue; }
       if (n.pitch === c.pitch && c.beat >= n.start && c.beat <= n.start + n.length) return n;
     }
     return null;
@@ -335,8 +345,12 @@ export function createRollEdit(deps) {
   }
 
   return {
-    /** The glidy notes whose curves can be dragged: the picked ones, or the last one touched. */
-    glideOwners() { const t = track(); if (!t) return []; const p = pickedNotes().filter((n) => n.glide); return p.length ? p : last && last.glide && t.notes.includes(last) ? [last] : []; },
+    /** The glidy notes whose curves can be dragged: the picked ones. */
+    glideOwners() { return pickedNotes().filter((n) => n.glide); },
+    /** Vibrato on the notes given: depth in cents (0 takes it off) and rate in Hz. */
+    setVib(notes, depth, rate) {
+      deps.change(() => { for (const n of notes) { if (depth >= 0.5) n.vib = [Math.round(depth), Math.round(rate * 10) / 10]; else delete n.vib; } });
+    },
     /** Set one inner point of the curve (1 or 2) on every note given: they share the shape. */
     setGlidePoint(notes, which, x, y) {
       deps.change(() => { for (const n of notes) { const g = [...(n.glide || GLIDE_DEFAULT)]; g[which === 1 ? 0 : 2] = clamp(x, 0, 1); g[which === 1 ? 1 : 3] = clamp(y, -1, 2); n.glide = g; } });

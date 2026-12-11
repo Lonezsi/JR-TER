@@ -77,7 +77,7 @@ export function createSynth(ctx, opts = {}) {
   }
 
   function synthNote(note, dest) {
-    bending = note.slide ? note : null;
+    bending = note.slide || note.vib ? note : null;
     try { return synthNoteOf(note, dest); } finally { bending = null; }
   }
   function synthNoteOf({ instrument, pitch, time, length, velocity }, dest) {
