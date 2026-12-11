@@ -31,6 +31,17 @@
 
   let { project, onedit }: { project: DawProject; onedit: (view: DawView) => void } = $props();
   let layW = $state(0); // the Layout's width: narrow, the pattern picker shows only its badge
+  // and narrower still, the picked clip's three actions fold into one capsule button (as the Roll's tools do)
+  const foldClip = $derived(layW > 0 && layW < (matchMedia("(pointer: coarse)").matches ? 360 : 320));
+  function clipMenu(e: MouseEvent) {
+    if (!sel) return;
+    showMenu([
+      { group: "The picked clip" },
+      { label: "Edit", sub: "its pattern in the Roll", icon: "piano", run: () => edit(selected) },
+      { label: "Split", sub: "cut it in half", icon: "scissors", disabled: sel.length < 2 / QB, run: split },
+      { label: "Delete", icon: "trash", danger: true, run: () => remove(selected) },
+    ], { anchor: e.currentTarget as HTMLElement });
+  }
 
   const BAR_PX = 36;   // one bar at zoom 1
   const MIN_PX = 16;   // auto snap: the finest step still this wide on screen
@@ -380,11 +391,17 @@
     </div>
     <span class="tool" data-daw="ends"><Segmented size="sm" captions label="Clip ends" value={ends} options={ENDS} tips={{ repeat: "Repeat: drag a clip's end to play more of its pattern, again and again.", stretch: "Stretch: drag a clip's end to stretch its notes, slower when longer." }} onchange={(v) => setEnds(v)} /></span>
     {#if sel}
-      <span class="onclip" role="group" aria-label="The picked clip">
-        <button class="icon-btn sm" onclick={() => edit(selected)} data-tip="Edit this clip's pattern in the Roll (Enter)" aria-label="Edit the clip"><Icon name="piano" size={16} /></button>
-        <button class="icon-btn sm" disabled={sel.length < 2 / QB} onclick={split} data-tip="Cut the clip in half" aria-label="Split the clip"><Icon name="scissors" size={16} /></button>
-        <button class="icon-btn sm" onclick={() => remove(selected)} data-tip="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={16} /></button>
-      </span>
+      <!-- the picked clip's actions, in the Roll's tool capsule (controls.css .capsule); narrow, folded to one -->
+      {#if foldClip}
+        <span class="cp onclip"><button class="foldcap" aria-haspopup="menu" aria-label="The picked clip" data-daw="clipfold" onclick={clipMenu}>
+            <span class="knob"><Icon name="piano" size={14} /></span><Icon name="chev-down" size={10} /></button><span class="cap" aria-hidden="true">Clip</span></span>
+      {:else}
+        <span class="capsule onclip" role="group" aria-label="The picked clip">
+          <button class="cb" onclick={() => edit(selected)} data-tip="Edit this clip's pattern in the Roll (Enter)" aria-label="Edit the clip"><Icon name="piano" size={14} /><span class="cap" aria-hidden="true">Edit</span></button>
+          <button class="cb" disabled={sel.length < 2 / QB} onclick={split} data-tip="Cut the clip in half" aria-label="Split the clip"><Icon name="scissors" size={14} /><span class="cap" aria-hidden="true">Split</span></button>
+          <button class="cb danger" onclick={() => remove(selected)} data-tip="Delete the clip (Delete)" aria-label="Delete the clip"><Icon name="trash" size={14} /><span class="cap" aria-hidden="true">Delete</span></button>
+        </span>
+      {/if}
     {/if}
     <span class="cp more"><button class="icon-btn sm" aria-haspopup="menu" aria-label="More for the Layout" data-daw="layoutmore" data-tip="Render or split the clip, automate, snap, zoom" onclick={layoutMore}>
       <Icon name="more" size={18} />
@@ -440,7 +457,6 @@
   /* The same bar as the Roll's: the shared .capbar (controls.css), --ctl tall with a caption under each. */
   .ltop :global(.patpick) { height: var(--ctl); }
   .ltop :global(.patpick .what) { display: none; }
-  .ltop .onclip { align-self: center; }
   .ltop :global(.patpick .truncate) { font-size: var(--t-xs); }
   /* the pattern shrinks (its name cut short) before anything wraps */
   .duo { display: flex; gap: var(--s2); min-width: 0; flex: 0 1 auto; }
@@ -449,7 +465,7 @@
   /* sized to its name like the Roll's, never stretched across the bar */
   .duo > .cp:first-child { flex: 0 3 auto; min-width: 0; }
   .duo :global(.patpick) { flex: 0 1 auto; min-width: 72px; max-width: 200px; }
-  .ltop .onclip { display: flex; gap: 2px; }
+  .ltop .onclip { flex: none; }
   .ltop .more { margin-left: auto; flex: none; }
   /* Narrow (a phone): one row, like the Roll's. The pattern is its badge, the gaps tighten, and a picked
      clip's three buttons come in before More at a touch smaller, so nothing is squeezed or pushed off. */
@@ -457,8 +473,6 @@
   @container layout (max-width: 460px) {
     .ltop { column-gap: var(--s1); }
     .ltop .duo { flex: none; }
-    .ltop .onclip { gap: 0; }
-    .ltop .onclip :global(.icon-btn) { width: 34px; height: 34px; }
   }
   .snap { display: inline-flex; align-items: center; gap: var(--s2); }
 

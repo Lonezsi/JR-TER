@@ -611,7 +611,7 @@
         <!-- too narrow for four: the tools fold into one button wearing the current tool; it opens the other three -->
         {@const cur = TOOLS.find((t) => t.value === tool) ?? TOOLS[0]}
         <!-- the same capsule as the four, holding only the current one, with a small arrow: it opens the rest -->
-        <span class="cp"><button class="foldtool" aria-haspopup="menu" aria-label="Tool: {cur.label}" data-daw="toolpick" onclick={toolMenu}>
+        <span class="cp"><button class="foldcap" aria-haspopup="menu" aria-label="Tool: {cur.label}" data-daw="toolpick" onclick={toolMenu}>
             <span class="knob"><Icon name={cur.icon} size={14} /></span><Icon name="chev-down" size={10} /></button><span class="cap" aria-hidden="true">{cur.label}</span></span>
       {:else}
         <span class="tool"><Segmented size="sm" captions label="Tool" value={tool} options={TOOLS.map((t) => ({ ...t, title: COARSE ? t.title.replace(/ \([A-Z]\)/, "") : t.title }))} tips={TOOL_TIPS} onchange={(t) => (tool = t)} /></span>
@@ -672,13 +672,6 @@
   .rbar.narrow .room { display: none; }
   .rbar.narrow .rest { flex: 0 1 auto; flex-wrap: nowrap; }
   .rbar :global(.chip.round) { width: var(--ctl); height: var(--ctl); }
-  /* the folded tools: Segmented's capsule (ui/Segmented.svelte .seg) with its thumb round the current tool */
-  .foldtool { display: inline-flex; align-items: center; gap: 2px; height: var(--ctl); padding: 0 6px 0 4px; border-radius: var(--r-pill);
-    background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); color: var(--text-2); cursor: pointer; }
-  .foldtool .knob { display: inline-grid; place-items: center; width: calc(var(--ctl) - 10px); height: calc(var(--ctl) - 10px); border-radius: 50%; color: var(--text);
-    background: color-mix(in srgb, var(--text) 13%, transparent); border: 1px solid var(--line-2);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.35); }
-  .foldtool:hover, .foldtool:focus-visible { color: var(--text); }
   /* a phone: one row (pattern, sound, the four tools, More), so the gaps close up and the tools touch */
   .rbar.narrow { flex-wrap: nowrap; column-gap: var(--s1); }
   .rbar.narrow .rest :global(.seg.captions) { gap: 0; padding-inline: 1px; }
