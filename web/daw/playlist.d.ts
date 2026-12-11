@@ -23,3 +23,9 @@ export function stretchClip(song: DawSong, i: number, length: number): void;
 export function unstretchClip(song: DawSong, i: number): void;
 export function freeLane(song: DawSong, from: number, start: number, length: number): number;
 export function splitByTrack(song: DawSong, k: number): number[];
+// groups of clips (the Layout's picked clips)
+export function moveClips(clips: Clip[], dLane: number, dBars: number): void;
+export function pasteClips(song: unknown, clips: Clip[], atBar: number): Clip[];
+export function duplicateClips(song: unknown, clips: Clip[]): Clip[];
+export function quantizeClips(clips: Clip[], stepBars: number): void;
+export function removeClips(song: unknown, clips: Clip[]): void;
