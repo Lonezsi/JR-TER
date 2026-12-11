@@ -697,7 +697,7 @@
   .strip.add:disabled { opacity: 0.4; cursor: default; }
   @media (hover: hover) { .strip.add:not(:disabled):hover { color: var(--text); border-color: var(--accent-line); } }
   .strip.add:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .grip { display: grid; place-items: center; width: 100%; height: 24px; border: 0; background: none; color: var(--text-3); cursor: grab; touch-action: none; border-radius: 8px; padding: 0; }
+  .grip { margin-top: auto; display: grid; place-items: center; width: 100%; height: 24px; border: 0; background: none; color: var(--text-3); cursor: grab; touch-action: none; border-radius: 8px; padding: 0; }
   .grip.blank { cursor: default; }
   .grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   @media (hover: hover) { .grip:not(.blank):hover { color: var(--text); } }
@@ -718,11 +718,12 @@
   .label { font-size: var(--t-sm); font-weight: 600; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sel .label { color: var(--accent-text); }
 
-  .pan { width: 100%; display: grid; place-items: center; min-height: 30px; }
-  .pan.blank { height: 30px; }
-  /* A track strip's sound picker; master and buses keep the same gap so the faders line up. */
-  .snd { min-height: 30px; display: grid; place-items: center; }
-  .mid { display: flex; align-items: stretch; gap: var(--s1); height: 150px; }
+  /* Every row of a strip has a fixed height, and a strip without that control (the master's pan, a bus's
+     sound or solo) keeps the empty row: the same thing is at the same height on every strip. */
+  .pan { width: 100%; display: grid; place-items: center; height: 34px; flex: none; }
+  .snd { height: 34px; flex: none; display: grid; place-items: center; }
+  @media (pointer: coarse) { .pan { height: 40px; } .snd { height: 44px; } }
+  .mid { display: flex; align-items: stretch; gap: var(--s1); height: 150px; flex: none; }
   .meter { width: 6px; border-radius: 3px; background: var(--line-2); position: relative; overflow: hidden; }
   .meter i {
     position: absolute; left: 0; right: 0; bottom: 0; border-radius: 3px;
@@ -738,8 +739,8 @@
   }
   @media (pointer: coarse) { .fader { width: 32px; } }
   .fader::-webkit-slider-thumb { margin-top: 0; margin-left: -5.5px; border-radius: 5px; height: 12px; width: 16px; }
-  .db { font-size: var(--t-xs, 11px); color: var(--text-3); font-variant-numeric: tabular-nums; }
-  .ms { display: flex; gap: var(--s1); min-height: 26px; align-items: center; }
+  .db { font-size: var(--t-xs, 11px); line-height: 14px; height: 14px; flex: none; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .ms { display: flex; gap: var(--s1); height: 26px; flex: none; align-items: center; }
   .msb {
     width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line-2); background: transparent;
     color: var(--text-2); font: inherit; font-size: var(--t-xs, 11px); font-weight: 700; cursor: pointer;
@@ -748,11 +749,12 @@
   .msb.solo.on { background: var(--accent-soft); color: var(--accent-text); }
   /* A finger needs 40px: mute over solo, so two of them still fit a strip. */
   @media (pointer: coarse) {
-    .ms { flex-direction: column; min-height: 0; gap: var(--s2); }
+    .ms { flex-direction: column; justify-content: flex-start; height: calc(80px + var(--s2)); gap: var(--s2); }
     .msb { width: 40px; height: 40px; }
   }
-  .out { font-size: var(--t-xs, 11px); color: var(--text-3); min-height: 1.2em; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .foot { min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
+  .out { font-size: var(--t-xs, 11px); color: var(--text-3); height: 14px; line-height: 14px; flex: none; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .foot { height: 56px; flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
+  @media (pointer: coarse) { .foot { height: 84px; } }
   .route {
     width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-2); background: transparent;
     color: var(--text-3); cursor: pointer; display: grid; place-items: center; transition: background var(--fast), color var(--fast);
