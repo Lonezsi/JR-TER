@@ -36,6 +36,14 @@
   const cur = $derived(typeof value === "number" ? pats[value] : null);
   const ext = $derived(typeof value === "string" ? extra.find((x) => x.value === value) : null);
 
+  // Who has notes in pattern k: the open one lives in the tracks, the others in song.patterns (pattern.js).
+  function players(k: number): string {
+    const song = project.song as unknown as { pattern?: number; tracks: { name?: string; notes?: unknown[] }[]; patterns?: { tracks?: { notes?: unknown[] }[] }[] };
+    const open = (Number(song.pattern) || 0) === k;
+    const names = song.tracks.filter((t, i) => ((open ? t.notes : song.patterns?.[k]?.tracks?.[i]?.notes) || []).length).map((t) => String(t.name));
+    return names.length ? (names.length > 3 ? `${names.slice(0, 3).join(", ")} +${names.length - 3}` : names.join(", ")) : "Empty";
+  }
+
   let btn = $state<HTMLButtonElement>();
   function make(dup: boolean) {
     let made = 0;
@@ -59,7 +67,9 @@
   function open() {
     if (!btn) return;
     showMenu([
-      ...pats.map((p) => ({ label: `${p.k + 1}. ${p.name}`, checked: value === p.k, run: () => onpick(p.k) })),
+      // each pattern wears its badge and says who plays in it, so you can find the one with the bass
+      ...pats.map((p) => ({ label: p.name, sub: players(p.k), tag: { text: String(p.k + 1), hue: p.hue, label: `Pattern ${p.k + 1}` },
+        checked: value === p.k, run: () => onpick(p.k) })),
       ...(extra.length ? [{ divider: true as const }, ...extra.map((x) => ({ label: x.label, icon: x.icon, checked: value === x.value, run: () => onpick(x.value) }))] : []),
       { divider: true as const },
       { label: "New pattern", icon: "plus", run: () => make(false) },
