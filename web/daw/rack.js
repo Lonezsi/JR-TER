@@ -204,6 +204,8 @@ export const UNITS = {
       { key: "high", label: "High, over 4 kHz", min: 0, max: 100, step: 1, unit: "%", value: 10 },
       { key: "attack", label: "Attack", min: 0, max: 100, step: 1, unit: "ms", value: 5 },
       { key: "release", label: "Release", min: 10, max: 1000, step: 5, unit: "ms", value: 150 },
+      // how many bands (duck-worklet.js): more splits the sound finer, each band blended between low, mid and high
+      { key: "detail", label: "Detail", min: 3, max: 8, step: 1, unit: "bands", value: 3 },
     ],
   },
 };
@@ -270,7 +272,7 @@ export function summary(unit, data) {
     }
     case "lfo": return `${unit.target === "pan" ? "pan" : unit.target === "filter" ? "filter" : "volume"} · ${unit.sync && unit.sync !== "off" ? unit.sync : fmt(v("rate"), "Hz")}`;
     case "sc": return `${fmt(v("depth"), "%")} · ${fmt(v("threshold"), "dB")}`;
-    case "scmb": return `${fmt(v("low"), "%")} / ${fmt(v("mid"), "%")} / ${fmt(v("high"), "%")}`;
+    case "scmb": return `${fmt(v("low"), "%")} / ${fmt(v("mid"), "%")} / ${fmt(v("high"), "%")}${v("detail") > 3 ? ` · ${v("detail")} bands` : ""}`;
     case "sidechain": return unit.dir === "voice" ? "ducks the render" : "ducked by the render";
     default: return "";
   }

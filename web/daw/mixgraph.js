@@ -108,7 +108,7 @@ export function createMixer(ctx) {
   // feeds from the strip named in fx.src (taken before that strip's fader, so muting or lowering it doesn't stop the ducking).
   const ducks = new Set();
   const duckOpts = (f) => ({ threshold: f.threshold, depth: f.depth ?? 70, attack: f.attack, release: f.release,
-    multiband: f.type === "scmb", low: f.low ?? 80, mid: f.mid ?? 40, high: f.high ?? 10 });
+    multiband: f.type === "scmb", low: f.low ?? 80, mid: f.mid ?? 40, high: f.high ?? 10, bands: f.detail ?? 3 });
   function duck(fx) {
     const inp = gain(1), out = gain(1), key = gain(1);
     inp.connect(out);

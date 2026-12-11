@@ -8,12 +8,30 @@
 // input's channels, so a mono track stays mono and its pan law is unchanged.
 // The key's level is followed in dB with an attack and a release; every dB it is over the threshold takes
 // the sound down, up to `depth` % less volume once the key is DUCK_RANGE dB over. Single band: one follower, one gain.
-// Multiband: both the sound and the key are split at LOW_X and HIGH_X Hz into three bands, each band
-// follows its own key band and has its own depth (low, mid, high), and the bands are added back.
+// Multiband: both the sound and the key are split into `bands` bands (the Detail knob, 3 to 8; 3 by default),
+// at crossovers spread evenly in octaves from LOW_X to HIGH_X Hz (3 bands: exactly LOW_X and HIGH_X). Each band
+// follows its own key band and ducks by its own depth, blended from low, mid and high across the bands
+// (bandDepths), and the bands are added back.
 // The split is Linkwitz-Riley (4th order), so with no ducking the three bands add back to the same loudness.
 
 export const DUCK_RANGE = 6;
 export const LOW_X = 250, HIGH_X = 4000;
+export const MIN_BANDS = 3, MAX_BANDS = 8;
+const bandCount = (n) => Math.max(MIN_BANDS, Math.min(MAX_BANDS, Math.round(Number.isFinite(n) ? n : MIN_BANDS)));
+
+/** The crossover frequencies for `n` bands: n - 1 of them, evenly spaced in octaves from LOW_X to HIGH_X. */
+export function crossovers(n) {
+  const b = bandCount(n);
+  return Array.from({ length: b - 1 }, (_, i) => LOW_X * (HIGH_X / LOW_X) ** (i / (b - 2)));
+}
+/** Each band's depth (%) for `n` bands: low at the bottom band, mid in the middle, high at the top, in between blended. */
+export function bandDepths(n, low, mid, high) {
+  const b = bandCount(n);
+  return Array.from({ length: b }, (_, i) => {
+    const t = i / (b - 1);
+    return t <= 0.5 ? low + (mid - low) * (t * 2) : mid + (high - mid) * ((t - 0.5) * 2);
+  });
+}
 
 /** The gain (1 = untouched) for a key `over` dB over the threshold, with a depth of `depth` percent. */
 export function duckGain(over, depth) {
@@ -34,10 +52,25 @@ function biquad(type, hz, sr) {
   return (x) => { const y = b0 * x + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
 }
 const lr4 = (type, hz, sr) => { const a = biquad(type, hz, sr), b = biquad(type, hz, sr); return (x) => b(a(x)); };
-/** One channel split into [low, mid, high] at LOW_X and HIGH_X. */
-function splitter(sr) {
-  const lo = lr4("lp", LOW_X, sr), rest = lr4("hp", LOW_X, sr), mid = lr4("lp", HIGH_X, sr), hi = lr4("hp", HIGH_X, sr);
-  return (x) => { const r = rest(x); return [lo(x), mid(r), hi(r)]; };
+/** One channel split into bands at the crossovers `xs` (low to high): each crossover takes its band off the bottom
+ *  of what is left (3 bands: [low, mid, high] at LOW_X and HIGH_X, as before). */
+function splitter(sr, xs = [LOW_X, HIGH_X]) {
+  const lp = xs.map((f) => lr4("lp", f, sr)), hp = xs.map((f) => lr4("hp", f, sr));
+  // A band taken off early has not been through the later crossovers, which turn the phase of what is left:
+  // it goes through each later crossover's all-pass (its low and high halves added), so all bands turn alike
+  // and add back to the same loudness however close the crossovers sit.
+  const ap = xs.map((_, k) => xs.slice(k + 1).map((f) => { const l = lr4("lp", f, sr), h = lr4("hp", f, sr); return (x) => l(x) + h(x); }));
+  return (x) => {
+    const out = new Array(xs.length + 1);
+    let rest = x;
+    for (let k = 0; k < xs.length; k++) {
+      let band = lp[k](rest);
+      for (const a of ap[k]) band = a(band);
+      out[k] = band; rest = hp[k](rest);
+    }
+    out[xs.length] = rest;
+    return out;
+  };
 }
 
 /** One follower: key level in dB, smoothed (fast up by the attack, slow down by the release). */
@@ -53,11 +86,18 @@ function follower() {
 
 /** A ducker for `ch` channels. process(ins, keys, outs, n, p) fills outs from ins and keys (arrays of Float32Array,
  *  one per channel; a missing key leaves the sound as it is). p: { threshold dB, depth %, attack ms, release ms,
- *  multiband, low, mid, high (%) }. Returns the biggest reduction in dB this block, for a meter. */
+ *  multiband, low, mid, high (%), bands (3..8, the Detail knob) }. Returns the biggest reduction in dB this block, for a meter. */
 export function createDucker(sr, ch = 2) {
-  const soundSplit = Array.from({ length: ch }, () => splitter(sr));
-  const keySplit = Array.from({ length: 2 }, () => splitter(sr));
-  const follow = [follower(), follower(), follower()];
+  // the band split is made again when the Detail knob changes the number of bands
+  let nb = 0, soundSplit = [], keySplit = [], follow = [];
+  const bands = (n) => {
+    if (n === nb) return;
+    nb = n;
+    const xs = crossovers(n);
+    soundSplit = Array.from({ length: ch }, () => splitter(sr, xs));
+    keySplit = Array.from({ length: 2 }, () => splitter(sr, xs));
+    follow = Array.from({ length: n }, () => follower());
+  };
   const singleFollow = follower();
   let worst = 0;
 
@@ -66,6 +106,8 @@ export function createDucker(sr, ch = 2) {
       const aC = coef(p.attack, sr), rC = coef(p.release, sr);
       const keyCh = keys && keys.length ? Math.min(2, keys.length) : 0;
       worst = 0;
+      if (p.multiband) bands(bandCount(p.bands));
+      const depths = p.multiband ? bandDepths(nb, p.low, p.mid, p.high) : null;
       for (let i = 0; i < n; i++) {
         if (!keyCh) { for (let c = 0; c < ch; c++) outs[c][i] = ins[c] ? ins[c][i] : 0; continue; }
         if (!p.multiband) {
@@ -77,13 +119,16 @@ export function createDucker(sr, ch = 2) {
           for (let c = 0; c < ch; c++) outs[c][i] = (ins[c] ? ins[c][i] : 0) * g;
           continue;
         }
-        const kb = [0, 0, 0];
-        for (let c = 0; c < keyCh; c++) { const b = keySplit[c](keys[c][i]); for (let k = 0; k < 3; k++) kb[k] = Math.max(kb[k], Math.abs(b[k])); }
-        const gs = [0, 1, 2].map((b) => duckGain(follow[b](kb[b], aC, rC) - p.threshold, [p.low, p.mid, p.high][b]));
-        worst = Math.max(worst, -toDb(Math.min(...gs)));
+        const kb = new Array(nb).fill(0);
+        for (let c = 0; c < keyCh; c++) { const b = keySplit[c](keys[c][i]); for (let k = 0; k < nb; k++) kb[k] = Math.max(kb[k], Math.abs(b[k])); }
+        let low = 1;
+        const gs = kb.map((v, b) => { const g = duckGain(follow[b](v, aC, rC) - p.threshold, depths[b]); if (g < low) low = g; return g; });
+        worst = Math.max(worst, -toDb(low));
         for (let c = 0; c < ch; c++) {
           const b = soundSplit[c](ins[c] ? ins[c][i] : 0);
-          outs[c][i] = b[0] * gs[0] + b[1] * gs[1] + b[2] * gs[2];
+          let s = 0;
+          for (let k = 0; k < nb; k++) s += b[k] * gs[k];
+          outs[c][i] = s;
         }
       }
       return worst;
