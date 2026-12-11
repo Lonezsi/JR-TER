@@ -26,7 +26,8 @@ export function createRollEdit(deps) {
   // note never pulls the slides around it over to it.
   const pin = (t, n) => { if (n.glide && n.from === undefined) n.from = glideFrom(t.notes, n) ?? n.pitch; };
   const pinAll = (t) => { for (const n of t.notes) pin(t, n); };
-  // A new glidy note brings its own slide, from GLIDE_BELOW semitones under it: it links to no other note.
+  // A new glidy note starts with no slide (GLIDE_BELOW is 0): it plays like a plain note and links to no
+  // other note. Dragging its start tip up or down is what gives it a slide.
   const fresh = (pitch, start, length) => ({ pitch, start, length, velocity: lastVel, ...(deps.glidy?.() ? { glide: [...GLIDE_DEFAULT], from: Math.max(0, pitch - GLIDE_BELOW) } : {}) });
 
   const track = () => deps.song().tracks[deps.sel()];
