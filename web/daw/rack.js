@@ -50,6 +50,23 @@ const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", 
 
 // ── rack ────────────────────────────────────────────────────────────────────
 
+// Effect families: what an effect does to the sound, the one colour each effect wears (very
+// faintly) wherever it is listed. Tone shapes frequencies, dynamics shape loudness over time,
+// colour adds harmonics, space places the sound, motion moves it, pitch retunes it.
+export const FAMILIES = {
+  tone: { label: "Tone", hue: 200 },
+  dynamics: { label: "Dynamics", hue: 40 },
+  colour: { label: "Colour", hue: 10 },
+  space: { label: "Space", hue: 265 },
+  motion: { label: "Motion", hue: 150 },
+  pitch: { label: "Pitch", hue: 320 },
+};
+const FAMILY_OF = {
+  eq: "tone", comp: "dynamics", limiter: "dynamics", gain: "dynamics", sc: "dynamics", scmb: "dynamics", sidechain: "dynamics",
+  drive: "colour", softclip: "colour", ringmod: "colour", delay: "space", reverb: "space", width: "space", lfo: "motion", autotune: "pitch",
+};
+export const familyOf = (kind) => FAMILY_OF[kind] || "tone";
+
 export const UNITS = {
   eq: { name: "Equaliser", blurb: "Shape the frequencies", knobs: [] },
   comp: {

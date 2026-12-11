@@ -111,12 +111,15 @@ export function createTransport(deps) {
 
   // One note on one track: a sampler plays its sound (chopped pieces play to their end, pitched
   // ones are gated by the note), every other instrument goes to the synth.
+  const clampFine = (c) => (Number.isFinite(c) ? Math.max(-100, Math.min(100, c)) : 0);
   const sounding = new WeakMap(); // track -> its last voice, for "cut itself"
   // The buffer a sampler plays: the sound itself, or its stretched copy when stretch is set.
   const sampleBuf = (getBuf, s) => ((s.stretch || 1) !== 1 ? stretchedNow(s.src, 1 / s.stretch) : getBuf(s.src));
   function voiceOn(c, syn, getBuf, t, n, time, len, dest) {
+    // fine: cents off the note's pitch (-100..100), set in the Roll's lane; drums hit by exact key, so not them
+    const fine = t.instrument === "drums" ? 0 : clampFine(n.fine) / 100;
     if (t.instrument === "sampler" && t.sample) {
-      const s = t.sample, buf = sampleBuf(getBuf, s), sl = sliceFor(s, n.pitch);
+      const s = t.sample, buf = sampleBuf(getBuf, s), sl0 = sliceFor(s, n.pitch), sl = sl0 && fine ? { ...sl0, rate: sl0.rate * Math.pow(2, fine / 12) } : sl0;
       if (!buf || !sl) return;
       if (s.cut) cutVoice(sounding.get(t), time);
       const v = playSlice(c, buf, sl, time, gateFor(s, len), n.velocity, dest, { env: s.env, loop: s.loop });
@@ -124,7 +127,7 @@ export function createTransport(deps) {
       return;
     }
     if (t.instrument === "sampler") return; // no sound picked yet: nothing to play
-    syn.playNote({ instrument: t.instrument, pitch: n.pitch, time, length: len, velocity: n.velocity, synth: t.synth, voice: t }, dest);
+    syn.playNote({ instrument: t.instrument, pitch: n.pitch + fine, time, length: len, velocity: n.velocity, synth: t.synth, voice: t }, dest);
   }
   function voice(t, n, time, len, dest) { voiceOn(ctx, synth, bufferNow, t, n, time, len, dest); }
 

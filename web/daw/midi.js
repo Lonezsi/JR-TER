@@ -2,10 +2,10 @@
 // Pure functions, no DOM, so it runs in the browser and in Node (tests/daw).
 // Times are in beats (a quarter note = 1). A song looks like:
 //   { bpm, bars, tracks: [{ name, instrument, channel, program, volume, mute, solo,
-//                           notes: [{ pitch 0-127, start, length, velocity 1-127 }] }] }
+//                           notes: [{ pitch 0-127, start, length, velocity 1-127, fine? -100..100 cents }] }] }
 
 export const TEXT_FORMAT = "jriter-daw";
-export const TEXT_VERSION = 13; // 2 added chords and scripts, 3 patterns, steps and swing, 4 clips and mode, 5 the mixer, 6 samples and audio clips, 7 automation, 8 clips at sixteenths of a bar and one-shot samples, 9 sample tempo and stretch, 10 routing (any number of buses, out, a send per bus), 11 rack effects (comp, drive, delay, reverb in rack.js units: ms, %, dB), 12 no steps (the Drumroll is a grid over the notes; swing is a playback rule on notes on odd sixteenths), 13 stretched clips (span); older files still open
+export const TEXT_VERSION = 14; // 2 added chords and scripts, 3 patterns, steps and swing, 4 clips and mode, 5 the mixer, 6 samples and audio clips, 7 automation, 8 clips at sixteenths of a bar and one-shot samples, 9 sample tempo and stretch, 10 routing (any number of buses, out, a send per bus), 11 rack effects (comp, drive, delay, reverb in rack.js units: ms, %, dB), 12 no steps (the Drumroll is a grid over the notes; swing is a playback rule on notes on odd sixteenths), 13 stretched clips (span), 14 fine pitch per note (cents); older files still open
 
 import { cleanAutomation } from "./automation.js";
 import { DEFAULT_PROGRESSION } from "./chords.js";
@@ -15,6 +15,10 @@ import { cleanJsynth } from "./jsynth.js";
 import { cleanClips, cleanLoop } from "./playlist.js";
 import { cleanTrackMix, cleanMixer, defaultMixer, upgradeOldFx } from "./mixer.js";
 import { withPatterns, cleanSteps, stepsToNotes, STEP_BEATS, defaultKey } from "./pattern.js";
+
+// Pitch bend <-> cents, for a bend range of 2 semitones (the General MIDI default): 100 cents = 4096.
+const bendOfCents = (c) => (Number.isFinite(c) && c ? Math.max(0, Math.min(16383, 8192 + Math.round((Math.max(-100, Math.min(100, c)) / 100) * 4096))) : 8192);
+const centsOfBend = (b) => { const c = Math.max(-100, Math.min(100, Math.round(((b - 8192) / 4096) * 100))); return Math.abs(c) < 1 ? 0 : c; };
 
 export function parseMidi(buf) {
   const d = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
@@ -36,12 +40,13 @@ export function parseMidi(buf) {
     const track = { name: "", channel: 0, program: 0, notes: [] };
     const open = new Map();
     let tick = 0, status = 0, sawChannel = false;
+    const bend = new Array(16).fill(8192); // per channel; a note takes the bend it starts under as its fine pitch
     const vlq = () => { let v = 0, b; do { b = d[p++]; v = (v << 7) | (b & 0x7f); } while (b & 0x80 && p < end); return v; };
     const close = (key, at) => {
       const o = open.get(key);
       if (!o) return;
       open.delete(key);
-      track.notes.push({ pitch: o.pitch, start: o.tick / ppq, length: Math.max(1 / 64, (at - o.tick) / ppq), velocity: o.vel });
+      track.notes.push({ pitch: o.pitch, start: o.tick / ppq, length: Math.max(1 / 64, (at - o.tick) / ppq), velocity: o.vel, ...(o.fine ? { fine: o.fine } : {}) });
     };
     while (p < end) {
       tick += vlq();
@@ -63,9 +68,10 @@ export function parseMidi(buf) {
       if (hi === 0x90 && v > 0) {
         if (!sawChannel) { track.channel = ch; sawChannel = true; }
         close(ch * 128 + a, tick); // a retriggered note ends the earlier one
-        open.set(ch * 128 + a, { pitch: a, tick, vel: v });
+        open.set(ch * 128 + a, { pitch: a, tick, vel: v, fine: centsOfBend(bend[ch]) });
       } else if (hi === 0x80 || hi === 0x90) close(ch * 128 + a, tick);
       else if (hi === 0xc0) track.program = a;
+      else if (hi === 0xe0) bend[ch] = (v << 7) | a;
     }
     for (const key of [...open.keys()]) close(key, tick);
     track.notes.sort((x, y) => x.start - y.start || x.pitch - y.pitch);
@@ -99,11 +105,16 @@ export function writeMidi(song) {
       list.push({ at: s, on: 1, n }, { at: e, on: 0, n });
     }
     list.sort((x, y) => x.at - y.at || x.on - y.on);
-    let at = 0;
+    // fine pitch goes out as pitch bend (the common range of 2 semitones each way), set just before
+    // each note that needs a different one; it is per channel, so notes that overlap share the latest
+    let at = 0, bent = 8192;
     for (const x of list) {
+      const want = x.on ? bendOfCents(x.n.fine) : bent;
+      if (want !== bent) { ev.push(...vlq(x.at - at), 0xe0 | ch, want & 0x7f, (want >> 7) & 0x7f); at = x.at; bent = want; }
       ev.push(...vlq(x.at - at), (x.on ? 0x90 : 0x80) | ch, x.n.pitch, x.on ? x.n.velocity : 0);
       at = x.at;
     }
+    if (bent !== 8192) ev.push(0, 0xe0 | ch, 0, 0x40);
     ev.push(0, 0xff, 0x2f, 0);
     chunk(ev);
   });
@@ -118,7 +129,7 @@ export function songToText(song) {
       "starts exactly on an odd sixteenth (the 2nd, 4th, ... of a bar) by swing times an eighth of a beat when it plays; the notes stay on the grid. tracks are the channels: instrument (piano, pad, bass, pluck, drums, jsynth, sampler), " +
       "key = the pitch a new drum grid cell plays, volume 0-1. roll (optional) is how the Roll shows the track: piano (the piano roll) or drums (the drum grid); left out, drum channels and one-shot samples show the grid. patterns hold the music: each pattern has, per " +
       "track in the same order, notes (pitch is a MIDI number, 60 = middle C; start and length are in " +
-      "beats; velocity 1-127). The drum grid is a grid of sixteenths over these same notes: one note, a sixteenth long, " +
+      "beats; velocity 1-127; fine, optional, is cents off the pitch, -100 to 100, and drums ignore it). The drum grid is a grid of sixteenths over these same notes: one note, a sixteenth long, " +
       "starting on the grid is one lit cell (versions before 12 had steps too; they open as notes). A pattern may have a hue (0-359), the colour it shows with; left out, it is its index times 67. pattern = the index of the pattern open in " +
       "the editor. clips place patterns on the song timeline: pattern (index), lane, start, length and offset, all in bars (down to a sixteenth of a bar); " +
       "a clip longer than its pattern repeats it; a clip with span is stretched: it plays span bars of its pattern (from offset) in its length bars, faster or slower (older versions of the DAW play it 1:1); mode is song or pattern, what Play plays; loop (optional) is the Layout's loop range, from and to in bars, and in song mode Play loops it (older versions of the DAW ignore it). Edit it by hand and open it again in the DAW (#/daw, More, Open a song file). chords is the chord editor's " +
@@ -128,7 +139,7 @@ export function songToText(song) {
       "(-1..1), sends (one per bus, in bus order: how much goes to that bus, 0..1), out (where its fader goes: m for the " +
       "master, b0 for the first bus, and so on) and fx, its insert effects in order " +
       "(eq, comp (threshold dB, ratio, attack and release ms, knee dB, makeup dB), drive (amount %, mix %, output dB), delay (time ms, feedback %, tone Hz, mix %), reverb (size seconds, predelay ms, tone Hz, mix %), limiter (threshold, ceiling in dB, attack, release in ms), each with its settings; on = false bypasses it; fold = true shows only its name in the mixer; eq has bands instead, up to 24 of { id, type, freq in Hz, gain in dB, q, on }, the same as a song's Sound tab). mixer holds the master " +
-      "(volume, fx; a limiter always follows) and the buses (2 to 16; each has name, volume, pan, mute, out and fx; " +
+      "(volume, fx, whose last card starts as a limiter at -1 dB so the sum never clips; limited = true once that card exists, so taking it out sticks) and the buses (2 to 16; each has name, volume, pan, mute, out and fx; " +
       "a bus may go out to another bus but never in a loop). A track with instrument sampler has a sample " +
       "from the library: src is where its audio comes from, start and end are seconds (end 0 = to the end), root is the " +
       "MIDI pitch that plays it as it is, slices are cut points in seconds (with cuts, root plays piece 1, root+1 piece 2, and so on). oneshot true means every note plays the whole sound, whatever the note length (a drum hit or an effect); src may be /api/samples/ID/audio, one of your own one-shots. " +
@@ -171,6 +182,8 @@ export function textToSong(text) {
     start: Math.max(0, num(n.start, 0)),
     length: Math.max(1 / 64, num(n.length, 0.25)),
     velocity: Math.min(127, Math.max(1, Math.round(num(n.velocity, 90)))),
+    // fine pitch in cents, only when it is not 0 (so older songs and files stay as they were)
+    ...(Math.round(num(n.fine, 0)) ? { fine: Math.min(100, Math.max(-100, Math.round(n.fine))) } : {}),
   }));
   const rawTracks = Array.isArray(j.tracks) ? j.tracks : [];
   const song = {

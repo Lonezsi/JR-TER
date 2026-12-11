@@ -30,7 +30,7 @@ export function previewOf(song) {
     for (const n of list) {
       beats = Math.max(beats, n.start + n.length);
       low = Math.min(low, n.pitch); high = Math.max(high, n.pitch);
-      notes.push({ track: i, pitch: n.pitch, start: n.start, length: n.length, velocity: n.velocity, time: n.start * sec, dur: n.length * sec, instrument: tracks[i].instrument, silent: tracks[i].silent, synth: tracks[i].synth, voice: tracks[i] });
+      notes.push({ track: i, pitch: n.pitch, start: n.start, length: n.length, velocity: n.velocity, fine: n.fine, time: n.start * sec, dur: n.length * sec, instrument: tracks[i].instrument, silent: tracks[i].silent, synth: tracks[i].synth, voice: tracks[i] });
     }
   });
   if (!notes.length) { low = 48; high = 72; }

@@ -10,7 +10,8 @@
 //   mixer = { master: { volume, fx }, buses: [ {name, volume, pan, mute, out, fx, sends}, ... ] }
 // with 2..MAX_BUSES buses (the first two start as Reverb and Delay). A bus's sends feed later buses
 // only through `out`; a route that would make a loop (bus 1 into 2 into 1) goes to the master instead.
-// The master ends in a fixed limiter that is not saved: rack.js's limiter at MASTER_LIMITER.
+// The master's limiter is a real effect in its list (a card you can switch off, tune or remove),
+// MASTER_LIMITER's settings. Songs from before it was (no master.limited) get one at the end, once.
 // The "limiter" type is rack.js's limiter too: { threshold, ceiling in dB, attack, release in ms }.
 // An effect is { id, type, on, ...settings }: the id is what the effects chain (FxChain, the same one a song's
 // Effects tab draws) knows it by; a strip has one EQ at most, so the EQ's id is "eq", and plugins come first. Types and their settings are in FX below:
@@ -72,6 +73,13 @@ export const wamUrl = (u) => (typeof u === "string" && u.length <= 500 && /^(htt
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d) => (Number.isFinite(v) ? v : d);
+
+// The master's limiter as an effect: the settings the built-in one had.
+export function masterLimiter() {
+  const f = newFx("limiter");
+  for (const k of ["threshold", "ceiling", "attack", "release"]) if (k in f) f[k] = MASTER_LIMITER[k];
+  return f;
+}
 
 export function newFx(type) {
   const spec = FX[type];
@@ -177,7 +185,7 @@ export function newBus(name, fx = []) {
 
 export function defaultMixer() {
   return {
-    master: { volume: 0.8, width: 100, fx: [] },
+    master: { volume: 0.8, width: 100, fx: [masterLimiter()], limited: true },
     buses: [
       newBus("Reverb", [newFx("reverb")].map((f) => ({ ...f, id: "f1", mix: 100 }))),
       newBus("Delay", [newFx("delay")].map((f) => ({ ...f, id: "f1", mix: 100 }))),
@@ -218,7 +226,9 @@ export function cleanMixer(m, tracks) {
   // No loops: a bus whose output leads back to itself goes to the master.
   buses.forEach((b, i) => { if (b.out[0] === "b" && (+b.out.slice(1) === i || loops(buses, i, +b.out.slice(1)))) b.out = "m"; });
   return {
-    master: { volume: clamp(num(m.master && m.master.volume, 0.8), 0, 1), width: clamp(num(m.master && m.master.width, 100), 0, 200), fx: cleanFx(m.master && m.master.fx) },
+    master: { volume: clamp(num(m.master && m.master.volume, 0.8), 0, 1), width: clamp(num(m.master && m.master.width, 100), 0, 200),
+      // an older song had the limiter built in: it becomes the last card, so it sounds the same
+      fx: m.master && m.master.limited ? cleanFx(m.master.fx) : [...cleanFx(m.master && m.master.fx), masterLimiter()], limited: true },
     buses,
   };
 }

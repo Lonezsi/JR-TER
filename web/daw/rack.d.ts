@@ -21,6 +21,9 @@ export interface BuiltUnit {
 export interface Size { width: number; height: number }
 
 // rack
+export type Family = "tone" | "dynamics" | "colour" | "space" | "motion" | "pitch";
+export const FAMILIES: Record<Family, { label: string; hue: number }>;
+export function familyOf(kind: UnitKind): Family;
 export const UNITS: Record<UnitKind, UnitDef>;
 export const ADDABLE: UnitKind[];
 export const VOCAL_ADDABLE: UnitKind[];
