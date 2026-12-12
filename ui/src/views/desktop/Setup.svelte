@@ -34,8 +34,8 @@
     { value: "leave", label: "Leave alone", icon: "close", title: "Do nothing with them" },
   ];
   const SMP_SAYS: Record<string, string> = {
-    copy: "New sounds here are copied into My one-shots in the DAW, in folders named after theirs. Your files stay where they are.",
-    link: "The DAW's Browser shows this folder under This PC. The sounds stay on this PC; one is copied into My one-shots only when you add it to a song.",
+    copy: "New sounds here are copied into My one-shots in the D^W, in folders named after theirs. Your files stay where they are.",
+    link: "The D^W's Browser shows this folder under This PC. The sounds stay on this PC; one is copied into My one-shots only when you add it to a song.",
     leave: "JRITER does not touch this folder.",
   };
 

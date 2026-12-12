@@ -61,7 +61,7 @@ try {
   ok("sidebar shows the DAW panel on #/daw", await js(`!!document.querySelector(".rail [data-daw=rail]")`));
   ok("the sidebar's panel has the sounds", await js(`!!document.querySelector(".rail [data-daw=rail] [data-daw=browser]")`));
   ok("the sidebar's panel has From the song", await js(`!!document.querySelector(".rail [data-daw=fromsong]")`));
-  ok("the sidebar's DAW place goes to #/daw and is lit", await js(`(() => { const a = [...document.querySelectorAll(".rail a.place")].find(a => a.textContent.trim() === "DAW"); return !!a && a.getAttribute("href") === "#/daw" && a.classList.contains("on"); })()`));
+  ok("the sidebar's DAW place goes to #/daw and is lit", await js(`(() => { const a = [...document.querySelectorAll(".rail a.place")].find(a => a.textContent.trim() === "D^W"); return !!a && a.getAttribute("href") === "#/daw" && a.classList.contains("on"); })()`));
   ok("Undo starts greyed out", await js(`document.querySelector("[data-daw=undo]").disabled === true`));
   ok("no overlapping buttons in the transport (1400)", !(await overlaps(".transport button")).length, (await overlaps(".transport button")).join());
   ok("no overlapping buttons in the sidebar panel", !(await overlaps(".rail [data-daw=rail] button")).length, (await overlaps(".rail [data-daw=rail] button")).join());

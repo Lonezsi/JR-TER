@@ -273,11 +273,11 @@ export class DawProject {
         if (f.text && this.rev === rev0 && f.text !== songToText(this.song)) { this.replace(textToSong(f.text), false); this.history.reset(this.snap()); this.told(); }
         this.name = f.name;
       }
-      if (moved) toast(`Moved ${moved} DAW project${moved === 1 ? "" : "s"} from this browser to your account.`);
+      if (moved) toast(`Moved ${moved} D^W project${moved === 1 ? "" : "s"} from this browser to your account.`);
     } catch (e) {
       this.remote = false;
       if (!this.fileId) { try { this.attach(createProject(localStorage, "", "").id); } catch { /* in memory */ } }
-      toast("Could not reach your DAW projects on the account. This one stays in this browser.");
+      toast("Could not reach your D^W projects on the account. This one stays in this browser.");
     }
   }
   /** The Projects list, read again (from the account or the browser). */
@@ -925,7 +925,7 @@ export class DawProject {
   async openVersion(id: string | number) {
     try {
       const r = await fetch(`/api/versions/${encodeURIComponent(String(id))}/daw`, { credentials: "include" });
-      if (!r.ok) throw new Error("That version has no DAW project.");
+      if (!r.ok) throw new Error("That version has no D^W project.");
       const j = await r.json() as { n: number; text: string };
       this.openFile(`v${j.n}.json`, new TextEncoder().encode(j.text));
     } catch (e) { toast(e instanceof Error && e.message ? e.message : "Could not open that project."); }

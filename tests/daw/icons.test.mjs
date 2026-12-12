@@ -154,7 +154,7 @@ test("the old double meanings stay apart", () => {
 });
 
 test("the sidebar's DAW entry wears the DAW icon, drawn apart from the Mixer's", () => {
-  assert.match(read("ui/src/shell/Sidebar.svelte"), /label: "DAW", icon: "daw"/);
+  assert.match(read("ui/src/shell/Sidebar.svelte"), /label: "D\^W", icon: "daw"/);
   assert.notEqual(PATHS.daw, PATHS.mixer);
   assert.ok(!used.has("daw"), "inside the DAW the mark, not the icon, stands for it");
 });

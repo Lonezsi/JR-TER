@@ -214,7 +214,7 @@ song's own, and a friend you share the song with opens `#/shared/SHARE/daw/ID` (
 views; Space plays, `Ctrl+Z`/`Ctrl+Y` undo and redo, `Ctrl+R` bounces to a new version of
 the song. Open and save `.mid` or a plain-text `.json` that explains itself. The views are
 Svelte (`ui/src/views/daw/`); the engine is plain ES modules in `web/daw/` (no build step);
-the plan is in `docs/DAW.md`.
+the plan is in `docs/DAW.md`. On screen the DAW is named D^W; in code it stays `daw`.
 
 **Phone.** The sidebar follows your thumb from the edge, Back closes whatever is on top,
 and the player grows out of the mini bar.

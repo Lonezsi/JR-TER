@@ -54,7 +54,7 @@
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"][type="image/svg+xml"]');
     const was = document.title;
     if (icon) icon.href = "/img/daw-mark.svg";
-    document.title = "DAW · JR!TER";
+    document.title = "D^W · JR!TER";
     return () => { if (icon) icon.href = "/img/jriter-mark.svg"; document.title = was; };
   });
   $effect(() => () => closeChords(project));
@@ -65,22 +65,22 @@
   const loose = !params.id;
   const showProjects = () => openProjects(project, () => fileInput?.click());
   useCommands(() => share ? [] : [
-    { id: "daw.new", group: "DAW", title: "New DAW project", sub: songId ? "starts empty, the old one is kept" : "a new empty project beside the others", icon: "plus", keywords: "empty fresh start blank", run: () => project.newProject() },
-    ...(loose ? [{ id: "daw.projects", group: "DAW", title: "DAW projects", sub: "open, duplicate or delete a project", icon: "projects", keywords: "open list save projects rename", run: showProjects }] : []),
+    { id: "daw.new", group: "D^W", title: "New D^W project", sub: songId ? "starts empty, the old one is kept" : "a new empty project beside the others", icon: "plus", keywords: "empty fresh start blank", run: () => project.newProject() },
+    ...(loose ? [{ id: "daw.projects", group: "D^W", title: "D^W projects", sub: "open, duplicate or delete a project", icon: "projects", keywords: "open list save projects rename", run: showProjects }] : []),
   ]);
   // Everything the transport and the view tabs do, typed instead of clicked (the palette is the front door).
   useCommands(() => [
-    ...VIEWS.map((v, i) => ({ id: `daw.view.${v.value}`, group: "DAW", title: `Go to ${v.label}`, icon: v.icon, keywords: "view tab open switch", hint: matchMedia("(pointer: coarse)").matches ? undefined : `Alt+${i + 1}`, run: () => pickView(v.value) })),
-    { id: "daw.play", group: "DAW", title: project.playing ? "Stop" : "Play", sub: project.mode === "song" ? "the Layout" : "the pattern", icon: project.playing ? "stop" : "play", hint: fine ? "Space" : undefined, keywords: "start pause transport", run: () => project.toggle() },
-    ...(fine ? [{ id: "daw.rec", group: "DAW", title: project.recording ? "Stop recording" : "Record from the keyboard", icon: "record", keywords: "capture notes keys", run: toggleRec },
-      { id: "daw.keys", group: "DAW", title: keysOn ? "Stop playing notes from the keyboard" : "Play notes from the keyboard", icon: "keyboard", keywords: "computer keyboard typing", run: toggleKeys }] : []),
-    { id: "daw.loop", group: "DAW", title: project.looping ? "Turn the loop off" : "Turn the loop on", icon: "repeat", keywords: "repeat cycle", run: () => project.setLooping(!project.looping) },
-    { id: "daw.mode", group: "DAW", title: project.mode === "song" ? "Play the pattern" : "Play the whole Layout", sub: "what Play plays", icon: project.mode === "song" ? "pattern" : "timeline", keywords: "pattern song mode", run: () => project.setMode(project.mode === "song" ? "pattern" : "song") },
+    ...VIEWS.map((v, i) => ({ id: `daw.view.${v.value}`, group: "D^W", title: `Go to ${v.label}`, icon: v.icon, keywords: "view tab open switch", hint: matchMedia("(pointer: coarse)").matches ? undefined : `Alt+${i + 1}`, run: () => pickView(v.value) })),
+    { id: "daw.play", group: "D^W", title: project.playing ? "Stop" : "Play", sub: project.mode === "song" ? "the Layout" : "the pattern", icon: project.playing ? "stop" : "play", hint: fine ? "Space" : undefined, keywords: "start pause transport", run: () => project.toggle() },
+    ...(fine ? [{ id: "daw.rec", group: "D^W", title: project.recording ? "Stop recording" : "Record from the keyboard", icon: "record", keywords: "capture notes keys", run: toggleRec },
+      { id: "daw.keys", group: "D^W", title: keysOn ? "Stop playing notes from the keyboard" : "Play notes from the keyboard", icon: "keyboard", keywords: "computer keyboard typing", run: toggleKeys }] : []),
+    { id: "daw.loop", group: "D^W", title: project.looping ? "Turn the loop off" : "Turn the loop on", icon: "repeat", keywords: "repeat cycle", run: () => project.setLooping(!project.looping) },
+    { id: "daw.mode", group: "D^W", title: project.mode === "song" ? "Play the pattern" : "Play the whole Layout", sub: "what Play plays", icon: project.mode === "song" ? "pattern" : "timeline", keywords: "pattern song mode", run: () => project.setMode(project.mode === "song" ? "pattern" : "song") },
     ...(share ? [] : [
-      { id: "daw.render", group: "DAW", title: "Render", sub: "to the Inbox or a file, as the Render view is set", icon: "render", hint: fine ? "Ctrl+R" : undefined, keywords: "bounce export audio wav mixdown", run: () => project.bounce() },
-      { id: "daw.chords", group: "DAW", title: "Chords", sub: "write a progression into the pattern", icon: "chords", keywords: "progression harmony", run: () => openChords(project) },
-      { id: "daw.script", group: "DAW", title: "Script", sub: "make notes with a few lines of code", icon: "script", keywords: "code generate program", run: () => openScript(project) },
-      { id: "daw.instrument", group: "DAW", title: "Instrument settings", sub: String(project.song.tracks[project.sel]?.name ?? ""), icon: "settings", keywords: "sound synth sampler edit", run: () => project.openInstrument(project.sel) },
+      { id: "daw.render", group: "D^W", title: "Render", sub: "to the Inbox or a file, as the Render view is set", icon: "render", hint: fine ? "Ctrl+R" : undefined, keywords: "bounce export audio wav mixdown", run: () => project.bounce() },
+      { id: "daw.chords", group: "D^W", title: "Chords", sub: "write a progression into the pattern", icon: "chords", keywords: "progression harmony", run: () => openChords(project) },
+      { id: "daw.script", group: "D^W", title: "Script", sub: "make notes with a few lines of code", icon: "script", keywords: "code generate program", run: () => openScript(project) },
+      { id: "daw.instrument", group: "D^W", title: "Instrument settings", sub: String(project.song.tracks[project.sel]?.name ?? ""), icon: "settings", keywords: "sound synth sampler edit", run: () => project.openInstrument(project.sel) },
     ]),
   ]);
   $effect(() => on("daw:toggle", () => project.toggle()));
@@ -207,12 +207,12 @@
      beside the search box on a PC. The project's own actions live in More. -->
 {#snippet head()}
   <div class="dawhead" data-daw="mark">
-    <span class="dawmark"><Mark kind="daw" size={22} label="JR!TER DAW" /></span>
+    <span class="dawmark"><Mark kind="daw" size={22} label="D^W" /></span>
     {#if loose}
       <input class="projname" type="text" maxlength="80" bind:value={project.name} aria-label="Project name" data-tip="Rename this project" data-daw="name"
              onchange={() => project.renameTo(project.name)} onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
     {:else if songId}<a class="dawname uplink" href={share ? href.guestSong(share, songId) : href.song(songId)} data-up data-tip="Open the song">{title || "Song"}</a>
-  {:else}<span class="dawname">DAW</span>{/if}
+  {:else}<span class="dawname">D^W</span>{/if}
     <div class="acts" role="group" aria-label="Project">
       <!-- a long press (or right click) on either opens the History list, as a browser's Back does -->
       <span class="histhold" use:contextMenu={() => historyItems(project)} data-hold>

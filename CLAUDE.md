@@ -29,7 +29,7 @@ main's new devlog entries added). That is a dry run; add `--push` to push it (on
 already on `origin/main`), then back up and `git pull --ff-only` in `C:\JR-TER`. Bundle files
 have content-hashed names, so they can be served `immutable`.
 
-**The DAW.** It lives in the app (`#/daw`, `#/daw/ID`, a friend's `#/shared/SHARE/daw/ID`;
+**The DAW (named D^W on screen; `daw` in code).** It lives in the app (`#/daw`, `#/daw/ID`, a friend's `#/shared/SHARE/daw/ID`;
 `/daw.html` is gone since 4.66.0 and only redirects). The views are `ui/src/views/daw/`; the
 engine is `web/daw/`, plain ES modules with no build step, imported with a `.d.ts` beside each.
 The plan is in `docs/DAW.md`. `node --test tests/daw/*.test.mjs` runs its tests. The rhyme code's tests (`ui/src/lib/lyrics/`, which Node reads as TypeScript)

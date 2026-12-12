@@ -73,7 +73,7 @@
         <div class="row" role="group" aria-label="Together">
           <span class="label">Together</span>
           {#each project.people as p (p.id)}
-            {@const tip = `${p.name} is on ${TABS[p.cursor?.tab ?? ""] ?? "the DAW"}`}
+            {@const tip = `${p.name} is on ${TABS[p.cursor?.tab ?? ""] ?? "the D^W"}`}
             <span class="badge" style:--hue={p.hue} title={tip} aria-label={tip}>{String(p.name).slice(0, 1).toUpperCase()}</span>
           {/each}
           {#each friends as f (f.id)}

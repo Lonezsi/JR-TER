@@ -1,4 +1,6 @@
-# Where the DAW is going
+# Where D^W is going
+
+D^W is the DAW's name (picked by the owner, 2026-12-13). On screen it is always written D^W; code, routes and files keep `daw`.
 
 **Phone layout.** One breakpoint, `max-width: 640px`, for every view (the Mixer's 900px aside rule is a tablet rule). Every view but the Mixer starts with exactly one view bar (the Mixer's strips start at the top, with the Insert tile after the last one), `.vbar` in `ui/src/styles/controls.css`: an optional `.lead` text, the view's controls, and `.vend` (its trays) at the right end. At 640px the `.lead` and `.vend` take the first row and the rest wraps under. The drum grid sits inside the Roll, so its own row is `.rbar`, not a second view bar. `tests/daw/e2e/layout.mjs` checks one bar per view at the same height at 375px.
 

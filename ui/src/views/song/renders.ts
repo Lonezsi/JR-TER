@@ -28,7 +28,7 @@ export function renderItems(song: SongStore, v: Version): MenuItem[] {
     edit ? { label: current ? "Arranging this one" : "Arrange this one", icon: "star", disabled: current, run: () => act.makeCurrent(song, v) } : null,
     edit ? { label: "Rename the label", icon: "edit", run: () => act.renameLabel(song, v) } : null,
     { label: "Download", icon: "download", run: () => act.downloadVersion(song, v) },
-    v.has_daw ? { label: "Open in the DAW", icon: "wave", run: () => go(`${href.daw(song.id)}?version=${encodeURIComponent(String(v.id))}`) } : null,
+    v.has_daw ? { label: "Open in the D^W", icon: "wave", run: () => go(`${href.daw(song.id)}?version=${encodeURIComponent(String(v.id))}`) } : null,
     edit ? { divider: true } : null,
     edit ? { label: "Delete", icon: "trash", danger: true, run: () => act.deleteVersion(song, v) } : null,
   ] as MenuItem[];

@@ -9,7 +9,7 @@ const ours = (project: DawProject) => sheets.stack.filter((s) => s.body === Proj
 /** Open the project list, unless it is already open. */
 export function openProjects(project: DawProject, importFile?: () => void) {
   if (ours(project).length) return;
-  return sheet({ title: "DAW projects", confirm: "", cancel: "Close", body: Projects, props: { project, importFile } });
+  return sheet({ title: "D^W projects", confirm: "", cancel: "Close", body: Projects, props: { project, importFile } });
 }
 
 export function closeProjects(project: DawProject) {

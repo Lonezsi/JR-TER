@@ -20,7 +20,7 @@ const IN_SOURCE = [
   ["shell/Sidebar.svelte", "href.daw()"],
   ["views/song/renders.ts", "v.has_daw"],
   ["views/song/renders.ts", "?version="],
-  ["shell/Shell.svelte", "New DAW project"],
+  ["shell/Shell.svelte", "New D^W project"],
   ["ui/AlbumArt.svelte", "overflow: hidden"],
   ["views/library/StickerSheet.svelte", 'class="cut"'],
   ["views/library/StickerSheet.svelte", ".dragging .cut"],
