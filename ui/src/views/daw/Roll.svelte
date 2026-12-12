@@ -888,12 +888,12 @@
   /* the thumb keeps the same inset at the sides as at top and bottom ((--ctl - 38px circle - border) / 2);
      the room comes out of More, an icon that needs no full-size circle */
   .rbar.narrow .rest :global(.seg.captions) { gap: 0; padding-inline: calc((var(--ctl) - 40px) / 2); }
-  .rbar.narrow .more > :global(.icon-btn) { width: 36px; }
+  .rbar.narrow .more > :global(.icon-btn) { width: 40px; }
   .rbar.narrow :global(.patpick.compact) { width: var(--ctl); min-width: 0; padding: 0; justify-content: center; }
   .rbar.narrow .rest, .rbar.narrow .duo { gap: var(--s1); }
   /* a phone: the four tool circles give 2px each (the facts' spacer is gone, above) */
   .rbar.narrow .rest { justify-content: space-between; flex: 1; }
-  .rbar.narrow .rest :global(.seg.captions button) { width: 38px; height: 38px; }
+  .rbar.narrow .rest :global(.seg.captions button) { width: 40px; height: 40px; }
   /* the narrowest: controls.css .capbar.tight, with the gap this bar's own rules would otherwise win */
   .rbar.narrow.tight { column-gap: 3px; }
   .rbar.narrow.tight .duo, .rbar.narrow.tight .rest { gap: 3px; }
