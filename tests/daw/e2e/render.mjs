@@ -4,6 +4,7 @@
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { spawn } from "node:child_process"; import { pathToFileURL } from "node:url";
 import { ROOT, WEB, OUT, JAR, JAVA, EDGE } from "./setup.mjs";
+import { menuPath } from "./setup.mjs";
 const { makeProfile, closeBrowser, startJar, startBrowser } = await import(pathToFileURL(path.join(ROOT, "tests/daw/profile.mjs")).href);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-dawrender-"));
@@ -83,8 +84,9 @@ try {
   ok("Normalize brings the peak to -1.0 dB", await until(`/-1\\.0 dB/.test(document.querySelector("[data-daw=render-result] .meta")?.innerText || "")`));
   const saved = JSON.parse(await js(`localStorage.getItem("jriter-daw:render")`));
   ok("the settings are remembered", saved.normalize === true, JSON.stringify(saved));
-  await js(`document.querySelector('[aria-label="Longer tail"]').click(); true`); await sleep(300);
-  ok("the tail steps by half a second", /2\.5 s/.test(await js(`document.querySelector("[data-daw=tail]").textContent`)));
+  // on a phone the tail is one button with a menu of lengths (Render.svelte tailMenu)
+  await js(menuPath("[data-daw=tail]", "3 s")); await sleep(300);
+  ok("the tail menu sets the tail and the button shows it", /3s/.test(await js(`document.querySelector("[data-daw=tail]").textContent`)) && JSON.parse(await js(`localStorage.getItem("jriter-daw:render")`)).tail === 3, await js(`localStorage.getItem("jriter-daw:render")`));
   ok("no overlapping controls on the phone", !(await js(`(() => { const bs = [...document.querySelectorAll("[data-daw=render] button, [data-daw=render] [role=switch]")].filter((e) => e.getBoundingClientRect().width); for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const a = bs[i].getBoundingClientRect(), b = bs[j].getBoundingClientRect(); if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return true; } return false; })()`)));
   ok("no page errors", !errors.length, errors.join(" | ").slice(0, 600));
 } catch (e) { results.push("ERROR " + (e.stack || e)); }
