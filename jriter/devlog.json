@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.102.0",
+  "date": "2026-12-13",
+  "name": "JR!TER",
+  "title": "The DAW is called D^W",
+  "notes": [
+   "The DAW now has a name: D^W. The tab, the sidebar, the top bar, the command palette and the menus say it.",
+   "Links, saved projects and shortcuts are unchanged."
+  ]
+ }, {
   "version": "4.101.2",
   "date": "2026-12-12",
   "name": "JR!TER",
