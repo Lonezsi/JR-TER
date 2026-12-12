@@ -19,11 +19,25 @@ export const menuPath = (sel, ...labels) => `(async () => {
   const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return false;
   b.click(); await wait(350);
   for (const l of ${JSON.stringify(labels)}) {
-    const row = [...document.querySelectorAll("[role=menu] [role=menuitem]")].reverse().find((e) => e.textContent.trim().startsWith(l));
+    // a row whose own label is exactly l wins ("Major" over "Major pentatonic"), else the last one starting with it
+    const rows = [...document.querySelectorAll("[role=menu] [role=menuitem]")].reverse();
+    const row = rows.find((e) => e.querySelector(".label")?.firstChild?.textContent?.trim() === l) || rows.find((e) => e.textContent.trim().startsWith(l));
     if (!row) { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return false; }
     row.click(); await wait(400);
   }
   return true;
+})()`;
+// Page code that opens the menu under `sel`, says whether its row starting with `label` wears the check mark
+// (MenuHost draws a checked row's icon as Icon's "check"), and closes the menu again.
+const checkD = () => fs.readFileSync(path.join(ROOT, "ui/src/ui/Icon.svelte"), "utf8").match(/\bcheck: "([^"]+)"/)[1];
+export const menuChecked = (sel, label) => `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return false;
+  b.click(); await wait(350);
+  const row = [...document.querySelectorAll("[role=menu] [role=menuitem]")].reverse().find((e) => (e.querySelector(".label")?.textContent || "").trim().startsWith(${JSON.stringify(label)}));
+  const on = !!row && row.querySelector(".mark path")?.getAttribute("d") === ${JSON.stringify(checkD())};
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(300);
+  return on;
 })()`;
 // Page code that makes a track the picked one the way a person would: its strip in the Mixer, then back to the Roll.
 // `label` is the track's name, or "2. Snare" (its number and name).

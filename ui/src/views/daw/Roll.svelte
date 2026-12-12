@@ -900,6 +900,8 @@
   /* wrap is the last resort (narrower than the closed-up tools and More): More goes under, never off the card */
   .rest { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); row-gap: 22px; flex: 1 1 auto; min-width: 0; }
   .rest .tool, .rest .more { flex-shrink: 0; }
+  /* More stays at the bar's right end even when it is alone (the drum grid has no tools) */
+  .rest .more { margin-left: auto; }
   /* Very narrow: the tool circles close up, so the tools and More still fit side by side. */
   .roll { container: roll / inline-size; }
   @container roll (max-width: 300px) { .rest :global(.seg.captions) { gap: 2px; padding-inline: 4px; } .rest { gap: var(--s1); } }
