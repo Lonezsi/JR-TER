@@ -1,0 +1,8 @@
+{
+ "bump": "minor",
+ "title": "The DAW is called D^W",
+ "notes": [
+  "The DAW now has a name: D^W. The tab, the sidebar, the top bar, the command palette and the menus say it.",
+  "Links, saved projects and shortcuts are unchanged."
+ ]
+}
