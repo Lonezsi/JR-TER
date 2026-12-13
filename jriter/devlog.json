@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.102.4",
+  "date": "2026-12-13",
+  "name": "JR!TER",
+  "title": "Menus say which choice is ticked",
+  "notes": [
+   "Menu rows with a tick, like Piano roll and Drum grid in the Roll's More, now tell screen readers whether they are on."
+  ]
+ }, {
   "version": "4.102.3",
   "date": "2026-12-13",
   "name": "JR!TER",
