@@ -1,0 +1,9 @@
+{
+ "bump": "patch",
+ "title": "DAW browser tests pass again",
+ "notes": [
+  "The Roll's checks follow its More menu (drum grid switch, Highlight and Root note).",
+  "On a phone the Roll's tools and More are 40 px, the touch floor, and More stays at the bar's right end.",
+  "Files and Render checks follow New DAW project and the phone's Tail menu."
+ ]
+}
