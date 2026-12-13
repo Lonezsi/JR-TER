@@ -10,6 +10,11 @@ list as the "what's new" popup and in Settings. No entry, no release. Updating t
 restarts the server when `.py` files or `devlog.json` change, so a note-only release still
 shows its version.
 
+**Before pushing to main, `node tools/precheck.mjs`.** It runs Foyer's `hover_guard --check` on
+changed css/svelte/html, the change-file rule (at most 5 notes, no backslashes) and the DAW unit
+tests, all in under a minute. `git config core.hooksPath tools/hooks` makes `git push` to main
+run it (`tools/hooks/pre-push`); undo with `git config --unset core.hooksPath`.
+
 **Branches.** `main` is the source (Python server, Spring server in `server/`, desktop app,
 old vanilla `web/`). `live-4.3.0` is what the host runs: the same Python plus the built Svelte
 UI in `web/assets/`. The host's updater follows the branch its checkout is on (`live-*`), so

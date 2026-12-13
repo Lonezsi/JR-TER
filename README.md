@@ -411,6 +411,11 @@ data/                  your library. Not in git.
 `data/` holds the database and every file you have uploaded, so a backup is one copy of
 one directory.
 
+**Before pushing to main**, run `node tools/precheck.mjs` (under a minute). It puts the changed
+css, svelte and html files through Foyer's hover guard, checks the change files in
+`jriter/changes/`, and runs the DAW unit tests. To have `git push` to main run it for you, run
+`git config core.hooksPath tools/hooks` once per clone. Undo with `git config --unset core.hooksPath`.
+
 ---
 
 ## Keyboard

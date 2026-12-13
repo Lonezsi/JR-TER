@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs node tools/precheck.mjs before a push to main (hover guard, change files, DAW units).
+# Install: git config core.hooksPath tools/hooks
+# Undo:    git config --unset core.hooksPath
+# Skip once: git push --no-verify
+run=
+while read local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = "refs/heads/main" ] && run=1
+done
+[ -z "$run" ] && exit 0
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec node tools/precheck.mjs
