@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.102.1",
+  "date": "2026-12-13",
+  "name": "JR!TER",
+  "title": "D^W's mark wears its caret",
+  "notes": [
+   "The D^W mark now has a ^ caret where the fader's cap was, like the name. You see it in the tab icon and the D^W top bar, in light and dark."
+  ]
+ }, {
   "version": "4.102.0",
   "date": "2026-12-13",
   "name": "JR!TER",
