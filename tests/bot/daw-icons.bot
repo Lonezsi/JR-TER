@@ -10,7 +10,7 @@ key Escape
 wait 800ms
 expect theme light
 expect [data-mark=daw] visible
-expect js !!document.querySelector('[data-mark=daw] rect[height="24"]') && !document.querySelector('[data-mark=daw] rect[height="4.5"]')
+expect js !!document.querySelector('[data-mark=daw] path.cap') && !document.querySelector('[data-mark=daw] rect[height="6.5"]') && !document.querySelector('[data-mark=daw] rect[height="4.5"]')
 expect js (() => { const g = document.querySelector('[aria-label="DAW views"]'); const ds = [...g.querySelectorAll('svg path')].map((p) => p.getAttribute('d')); return ds.length === 4 && new Set(ds).size === 4; })()
 shot layout
 click [data-daw=layoutmore]
