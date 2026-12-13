@@ -1,9 +1,0 @@
-{
- "bump": "patch",
- "title": "A quick check before pushing to main",
- "notes": [
-  "node tools/precheck.mjs runs the checks that broke main twice: unguarded hover rules, change files with too many notes, and the D^W unit tests.",
-  "It takes under a minute. Run git config core.hooksPath tools/hooks once and every push to main runs it by itself.",
-  "Turn it off again with git config --unset core.hooksPath."
- ]
-}
