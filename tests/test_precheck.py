@@ -16,7 +16,7 @@ if not any(os.path.exists(os.path.join(w, "hover_guard.py"))
 
 def precheck(*args):
     r = subprocess.run(["node", "tools/precheck.mjs", "--no-units", *map(str, args)], cwd=ROOT,
-                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     return r.returncode, r.stdout + r.stderr
 
 

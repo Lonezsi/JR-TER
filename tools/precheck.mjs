@@ -60,7 +60,7 @@ function hover() {
   if (!list.length) return ["ok", "no css/svelte/html changed"];
   const guard = findHoverGuard(), py = findPython();
   if (!guard || !py) return ["skipped", guard ? "no Python 3 found (set PYTHON)" : "hover_guard.py not found (set HOVER_GUARD)"];
-  const r = spawnSync(py[0], [...py.slice(1), guard, "--check", ...list], { stdio: "inherit" });
+  const r = spawnSync(py[0], [...py.slice(1), guard, "--check", ...list], { stdio: "inherit", env: { ...process.env, PYTHONIOENCODING: "utf-8" } });
   if (r.status === 0) return ["ok", list.length + " file(s)"];
   return ["FAIL", "unguarded :hover above; fix with: python " + guard + " FILE"];
 }
