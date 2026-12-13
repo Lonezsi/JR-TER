@@ -99,7 +99,7 @@ try {
   // scale highlight
   await js(menuPath("[data-daw=rollmore]", "Highlight", "Major")); await sleep(500);
   ok("scale highlight is kept", JSON.parse(await js(`localStorage.getItem("jriter-daw-highlight")`)).type === "major");
-  ok("root note appears in the Roll's More", await js(`(async () => { document.querySelector("[data-daw=rollmore]").click(); await new Promise((r) => setTimeout(r, 350)); const on = [...document.querySelectorAll("[role=menu] [role=menuitem]")].some((e) => e.textContent.trim().startsWith("Root note")); window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await new Promise((r) => setTimeout(r, 300)); return on; })()`));
+  ok("root note appears in the Roll's More", await js(`(async () => { document.querySelector("[data-daw=rollmore]").click(); await new Promise((r) => setTimeout(r, 350)); const on = [...document.querySelectorAll("[role=menu] [role^=menuitem]")].some((e) => e.textContent.trim().startsWith("Root note")); window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await new Promise((r) => setTimeout(r, 300)); return on; })()`));
   await shot("roll-scale");
   // keys: P/B/D/E, Ctrl+A then arrow up
   await js(`document.querySelector('[data-daw=roll-canvas]').focus(); true`);
@@ -111,8 +111,8 @@ try {
   const track0 = async () => (await stored()).tracks[0];
   const pickSound = async (label) => {
     await js(`document.querySelector(".roll [data-daw=sound]").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 300, clientY: 200 })); true`); await sleep(500);
-    const items = await js(`[...document.querySelectorAll("[role=menu] [role=menuitem]")].map((b) => b.textContent.trim())`);
-    await js(`[...document.querySelectorAll("[role=menu] [role=menuitem]")].find((b) => b.textContent.trim() === ${JSON.stringify(label)}).click(); true`); await sleep(700);
+    const items = await js(`[...document.querySelectorAll("[role=menu] [role^=menuitem]")].map((b) => b.textContent.trim())`);
+    await js(`[...document.querySelectorAll("[role=menu] [role^=menuitem]")].find((b) => b.textContent.trim() === ${JSON.stringify(label)}).click(); true`); await sleep(700);
     return items;
   };
   const before = JSON.stringify(await notes());
@@ -132,7 +132,7 @@ try {
   const nTracks = async () => (await stored()).tracks.length;
   const t0n = await nTracks();
   await js(`document.querySelector(".roll [data-daw=soundmenu]").click(); true`); await sleep(500);
-  const list = await js(`[...document.querySelectorAll("[role=menu] [role=menuitem]")].map((b) => b.textContent.trim())`);
+  const list = await js(`[...document.querySelectorAll("[role=menu] [role^=menuitem]")].map((b) => b.textContent.trim())`);
   ok("the arrow lists the song's instruments, then New instrument, Duplicate and Swap", list.length >= t0n + 3 && list.some((x) => x.startsWith("New instrument")) && list.some((x) => x.startsWith("Duplicate")) && list.some((x) => x.startsWith("Swap this sound")), JSON.stringify(list));
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(300);
   await js(menuPath(".roll [data-daw=soundmenu]", "New instrument", "Piano")); await sleep(600);

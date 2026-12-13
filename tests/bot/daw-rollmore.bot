@@ -1,0 +1,29 @@
+testerbot 1
+# The Roll's More menu on desktop, light: in the drum grid More sits at the Roll bar's right, 40px, no sideways scroll;
+# the menu shows Drum grid checked (role menuitemradio, aria-checked true) and Piano roll not, and the page stays tidy with it open.
+# Needs a signed-in account: --cookie from C:\foyer\tools\while_tester.py cookie, or a throwaway jar's jriter_session.
+# Tidy covers the whole page: the menu is drawn outside .page.daw. Needs a testerbot with foyer's open-menu layer rule (a menu row over a page control isn't a clash).
+view desktop
+store jriter.theme light
+go /#/daw?v=roll
+wait 1500ms
+key Escape
+wait 800ms
+expect theme light
+expect js (document.querySelector("[data-daw=rack]") || (document.querySelector("[data-daw=rollmore]").click(), setTimeout(() => document.querySelector("[data-menu=roll-drums]").click(), 300)), true)
+wait 1000ms
+expect [data-daw=rack] visible
+expect [data-daw=rollmore] visible
+expect js (() => { const b = document.querySelector("[data-daw=rollmore]").getBoundingClientRect(), a = document.querySelector(".roll .rbar").getBoundingClientRect(); return b.right >= a.right - 48 && b.top < a.top + 48 && b.height >= (innerWidth < 600 ? 40 : 1); })()
+expect js document.documentElement.scrollWidth <= innerWidth
+click [data-daw=rollmore]
+wait 600ms
+expect [data-menu=roll-drums] visible
+expect [data-menu=roll-drums] text Drum grid
+expect js document.querySelector("[data-menu=roll-drums]").getAttribute("role") === "menuitemradio" && document.querySelector("[data-menu=roll-drums]").getAttribute("aria-checked") === "true"
+expect [data-menu=roll-piano] text Piano roll
+expect js document.querySelector("[data-menu=roll-piano]").getAttribute("role") === "menuitemradio" && document.querySelector("[data-menu=roll-piano]").getAttribute("aria-checked") === "false"
+key ArrowDown
+expect js document.activeElement?.getAttribute("role")?.startsWith("menuitem")
+expect tidy
+key Escape

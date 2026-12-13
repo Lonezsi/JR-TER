@@ -51,7 +51,7 @@ try {
     if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push((bs[i].ariaLabel||bs[i].textContent.trim()).slice(0,20) + " x " + (bs[j].ariaLabel||bs[j].textContent.trim()).slice(0,20)); } return hits; })()`);
   const stored = async () => JSON.parse(await js(`localStorage.getItem("jriter-daw:song:${songId}")`));
   const q = (sel) => js(`document.querySelector(${JSON.stringify(sel)})?.click(); true`);
-  const byText = (t) => js(`(() => { const b = [...document.querySelectorAll("button, [role=menuitem]")].filter(b => b.textContent.trim().startsWith(${JSON.stringify(t)})).at(-1); if (b) b.click(); return !!b; })()`);
+  const byText = (t) => js(`(() => { const b = [...document.querySelectorAll("button, [role^=menuitem]")].filter(b => b.textContent.trim().startsWith(${JSON.stringify(t)})).at(-1); if (b) b.click(); return !!b; })()`);
   const key = async (k, code, vk, modifiers = 0) => { await send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, modifiers }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk, modifiers }); await sleep(800); };
   const setBpm = (v) => js(`(() => { const i = document.querySelector("[data-daw=bpm]"); i.value = "${v}"; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); i.blur(); return true; })()`);
   const versions = async () => (await (await fetch(SITE + `/api/songs/${songId}/versions`, { headers: { cookie } })).json()).versions || [];

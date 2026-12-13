@@ -17,7 +17,7 @@ click [data-daw=layoutmore]
 wait 400ms
 click "text=Zoom"
 wait 400ms
-expect js (() => { const ic = (t) => [...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent.includes(t))?.querySelector('path')?.getAttribute('d'); const ds = ['Wider', 'Narrower', 'Taller lanes', 'Shorter lanes'].map(ic); return ds.every(Boolean) && new Set(ds).size === 4; })()
+expect js (() => { const ic = (t) => [...document.querySelectorAll('[role^=menuitem]')].find((b) => b.textContent.includes(t))?.querySelector('path')?.getAttribute('d'); const ds = ['Wider', 'Narrower', 'Taller lanes', 'Shorter lanes'].map(ic); return ds.every(Boolean) && new Set(ds).size === 4; })()
 shot layout-zoom
 key Escape
 wait 300ms
@@ -25,7 +25,7 @@ key Escape
 wait 300ms
 click [data-daw=more]
 wait 400ms
-expect js (() => { const ic = (t) => [...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent.trim().startsWith(t))?.querySelector('path')?.getAttribute('d'); const h = ic('History'), b = ic('Bin'); return !!h && !!b && h !== b; })()
+expect js (() => { const ic = (t) => [...document.querySelectorAll('[role^=menuitem]')].find((b) => b.textContent.trim().startsWith(t))?.querySelector('path')?.getAttribute('d'); const h = ic('History'), b = ic('Bin'); return !!h && !!b && h !== b; })()
 shot song-menu
 key Escape
 wait 300ms

@@ -71,7 +71,7 @@
       { label: p.is_current ? "This one opens by default" : "Open with this one by default", icon: "star",
         disabled: !!p.is_current, run: () => editor.makeCurrent(p) },
       { divider: true },
-      { label: data?.bypass ? "Turn it back on" : "Bypass everything", icon: "eq", checked: !!data?.bypass, run: () => editor.toggleBypass() },
+      { label: data?.bypass ? "Turn it back on" : "Bypass everything", icon: "eq", checked: !!data?.bypass, toggle: true, run: () => editor.toggleBypass() },
       { label: "Reset to flat", icon: "refresh", run: () => editor.flatten() },
       { divider: true },
       { label: "Delete preset", icon: "trash", danger: true, disabled: song.presets.length < 2, run: () => editor.remove(p) },

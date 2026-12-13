@@ -64,8 +64,8 @@
      this menu. All of them are listed; the ones still on the bar are simply there too. */
   const overflow = (): MenuItem[] => [
     { group: "Player" },
-    { label: REPEAT_SAYS[player.repeat], icon: player.repeat === "one" ? "repeat1" : "repeat", checked: player.repeat !== "off", run: repeat },
-    { label: player.autoplay ? "Keeps playing when the queue runs out" : "Stops when the queue runs out", icon: "autoplay", checked: player.autoplay, run: autoplay },
+    { label: REPEAT_SAYS[player.repeat], icon: player.repeat === "one" ? "repeat1" : "repeat", checked: player.repeat !== "off", toggle: true, run: repeat },
+    { label: player.autoplay ? "Keeps playing when the queue runs out" : "Stops when the queue runs out", icon: "autoplay", checked: player.autoplay, toggle: true, run: autoplay },
     { label: player.volume > 0 ? "Mute" : "Unmute", icon: player.volume > 0 ? "volume" : "mute", hint: "M", run: toggleMute },
     { label: "Queue and now playing", icon: "queue", hint: "Q", run: () => (shell.nowPlaying = true) },
   ];

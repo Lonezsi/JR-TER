@@ -13,7 +13,7 @@ tap [data-daw=rollmore]
 wait 500ms
 tap "text=Zoom"
 wait 500ms
-expect js (() => { const ic = (t) => [...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent.includes(t))?.querySelector('path')?.getAttribute('d'); const ds = ['Wider', 'Narrower', 'Taller rows', 'Shorter rows'].map(ic); return ds.every(Boolean) && new Set(ds).size === 4; })()
+expect js (() => { const ic = (t) => [...document.querySelectorAll('[role^=menuitem]')].find((b) => b.textContent.includes(t))?.querySelector('path')?.getAttribute('d'); const ds = ['Wider', 'Narrower', 'Taller rows', 'Shorter rows'].map(ic); return ds.every(Boolean) && new Set(ds).size === 4; })()
 shot roll-zoom
 key Escape
 wait 300ms

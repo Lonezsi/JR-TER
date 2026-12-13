@@ -66,7 +66,7 @@ try {
     const now = await js(`document.querySelector('.roll [data-daw=sound]')?.getAttribute('aria-label') || ""`);
     if (now.startsWith("Instrument of " + label + ":")) return;
     await js(pickTrackIn(label)); await sleep(400);
-    if (await js(`!!document.querySelector('[role=menuitem],[role=option]')`)) { await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(300); }
+    if (await js(`!!document.querySelector('[role^=menuitem],[role=option]')`)) { await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(300); }
   };
   const openInst = async (track = null) => { if (!(await js(`!!document.querySelector("[data-daw=instrument-dialog]")`))) { if (track) await pickTrack(track); await js(`document.querySelector(".roll [data-daw=sound]").click(); true`); await sleep(500);
     // A built-in synth's chip opens its menu (it has no window): the ?v=sampler link opens the empty sampler instead.
@@ -287,10 +287,10 @@ try {
   await js(`document.querySelector('[data-param="mono"] [role=switch]').click(); true`); await sleep(400);
   ok("the Mono switch saves", (await lastSynth()).synth.mono === true);
   await js(`document.querySelector('[data-param="lfo.to"] button').click(); true`); await sleep(300);
-  await js(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(b => b.textContent.trim() === 'cutoff').click(); true`); await sleep(400);
+  await js(`[...document.querySelectorAll('[role=menu] [role^=menuitem]')].find(b => b.textContent.trim() === 'cutoff').click(); true`); await sleep(400);
   ok("a pick (LFO goes to) saves", (await lastSynth()).synth.lfo.to === "cutoff");
   await js(`[...document.querySelectorAll('[data-daw=jsynth] button')].find(b => b.textContent.includes('Load a preset')).click(); true`); await sleep(300);
-  await js(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(b => b.textContent.trim() === 'Rubber bass').click(); true`); await sleep(500);
+  await js(`[...document.querySelectorAll('[role=menu] [role^=menuitem]')].find(b => b.textContent.trim() === 'Rubber bass').click(); true`); await sleep(500);
   js1 = await lastSynth();
   ok("loading a preset replaces the whole sound", js1.synth.name === "Rubber bass" && js1.synth.glide > 0 && js1.synth.filter.res === 3, JSON.stringify(js1.synth.filter));
   await undo(); await sleep(500);
@@ -303,8 +303,8 @@ try {
   // the picked track is a JR!TER synth now: a tap opens its window, a hold (or right click) the replace menu
   for (let i = 0; i < 40 && !(await js(`!!document.querySelector('[data-daw=sound]')`)); i++) await sleep(250);
   await js(`document.querySelector('[data-daw=sound]').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })); true`); await sleep(400);
-  ok("the sound picker lists the presets", await js(`['Velvet pad', 'Glass pluck', 'Rubber bass', 'Neon lead', 'Wobble', 'Air'].every(n => [...document.querySelectorAll('[role=menu] [role=menuitem]')].some(b => b.textContent.trim() === n))`));
-  await js(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(b => b.textContent.trim() === 'Glass pluck').click(); true`); await sleep(600);
+  ok("the sound picker lists the presets", await js(`['Velvet pad', 'Glass pluck', 'Rubber bass', 'Neon lead', 'Wobble', 'Air'].every(n => [...document.querySelectorAll('[role=menu] [role^=menuitem]')].some(b => b.textContent.trim() === n))`));
+  await js(`[...document.querySelectorAll('[role=menu] [role^=menuitem]')].find(b => b.textContent.trim() === 'Glass pluck').click(); true`); await sleep(600);
   ok("picking one gives the picked track the synth, notes kept", (await tracksNow()).some((t) => t.instrument === "jsynth" && t.synth.name === "Glass pluck"));
   await js(`document.querySelector('[data-daw=play]').click(); true`); await sleep(1000);
   await js(`document.querySelector('[data-daw=play]').click(); true`);

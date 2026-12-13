@@ -9,6 +9,8 @@ export type MenuItem =
       /** A second, smaller line under the label: what it is, not a shortcut. */
       sub?: string;
       danger?: boolean; disabled?: boolean; checked?: boolean; items?: MenuItem[];
+      /** An on/off toggle (menuitemcheckbox), not one pick of several (menuitemradio, the default for a row with checked). */
+      toggle?: boolean;
       /** Drawn as data-menu on the row, so a test or a bot can find it. */
       id?: string;
       /** A small badge at the row's end: a pattern's number on its colour, saying the row belongs to it. */

@@ -153,10 +153,10 @@ if (undo2) { await click(undo2.x, undo2.y); await sleep(300); }
 check((await ptCount()) === 3, "Undo puts the point back", String(await ptCount()));
 // the Automate button lists the knobs; the one that has a lane is greyed out; picking another adds a lane
 await js(menuPath("[data-daw=layoutmore]", "Automate"));
-const strips = await js(`[...[...document.querySelectorAll("[role=menu]")].pop().querySelectorAll("[role=menuitem]")].map((b) => b.textContent.trim())`);
+const strips = await js(`[...[...document.querySelectorAll("[role=menu]")].pop().querySelectorAll("[role^=menuitem]")].map((b) => b.textContent.trim())`);
 check(strips.includes("Master") && strips.includes("Piano"), "More > Automate lists the strips", strips.join(", "));
-await js(`(async () => { [...document.querySelectorAll("[role=menu] [role=menuitem]")].reverse().find((e) => e.textContent.trim() === "Master").click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`);
-const menuItems = await js(`[...[...document.querySelectorAll("[role=menu]")].pop().querySelectorAll("[role=menuitem]")].map((b) => b.textContent.trim() + (b.disabled ? " (off)" : ""))`);
+await js(`(async () => { [...document.querySelectorAll("[role=menu] [role^=menuitem]")].reverse().find((e) => e.textContent.trim() === "Master").click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`);
+const menuItems = await js(`[...[...document.querySelectorAll("[role=menu]")].pop().querySelectorAll("[role^=menuitem]")].map((b) => b.textContent.trim() + (b.disabled ? " (off)" : ""))`);
 check(menuItems.includes("Volume (off)"), "a strip lists its knobs, the automated one off", menuItems.slice(0, 6).join(", "));
 for (let i = 0; i < 3; i++) { await js(`window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); true`); await sleep(150); }
 await js(menuPath("[data-daw=layoutmore]", "Automate", "Piano", "Volume"));

@@ -38,7 +38,7 @@
         if (y < pad) y = pad;
       }
       at = { x, y };
-      (node.querySelector("[role=menuitem]:not([disabled])") as HTMLElement | null)?.focus({ preventScroll: true });
+      (node.querySelector("[role^=menuitem]:not([disabled])") as HTMLElement | null)?.focus({ preventScroll: true });
     });
   });
 
@@ -87,7 +87,7 @@
     }
     if (focusIt) {
       const lists = document.querySelectorAll<HTMLElement>(".menu");
-      lists[depth + 1]?.querySelector<HTMLElement>("[role=menuitem]:not([disabled])")?.focus({ preventScroll: true });
+      lists[depth + 1]?.querySelector<HTMLElement>("[role^=menuitem]:not([disabled])")?.focus({ preventScroll: true });
     }
   }
   /** Which level (0 the main list) an element is in. */
@@ -111,14 +111,14 @@
     stack = stack.slice(0, -1);
     requestAnimationFrame(() => {
       const parent = lists[at];
-      ((parent?.querySelector("[role=menuitem][data-open]") ?? parent?.querySelector("[role=menuitem]:not([disabled])")) as HTMLElement | null)?.focus({ preventScroll: true });
+      ((parent?.querySelector("[role^=menuitem][data-open]") ?? parent?.querySelector("[role^=menuitem]:not([disabled])")) as HTMLElement | null)?.focus({ preventScroll: true });
     });
   }
 
   function onkey(e: KeyboardEvent) {
     if (!menu.open) return;
     const scope = (e.target as Element | null)?.closest?.(".menu") || node;
-    const items = Array.from(scope?.querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])") || []);
+    const items = Array.from(scope?.querySelectorAll<HTMLElement>("[role^=menuitem]:not([disabled])") || []);
     const i = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (stack.length) closeInner(); else close(); return; }
     if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length]?.focus(); return; }
@@ -143,11 +143,13 @@
     {:else if "group" in item}
       <div class="group">{item.group}</div>
     {:else if runnable(item)}
-      <button role="menuitem" class="entry" class:danger={item.danger} class:faint={item.faint} disabled={item.disabled} data-menu={item.id}
+      <button role={item.checked === undefined ? "menuitem" : item.toggle ? "menuitemcheckbox" : "menuitemradio"}
+              aria-checked={item.checked === undefined ? undefined : item.checked ? "true" : "false"}
+              class="entry" class:danger={item.danger} class:faint={item.faint} disabled={item.disabled} data-menu={item.id}
               onclick={(e) => run(item, e)}
               data-open={stack[depth]?.from === item ? "" : undefined}
               onkeydown={(e) => { if (e.key === "ArrowRight" && (item.items || item.load)) run(item, e); }}>
-        <span class="mark">
+        <span class="mark" aria-hidden="true">
           {#if item.checked}<Icon name="check" size={15} />{:else if item.icon}<Icon name={item.icon} size={15} />{/if}
         </span>
         <span class="label">{item.label}{#if item.sub}<span class="sub">{item.sub}</span>{/if}</span>

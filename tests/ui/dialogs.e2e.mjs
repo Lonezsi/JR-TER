@@ -97,7 +97,7 @@ async function tapAt(x, y) {
 // Find a visible, enabled button (or role=button / menuitem) by its text or aria-label.
 const FIND = (re) => `(() => {
   const re = new RegExp(${JSON.stringify(re)}, "i");
-  const all = [...document.querySelectorAll("button, [role=button], [role=menuitem], a")];
+  const all = [...document.querySelectorAll("button, [role=button], [role^=menuitem], a")];
   const hit = all.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest("[inert]") &&
     (re.test((e.textContent || "").trim()) || re.test(e.getAttribute("aria-label") || "") || re.test(e.title || "")); });
   const e = hit[0]; if (!e) return null;
@@ -114,7 +114,7 @@ async function press(re, ms = 4000) {
   if (r.covered) throw new Error("button /" + re + "/ is covered by " + r.covered);
   await tapAt(r.x, r.y);
 }
-const buttons = () => js(`[...document.querySelectorAll("button, [role=button], [role=menuitem]")].filter((e) => e.getBoundingClientRect().width > 0 && !e.closest("[inert]")).map((e) => ((e.textContent || "").trim() || e.getAttribute("aria-label") || e.title || "?").slice(0, 24)).join(" | ")`);
+const buttons = () => js(`[...document.querySelectorAll("button, [role=button], [role^=menuitem]")].filter((e) => e.getBoundingClientRect().width > 0 && !e.closest("[inert]")).map((e) => ((e.textContent || "").trim() || e.getAttribute("aria-label") || e.title || "?").slice(0, 24)).join(" | ")`);
 const dialogs = () => js(`[...document.querySelectorAll("[role=dialog]")].map((e) => e.getAttribute("aria-label") || (e.querySelector("h2")?.textContent || "")).join(" / ")`);
 const state = () => js(`({ dialogs: document.querySelectorAll("[role=dialog]").length, backdrops: document.querySelectorAll(".backdrop").length, inert: !!document.getElementById("shell")?.inert })`);
 async function waitDialog(title, ms = 8000) {

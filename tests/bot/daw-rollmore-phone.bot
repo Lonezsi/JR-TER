@@ -1,6 +1,6 @@
 testerbot 1
 # The Roll's More menu on a phone, dark: in the drum grid More sits at the Roll bar's right, 40px, no sideways scroll;
-# the menu shows Drum grid checked (the check icon in .mark) and Piano roll not, and the page stays tidy with it open.
+# the menu shows Drum grid checked (role menuitemradio, aria-checked true) and Piano roll not, and the page stays tidy with it open.
 # Needs a signed-in account: --cookie from C:\foyer\tools\while_tester.py cookie, or a throwaway jar's jriter_session.
 # Tidy covers the whole page: the menu is drawn outside .page.daw. Needs a testerbot with foyer's open-menu layer rule (a menu row over a page control isn't a clash).
 view phone
@@ -20,8 +20,8 @@ click [data-daw=rollmore]
 wait 600ms
 expect [data-menu=roll-drums] visible
 expect [data-menu=roll-drums] text Drum grid
-expect js document.querySelector("[data-menu=roll-drums]").querySelector(".mark path")?.getAttribute("d") === "M5 12.5l4.5 4.5L19 7.5"
+expect js document.querySelector("[data-menu=roll-drums]").getAttribute("role") === "menuitemradio" && document.querySelector("[data-menu=roll-drums]").getAttribute("aria-checked") === "true"
 expect [data-menu=roll-piano] text Piano roll
-expect js document.querySelector("[data-menu=roll-piano]").querySelector(".mark path")?.getAttribute("d") !== "M5 12.5l4.5 4.5L19 7.5"
+expect js document.querySelector("[data-menu=roll-piano]").getAttribute("role") === "menuitemradio" && document.querySelector("[data-menu=roll-piano]").getAttribute("aria-checked") === "false"
 expect tidy
 key Escape

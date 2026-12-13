@@ -149,10 +149,10 @@ try {
   ok("Escape closes it", !(await has("[data-daw=instrument-dialog]")));
   // a hold (here the context menu event) opens the replace menu; its one-shots are a tree that loads as it opens
   await js(`document.querySelector('.roll [data-daw=sound]').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 300, clientY: 200 })); true`); await sleep(400);
-  ok("the replace menu has Your one-shots", await js(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].some(b => b.textContent.includes('Your one-shots'))`));
-  await js(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(b => b.textContent.includes('Your one-shots')).click(); true`); await sleep(800);
-  ok("it opens to the folders, fetched when opened", await js(`document.querySelectorAll('[role=menu]').length === 2 && [...document.querySelectorAll('[role=menu]')[1].querySelectorAll('[role=menuitem]')].some(b => b.textContent.includes('Drums'))`));
-  await js(`[...document.querySelectorAll('[role=menu]')[1].querySelectorAll('[role=menuitem]')].find(b => b.textContent.includes('Drums')).click(); true`); await sleep(500);
+  ok("the replace menu has Your one-shots", await js(`[...document.querySelectorAll('[role=menu] [role^=menuitem]')].some(b => b.textContent.includes('Your one-shots'))`));
+  await js(`[...document.querySelectorAll('[role=menu] [role^=menuitem]')].find(b => b.textContent.includes('Your one-shots')).click(); true`); await sleep(800);
+  ok("it opens to the folders, fetched when opened", await js(`document.querySelectorAll('[role=menu]').length === 2 && [...document.querySelectorAll('[role=menu]')[1].querySelectorAll('[role^=menuitem]')].some(b => b.textContent.includes('Drums'))`));
+  await js(`[...document.querySelectorAll('[role=menu]')[1].querySelectorAll('[role^=menuitem]')].find(b => b.textContent.includes('Drums')).click(); true`); await sleep(500);
   ok("a folder opens a third level", await js(`document.querySelectorAll('[role=menu]').length === 3`));
   await press("Escape", "Escape", 27);
   ok("Escape closes one level at a time", await js(`document.querySelectorAll('[role=menu]').length === 2`));
