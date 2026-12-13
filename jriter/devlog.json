@@ -1,5 +1,16 @@
 [
  {
+  "version": "4.102.3",
+  "date": "2026-12-13",
+  "name": "JR!TER",
+  "title": "DAW browser tests pass again",
+  "notes": [
+   "The Roll's checks follow its More menu (drum grid switch, Highlight and Root note).",
+   "On a phone the Roll's tools and More are 40 px, the touch floor, and More stays at the bar's right end.",
+   "Files and Render checks follow New D^W project and the phone's Tail menu.",
+   "The Browser's folder Undo and the plugin Allow checks wait for the toast and the server instead of a fixed time, so a busy machine no longer fails them."
+  ]
+ }, {
   "version": "4.102.2",
   "date": "2026-12-13",
   "name": "JR!TER",
