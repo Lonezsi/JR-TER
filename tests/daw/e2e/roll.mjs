@@ -97,15 +97,14 @@ try {
   ns = await notes(); const v1 = ns.find((n) => n.start === 1 && n.pitch === 90) || ns.find((n) => n.pitch === 90 && n.start < 1.5);
   ok("velocity lane sets the loudness", v1 && v1.velocity >= 110, JSON.stringify(v1));
   // scale highlight
-  await js(`document.querySelector('[aria-label="Highlight"]').click(); true`); await sleep(300);
-  await js(`[...document.querySelectorAll('[role=menuitem]')].find(b => /^\\s*Major\\s*$/.test(b.textContent) || b.textContent.trim().startsWith("Major")).click(); true`); await sleep(500);
+  await js(menuPath("[data-daw=rollmore]", "Highlight", "Major")); await sleep(500);
   ok("scale highlight is kept", JSON.parse(await js(`localStorage.getItem("jriter-daw-highlight")`)).type === "major");
-  ok("root dropdown appears", await js(`!!document.querySelector('[aria-label="Root note"]')`));
+  ok("root note appears in the Roll's More", await js(`(async () => { document.querySelector("[data-daw=rollmore]").click(); await new Promise((r) => setTimeout(r, 350)); const on = [...document.querySelectorAll("[role=menu] [role=menuitem]")].some((e) => e.textContent.trim().startsWith("Root note")); window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await new Promise((r) => setTimeout(r, 300)); return on; })()`));
   await shot("roll-scale");
   // keys: P/B/D/E, Ctrl+A then arrow up
   await js(`document.querySelector('[data-daw=roll-canvas]').focus(); true`);
   await key("p", "KeyP", 80);
-  ok("P picks Draw", await js(`document.querySelector('.roll [role=radio][aria-checked=true]').title.startsWith("Draw")`));
+  ok("P picks Draw", await js(`document.querySelector('.roll [role=radiogroup][aria-label=Tool] [role=radio][aria-checked=true]').title.startsWith("Draw")`));
   await key("a", "KeyA", 65, 2); await key("ArrowUp", "ArrowUp", 38);
   ns = await notes(); ok("Ctrl+A, Up moves the notes a semitone", ns.some((n) => n.pitch === 91), JSON.stringify(ns.map((n) => n.pitch)));
   // the sound picker: swap track A's sound, notes stay; the toast's Undo and Ctrl+Z bring it back
@@ -151,6 +150,7 @@ try {
   // touch, phone
   await go(`#/daw/${songId}?v=roll`, "dark", 390, 844, true);
   g = await geo(); const t0 = (await notes()).length;
+  for (let i = 0; i < 10; i++) { await sleep(250); const g2 = await geo(); if (JSON.stringify(g2) === JSON.stringify(g)) break; g = g2; } // the phone layout settles after the reload
   p = cellXY(g, 1.3, 90); await tap(p.x, p.y);
   ns = await notes(); ok("touch: a tap adds a note", ns.length === t0 + 1 && ns.at(-1).pitch === 90, JSON.stringify(ns.at(-1)) + " row=" + g.row);
   await shot("roll-touch");

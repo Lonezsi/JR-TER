@@ -4,7 +4,7 @@
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { spawn } from "node:child_process"; import { pathToFileURL } from "node:url";
 import { ROOT, WEB, OUT, JAR, JAVA, EDGE } from "./setup.mjs";
-import { menuPath, pickTrackIn } from "./setup.mjs";
+import { menuPath, menuChecked, pickTrackIn } from "./setup.mjs";
 const { makeProfile, closeBrowser, startJar, startBrowser } = await import(pathToFileURL(path.join(ROOT, "tests/daw/profile.mjs")).href);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jr-dawnext-"));
@@ -85,7 +85,7 @@ try {
     const ov = await overlaps(); ok(`${tag}: no overlapping controls`, !ov.length, ov.join("; "));
     ok(`${tag}: every channel has its sound picker beside its name`, await js(`(() => { const rows = [...document.querySelectorAll(".rack .row")]; return rows.length > 0 && rows.every((r) => { const b = r.querySelector("[data-daw=sound]"), n = r.querySelector("[data-daw=chname]"); if (!b || !n) return false; const a = b.getBoundingClientRect(), m = n.getBoundingClientRect(); return a.width >= 24 && a.left >= m.right - 1 && a.right <= innerWidth; }); })()`));
     ok(`${tag}: each round instrument chip has its mark in the middle`, await js(`document.querySelectorAll('.page.daw [data-daw=sound].round').length > 0 && [...document.querySelectorAll('.page.daw [data-daw=sound].round')].every((b) => { const r = b.getBoundingClientRect(), m = b.querySelector('.imark').getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - (m.left + m.right) / 2) <= 1.5 && Math.abs((r.top + r.bottom) / 2 - (m.top + m.bottom) / 2) <= 1.5; })`));
-    ok(`${tag}: no Drumroll tab, the switch is on and sits top right of the Roll`, await js(`(() => { if ([...document.querySelectorAll('nav.views [role=radio]')].some((b) => /Drumroll/.test(b.textContent))) return false; const b = document.querySelector('[data-daw=rollmore]'), bar = document.querySelector('.roll .rbar'); if (!b || !bar) return false; const r = (b.closest('.tray') || b).getBoundingClientRect(), a = bar.getBoundingClientRect(); return b.getAttribute('aria-checked') === 'true' && r.right >= a.right - 2 && r.top < a.top + 48; })()`));
+    ok(`${tag}: no Drumroll tab, the switch is on and sits top right of the Roll`, await js(`(() => { if ([...document.querySelectorAll('nav.views [role=radio]')].some((b) => /Drumroll/.test(b.textContent))) return false; const b = document.querySelector('[data-daw=rollmore]'), bar = document.querySelector('.roll .rbar'); if (!b || !bar) return false; const r = (b.closest('.tray') || b).getBoundingClientRect(), a = bar.getBoundingClientRect(); return r.right >= a.right - 2 && r.top < a.top + 48; })()`) && await js(menuChecked("[data-daw=rollmore]", "Drum grid")));
     ok(`${tag}: page fits the width`, await js(`document.documentElement.scrollWidth <= innerWidth + 1`));
     await shot("rack-" + tag);
   }
@@ -147,7 +147,7 @@ try {
   ok("Channel adds a track", (await stored()).tracks.length === 6);
   await js(menuPath("[data-daw=patpick]", "New pattern")); await sleep(600);
   let sg = await stored(); ok("New makes a third pattern and switches to it", sg.patterns.length === 3 && sg.pattern === 1, JSON.stringify([sg.patterns.length, sg.pattern]));
-  await js(menuPath("[data-daw=patpick]", "1. One")); await sleep(600);
+  await js(menuPath("[data-daw=patpick]", "One")); await sleep(600);
   sg = await stored(); ok("Picking a pattern switches to it", sg.pattern === 0);
   await js(menuPath("[data-daw=patpick]", "Name and colour")); await sleep(300);
   await js(`(() => { const i = document.querySelector('[data-daw=patedit] input'); i.value = "Verse"; i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); })(); true`); await sleep(700);

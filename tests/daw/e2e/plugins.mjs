@@ -73,8 +73,11 @@ try {
   ok("an Allow button names the site", await js(`[...document.querySelectorAll('.mixer .plugin button')].some(b => b.textContent.includes("Allow localhost:${Q}"))`));
 
   await js(`[...document.querySelectorAll('.mixer .plugin button')].find(b => b.textContent.includes("Allow")).click(); true`);
-  await sleep(2500); // the page loads again
-  ok("the server kept the site", JSON.stringify(await (await fetch(SITE + "/api/daw/plugin-sites", { headers: { cookie } })).json()) === JSON.stringify({ sites: [ORIGIN] }));
+  // the page posts the site, then loads again: wait for both, not a fixed time (a busy machine takes longer)
+  const kept = async () => JSON.stringify(await (await fetch(SITE + "/api/daw/plugin-sites", { headers: { cookie } })).json());
+  let k = ""; for (let t = 0; t < 10000 && (k = await kept()) !== JSON.stringify({ sites: [ORIGIN] }); t += 250) await sleep(250);
+  await sleep(2500);
+  ok("the server kept the site", k === JSON.stringify({ sites: [ORIGIN] }), k);
   const scripts = async () => { const p = await policy(); return p.slice(p.indexOf("script-src"), p.indexOf(";", p.indexOf("script-src"))); };
   const s = await scripts();
   ok("and this account's page policy now names it, with blob: for the worklet, and still nothing unsafe", s.includes(ORIGIN) && s.includes("blob:") && !s.includes("unsafe") && !/https:/.test(s), s.slice(0, 80));
