@@ -216,12 +216,17 @@ try {
   await closeInst();
   await click("button[aria-label='Arrange one-shots']"); await sleep(300);
   ok("arrange shows rename and delete", await js(`!!document.querySelector('[aria-label="Delete Zap"]') || !!document.querySelector('[aria-label="Delete the folder Synths"]')`));
-  await click("[aria-label='Delete the folder Synths']"); await sleep(1200);
-  let n1 = ((await (await fetch(SITE + "/api/samples", { headers: { cookie } })).json()).samples || []).filter((x) => x.name === "Zap").length;
+  await click("[aria-label='Delete the folder Synths']");
+  // the folder's sounds go one by one before its toast (with its own Undo) shows: wait for that toast, not a fixed time
+  const delToast = `[...document.querySelectorAll(".toast")].find((t) => /Deleted Synths/.test(t.textContent))`;
+  for (let i = 0; i < 40 && !(await js(`!!${delToast}`)); i++) await sleep(250);
+  const zaps = async () => ((await (await fetch(SITE + "/api/samples", { headers: { cookie } })).json()).samples || []).filter((x) => x.name === "Zap").length;
+  let n1 = await zaps();
   ok("deleting a folder takes its sounds", n1 === 0);
-  await undo(); await sleep(1500);
-  n1 = ((await (await fetch(SITE + "/api/samples", { headers: { cookie } })).json()).samples || []).filter((x) => x.name === "Zap").length;
+  await js(`${delToast}?.querySelector("button.act")?.click(); true`);
+  for (let i = 0; i < 20 && (n1 = await zaps()) !== 1; i++) await sleep(250);
   ok("Undo brings the folder back", n1 === 1);
+  await sleep(800);
   // rename a folder (move)
   await click("[aria-label='Rename the folder Synths']"); await sleep(300);
   await js(`(() => { const i = document.querySelector('.rename'); i.value = 'Leads / Synths'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`); await sleep(1800);

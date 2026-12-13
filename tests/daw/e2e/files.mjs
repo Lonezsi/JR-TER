@@ -157,8 +157,8 @@ try {
   await js(`location.hash = "#/library"; true`); await sleep(1500);
   ok("on the library the sidebar's lists are back", await js(`!document.querySelector(".rail [data-daw=rail]") && /Most visited/.test(document.querySelector(".rail").textContent)`));
   await js(`[...document.querySelectorAll('button[aria-label="New"]')].find(b => !b.closest(".rail")).click(); true`); await sleep(500);
-  await byText("New DAW project"); await sleep(1500);
-  ok("New > New DAW project opens #/daw", await js(`location.hash.startsWith("#/daw")`), await js(`location.hash`));
+  await byText("New D^W project"); await sleep(1500);
+  ok("New > New D^W project opens #/daw", await js(`location.hash.startsWith("#/daw")`), await js(`location.hash`));
   ok("the loose project's panel has no From the song", await js(`!!document.querySelector(".rail [data-daw=rail]") && !document.querySelector(".rail [data-daw=fromsong]")`));
 
   // ---- phone -----------------------------------------------------------------------------------
