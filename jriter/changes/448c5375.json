@@ -1,0 +1,7 @@
+{
+ "bump": "patch",
+ "title": "A broken timetable file says where it breaks",
+ "notes": [
+  "When orarend.json has a typo, the timetable now says the line and column in one short line instead of a long dump."
+ ]
+}

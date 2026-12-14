@@ -1,5 +1,7 @@
 package dev.jriter;
 
+import com.fasterxml.jackson.core.JsonLocation;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -22,8 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
  * The timetable, a port of jriter/modules/orarend.py (read its docstring for why it is here and
  * why the data is not in the repo). The week is the OWNER's orarend.json, read by the owner and the
  * owner's Foyer friends (CONDOM legal 3) and written only by the owner; notes, pages and absences are each account's own, in its library.
- *
- * shortcut: a week file that does not parse says what Jackson says, not Python's wording.
  */
 @RestController
 public class OrarendController {
@@ -91,9 +91,24 @@ public class OrarendController {
             }
             if (found instanceof Map) return (Map<String, Object>) found;
             return broken("the week should be a list or an object");
+        } catch (JsonProcessingException e) {
+            return broken(why(e));
         } catch (IOException e) {
             return broken(e.getMessage());
         }
+    }
+
+    /** A parse error as one short line: "Expecting valid JSON: line 2 column 5 (Unexpected character)". */
+    static String why(JsonProcessingException e) {
+        String said = e.getOriginalMessage() == null ? "" : e.getOriginalMessage().split("\\R", 2)[0];
+        int cut = said.indexOf(" (");
+        if (cut > 0) said = said.substring(0, cut);
+        cut = said.indexOf(": ");
+        if (cut > 0) said = said.substring(0, cut);
+        if (said.length() > 60) said = said.substring(0, 60);
+        JsonLocation at = e.getLocation();
+        String where = at == null ? "" : ": line " + at.getLineNr() + " column " + at.getColumnNr();
+        return "Expecting valid JSON" + where + (said.isBlank() ? "" : " (" + said.strip() + ")");
     }
 
     /** What /api/state says: nothing when there is no week. */

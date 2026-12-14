@@ -20,6 +20,7 @@ class OrarendAccessTest {
     static final String FRIEND = "fri.end.cookie", TESTER = "tes.fri.cookie", STRANGER = "stra.nger.cookie";
     HttpServer foyer;
     Accounts accounts;
+    Config config;
     OrarendController ctl;
     long anna;
 
@@ -42,7 +43,7 @@ class OrarendAccessTest {
         });
         foyer.start();
         Path tmp = Files.createTempDirectory("jriter-test");
-        Config config = new Config(tmp.resolve("data"), tmp.resolve("web"), tmp.resolve("glass.css"),
+        config = new Config(tmp.resolve("data"), tmp.resolve("web"), tmp.resolve("glass.css"),
                 "http://127.0.0.1:" + foyer.getAddress().getPort());
         accounts = new Accounts(config);
         accounts.create("owner", "pw", "", Accounts.OWNER);
@@ -67,6 +68,16 @@ class OrarendAccessTest {
     void refused(long who, String cookie) {
         ApiError e = assertThrows(ApiError.class, () -> get(who, cookie));
         assertEquals(403, e.status);
+    }
+
+    @Test
+    void aBrokenWeekSaysWhereInOneShortLine() throws Exception {
+        Files.writeString(config.home(Accounts.OWNER).resolve("orarend.json"), "[{\"id\":1,\n  oops}]");
+        String why = (String) get(Accounts.OWNER, null).get("broken");
+        assertTrue(why.startsWith("Expecting valid JSON: line 2 column "), why);
+        assertFalse(why.contains("Source"), why);
+        assertFalse(why.contains("\n"), why);
+        assertTrue(why.length() < 120, why);
     }
 
     @Test
