@@ -82,8 +82,8 @@ public class AuthController {
         out.put("who", here == null ? null : accounts.pub(accounts.byId(here)));
         out.put("can_sign_up", accounts.count() > 0);
         out.put("locked_for", auth.waitFor(ip(req)));
-        // shortcut: appearance is not ported yet, so no custom font is ever reported.
-        out.put("custom_font", false);
+        // The door wears the library's face: the owner's font, since nobody is signed in here yet.
+        out.put("custom_font", new AppearanceController(config).state(Accounts.OWNER).get("custom_font"));
         out.put("foyer", foyerState(req).get("foyer"));
         out.put("foyer_tied", here != null && accounts.foyerOf(here) != null);
         if (here != null && accounts.foyerOf(here) != null) {

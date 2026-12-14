@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.102.5",
+  "date": "2026-12-14",
+  "name": "JR!TER",
+  "title": "Your font on the sign-in page",
+  "notes": [
+   "The sign-in page wears your own display font again on the new server, once you have uploaded one in Settings."
+  ]
+ }, {
   "version": "4.102.4",
   "date": "2026-12-13",
   "name": "JR!TER",
