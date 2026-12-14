@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.102.6",
+  "date": "2026-12-14",
+  "name": "JR!TER",
+  "title": "A broken timetable file says where it breaks",
+  "notes": [
+   "When orarend.json has a typo, the timetable now says the line and column in one short line instead of a long dump."
+  ]
+ }, {
   "version": "4.102.5",
   "date": "2026-12-14",
   "name": "JR!TER",
