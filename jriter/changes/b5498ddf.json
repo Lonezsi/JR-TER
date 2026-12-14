@@ -1,0 +1,7 @@
+{
+ "bump": "patch",
+ "title": "Your font on the sign-in page",
+ "notes": [
+  "The sign-in page wears your own display font again on the new server, once you have uploaded one in Settings."
+ ]
+}
