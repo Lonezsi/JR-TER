@@ -118,8 +118,8 @@ Every step is its own release (see `CLAUDE.md`), useful alone.
    the library can't take it, it downloads. The song page has a DAW tab (a hand patch of the built
    bundle until `ui/` is here). **7b, done in 4.14.0:** Bounce also saves the project text on the
    version (`versions.daw`, both servers; `GET/PUT /api/versions/<id>/daw`; the versions list only
-   says `has_daw`). `#/daw/ID?version=VID` or a Bounces chip in the sidebar opens it (undoable). Not yet: an
-   "Open in DAW" button on the song page's version list (needs `ui/` source).
+   says `has_daw`). `#/daw/ID?version=VID` or a Bounces chip in the sidebar opens it (undoable). The song page's
+   render menu has "Open in the D^W" for a render that has a project (`renderItems` in `ui/src/views/song/renders.ts`).
 5b. **Your one-shots, and snap. Done in 4.13.0.** Sounds you bring from your computer live in the library
    (`jriter/modules/samples.py`, Spring `SamplesController.java`, table `samples`; `GET/POST /api/samples`,
    `PATCH/DELETE /api/samples/ID`, `POST /api/samples/ID/restore`, `GET /api/samples/ID/audio`; delete only hides).
