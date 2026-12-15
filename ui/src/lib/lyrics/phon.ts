@@ -11,6 +11,7 @@
  *
  * PUBLIC API
  *   VOWELS                      phoneme -> { family, long }
+ *   rhymeVowel(v)               the vowel a rhyme matches on (its family, but é apart from e)
  *   FAMILIES                    the vowel families, in display order
  *   type Lang = "hu" | "en"
  *   sounds(word, lang)          -> Syl[]
@@ -18,6 +19,12 @@
  *   guessLang(word, lexicon?)   "hu" | "en" | null (cannot tell)
  *   tokens(line)                the words of a line, with their offsets
  */
+
+/** The vowel a rhyme matches on: its family, except that é [eː] (and English day, great [eɪ])
+ *  is not e [ɛ]: they look alike but sound far apart, so they don't rhyme. */
+export function rhymeVowel(v: string): string {
+  return v === "eː" || v === "eɪ" ? "é" : VOWELS[v]?.family ?? v;
+}
 
 export type Lang = "hu" | "en";
 export type Family = "a" | "e" | "i" | "o" | "ö" | "u" | "ü" | "ai" | "au" | "oi";

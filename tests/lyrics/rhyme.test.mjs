@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { sounds } from "../../ui/src/lib/lyrics/phon.ts";
-import { analyse, exactRun, findRhymes, loadLexicon, score, vowelRun } from "../../ui/src/lib/lyrics/rhyme.ts";
+import { analyse, exactRun, findRhymes, lexicon, loadLexicon, score, vowelRun } from "../../ui/src/lib/lyrics/rhyme.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../ui/public/lexicon");
 before(async () => {
@@ -16,6 +16,7 @@ before(async () => {
   await loadLexicon();
 });
 const hu = (w) => sounds(w, "hu");
+const en = (w) => sounds(w, "en");
 
 test("only the vowels decide: different consonants still rhyme", () => {
   assert.equal(vowelRun(hu("anya"), hu("kalap")), 2);
@@ -59,4 +60,40 @@ test("line ends rhyme on their vowels", () => {
 test("an exact rhyme needs the same vowels and the same closing consonants", () => {
   assert.equal(exactRun(hu("szeretet"), hu("keretet")), 3);
   assert.ok(exactRun(hu("anya"), hu("kalap")) < 2, "the same vowel families are not an exact rhyme");
+});
+
+test("e and é don't rhyme; English day/great go with é, bed with e", () => {
+  assert.equal(vowelRun(hu("kert"), hu("kért")), 0);
+  assert.equal(vowelRun(hu("kert"), hu("mert")), 1);
+  assert.equal(vowelRun(hu("kép"), hu("szép")), 1);
+  assert.equal(vowelRun(hu("szép"), en("great")), 1);
+  assert.equal(vowelRun(hu("szem"), en("bed")), 1);
+  assert.equal(vowelRun(hu("szép"), en("bed")), 0);
+  assert.equal(score(hu("kert"), hu("kért")), 0);
+});
+
+test("vowelRun is symmetric and never pairs e with é (300 seeded pairs)", () => {
+  let seed = 42;
+  const rnd = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+  const pick = () => { const lang = rnd(2) ? "hu" : "en"; const list = lexicon.words[lang]; const w = list[rnd(list.length)]; return sounds(w, lang); };
+  const isE = (v) => v === "ɛ", isEacute = (v) => v === "eː" || v === "eɪ";
+  for (let i = 0; i < 300; i++) {
+    const a = pick(), b = pick();
+    const run = vowelRun(a, b);
+    assert.equal(run, vowelRun(b, a));
+    for (let k = 0; k < run; k++) {
+      const x = a[a.length - 1 - k], y = b[b.length - 1 - k];
+      if (x.coda[0] === "j" || y.coda[0] === "j") continue; // e+j is read as eɪ
+      assert.ok(!(isE(x.v) && isEacute(y.v)) && !(isEacute(x.v) && isE(y.v)));
+    }
+  }
+});
+
+test("findRhymes keeps e and é apart", () => {
+  const kert = findRhymes(hu("kert"), { langs: ["hu"], n: 1 });
+  assert.ok(kert.length > 0);
+  assert.ok(kert.every((c) => sounds(c.word, c.lang).at(-1).v !== "eː"));
+  const kep = findRhymes(hu("kép"), { langs: ["hu", "en"], n: 1 });
+  assert.ok(kep.length > 0);
+  assert.ok(kep.every((c) => vowelRun(hu("kép"), sounds(c.word, c.lang)) >= 1));
 });

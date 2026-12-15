@@ -17,7 +17,7 @@
   import { closesOnBack } from "$lib/back.svelte";
   import { get } from "$lib/api";
   import { famColours, findRhymes, rhymeColours, type Candidate, type Word } from "$lib/lyrics/rhyme";
-  import { VOWELS, sounds, type Lang } from "$lib/lyrics/phon";
+  import { VOWELS, rhymeVowel, sounds, type Lang } from "$lib/lyrics/phon";
 
   let { word, before = [], top, left, onpick, onclose, onoutside, into = "" }: {
     word: Word; top: number; left: number;
@@ -78,7 +78,7 @@
   const empty = $derived(!!list && !groups.length);
   /** The target's syllables, each as its vowel's colours, for the dots. */
   const dots = $derived(target.map((x) => famColours(VOWELS[x.v]?.family ?? "")));
-  const vowelsOf = (syls: { v: string }[]) => syls.map((x) => VOWELS[x.v]?.family ?? x.v).join("–");
+  const vowelsOf = (syls: { v: string }[]) => syls.map((x) => rhymeVowel(x.v)).join("–");
   const dotFill = (cols: string[]) =>
     !cols.length ? "var(--text-3)" : `linear-gradient(in oklab 90deg, ${(cols.length === 1 ? [cols[0], cols[0]] : cols).join(", ")})`;
 

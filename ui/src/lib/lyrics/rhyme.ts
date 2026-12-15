@@ -15,7 +15,7 @@
  *   tailText(tail)              a readable spelling of a tail, for labels
  *   warm(lang)                  build a language's search index ahead of time
  */
-import { FAMILIES, VOWELS, guessLang, sounds, tailOf, tokens, type Lang, type Syl } from "./phon.ts";
+import { FAMILIES, VOWELS, guessLang, rhymeVowel, sounds, tailOf, tokens, type Lang, type Syl } from "./phon.ts";
 
 // ── the word lists ──────────────────────────────────────────────────────────
 
@@ -74,15 +74,14 @@ function canonical(s: Syl): Syl {
  * agree too, the match is ranked a little higher. Before 4.42 a different final consonant
  * capped a match as "only the vowels", which threw out exactly the rhymes rap is made of. */
 
-/** How many syllables, counted from the end, have the same vowel (its family: a and á are
- *  both a), stopping at the first that doesn't. */
+/** How many syllables, counted from the end, have the same vowel (its rhymeVowel: a and á are
+ *  both a, but e and é are not), stopping at the first that doesn't. */
 export function vowelRun(a0: Syl[], b0: Syl[]): number {
   const n = Math.min(a0.length, b0.length);
   let k = 0;
   while (k < n) {
     const a = canonical(a0[a0.length - 1 - k]), b = canonical(b0[b0.length - 1 - k]);
-    const fa = VOWELS[a.v]?.family ?? a.v, fb = VOWELS[b.v]?.family ?? b.v;
-    if (fa !== fb) break;
+    if (rhymeVowel(a.v) !== rhymeVowel(b.v)) break;
     k++;
   }
   return k;
@@ -466,7 +465,7 @@ function madeWith(end: string, slot: number, forms: string[]) {
 }
 
 const indexes: Partial<Record<Lang, Map<string, Entry[]>>> = {};
-/* Words bucketed by their last vowel's family, so a search compares a few thousand
+/* Words bucketed by their last vowel's rhymeVowel, so a search compares a few thousand
  * words rather than every one. Built the first time a language is searched. */
 function indexOf(lang: Lang) {
   if (indexes[lang]) return indexes[lang]!;
@@ -475,7 +474,7 @@ function indexOf(lang: Lang) {
     const syls = sounds(word, lang);
     const last = syls[syls.length - 1];
     if (!last) continue;
-    const key = VOWELS[canonical(last).v]?.family ?? last.v;
+    const key = rhymeVowel(canonical(last).v);
     const list = map.get(key) || [];
     list.push({ word, syls, n: syls.length });
     map.set(key, list);
@@ -496,7 +495,7 @@ export function findRhymes(target: Syl[], opts: { langs: Lang[]; n?: number; exc
   const last = target[target.length - 1];
   if (!last || !lexicon) return [];
   const n = Math.max(1, Math.min(opts.n ?? 2, target.length));
-  const family = VOWELS[canonical(last).v]?.family ?? last.v;
+  const key = rhymeVowel(canonical(last).v);
   const skip = (opts.exclude || "").toLowerCase();
   const take = (word: string, syls: Syl[], lang: Lang, suffix?: string): Candidate | null => {
     const run = vowelRun(target, syls);
@@ -507,7 +506,7 @@ export function findRhymes(target: Syl[], opts: { langs: Lang[]; n?: number; exc
   };
   const out: Candidate[] = [];
   for (const lang of opts.langs) {
-    for (const c of indexOf(lang).get(family) ?? []) {
+    for (const c of indexOf(lang).get(key) ?? []) {
       if (c.word === skip) continue;
       const got = take(c.word, c.syls, lang);
       if (got) out.push(got);
