@@ -30,3 +30,14 @@ test("closeBrowser kills the process and deletes the profile", async () => {
   assert.equal(fs.existsSync(dir), false);
   assert.ok(child.exitCode !== null || child.signalCode !== null);
 });
+
+test("every e2e file closes its browser with closeBrowser and uses a profile prefix the sweep knows", () => {
+  const dir = new URL("./e2e/", import.meta.url);
+  for (const name of fs.readdirSync(dir).filter((n) => n.endsWith(".mjs"))) {
+    const src = fs.readFileSync(new URL(name, dir), "utf8");
+    if (!src.includes("makeProfile(")) continue;
+    assert.ok(src.includes("closeBrowser("), name + " makes a profile but never calls closeBrowser");
+    for (const [, prefix] of src.matchAll(/makeProfile\("([^"]+)"\)/g))
+      assert.match(prefix, /^(daw-studio-|daw-e2e-|daw-measure-)/, name + " uses a profile prefix sweepProfiles skips");
+  }
+});

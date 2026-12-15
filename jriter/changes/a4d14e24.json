@@ -1,0 +1,8 @@
+{
+ "bump": "patch",
+ "title": "Layout test cleans up after itself",
+ "notes": [
+  "The D^W Layout browser test now deletes its temporary browser profile and its test data folder when it finishes, even after a crash.",
+  "Old leftovers are swept by the next test run once they are over 6 hours old."
+ ]
+}
