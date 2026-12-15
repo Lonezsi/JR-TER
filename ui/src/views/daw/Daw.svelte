@@ -360,9 +360,10 @@
   }
   @keyframes tpop-in { from { opacity: 0; transform: translateY(-4px); } }
   @media (prefers-reduced-motion: reduce) { .tpop { animation: none; } }
-  .bpm { position: relative; display: inline-flex; align-items: center; color: var(--text-3); font-size: var(--t-xs, 11px); }
-  .bpm .field { width: 76px; height: 32px; padding: 0 30px 0 var(--s2); text-align: left; font-variant-numeric: tabular-nums; }
-  .bpm span { position: absolute; right: var(--s2); pointer-events: none; }
+  /* "bpm" sits beside the number, never inside the input's box (text over a control) */
+  .bpm { display: inline-flex; align-items: center; gap: 2px; padding-right: var(--s2); color: var(--text-3); font-size: var(--t-xs, 11px); }
+  .bpm .field { width: 52px; height: 32px; padding: 0 var(--s1) 0 var(--s2); text-align: right; font-variant-numeric: tabular-nums; }
+  .bpm span { flex: none; pointer-events: none; }
   .views { min-width: 0; overflow-x: auto; }
   .pane { padding: var(--s4); min-height: 320px; display: flex; flex-direction: column; gap: var(--s3); }
   .pane .empty { flex: 1; }
@@ -373,6 +374,6 @@
   }
   /* A finger needs 40px; 16px text in the tempo box stops iOS zooming. */
   @media (pointer: coarse) {
-    .bpm .field { height: 40px; font-size: 16px; width: 72px; padding-right: 28px; }
+    .bpm .field { height: 40px; font-size: 16px; width: 56px; }
   }
 </style>
