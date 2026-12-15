@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.102.7",
+  "date": "2026-12-15",
+  "name": "JR!TER",
+  "title": "Layout test cleans up after itself",
+  "notes": [
+   "The D^W Layout browser test now deletes its temporary browser profile and its test data folder when it finishes, even after a crash.",
+   "Old leftovers are swept by the next test run once they are over 6 hours old.",
+   "Every browser test now waits up to 12 seconds for a busy Edge to let go of its profile before giving up, instead of 3."
+  ]
+ }, {
   "version": "4.102.6",
   "date": "2026-12-14",
   "name": "JR!TER",
