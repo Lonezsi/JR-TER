@@ -1,8 +1,0 @@
-{
- "bump": "patch",
- "title": "Rhymes tell e from é",
- "notes": [
-  "e and é no longer count as the same vowel when finding or scoring rhymes: kert no longer rhymes with kért.",
-  "English words like day and great now rhyme with é, and bed and head with e."
- ]
-}
