@@ -1,0 +1,15 @@
+testerbot 1
+# The transport's tempo field: "bpm" stands beside the Tempo input, never drawn inside its box, so the
+# transport passes tidy (it once failed "span text overlaps input"). Desktop, light; run dark with
+# store jriter.theme dark. Throwaway jar: a line  cookie jriter_session VALUE  or --cookie.
+view desktop
+store jriter.theme light
+go /#/daw?v=mixer
+wait 2500ms
+key Escape
+wait 800ms
+expect theme light
+expect [data-daw=bpm] visible
+expect js (() => { const i = document.querySelector('.transport [data-daw=bpm]').getBoundingClientRect(), s = document.querySelector('.transport .bpm span').getBoundingClientRect(); return s.left >= i.right - 1 && s.width > 0; })()
+shot transport
+expect tidy .page.daw

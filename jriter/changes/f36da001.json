@@ -1,0 +1,8 @@
+{
+ "bump": "patch",
+ "title": "DAW: the tempo's bpm sits beside the number",
+ "notes": [
+  "In the transport, the word bpm now stands next to the tempo box instead of being drawn inside it, so the two never overlap.",
+  "Clicking bpm still puts you in the tempo box, on desktop and in the phone's Tempo and loop popover."
+ ]
+}
