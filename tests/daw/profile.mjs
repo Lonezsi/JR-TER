@@ -46,7 +46,8 @@ export async function closeBrowser(child, profile) {
     try { child.kill(); } catch { /* gone */ }
     await Promise.race([new Promise((r) => child.once("exit", r)), sleep(3000)]);
   }
-  for (let i = 0; i < 10; i++) {
+  // A killed Edge can take several seconds to let go of its files when the machine is busy.
+  for (let i = 0; i < 40; i++) {
     try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* still held */ }
     if (!fs.existsSync(profile)) return true;
     await sleep(300);
