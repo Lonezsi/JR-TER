@@ -12,6 +12,7 @@
 <script lang="ts">
   import { overlay } from "$lib/glass/glass.svelte";
   import Icon from "$ui/Icon.svelte";
+  import { untrack } from "svelte";
   import { fly } from "svelte/transition";
   import { closesOnBack } from "$lib/back.svelte";
   import { get } from "$lib/api";
@@ -48,7 +49,8 @@
     const which: Lang[] = langs === "both" ? ["hu", "en"] : [langs];
     const t = target, k = need;
     list = null;
-    for (const key of Object.keys(shown)) delete shown[key];
+    // untrack: reading `shown` here made the More button rerun the search and reset it.
+    untrack(() => { for (const key of Object.keys(shown)) delete shown[key]; });
     // The first search in a language builds its index (a second or so for Hungarian), so
     // it waits a frame to let the panel show it is looking.
     const id = setTimeout(() => {
