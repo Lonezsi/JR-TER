@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.102.10",
+  "date": "2026-12-15",
+  "name": "JR!TER",
+  "title": "Mixer names easier to tap",
+  "notes": [
+   "On a phone, the name at the top of each Mixer strip is now a full 40 px tall, like every other button in the D^W, so it is easier to tap."
+  ]
+ }, {
   "version": "4.102.9",
   "date": "2026-12-15",
   "name": "JR!TER",
