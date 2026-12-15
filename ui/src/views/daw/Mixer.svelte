@@ -713,6 +713,7 @@
     background: none; border: 0; color: var(--text-2); cursor: pointer; padding: var(--s1) 0; border-radius: 8px;
     font: inherit;
   }
+  @media (pointer: coarse) { .mx-name { min-height: 40px; justify-content: center; } }
   .mx-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .num { font-size: var(--t-xs, 11px); color: var(--text-3); font-variant-numeric: tabular-nums; }
   .label { font-size: var(--t-sm); font-weight: 600; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

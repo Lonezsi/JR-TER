@@ -1,0 +1,7 @@
+{
+ "bump": "patch",
+ "title": "Mixer names easier to tap",
+ "notes": [
+  "On a phone, the name at the top of each Mixer strip is now a full 40 px tall, like every other button in the D^W, so it is easier to tap."
+ ]
+}

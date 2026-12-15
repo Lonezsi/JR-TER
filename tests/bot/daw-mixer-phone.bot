@@ -8,6 +8,7 @@ wait 800ms
 expect theme dark
 expect .mixer .strip.add visible
 expect .mixer .mbar gone
+expect js !matchMedia('(pointer: coarse)').matches || [...document.querySelectorAll('.mixer .mx-name')].every((b) => b.getBoundingClientRect().height >= 40)
 expect js document.documentElement.scrollWidth <= innerWidth
 expect tidy .page.daw
 go /#/daw?v=roll
