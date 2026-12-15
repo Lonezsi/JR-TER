@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.102.9",
+  "date": "2026-12-15",
+  "name": "JR!TER",
+  "title": "Rhymes tell e from é",
+  "notes": [
+   "e and é no longer count as the same vowel when finding or scoring rhymes: kert no longer rhymes with kért.",
+   "English words like day and great now rhyme with é, and bed and head with e."
+  ]
+ }, {
   "version": "4.102.8",
   "date": "2026-12-15",
   "name": "JR!TER",
