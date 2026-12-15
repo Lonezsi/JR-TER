@@ -1,7 +1,0 @@
-{
- "bump": "patch",
- "title": "The More button under rhymes works again",
- "notes": [
-  "Pressing the N more button under a group of rhymes now shows more words. Before, it started the search over and the group went back to its first page."
- ]
-}

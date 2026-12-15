@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.102.8",
+  "date": "2026-12-15",
+  "name": "JR!TER",
+  "title": "The More button under rhymes works again",
+  "notes": [
+   "Pressing the N more button under a group of rhymes now shows more words. Before, it started the search over and the group went back to its first page."
+  ]
+ }, {
   "version": "4.102.7",
   "date": "2026-12-15",
   "name": "JR!TER",
