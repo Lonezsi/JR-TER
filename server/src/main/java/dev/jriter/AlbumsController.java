@@ -107,13 +107,12 @@ public class AlbumsController {
     public Object create(HttpServletRequest req) {
         Library.Db db = library.of(Api.acct(req));
         Map<String, Object> data = Body.json(req);
-        String title = Body.need(data, "title");
+        String title = SongsController.title(data);
         double now = Accounts.now();
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("title", title);
         v.put("year", year(data.get("year")));
-        Object notes = data.get("notes");
-        v.put("notes", notes == null ? "" : notes);
+        v.put("notes", SongsController.notes(data.get("notes")));
         v.put("created_at", now);
         v.put("updated_at", now);
         long id = db.insert("albums", v);
@@ -127,9 +126,9 @@ public class AlbumsController {
         Map<String, Object> album = getAlbum(db, id);
         Map<String, Object> data = Body.json(req);
         Map<String, Object> patch = new LinkedHashMap<>();
-        if (data.containsKey("title")) patch.put("title", Body.need(data, "title"));
+        if (data.containsKey("title")) patch.put("title", SongsController.title(data));
         if (data.containsKey("year")) patch.put("year", year(data.get("year")));
-        if (data.containsKey("notes")) patch.put("notes", ArrangeController.truthy(data.get("notes")) ? data.get("notes") : "");
+        if (data.containsKey("notes")) patch.put("notes", SongsController.notes(data.get("notes")));
         if (data.containsKey("stickers")) patch.put("stickers", stickers(data.get("stickers")));
         if (data.containsKey("released_at")) patch.put("released_at", releasedAt(data.get("released_at")));
         if (data.containsKey("store_link")) patch.put("store_link", storeLink(data.get("store_link")));
