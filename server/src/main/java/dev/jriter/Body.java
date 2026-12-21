@@ -10,6 +10,9 @@ import java.util.Map;
 final class Body {
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    /** Largest JSON body: twice DawController.MAX_TEXT as UTF-8 (up to 4 bytes a char). */
+    static final int JSON_MOST = 16 * 1024 * 1024;
+
     private Body() {}
 
     @SuppressWarnings("unchecked")
@@ -18,7 +21,9 @@ final class Body {
         if (cached != null) return (Map<String, Object>) cached;
         Map<String, Object> out;
         try {
-            byte[] raw = req.getInputStream().readAllBytes();
+            if (req.getContentLengthLong() > JSON_MOST) throw tooBig();
+            byte[] raw = req.getInputStream().readNBytes(JSON_MOST + 1);
+            if (raw.length > JSON_MOST) throw tooBig();
             if (raw.length == 0) out = new HashMap<>();
             else {
                 Object v = JSON.readValue(raw, Object.class);
@@ -32,6 +37,10 @@ final class Body {
         }
         req.setAttribute("jriter.body", out);
         return out;
+    }
+
+    private static ApiError tooBig() {
+        return new ApiError("That request is over " + Api.mb(JSON_MOST) + ", too big to read.", 413);
     }
 
     static String str(Map<String, Object> m, String key) {
