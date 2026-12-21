@@ -32,6 +32,22 @@ public class SongsController {
 
     static double now() { return Accounts.now(); }
 
+    static final int TITLE_MOST = 200, NOTES_MOST = 20000;
+
+    /** A required title, stripped and cut to TITLE_MOST characters. */
+    static String title(Map<String, Object> data) {
+        String t = Body.need(data, "title");
+        return t.length() > TITLE_MOST ? t.substring(0, TITLE_MOST) : t;
+    }
+
+    /** Notes as text: null, false or "" mean none; anything else that is not text, or is too long, is refused. */
+    static String notes(Object n) {
+        if (n == null || Boolean.FALSE.equals(n)) return "";
+        if (!(n instanceof String s)) throw new ApiError("notes must be text");
+        if (s.length() > NOTES_MOST) throw new ApiError("notes can be at most " + NOTES_MOST + " characters");
+        return s;
+    }
+
     static Map<String, Object> getSong(Library.Db db, Object id) {
         Map<String, Object> song = db.one("SELECT * FROM songs WHERE id = ?", id);
         if (song == null) throw new ApiError("no song with id " + id, 404);
@@ -100,12 +116,11 @@ public class SongsController {
     public Object create(HttpServletRequest req) {
         Library.Db db = library.of(Api.acct(req));
         Map<String, Object> data = Body.json(req);
-        String title = Body.need(data, "title");
+        String title = title(data);
         double now = now();
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("title", title);
-        Object notes = data.get("notes");
-        v.put("notes", notes == null ? "" : notes);
+        v.put("notes", notes(data.get("notes")));
         v.put("created_at", now);
         v.put("updated_at", now);
         long id = db.insert("songs", v);
@@ -260,8 +275,9 @@ public class SongsController {
         Map<String, Object> song = getSong(db, id);
         Map<String, Object> data = Body.json(req);
         Map<String, Object> patch = new LinkedHashMap<>();
+        if (data.containsKey("notes")) patch.put("notes", notes(data.get("notes")));
         if (data.containsKey("title")) {
-            String title = Body.need(data, "title");
+            String title = title(data);
             patch.put("title", title);
             if (!title.equals(song.get("title"))) {
                 Map<String, Object> old = new LinkedHashMap<>();
@@ -270,10 +286,6 @@ public class SongsController {
                 old.put("changed_at", now());
                 db.insert("song_titles", old);
             }
-        }
-        if (data.containsKey("notes")) {
-            Object n = data.get("notes");
-            patch.put("notes", n == null || Boolean.FALSE.equals(n) || "".equals(n) ? "" : n);
         }
         if (data.containsKey("current_version_id")) patch.put("current_version_id", data.get("current_version_id"));
         patch.put("updated_at", now());
