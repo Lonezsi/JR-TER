@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.102.14",
+  "date": "2026-12-21",
+  "name": "JR!TER",
+  "title": "Long titles and odd notes are tidied on the server",
+  "notes": [
+   "Song and album titles are cut to 200 characters, and notes must be text of at most 20000 characters; anything else is refused with a clear message instead of a server error."
+  ]
+ }, {
   "version": "4.102.13",
   "date": "2026-12-21",
   "name": "JR!TER",
