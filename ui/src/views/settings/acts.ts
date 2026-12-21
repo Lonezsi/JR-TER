@@ -17,7 +17,7 @@ export async function signOutEverywhere() {
     "Every device is signed out, this one too, and Foyer stops opening this library until you connect it again.",
     "Sign out everywhere", "Keep me in");
   if (!sure) return;
-  await post("/api/auth/everywhere").catch(() => null);
+  if (!(await attempt(() => post("/api/auth/everywhere")))) return;
   location.href = "/login";
 }
 

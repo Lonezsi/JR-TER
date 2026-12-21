@@ -1,0 +1,7 @@
+{
+ "bump": "patch",
+ "title": "Sign out everywhere says so when it fails",
+ "notes": [
+  "If signing out every device doesn't go through, you now get a message and stay where you are, instead of being sent to the sign-in page as if it had worked."
+ ]
+}
