@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.102.13",
+  "date": "2026-12-21",
+  "name": "JR!TER",
+  "title": "Big requests are turned away",
+  "notes": [
+   "The server now refuses any request over 16 MB with a clear message, instead of reading all of it into memory.",
+   "Uploads already had their own limits; this covers everything else, like saving a project."
+  ]
+ }, {
   "version": "4.102.12",
   "date": "2026-12-21",
   "name": "JR!TER",

@@ -1,8 +1,0 @@
-{
- "bump": "patch",
- "title": "Big requests are turned away",
- "notes": [
-  "The server now refuses any request over 16 MB with a clear message, instead of reading all of it into memory.",
-  "Uploads already had their own limits; this covers everything else, like saving a project."
- ]
-}
