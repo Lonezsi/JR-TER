@@ -1,8 +1,0 @@
-{
- "bump": "patch",
- "title": "A sound that can't be read says so",
- "notes": [
-  "When a sound won't open, the wave box in the sampler and the Add window now says Can't read this sound instead of staying empty.",
-  "It doesn't try the same sound again and again."
- ]
-}
