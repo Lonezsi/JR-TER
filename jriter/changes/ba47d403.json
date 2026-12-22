@@ -1,7 +1,0 @@
-{
- "bump": "patch",
- "title": "Most-opened lists stay short",
- "notes": [
-  "The most-opened songs and albums lists now give back between 1 and 200 items, whatever limit is asked for."
- ]
-}

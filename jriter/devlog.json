@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.102.16",
+  "date": "2026-12-22",
+  "name": "JR!TER",
+  "title": "Most-opened lists stay short",
+  "notes": [
+   "The most-opened songs and albums lists now give back between 1 and 200 items, whatever limit is asked for."
+  ]
+ }, {
   "version": "4.102.15",
   "date": "2026-12-22",
   "name": "JR!TER",
