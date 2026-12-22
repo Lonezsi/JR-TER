@@ -233,6 +233,19 @@ try {
   const moved = ((await (await fetch(SITE + "/api/samples", { headers: { cookie } })).json()).samples || []).find((x) => x.name === "Zap");
   ok("renaming a folder moves its sounds", moved && moved.folder === "Leads / Synths", moved && moved.folder);
   await click("button[aria-label='Arrange one-shots']"); await sleep(300);
+  // a sound that 404s says so, once per 30 s, instead of staying silent (Zap was restored by Undo, so it is not cached)
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/samples/*", requestStage: "Request" }] });
+  ws.addEventListener("message", (m) => { const d = JSON.parse(m.data); if (d.method === "Fetch.requestPaused") send("Fetch.fulfillRequest", { requestId: d.params.requestId, responseCode: 404, body: "" }).catch(() => {}); });
+  await setNum('[data-daw=rail] [data-daw=browser-search]', "Zap"); await sleep(400);
+  await click(".tree .snd", "Zap"); await sleep(600);
+  await js(`document.querySelector('[data-daw=add-hear]').click(); true`); await sleep(800);
+  await js(`document.querySelector('[data-daw=add-hear]').click(); true`); await sleep(800);
+  const bads = `[...document.querySelectorAll(".toast")].filter((t) => /Could not play Zap/.test(t.textContent)).length`;
+  ok("a sound that 404s toasts Could not play NAME", (await js(bads)) >= 1, await js(`[...document.querySelectorAll(".toast")].map(t => t.textContent).join("|")`));
+  ok("a second try inside 30 s adds no second toast", (await js(bads)) === 1, String(await js(bads)));
+  await send("Fetch.disable");
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(500);
+  await setNum('[data-daw=rail] [data-daw=browser-search]', ""); await sleep(300);
   // place on the layout
   await openInst("Kick");
   await click("[data-daw=place]"); await sleep(1200);
