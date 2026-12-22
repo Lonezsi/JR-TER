@@ -53,4 +53,9 @@ final class Body {
         if (v == null || (v instanceof String s && s.isBlank())) throw new ApiError(key + " is required");
         return v instanceof String s ? s.strip() : String.valueOf(v);
     }
+
+    /** s, cut to its first `most` characters when it is longer. */
+    static String cut(String s, int most) {
+        return s.length() > most ? s.substring(0, most) : s;
+    }
 }

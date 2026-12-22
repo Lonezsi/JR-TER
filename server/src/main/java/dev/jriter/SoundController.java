@@ -25,6 +25,9 @@ public class SoundController {
 
     public SoundController(Library library) { this.library = library; }
 
+    /** A preset name is cut to this many characters (the rename prompt's maxlength). */
+    static final int NAME_MOST = 80;
+
     static Map<String, Object> defaults() {
         Map<String, Object> limiter = new LinkedHashMap<>();
         limiter.put("on", false);
@@ -193,7 +196,7 @@ public class SoundController {
         Library.Db db = library.of(Api.acct(req));
         Map<String, Object> song = SongsController.getSong(db, id);
         Map<String, Object> data = Body.json(req);
-        String name = Body.need(data, "name");
+        String name = Body.cut(Body.need(data, "name"), NAME_MOST);
         Object payload = data.get("data");
         if (payload == null && truthy(data.get("copy_from"), false)) {
             Map<String, Object> source = get(db, data.get("copy_from"));
@@ -233,7 +236,7 @@ public class SoundController {
     public Object rename(HttpServletRequest req, @PathVariable String id) {
         Library.Db db = library.of(Api.acct(req));
         Map<String, Object> preset = get(db, id);
-        db.update("sound_presets", Accounts.num(preset.get("id")), Map.of("name", Body.need(Body.json(req), "name")));
+        db.update("sound_presets", Accounts.num(preset.get("id")), Map.of("name", Body.cut(Body.need(Body.json(req), "name"), NAME_MOST)));
         return Map.of("preset", row(get(db, preset.get("id"))));
     }
 
