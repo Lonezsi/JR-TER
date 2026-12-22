@@ -1,8 +1,0 @@
-{
- "bump": "patch",
- "title": "Keep playing says when it cannot reach JR!TER",
- "notes": [
-  "When the server could not be reached at the end of a song, Keep playing used to stop without a word.",
-  "Now a message says it could not reach JR!TER, with a Retry button. If the library simply has nothing else to play, it stays quiet as before."
- ]
-}
