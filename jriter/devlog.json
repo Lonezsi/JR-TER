@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.102.20",
+  "date": "2026-12-22",
+  "name": "JR!TER",
+  "title": "A sound that can't be read says so",
+  "notes": [
+   "When a sound won't open, the wave box in the sampler and the Add window now says Can't read this sound instead of staying empty.",
+   "It doesn't try the same sound again and again."
+  ]
+ }, {
   "version": "4.102.19",
   "date": "2026-12-22",
   "name": "JR!TER",
