@@ -3,7 +3,12 @@
 
      Drag the ends to trim (turn, then keep on release); a tap hears from that point (hear); a long
      press adds or takes away a cut (edit); , and . move the start, with Shift the end, with Alt ten
-     times as far (edit). It never changes the sample itself: the owner of the sample does. -->
+     times as far (edit). It never changes the sample itself: the owner of the sample does.
+     A sound that cannot be read says so in the box and is not tried again for the same src. -->
+<script module lang="ts">
+  // Sounds that would not decode: said once in the box, never fetched again from here.
+  const unreadable = new Set<string>();
+</script>
 <script lang="ts">
   import { addSlice, removeSliceNear, sampleEnd, peaks, type Sample } from "../../../../web/daw/sampler.js";
 
@@ -25,18 +30,20 @@
   let shape = $state.raw<number[] | null>(null);
   let cv: HTMLCanvasElement | undefined = $state();
   let cw = $state(0), ch = $state(0);
+  let bad = $state(false);
   $effect(() => {
     const src = s?.src;
-    shape = null;
+    shape = null; bad = false;
     if (!src) return;
     const known = wave.get(src);
     if (known) { shape = known; return; }
+    if (unreadable.has(src)) { bad = true; return; }
     load(src).then((buf) => {
       const p = peaks(buf.getChannelData(0), 600);
       wave.set(src, p);
       edit((x) => { if (x.src === src && !x.seconds) x.seconds = buf.duration; });
       if (s?.src === src) shape = p;
-    }).catch(() => {});
+    }).catch(() => { unreadable.add(src); if (s?.src === src) bad = true; });
   });
   const css = (el: Element, name: string, fallback: string) => getComputedStyle(el).getPropertyValue(name).trim() || fallback;
   $effect(() => {
@@ -116,10 +123,12 @@
           title="Drag the ends to trim. Tap to hear from there. Hold to add or remove a cut."
           aria-label="Waveform of {label || s?.name || 'the sound'}. Comma and period move the start, with Shift the end."
           onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}></canvas>
+  {#if bad}<p class="bad" role="status" data-daw="wave-bad">Can't read this sound</p>{/if}
 </div>
 
 <style>
   .wavebox { position: relative; height: clamp(96px, 22vh, 150px); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--well); overflow: hidden; }
   .wave { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--text); touch-action: none; cursor: crosshair; }
+  .bad { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; pointer-events: none; color: var(--text-3); font-size: var(--t-sm); }
   .wave:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 </style>

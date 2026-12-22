@@ -33,6 +33,7 @@ try {
   const up = await fetch(SITE + "/api/samples", { method: "POST", body: wav(), headers: { cookie, "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent("Kick.wav"), "X-Folder": "Drums / Kicks", "X-Duration": "1" } });
   ok("seeded a one-shot", up.ok, String(up.status));
   await fetch(SITE + "/api/samples", { method: "POST", body: wav(0.5, 440), headers: { cookie, "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent("Zap.wav"), "X-Folder": "Synths", "X-Duration": "0.5" } });
+  await fetch(SITE + "/api/samples", { method: "POST", body: Buffer.from("not a sound"), headers: { cookie, "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent("Broken.wav"), "X-Folder": "Synths", "X-Duration": "1" } });
   profile = makeProfile("daw-e2e-");
   let ws; ({ proc: edge, ws } = await startBrowser({ edge: EDGE, profile, args: ["--autoplay-policy=no-user-gesture-required"] }));
   let id = 1, session; const wait = new Map();
@@ -112,6 +113,18 @@ try {
   const addInk = await js(`(() => { const c = document.querySelector('[data-daw=add-dialog] [data-daw=add-wave]'); if (!c) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()`);
   ok("the Add window draws the sound's waveform", addInk > 500, String(addInk));
   ok("the Add window is glass (blurred behind)", await js(`(() => { const w = document.querySelector('[data-daw=add-sheet]'); const f = getComputedStyle(w).backdropFilter; return !!f && f !== 'none'; })()`));
+  { // a sound that cannot be read says so in the wave box, at once the second time
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(500);
+    await click(".tree .dir", "Synths"); await sleep(300);
+    await click(".tree .snd", "Broken"); await sleep(1200);
+    const say = `(() => { const e = document.querySelector('[data-daw=add-dialog] [data-daw=wave-bad]'); return !!e && e.textContent.trim() === "Can't read this sound" && e.getBoundingClientRect().height > 0; })()`;
+    ok("an unreadable sound says so in the Add window", await js(say));
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(500);
+    await click(".tree .snd", "Broken"); await sleep(300);
+    ok("the second time says it at once", await js(say));
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(500);
+    await click(".tree .snd", "Kick"); await sleep(1200);
+  }
   await js(`document.querySelector('[data-daw=add-dialog] [data-daw=add-inst]').click(); true`);
   await sleep(1200);
   await openInst();
