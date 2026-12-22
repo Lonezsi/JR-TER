@@ -35,6 +35,9 @@ public class VersionsController {
         this.grave = grave;
     }
 
+    /** A version label is cut to this many characters. */
+    static final int LABEL_MOST = 120;
+
     static Map<String, Object> getVersion(Library.Db db, Object id) {
         Map<String, Object> v = db.one("SELECT * FROM versions WHERE id = ?", id);
         if (v == null) throw new ApiError("no version with id " + id, 404);
@@ -253,7 +256,7 @@ public class VersionsController {
         Map<String, Object> version = getVersion(db, id);
         Map<String, Object> data = Body.json(req);
         Map<String, Object> patch = new LinkedHashMap<>();
-        if (data.containsKey("label")) patch.put("label", Body.str(data, "label").strip());
+        if (data.containsKey("label")) patch.put("label", Body.cut(Body.str(data, "label").strip(), LABEL_MOST));
         if (data.containsKey("duration")) {
             try {
                 Object d = data.get("duration");

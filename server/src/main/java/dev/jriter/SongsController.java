@@ -36,8 +36,7 @@ public class SongsController {
 
     /** A required title, stripped and cut to TITLE_MOST characters. */
     static String title(Map<String, Object> data) {
-        String t = Body.need(data, "title");
-        return t.length() > TITLE_MOST ? t.substring(0, TITLE_MOST) : t;
+        return Body.cut(Body.need(data, "title"), TITLE_MOST);
     }
 
     /** Notes as text: null, false or "" mean none; anything else that is not text, or is too long, is refused. */

@@ -35,6 +35,9 @@ public class RendersController {
         this.versions = versions;
     }
 
+    /** A render's name (its filename before the extension) is cut to this many characters. */
+    static final int NAME_MOST = 200;
+
     static Map<String, Object> getRender(Library.Db db, Object id) {
         Map<String, Object> r = db.one("SELECT * FROM renders WHERE id = ?", id);
         if (r == null) throw new ApiError("no render with id " + id, 404);
@@ -291,7 +294,7 @@ public class RendersController {
     public Object rename(HttpServletRequest req, @PathVariable String id) {
         Library.Db db = library.of(Api.acct(req));
         Map<String, Object> render = getRender(db, id);
-        String name = Body.need(Body.json(req), "name");
+        String name = Body.cut(Body.need(Body.json(req), "name"), NAME_MOST);
         String ext = (String) render.get("ext");
         if (ext == null || ext.isEmpty()) ext = Api.extOf((String) render.get("filename"));
         Map<String, Object> p = new LinkedHashMap<>();
