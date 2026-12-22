@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.102.17",
+  "date": "2026-12-22",
+  "name": "JR!TER",
+  "title": "Names have a length limit",
+  "notes": [
+   "Preset names now stop at 80 characters, render names at 200 and version labels at 120.",
+   "The server cuts anything longer, so a very long name can no longer slip in by another route.",
+   "The Name this preset box stops at 80 characters as you type."
+  ]
+ }, {
   "version": "4.102.16",
   "date": "2026-12-22",
   "name": "JR!TER",
