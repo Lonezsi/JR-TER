@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.102.23",
+  "date": "2026-12-22",
+  "name": "JR!TER",
+  "title": "No stray tooltip when the DAW opens",
+  "notes": [
+   "Opening the DAW no longer pops a tooltip over Play, Record and Tempo while the Chords window is up.",
+   "Tooltips on focus now show only after you press a key, so Tab still shows them."
+  ]
+ }, {
   "version": "4.102.22",
   "date": "2026-12-22",
   "name": "JR!TER",
