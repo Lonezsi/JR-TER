@@ -1,0 +1,11 @@
+testerbot 1
+# #/daw at load shows no tooltip and is tidy (a first visit opens the Chords dialog whose autofocused button once popped its tip over the transport).
+# Run with --base and, for a signed-in check, --cookie.
+view desktop
+store jriter.theme light
+go /#/daw
+wait 3500ms
+expect js !document.getElementById('app-tip').classList.contains('on')
+expect tidy
+expect theme light
+

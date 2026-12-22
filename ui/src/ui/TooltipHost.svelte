@@ -1,7 +1,7 @@
 <!-- One tooltip for the whole app.
 
      Every hint in the app is written as an ordinary title="..." where it belongs. This takes
-     them over: the first time the pointer rests on (or the keyboard focuses) something with a
+     them over: the first time the pointer rests on (or a key press moves focus to) something with a
      title, the title moves to data-tip, so the browser's own grey box never appears, and
      this draws the app's tooltip instead: glass, small, after a short rest, above the thing
      (below when there is no room), gone the moment you move on, click or press Escape.
@@ -21,6 +21,7 @@
   let target: HTMLElement | null = null;
   let timer = 0;
   let lastHidden = 0;
+  let keyed = false; // the latest input was a key press, so focus moves are the keyboard's
 
   function claim(el: HTMLElement): string {
     const t = el.getAttribute("title");
@@ -77,16 +78,22 @@
     };
     const focus = (e: FocusEvent) => {
       const el = owner(e.target);
-      if (el && (e.target as Element).matches(":focus-visible")) { hide(); show(el); }
+      // Only after a key press: autofocus or a script's .focus() at load also counts as
+      // :focus-visible in Chrome, and must not pop a tip over the page.
+      if (el && keyed && (e.target as Element).matches(":focus-visible")) { hide(); show(el); }
     };
     // A moment later, not in the middle of the press: hiding mid-click changed the page under
     // the click, and a button that opens a sheet could lose it (4.37.2, bundle only until now).
     const away = () => queueMicrotask(hide);
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") hide(); };
+    const key = (e: KeyboardEvent) => {
+      if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) keyed = true;
+      if (e.key === "Escape") hide();
+    };
+    const down = () => { keyed = false; away(); };
     window.addEventListener("pointerover", over, true);
     window.addEventListener("focusin", focus, true);
     window.addEventListener("focusout", away, true);
-    window.addEventListener("pointerdown", away, true);
+    window.addEventListener("pointerdown", down, true);
     window.addEventListener("scroll", away, true);
     window.addEventListener("keydown", key, true);
     window.addEventListener("blur", away);
@@ -94,7 +101,7 @@
       window.removeEventListener("pointerover", over, true);
       window.removeEventListener("focusin", focus, true);
       window.removeEventListener("focusout", away, true);
-      window.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("scroll", away, true);
       window.removeEventListener("keydown", key, true);
       window.removeEventListener("blur", away);

@@ -220,6 +220,23 @@ try {
     const first = await dialogs();
     if (first) { console.log(mode.label + ": first load shows a dialog:", first); await closeDialog(); }
     await suite(mode.label);
+    if (!mode.mobile) await scenario("desktop: opening the DAW pops no tooltip; Tab still shows one", async () => {
+      await send("Page.navigate", { url: SITE + "/#/daw" });
+      await send("Page.reload"); // a hash change keeps the page, and the keys the earlier scenarios pressed
+      await sleep(2500);
+      const tip = () => js(`(() => { const t = document.getElementById("app-tip"); return t && t.classList.contains("on") ? t.textContent : ""; })()`);
+      const at = await tip();
+      need(!at, 'a tooltip shows at load: "' + at + '", focus is on ' + (await js(`document.activeElement?.outerHTML.slice(0, 120)`)));
+      const tab = async (mod) => {
+        for (const type of ["rawKeyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: mod });
+        await sleep(800);
+      };
+      await tab(0); await tab(8);
+      const want = await js(`document.activeElement?.dataset?.tip || ""`);
+      if (want) need((await tip()) === want, 'Tab should show the tip "' + want + '", got "' + (await tip()) + '"');
+      await send("Page.navigate", { url: SITE + "/" });
+      await sleep(1500);
+    });
   }
   await scenario("no page errors the whole time", async () => { need(!pageErrors.length, [...new Set(pageErrors)].join(" | ")); });
 } catch (e) {
