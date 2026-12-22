@@ -1,0 +1,7 @@
+{
+ "bump": "patch",
+ "title": "Guests see the version again",
+ "notes": [
+  "A guest library showed 'version unknown' and never opened What's new. The build now reads the version from the same release list the server uses."
+ ]
+}

@@ -97,3 +97,9 @@ def test_a_first_visit_is_shown_nothing():
         source = f.read()
     assert "if (!last) { remember(now); return; }" in source, \
         "a first visit no longer stores the version silently"
+
+
+def test_the_guest_build_reads_its_version_from_devlog_json():
+    from pathlib import Path
+    cfg = (Path(__file__).resolve().parent.parent / "ui" / "vite.config.ts").read_text(encoding="utf-8")
+    assert "devlog.json" in cfg and "devlog.py" not in cfg

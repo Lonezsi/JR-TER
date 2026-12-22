@@ -13,12 +13,12 @@ const alias = {
   $ui: fileURLToPath(new URL("./src/ui", import.meta.url)),
 };
 
-// The version a guest library reports. On a server it is the top of the devlog, read by
-// Python; a guest has no server to ask, so the build reads the same line.
+// The version a guest library reports. On a server it is the top of the devlog
+// (jriter/devlog.json); a guest has no server to ask, so the build reads the same file.
 function version(): string {
   try {
-    const devlog = readFileSync(fileURLToPath(new URL("../jriter/devlog.py", import.meta.url)), "utf-8");
-    return /"version":\s*"([^"]+)"/.exec(devlog)?.[1] || "";
+    const text = readFileSync(fileURLToPath(new URL("../jriter/devlog.json", import.meta.url)), "utf-8");
+    return JSON.parse(text)[0]?.version || "";
   } catch {
     return "";
   }
