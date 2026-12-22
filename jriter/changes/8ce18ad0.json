@@ -1,8 +1,0 @@
-{
- "bump": "patch",
- "title": "No stray tooltip when the DAW opens",
- "notes": [
-  "Opening the DAW no longer pops a tooltip over Play, Record and Tempo while the Chords window is up.",
-  "Tooltips on focus now show only after you press a key, so Tab still shows them."
- ]
-}
