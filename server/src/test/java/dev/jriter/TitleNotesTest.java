@@ -11,11 +11,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
-/** Song and album titles are cut to 200 characters; notes must be text of at most 20000. */
+/** Song and album titles are cut to 200 characters; notes must be text of at most 20000;
+ *  preset names to 80, render names to 200 (before the extension), version labels to 120. */
 class TitleNotesTest {
     AlbumsController albums;
     SongsController songs;
-    long song, album;
+    SoundController sound;
+    RendersController renders;
+    VersionsController versions;
+    long song, album, preset, render, version;
 
     @BeforeEach
     void fresh() throws Exception {
@@ -28,6 +32,12 @@ class TitleNotesTest {
         songs = new SongsController(lib, new Accounts(config), grave);
         song = lib.of(1).insert("songs", Map.of("title", "A", "created_at", 1.0, "updated_at", 1.0));
         album = lib.of(1).insert("albums", Map.of("title", "A", "created_at", 1.0, "updated_at", 1.0));
+        sound = new SoundController(lib);
+        versions = new VersionsController(lib, blobs, grave);
+        renders = new RendersController(lib, blobs, versions, grave);
+        preset = lib.of(1).insert("sound_presets", Map.of("song_id", song, "name", "P", "created_at", 1.0, "updated_at", 1.0));
+        render = lib.of(1).insert("renders", Map.of("song_id", song, "digest", "d", "ext", ".wav", "filename", "r.wav", "created_at", 1.0));
+        version = lib.of(1).insert("versions", Map.of("song_id", song, "n", 1, "digest", "d", "ext", ".wav", "created_at", 1.0));
     }
 
     MockHttpServletRequest req(String json) {
@@ -85,5 +95,25 @@ class TitleNotesTest {
             assertEquals("", w.apply("{\"title\":\"t\",\"notes\":null}").get("notes"), name);
             assertEquals("", w.apply("{\"title\":\"t\",\"notes\":false}").get("notes"), name);
         });
+    }
+
+    @Test
+    void longNamesAreCut() {
+        String big = "x".repeat(5000);
+        String name = "{\"name\":\"" + big + "\"}";
+        assertEquals(80, String.valueOf(inner(sound.create(req(name), String.valueOf(song)), "preset").get("name")).length());
+        assertEquals(80, String.valueOf(inner(sound.rename(req(name), String.valueOf(preset)), "preset").get("name")).length());
+        Map<String, Object> r = inner(renders.rename(req(name), String.valueOf(render)), "render");
+        assertEquals(200, String.valueOf(r.get("name")).length());
+        assertEquals("x".repeat(200) + ".wav", r.get("filename"));
+        Map<String, Object> v = inner(versions.patch(req("{\"label\":\"" + big + "\"}"), String.valueOf(version)), "version");
+        assertEquals(120, String.valueOf(v.get("label")).length());
+    }
+
+    @Test
+    void shortNamesStayAsTheyAre() {
+        assertEquals("Car", inner(sound.rename(req("{\"name\":\"Car\"}"), String.valueOf(preset)), "preset").get("name"));
+        assertEquals("Car.wav", inner(renders.rename(req("{\"name\":\"Car\"}"), String.valueOf(render)), "render").get("filename"));
+        assertEquals("Late", inner(versions.patch(req("{\"label\":\" Late \"}"), String.valueOf(version)), "version").get("label"));
     }
 }
