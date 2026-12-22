@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.102.21",
+  "date": "2026-12-22",
+  "name": "JR!TER",
+  "title": "Sounds that can't play now say so",
+  "notes": [
+   "When a sound in the Browser or the Add window can't be played, JR!TER now says which one and why.",
+   "It says it once every 30 seconds per sound, so holding a key doesn't stack messages."
+  ]
+ }, {
   "version": "4.102.20",
   "date": "2026-12-22",
   "name": "JR!TER",
