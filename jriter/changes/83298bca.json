@@ -1,8 +1,0 @@
-{
- "bump": "patch",
- "title": "Slow taps work on the phone Roll",
- "notes": [
-  "On a phone, a tap on an empty square of the Roll that lasted a little long added nothing. Now a finger that lets go without moving always adds the note.",
-  "Holding a sound in the drawer and dragging it out no longer gets lost when the phone is busy."
- ]
-}
