@@ -170,7 +170,7 @@ export class SoundEditor {
   }
 
   async rename(preset: Preset) {
-    const name = await prompt({ title: "Name this preset", value: preset.name, placeholder: "Car", confirm: "Save" });
+    const name = await prompt({ title: "Name this preset", value: preset.name, placeholder: "Car", confirm: "Save", maxlength: 80 });
     if (!name) return;
     if (await attempt(() => patch(`/api/sound/${preset.id}`, { name }))) await this.changed();
   }
