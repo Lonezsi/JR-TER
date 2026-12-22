@@ -163,9 +163,10 @@ public class SongsController {
     @GetMapping("/api/songs/most-opened")
     public Object mostOpened(HttpServletRequest req) {
         Library.Db db = library.of(Api.acct(req));
+        int limit = Math.max(1, Math.min(200, Api.queryInt(req, "limit", 6)));
         List<Map<String, Object>> rows = db.query(
                 "SELECT id, title, opened, current_version_id, created_at, updated_at FROM songs"
-                + " WHERE opened > 0 ORDER BY opened DESC, updated_at DESC LIMIT ?", Api.queryInt(req, "limit", 6));
+                + " WHERE opened > 0 ORDER BY opened DESC, updated_at DESC LIMIT ?", limit);
         return Map.of("songs", decorate(db, rows));
     }
 
