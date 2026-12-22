@@ -12,6 +12,7 @@ import { get, patch, uFor, guest, attempt } from "./api";
 import { app, has, saveSettings } from "./app.svelte";
 import { emit, on } from "./bus";
 import { toast } from "./toast.svelte";
+import { ask } from "./upnext";
 import { go, href } from "./router.svelte";
 import { accent } from "./look.svelte";
 import { clamp, store } from "./util";
@@ -708,11 +709,15 @@ export async function back() {
 /** One of "keep playing"'s picks, and the server's words for why it picked it. */
 export interface Pick { song: Song; reasons: string[] }
 
+/** Whether the last askNext failed because the server could not be reached. */
+let askedDown = false;
+
 async function askNext(from: number, also: number[] = []): Promise<Pick | null> {
   const recent = from ? [from, ...lately.filter((id) => id !== from)].slice(0, LATELY) : lately;
   const not = [...new Set([...recent, ...also])];
-  const asked = await get<{ song?: Song; why?: string; reasons?: string[] }>(
-    `/api/songs/up-next?after=${from || 0}&not=${not.join(",")}`).catch(() => null);
+  const { data: asked, down } = await ask(() => get<{ song?: Song; why?: string; reasons?: string[] }>(
+    `/api/songs/up-next?after=${from || 0}&not=${not.join(",")}`));
+  askedDown = down;
   if (!asked?.song) return null;
   return { song: asked.song, reasons: asked.reasons?.length ? asked.reasons : asked.why ? [asked.why] : [] };
 }
@@ -726,8 +731,11 @@ async function keepGoing() {
   if (chain && chain.from === from && chain.picks[0] === pick) chain = { from: idOf(pick?.song), picks: chain.picks.slice(1) };
   else chain = null;
   if (from) lately = [from, ...lately.filter((id) => id !== from)].slice(0, LATELY);
-  // Nothing to go to is a player that stops, quietly.
+  // Nothing to go to is a player that stops, quietly; a server that did not answer is said.
   if (pick) await playSong(pick.song, [pick.song]);
+  else if (askedDown) {
+    toast("Keep playing could not reach JR!TER.", "bad", { label: "Retry", run: () => { void keepGoing(); } });
+  }
 }
 
 /* What comes next, said ahead of time. The title is what Next plays: the next in the list,
