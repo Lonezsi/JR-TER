@@ -23,7 +23,7 @@
   const heard = $derived.by(() => {
     if (p?.kind !== "sound") return "";
     const r = reads.get(p.sound.src);
-    if (!r) return "Reading…";
+    if (!r) return project.draft ? "" : "Reading…";
     if (r.type === "oneshot") {
       const c = Math.abs(r.cents) < 5 ? "in tune" : `${Math.abs(r.cents)} cents ${r.cents > 0 ? "sharp" : "flat"}`;
       return `One-shot. Sounds like ${r.name}, ${c}.`;

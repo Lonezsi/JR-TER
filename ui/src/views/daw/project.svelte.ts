@@ -621,7 +621,7 @@ export class DawProject {
     else if (p.kind === "sound") {
       const s = sampleOf(p.sound, reads.get(p.sound.src));
       if (!s) return;
-      try { readBuffer(p.sound.src, p.sound.name, await this.tp.bufferOf(p.sound.src)); } catch { return; }
+      try { readBuffer(p.sound.src, p.sound.name, await this.tp.bufferOf(p.sound.src)); } catch { if (this.adding === p) this.draft = s; return; } // the wave box then says it can't read it
       if (this.adding?.kind === "sound" && this.adding.sound === p.sound) { this.draft = s; this.keyTrack = { name: s.name, instrument: "sampler", key: 60, volume: 0.8, mute: false, solo: false, notes: [], sample: s }; }
     }
   }
