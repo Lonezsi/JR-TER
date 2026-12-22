@@ -651,7 +651,7 @@
     edit.up();
     if (t && t.ruler && !t.started && classify(gs).kind === "tap") edit.unpick();
     // a finger that let go without moving: a tap, however long it held (there is no long press)
-    else if (t && !t.lane && !t.ruler && !t.done && !t.started && (classify(gs).kind === "tap" || (!cancelled && classify(gs).kind === "none" && !!t.hit))) edit.tap(t.c!, tool);
+    else if (t && !t.lane && !t.ruler && !t.done && !t.started && (classify(gs).kind === "tap" || (!cancelled && classify(gs).kind === "none"))) edit.tap(t.c!, tool);
     refresh();
     touchEnd();
   }

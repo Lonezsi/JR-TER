@@ -227,7 +227,8 @@ export function dragSource(node: HTMLElement, opts: Source) {
   };
   const cancel = (e: PointerEvent) => { if (e.pointerId === id) end(); };
   // A held finger must not scroll the list or open the browser's own menu.
-  const touchMove = (e: TouchEvent) => { if (held || on) e.preventDefault(); };
+  // The hold counts by the clock too, not only by its timer: on a busy phone the timer can fire after the first move.
+  const touchMove = (e: TouchEvent) => { if (held || on || (id !== -1 && pointer !== "mouse" && holdOver(e.timeStamp - t0))) e.preventDefault(); };
   const menu = (e: Event) => { if (held || on) e.preventDefault(); };
 
   node.addEventListener("pointerdown", down);

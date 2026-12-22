@@ -153,6 +153,9 @@ try {
   for (let i = 0; i < 10; i++) { await sleep(250); const g2 = await geo(); if (JSON.stringify(g2) === JSON.stringify(g)) break; g = g2; } // the phone layout settles after the reload
   p = cellXY(g, 1.3, 90); await tap(p.x, p.y);
   ns = await notes(); ok("touch: a tap adds a note", ns.length === t0 + 1 && ns.at(-1).pitch === 90, JSON.stringify(ns.at(-1)) + " row=" + g.row);
+  // a finger held still for longer than a tap (a slow tap, or a busy phone) still adds the note: there is no long press
+  { const t1 = ns.length, q = cellXY(g, 2.3, 87); await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: q.x, y: q.y }] }); await sleep(600); await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(500);
+    const n2 = await notes(); ok("touch: a slow tap (600 ms, still) adds a note too", n2.length === t1 + 1 && n2.at(-1).pitch === 87, JSON.stringify(n2.at(-1))); }
   await shot("roll-touch");
   ok("no page errors", !errors.length, errors.join(" | ").slice(0, 400));
 } catch (e) { results.push("ERROR " + (e.stack || e)); }

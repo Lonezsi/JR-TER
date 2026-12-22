@@ -104,7 +104,7 @@ try {
   ok("Export .txt downloads a project textToSong reads", !!back && back.bpm === 140, back ? String(back.bpm) : "no file");
   await q("[data-daw=more]"); await sleep(500);
   ok("More has Save as .mid", await byText("Save as .mid"));
-  let mid = null; for (let i = 0; i < 20 && !mid; i++) { await sleep(300); if (fs.existsSync(path.join(dl, "song.mid"))) mid = fs.readFileSync(path.join(dl, "song.mid")); }
+  let mid = null; for (let i = 0; i < 60 && !mid; i++) { await sleep(300); if (fs.existsSync(path.join(dl, "song.mid"))) mid = fs.readFileSync(path.join(dl, "song.mid")); }
   ok("Save as .mid downloads a MIDI file", !!mid && mid.subarray(0, 4).toString() === "MThd");
   const other = path.join(OUT, "other.json"); const o = JSON.parse(project); o.bpm = 99; fs.writeFileSync(other, JSON.stringify(o));
   const { root } = await send("DOM.getDocument", {});
@@ -119,7 +119,7 @@ try {
   const had = (await versions()).length;
   await js(`document.body.focus(); true`);
   await key("r", "KeyR", 82, 2);   // Ctrl+R: the disc left the transport, the key and the Render tab stay
-  let vs = []; for (let i = 0; i < 60; i++) { await sleep(500); vs = await versions(); if (vs.length > had) break; }
+  let vs = []; for (let i = 0; i < 120; i++) { await sleep(500); vs = await versions(); if (vs.length > had && vs.some((x) => x.has_daw)) break; } // the project is kept a moment after the version itself
   const v = vs.find((x) => x.has_daw);
   ok("Bounce makes a version of the song with its project kept", vs.length > had && !!v, JSON.stringify(vs.map((x) => [x.n, x.has_daw])));
   if (v) {
