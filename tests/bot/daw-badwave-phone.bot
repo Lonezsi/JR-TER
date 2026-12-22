@@ -1,0 +1,22 @@
+testerbot 1
+# An unreadable sound says "Can't read this sound" in the Add window's wave box (SampleWave.svelte).
+# Needs a sample named Broken (a file that is not audio, folder Synths) in the library; pass --cookie or a cookie jriter_session line.
+view phone
+store jriter.theme dark
+go /#/daw?v=roll
+wait 1800ms
+key Escape
+wait 800ms
+expect theme dark
+expect js (() => { const b = document.querySelector('header.top button[aria-label="Sidebar"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); return !!b; })()
+wait 900ms
+expect js (() => { const b = [...document.querySelectorAll('[data-daw=browser] .tree .dir')].find(x => x.textContent.includes('Synths')); b && b.click(); return !!b; })()
+wait 500ms
+click "[data-daw=browser] .tree .snd@0"
+wait 600ms
+expect js (() => { const b = [...document.querySelectorAll('[data-daw=browser] .tree .line.sound')].find(l => l.textContent.includes('Broken'))?.querySelector('[data-daw=sound-add]'); b && b.click(); return !!b; })()
+wait 1500ms
+expect [data-daw=wave-bad] visible
+expect [data-daw=wave-bad] text "Can't read this sound"
+film show 500 expect [data-daw=wave-bad] visible
+expect tidy

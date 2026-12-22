@@ -1,0 +1,18 @@
+testerbot 1
+# An unreadable sound says "Can't read this sound" in the Add window's wave box (SampleWave.svelte).
+# Needs a sample named Broken (a file that is not audio, folder Synths) in the library; pass --cookie or a cookie jriter_session line.
+view desktop
+store jriter.theme dark
+go /#/daw?v=roll
+wait 1800ms
+key Escape
+wait 800ms
+expect theme dark
+click "text=Synths"
+wait 300ms
+click "text=Broken"
+wait 1500ms
+expect [data-daw=wave-bad] visible
+expect [data-daw=wave-bad] text "Can't read this sound"
+film show 500 expect [data-daw=wave-bad] visible
+expect tidy
