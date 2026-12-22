@@ -541,6 +541,17 @@ export class DawProject {
     const key = {}, t = tp.ctx.currentTime + 0.02;
     for (const [i, pitch] of [60, 67].entries()) syn.playNote({ instrument: "jsynth", pitch, time: t + i * 0.35, length: 0.7, velocity: 100, synth, voice: key }, tp.mix.master());
   }
+  private failedAt = new Map<string, number>();
+  /** Say a sound would not play: one toast per sound per 30 s, so a held key does not stack them. */
+  private heardFail(src: string, e: unknown) {
+    const now = Date.now();
+    if (now - (this.failedAt.get(src) ?? -Infinity) < 30000) return;
+    this.failedAt.set(src, now);
+    const name = this.draft?.src === src ? this.draft.name : (this.song.tracks.map((t) => t.sample as Sample | undefined).find((x) => x?.src === src)?.name)
+      ?? (this.adding?.kind === "sound" && this.adding.sound.src === src ? this.adding.sound.name : null)
+      ?? decodeURIComponent(src.split("/").pop() || "that sound");
+    toast(`Could not play ${name}: ${e instanceof Error && e.message ? e.message : "it would not load."}`, "bad");
+  }
   /** Hear a library sound (its first four seconds) on the master. */
   hear(src: string) {
     const tp = this.tp;
@@ -548,7 +559,7 @@ export class DawProject {
     tp.bufferOf(src).then((buf) => {
       this.stopHear();
       if (tp.ctx && tp.mix) this.lastHear = playSlice(tp.ctx, buf, { from: 0, to: 4, rate: 1 }, tp.ctx.currentTime + 0.02, 0, 100, tp.mix.master());
-    }).catch(() => {});
+    }).catch((e) => this.heardFail(src, e));
   }
   /** Hear track i's sound from `from` to `to` (seconds) through its own mixer strip. */
   audition(i: number, from: number, to: number) {
@@ -558,7 +569,7 @@ export class DawProject {
     tp.bufferOf(s.src).then((buf) => {
       this.stopHear();
       if (tp.ctx && tp.mix) this.lastHear = playSlice(tp.ctx, buf, { from, to, rate: 1 }, tp.ctx.currentTime + 0.02, 0, 100, tp.mix.input(i));
-    }).catch(() => {});
+    }).catch((e) => this.heardFail(s.src, e));
   }
   /** A library sound becomes a sampler instrument (on the picked empty one, or a new track). */
   async addSampler(sound: LibSound, opts: { rack?: boolean; draft?: Sample | null } = {}): Promise<void> {
@@ -634,7 +645,7 @@ export class DawProject {
     tp.bufferOf(d.src).then((buf) => {
       this.stopHear();
       if (tp.ctx && tp.mix) this.lastHear = playSlice(tp.ctx, buf, { from, to, rate: 1 }, tp.ctx.currentTime + 0.02, 0, 100, tp.mix.master());
-    }).catch(() => {});
+    }).catch((e) => this.heardFail(d.src, e));
   }
   /** Hear whatever the Add dialog is on (a sound's first seconds, a preset's chord). */
   hearAdding() {
