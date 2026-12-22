@@ -156,7 +156,7 @@
       <button class="presetpick" type="button" aria-haspopup="menu" onclick={presetMenu} use:contextMenu={() => presetItems(preset!)}>
         <span class="words">
           <span class="lbl">{song.versionOf("B") ? `Preset for ${slot} · ${deckTake(slot)}` : `Preset · ${deckTake("A")}`}</span>
-          <span class="name truncate">{preset.name}{#if preset.is_current}<Icon name="star" size={11} />{/if}</span>
+          <span class="name truncate" title={preset.name}>{preset.name}{#if preset.is_current}<Icon name="star" size={11} />{/if}</span>
         </span>
         <Icon name="chev-down" size={15} />
       </button>

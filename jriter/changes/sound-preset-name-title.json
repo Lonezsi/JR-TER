@@ -1,0 +1,7 @@
+{
+ "bump": "patch",
+ "title": "Long preset names show in full",
+ "notes": [
+  "In the Sound tab, hover a long preset name to read all of it."
+ ]
+}
