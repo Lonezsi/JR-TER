@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.102.18",
+  "date": "2026-12-22",
+  "name": "JR!TER",
+  "title": "Long preset names show in full",
+  "notes": [
+   "In the Sound tab, hover a long preset name to read all of it."
+  ]
+ }, {
   "version": "4.102.17",
   "date": "2026-12-22",
   "name": "JR!TER",
