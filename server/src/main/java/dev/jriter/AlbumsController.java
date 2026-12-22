@@ -68,7 +68,7 @@ public class AlbumsController {
     public Object mostOpened(HttpServletRequest req) {
         Library.Db db = library.of(Api.acct(req));
         // Python passes 6 as the field name here, so a missing limit is an error there; this does what it meant.
-        int limit = Api.queryInt(req, "limit", 6);
+        int limit = Math.max(1, Math.min(200, Api.queryInt(req, "limit", 6)));
         List<Map<String, Object>> rows = db.query("SELECT * FROM albums WHERE opened > 0 ORDER BY opened DESC, updated_at DESC LIMIT ?", limit);
         for (Map<String, Object> r : rows) counted(db, r);
         return Map.of("albums", rows);
