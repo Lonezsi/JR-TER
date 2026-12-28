@@ -6,8 +6,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,6 +29,15 @@ public class DawController {
     static final int MAX_TEXT = 2 * 1024 * 1024;
     static final double GONE_AFTER = 12.0;
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Pattern SAMPLE_REF = Pattern.compile("\"/api/samples/(\\d+)/audio\"");
+
+    /** The sample ids a project text names, in the exact form SharingController.belongs grants on. */
+    static Set<String> sampleRefs(String text) {
+        Set<String> out = new HashSet<>();
+        Matcher m = SAMPLE_REF.matcher(text == null ? "" : text);
+        while (m.find()) out.add(m.group(1));
+        return out;
+    }
 
     private final Library library;
     private final Accounts accounts;
@@ -114,6 +127,12 @@ public class DawController {
         if (t == null) throw new ApiError("text is needed");
         checkText(t);
         String text = (String) t;
+        if (Api.guest(req) != 0) {
+            // belongs() serves a guest any sample the project names: they may keep, not add.
+            Set<String> added = sampleRefs(text);
+            added.removeAll(sampleRefs(String.valueOf(project(db, song.get("id")).get("text"))));
+            if (!added.isEmpty()) throw new ApiError("A guest can only use samples the project already has.", 403);
+        }
         long base = 0;
         if (body.get("base") instanceof Number n) base = n.longValue();
         long me = Api.actor(req);
