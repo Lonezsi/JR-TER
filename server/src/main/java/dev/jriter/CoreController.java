@@ -89,6 +89,15 @@ public class CoreController {
         unknown.removeAll(Settings.defaults().keySet());
         if (!unknown.isEmpty()) throw new ApiError("not a setting: " + String.join(", ", unknown));
         checkAutoplay(patch);
+        if (patch.containsKey("ffmpeg_path")) {
+            // The server runs this file, so only the owner names it, and never a file in the
+            // data folder (a friend's upload lands there under any name they like).
+            if (!(patch.get("ffmpeg_path") instanceof String told)) throw new ApiError("ffmpeg_path is a path");
+            if (!told.isBlank() && !Api.isOwner(req))
+                throw new ApiError("Only the library's owner says where ffmpeg is.", 403);
+            if (!told.isBlank() && Video.insideData(config.data, told.strip()))
+                throw new ApiError("ffmpeg can't be a file inside JR!TER's data folder.");
+        }
         if (patch.containsKey("effect_presets")) patch.put("effect_presets", effectPresets(patch.get("effect_presets")));
         if (patch.containsKey("channel_presets")) patch.put("channel_presets", channelPresets(patch.get("channel_presets")));
         if (patch.containsKey("pinned")) {

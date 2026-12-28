@@ -394,7 +394,7 @@ public class YouTubeController {
         want.put("status", status);
 
         yt.pruneOldWork(acct);
-        Map<String, Object> job = yt.newJob(song, data.get("version_id"), digest);
+        Map<String, Object> job = yt.newJob(Api.actor(req), song, data.get("version_id"), digest);
         yt.note("privacy_asked", privacy);
         yt.start(acct, job, song, want);
         Map<String, Object> out = new LinkedHashMap<>();
@@ -402,18 +402,17 @@ public class YouTubeController {
         return out;
     }
 
+    /** The one upload at a time belongs to whoever started it: anybody else gets a 404. */
     @GetMapping("/api/youtube/job")
     public Object jobState(HttpServletRequest req) {
-        Api.acct(req);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("job", yt.publicJob());
+        out.put("job", yt.publicJobFor(Api.actor(req)));
         return out;
     }
 
     @PostMapping("/api/youtube/job/cancel")
     public Object cancel(HttpServletRequest req) {
-        Api.acct(req);
-        return yt.cancelJob();
+        return yt.cancelJob(Api.actor(req));
     }
 
     @GetMapping("/api/youtube/tool")

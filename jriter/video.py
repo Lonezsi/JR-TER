@@ -17,8 +17,22 @@ import subprocess
 import urllib.error
 import urllib.request
 
-from . import config
+from . import accounts, config, who
 from .wire import Error
+
+
+def inside_data(path):
+    """True when path is the data folder, anything under it, or not a usable path.
+
+    realpath resolves the longest part that exists, so a blob that is not uploaded yet, a
+    junction and another spelling of the folder all land where they would really go.
+    """
+    try:
+        here = os.path.normcase(os.path.realpath(path))
+        data = os.path.normcase(os.path.realpath(config.DATA))
+        return here == data or here.startswith(data.rstrip(os.sep) + os.sep)
+    except (ValueError, OSError, TypeError):
+        return True
 
 
 def _candidates():
@@ -29,8 +43,11 @@ def _candidates():
     a user is not on this process's PATH and never will be. PATH is still asked first,
     because when there is a profile it is the right answer.
     """
-    told = (config.settings().get("ffmpeg_path") or "").strip()
-    if told:
+    # Only the owner's typed path counts, whoever is asking (the answer is cached for all), and
+    # never one inside the data folder: a friend's upload lands there under any name they like.
+    with who.acting_as(accounts.OWNER):
+        told = (config.settings().get("ffmpeg_path") or "").strip()
+    if told and not inside_data(told):
         yield told                      # a path typed into Settings beats every guess
     found = shutil.which("ffmpeg")
     if found:

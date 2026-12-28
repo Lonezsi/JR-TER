@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.102.24",
+  "date": "2026-12-28",
+  "name": "JR!TER",
+  "title": "Only you choose where ffmpeg is",
+  "notes": [
+   "A friend on your JR!TER can no longer set the ffmpeg path. Only the owner can, and the server never accepts a file inside its own data folder as ffmpeg.",
+   "Erasing a library no longer shows a friend where its files sit on the machine. They see the file names, you still see the full paths.",
+   "A YouTube upload can only be seen and stopped by the person who started it. Anyone else gets a not-found answer and never sees its title or link."
+  ]
+ }, {
   "version": "4.102.23",
   "date": "2026-12-22",
   "name": "JR!TER",
