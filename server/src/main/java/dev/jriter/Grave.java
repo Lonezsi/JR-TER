@@ -24,14 +24,14 @@ public class Grave {
     static final int KEEP_DAYS = 30;
     static final List<String> ORDER = List.of("songs", "song_titles", "albums", "album_songs", "playlists", "versions",
             "renders", "lyric_sheets", "lyric_revisions", "artwork", "sound_presets", "arrangements", "playlist_items",
-            "vocal_takes", "youtube_posts", "daw_files");
+            "vocal_takes", "youtube_posts", "daw_projects", "daw_files");
     static final Map<String, String> POINTS_AT = new LinkedHashMap<>();
     static final Map<String, List<String>> BLOB_COLUMNS = new LinkedHashMap<>();
     static final Map<String, String> KIND_SAID = Map.of("song", "Song", "album", "Album", "playlist", "Playlist",
             "version", "Render", "sheet", "Words", "image", "Picture", "render", "Inbox render", "take", "Vocal take",
             "daw", "DAW project");
     static final String[][] POINTERS = {{"versions", "digest"}, {"renders", "digest"}, {"artwork", "digest"},
-            {"vocal_takes", "digest"}, {"albums", "cover_digest"}};
+            {"vocal_takes", "digest"}, {"albums", "cover_digest"}, {"samples", "digest"}};
     private static final ObjectMapper JSON = new ObjectMapper();
 
     static {
@@ -127,7 +127,8 @@ public class Grave {
                 "arrangements", rows(db, "arrangements", in("song_id", id), id.toArray()),
                 "playlist_items", rows(db, "playlist_items", in("song_id", id), id.toArray()),
                 "vocal_takes", rows(db, "vocal_takes", in("song_id", id), id.toArray()),
-                "youtube_posts", rows(db, "youtube_posts", in("song_id", id), id.toArray())));
+                "youtube_posts", rows(db, "youtube_posts", in("song_id", id), id.toArray()),
+                "daw_projects", rows(db, "daw_projects", in("song_id", id), id.toArray())));
     }
 
     public long buryAlbum(Library.Db db, long account, Object albumId) {

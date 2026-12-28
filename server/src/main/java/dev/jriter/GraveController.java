@@ -53,6 +53,7 @@ public class GraveController {
         Library.Db db = library.of(Api.acct(req));
         Map<String, Object> row = get(db, id);
         int back = grave.restore(db, (String) row.get("tables"));
+        if (back == 0) throw new ApiError("That can't come back: what it belonged to is gone.", 409);
         db.run("DELETE FROM grave WHERE id = ?", row.get("id"));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("restored", row.get("kind"));

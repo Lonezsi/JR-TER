@@ -3,7 +3,7 @@
 Undo covers the moment after a delete. The grave covers the week after it, and the month:
 a song, render, album, playlist, set of words, picture, inbox render or vocal take that
 is deleted is first copied here, row for row, everything that goes with it (a song's
-renders, words, history, artwork, sound and arrangement, its place on albums and in
+renders, words, history, artwork, sound and arrangement, DAW project, its place on albums and in
 playlists). From the Grave you bring it back, or empty it for good. Things stay for
 KEEP_DAYS, then they go on their own.
 
@@ -47,7 +47,7 @@ KEEP_DAYS = 30
 #: The order rows can be put back in: everything a row points at comes before it.
 ORDER = ["songs", "song_titles", "albums", "album_songs", "playlists", "versions", "renders",
          "lyric_sheets", "lyric_revisions", "artwork", "sound_presets", "arrangements",
-         "playlist_items", "vocal_takes", "youtube_posts"]
+         "playlist_items", "vocal_takes", "youtube_posts", "daw_projects"]
 #: column -> the table its id is in.
 POINTS_AT = {"song_id": "songs", "album_id": "albums", "sheet_id": "lyric_sheets",
              "playlist_id": "playlists", "render_id": "renders", "version_id": "versions",
@@ -108,6 +108,7 @@ def _song_tables(ids):
         "playlist_items": _rows("playlist_items", _in("song_id", ids), ids),
         "vocal_takes": _rows("vocal_takes", _in("song_id", ids), ids),
         "youtube_posts": _rows("youtube_posts", _in("song_id", ids), ids),
+        "daw_projects": _rows("daw_projects", _in("song_id", ids), ids),
     }
 
 
@@ -180,7 +181,7 @@ def holds(digest):
 
 #: Every place a file can be pointed at from, to be sure before one is deleted.
 POINTERS = [("versions", "digest"), ("renders", "digest"), ("artwork", "digest"),
-            ("vocal_takes", "digest"), ("albums", "cover_digest")]
+            ("vocal_takes", "digest"), ("albums", "cover_digest"), ("samples", "digest")]
 
 
 def _release(rows):
@@ -269,6 +270,8 @@ def listing(req):
 def bring_back(req):
     row = _get(int(req.params["id"]))
     back = _restore(json.loads(row["tables"]))
+    if back == 0:
+        raise Error("That can't come back: what it belonged to is gone.", 409)
     db.run("DELETE FROM grave WHERE id = ?", (row["id"],))
     return {"restored": row["kind"], "title": row["title"], "rows": back}
 

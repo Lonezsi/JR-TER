@@ -462,3 +462,49 @@ def test_a_garbage_plugin_header_is_ignored_and_a_later_one_fills_in(server, wav
         "X-Plugins": json.dumps([{"kind": "vst2", "name": "Sylenth1", "uses": 1}])})
     assert second["added"] is False
     assert second["render"]["plugins"][0]["name"] == "Sylenth1"
+
+
+# ── the grave keeps what a song and a sample need ─────────────────────────────────────
+
+DAW_TEXT = '{"format":"jriter-daw","tracks":[]}'
+
+
+def test_a_song_brought_back_from_the_grave_has_its_daw_project(server):
+    _, made = server.post("/api/songs", {"title": "Daw Keeper"})
+    song_id = made["song"]["id"]
+    status, _ = server.put("/api/songs/%d/daw" % song_id, {"text": DAW_TEXT, "base": 0})
+    assert status == 200
+    server.delete("/api/songs/%d" % song_id)
+    _, graves = server.get("/api/grave")
+    entry = [g for g in graves["items"] if g["kind"] == "song"][0]
+    status, _ = server.post("/api/grave/%d/restore" % entry["id"])
+    assert status == 200
+    _, project = server.get("/api/songs/%d/daw" % song_id)
+    assert project["text"] == DAW_TEXT, "the song came back without its DAW project"
+
+
+def test_emptying_the_grave_keeps_audio_a_sample_uses(server, wav):
+    from jriter import db
+    path = wav()
+    _, arrived = server.upload("/api/renders", path, filename="shared.wav")
+    digest = db.one("SELECT digest FROM renders WHERE id = ?", (arrived["render"]["id"],))["digest"]
+    status, _ = server.upload("/api/samples", path, filename="shared.wav")
+    assert status == 200
+    server.delete("/api/renders/%d" % arrived["render"]["id"])
+    status, _ = server.delete("/api/grave")
+    assert status == 200
+    assert blobs.exists(digest), "emptying the grave deleted audio a sample still uses"
+
+
+def test_bringing_back_what_has_nothing_to_belong_to_says_409_and_keeps_the_entry(server, wav):
+    _, made = server.post("/api/songs", {"title": "Orphan Maker"})
+    song_id = made["song"]["id"]
+    _, uploaded = server.upload("/api/songs/%d/versions" % song_id, wav())
+    server.delete("/api/versions/%d" % uploaded["version"]["id"])
+    server.delete("/api/songs/%d" % song_id)
+    _, graves = server.get("/api/grave")
+    entry = [g for g in graves["items"] if g["kind"] == "version"][0]
+    status, _ = server.post("/api/grave/%d/restore" % entry["id"])
+    assert status == 409
+    _, after = server.get("/api/grave")
+    assert entry["id"] in [g["id"] for g in after["items"]], "the entry was lost"
