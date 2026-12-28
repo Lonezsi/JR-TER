@@ -228,6 +228,18 @@ def _blobs_in(tables):
     return seen
 
 
+def _inside(digest, ext):
+    """Where a file sits in a library zip: audio/<digest>.wav. The ext columns keep their
+    dot (".wav"), and joining them with another one wrote <digest>..wav, which the guest
+    library (and so the import of one) never matched."""
+    return "audio/%s.%s" % (digest, (ext or "").lstrip(".") or "bin")
+
+
+def _inside_before(digest, ext):
+    """The doubled-dot name copies taken before that fix still carry."""
+    return "audio/%s..%s" % (digest, (ext or "").lstrip(".") or "bin")
+
+
 def take(req):
     """The whole library as text, in a zip.
 
@@ -258,7 +270,7 @@ def take(req):
         if req is not None and req.q("audio") in ("1", "true", "yes"):
             for digest, ext in _blobs_in(body["tables"]).items():
                 if blobs.exists(digest):
-                    z.write(blobs.path_for(digest), "audio/%s.%s" % (digest, ext),
+                    z.write(blobs.path_for(digest), _inside(digest, ext),
                             compress_type=zipfile.ZIP_STORED)
     name = "jriter-%s.zip" % time.strftime("%Y-%m-%d")
     # "download", not a Content-Disposition of our own: the HTTP layer builds that header
@@ -368,18 +380,35 @@ def erase(req):
                     else os.path.basename(config.settings_path()))
     except OSError:
         pass
+    # The Google sign-in (client secret and refresh token) and YouTube's scratch folder.
+    # The reply says Google is disconnected from this machine, so this is what makes it so.
+    stuck = []
+    for path in (os.path.join(config.home(), "youtube.json"),
+                 os.path.join(config.home(), "youtube")):
+        if not os.path.exists(path):
+            continue
+        if os.path.isdir(path):
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        shown = path if who.must() == accounts.OWNER else os.path.basename(path)
+        (stuck if os.path.exists(path) else gone).append(shown)
     blobs._forget_usage()
     config.ensure_home()
-    return {
-        "gone": gone,
-        "left": [
-            "Your password, so the door still works. Change it in Settings.",
-            "Any Google account is disconnected from this machine only. Revoking it is "
-            "done at Google, on your account's third party access page.",
-            "The desktop agent's own file on whichever machine runs it. Revoke its token "
-            "in Settings, which is what actually stops it working.",
-        ],
-    }
+    left = [
+        "Your password, so the door still works. Change it in Settings.",
+        "Any Google account is disconnected from this machine only. Revoking it is "
+        "done at Google, on your account's third party access page.",
+        "The desktop agent's own file on whichever machine runs it. Revoke its token "
+        "in Settings, which is what actually stops it working.",
+    ]
+    if stuck:
+        left.append("%s could not be removed. Disconnect YouTube in Settings, or delete it "
+                    "by hand." % " and ".join(stuck))
+    return {"gone": gone, "left": left}
 
 
 # ── bringing a library in ──────────────────────────────────────────────────────────────
@@ -451,9 +480,11 @@ def _bring_in_tables(tables, z, names):
             return True
         if blobs.exists(digest):
             return True
-        inside = "audio/%s.%s" % (digest, ext or "bin")
+        inside = _inside(digest, ext)
         if inside not in names:
-            return False
+            inside = _inside_before(digest, ext)
+            if inside not in names:
+                return False
         stored, _ = blobs.put_bytes(z.read(inside))
         return stored == digest
 
