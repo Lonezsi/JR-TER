@@ -1,5 +1,15 @@
 [
  {
+  "version": "4.102.25",
+  "date": "2026-12-28",
+  "name": "JR!TER",
+  "title": "The bin keeps DAW projects and sample audio",
+  "notes": [
+   "A song you bring back from the bin now has its DAW project again.",
+   "Emptying the bin no longer deletes audio that a sample in your library still uses.",
+   "If something in the bin has nothing left to belong to, bringing it back now says so and leaves it in the bin."
+  ]
+ }, {
   "version": "4.102.24",
   "date": "2026-12-28",
   "name": "JR!TER",
