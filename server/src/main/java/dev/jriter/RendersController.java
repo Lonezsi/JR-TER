@@ -337,7 +337,7 @@ public class RendersController {
         int limit = Math.max(1, Math.min(200, Api.queryInt(req, "limit", 60)));
         int looked = 0, found = 0;
         for (Map<String, Object> row : db.query("SELECT id, digest, ext FROM renders WHERE peaks = '' AND trouble = '' LIMIT ?", limit)) {
-            Map<String, Object> shape = VersionsController.shapeOf(blobs.pathFor(acct, (String) row.get("digest")), (String) row.get("ext"));
+            Map<String, Object> shape = VersionsController.shapeOfRow(blobs, acct, row);
             if (shape.get("peaks").equals("") && shape.get("trouble").equals("")) shape.put("trouble", "not looked at");
             db.update("renders", Accounts.num(row.get("id")), shape);
             looked++;

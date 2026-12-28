@@ -399,7 +399,7 @@ public class ExportController {
             for (Map.Entry<String, String> f : files.entrySet()) put(z, f.getKey(), f.getValue());
             for (Map.Entry<String, String> a : audioFiles.entrySet()) {
                 String digest = a.getKey();
-                if (digest.length() < 4) continue;
+                if (!Blobs.isDigest(digest)) continue;
                 Path p = blobs.pathFor(acct, digest);
                 if (!Files.isRegularFile(p)) continue;
                 z.setLevel(Deflater.NO_COMPRESSION);   // audio is already compressed: stored
@@ -600,7 +600,8 @@ public class ExportController {
     private boolean haveBlob(long acct, ZipFile z, Object digestO, Object extO) throws IOException {
         if (!truthy(digestO)) return true;
         String digest = String.valueOf(digestO);
-        if (digest.length() >= 4 && Files.isRegularFile(blobs.pathFor(acct, digest))) return true;
+        if (!Blobs.isDigest(digest)) return false;      // a path or anything else: never a file of ours
+        if (Files.isRegularFile(blobs.pathFor(acct, digest))) return true;
         ZipEntry e = z.getEntry(inside(digest, extO));
         if (e == null) e = z.getEntry(insideBefore(digest, extO));
         if (e == null) return false;

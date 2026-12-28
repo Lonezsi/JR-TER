@@ -118,6 +118,34 @@ class ExportImportTest {
         assertEquals(1, lib.of(1).query("SELECT id FROM renders").size());
     }
 
+    @SuppressWarnings("unchecked")
+    Map<String, Object> bringInTables(Map<String, Object> tables) throws Exception {
+        ByteArrayOutputStream raw = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(raw)) {
+            z.putNextEntry(new ZipEntry("library.json"));
+            z.write(JSON.writeValueAsBytes(Map.of("format", "jriter-library", "version", 2, "tables", tables)));
+            z.closeEntry();
+        }
+        return (Map<String, Object>) export.bringIn(asking("POST", raw.toByteArray()));
+    }
+
+    @Test
+    void aDigestThatIsAPathOutsideTheLibraryIsMissingAudio() throws Exception {
+        Path outside = Files.createTempFile("jriter-outside", ".wav");
+        Files.write(outside, wav());
+        String absolute = outside.toAbsolutePath().toString();
+        String relative = "../../../../../../../../.." + absolute.replace('\\', '/').replaceFirst("^[A-Za-z]:", "");
+        for (String digest : List.of(absolute, relative)) {
+            Map<String, Object> song = Map.of("id", 1, "title", "A", "created_at", 1.0, "updated_at", 1.0);
+            Map<String, Object> version = Map.of("id", 1, "song_id", 1, "n", 1, "digest", digest, "ext", ".wav", "created_at", 1.0);
+            Map<String, Object> said = bringInTables(Map.of("songs", List.of(song), "versions", List.of(version)));
+            assertEquals(1, said.get("missing_audio"), said.toString());
+            assertEquals(0, lib.of(1).query("SELECT id FROM versions WHERE digest = ?", digest).size());
+            assertTrue(Files.isRegularFile(outside), "the file outside the library was touched");
+        }
+        Files.deleteIfExists(outside);
+    }
+
     @Test
     void aCopyWithAudioNamesItsFilesWithOneDot() throws Exception {
         MockHttpServletRequest up = asking("POST", wav());
