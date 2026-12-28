@@ -247,7 +247,7 @@
         </span>
         <div class="what">
           <div class="t truncate">{person.name}</div>
-          <div class="s truncate">
+          <div class="s wrap">
             {person.handle}{person.is_owner ? (person.handle ? " · " : "") + "owner of this library" : ""}
             {#if person.created_at} · since {date(person.created_at)}{/if}
           </div>
@@ -401,6 +401,8 @@
 <style>
   .stack { display: flex; flex-direction: column; gap: var(--s6); }
   .who { gap: var(--s4); }
+  .who .what { min-width: 0; }
+  .who .wrap { overflow-wrap: anywhere; }
   .face {
     position: relative; flex: none; width: 48px; height: 48px; border-radius: 50%; overflow: hidden;
     display: grid; place-items: center; font: 800 20px/1 var(--display);

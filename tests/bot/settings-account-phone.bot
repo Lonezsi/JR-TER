@@ -1,0 +1,10 @@
+testerbot 1
+# Settings > Account on a phone: the 'owner of this library · since' line wraps instead of being cut off.
+# Needs a signed-in account (live --cookie from C:\foyer\tools\while_tester.py cookie, or a throwaway jar with: cookie jriter_session VALUE)
+view phone
+store jriter.theme light
+go /#/settings
+wait still
+tap text=Account
+wait still
+expect tidy
