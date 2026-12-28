@@ -1,0 +1,7 @@
+store jriter.theme light
+go /#/settings/updates
+wait 1500ms
+expect text=What changed visible
+expect js (async()=>{const a=(await (await fetch('/api/devlog')).json());const b=await (await fetch('/api/devlog?since='+a.entries[1].version)).json();return a.entries.length>=2&&b.entries.length===1})()
+expect theme light
+expect tidy
