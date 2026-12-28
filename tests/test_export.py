@@ -6,11 +6,12 @@ arranged, so if they stop working the notice becomes untrue. That is what these 
 import io
 import json
 import os
+import re
 import zipfile
 
 import pytest
 
-from jriter import config, db
+from jriter import blobs, config, db
 from jriter.modules import export
 
 
@@ -154,6 +155,91 @@ def test_erase_removes_the_library_and_says_what_it_could_not(server, wav):
     assert "password" in left
     assert "google" in left and "revok" in left
     assert "agent" in left
+
+
+def test_erase_forgets_the_google_account_on_this_machine(server):
+    """The reply says Google is disconnected from this machine. It was not: youtube.json,
+    with the client secret and refresh token in it, stayed on disk and still worked."""
+    home = config.home()
+    with open(os.path.join(home, "youtube.json"), "w") as f:
+        f.write('{"accounts": {}}')
+    os.makedirs(os.path.join(home, "youtube", "work"), exist_ok=True)
+    with open(os.path.join(home, "youtube", "work", "job.json"), "w") as f:
+        f.write("{}")
+    name = config.settings().get("library_name")
+
+    status, said = server.post("/api/export/erase", {"confirm": name})
+    assert status == 200, said
+    assert not os.path.exists(os.path.join(home, "youtube.json")), "the Google sign-in is still on disk"
+    assert not os.path.exists(os.path.join(home, "youtube")), "the YouTube folder is still there"
+    assert any("youtube.json" in g for g in said["gone"]), said["gone"]
+
+
+def _render_row(server, wav):
+    """A render as a library file carries it, with its audio taken out of this library so
+    an import has to bring the audio in from the zip."""
+    status, _ = server.upload("/api/renders", wav(), filename="guest.wav")
+    assert status in (200, 201)
+    row = dict(db.query("SELECT * FROM renders")[0])
+    with open(blobs.path_for(row["digest"]), "rb") as f:
+        audio = f.read()
+    db.run("DELETE FROM renders")
+    os.remove(blobs.path_for(row["digest"]))
+    assert row["ext"] == ".wav"
+    return row, audio
+
+
+def _bring_in(server, row, audio, name):
+    raw = io.BytesIO()
+    with zipfile.ZipFile(raw, "w") as z:
+        z.writestr("library.json", json.dumps({"format": "jriter-library", "version": 2,
+                                               "tables": {"renders": [row]}}))
+        z.writestr(name, audio)
+    return server.request("POST", "/api/import", data=raw.getvalue(),
+                          headers={"Content-Type": "application/zip"})
+
+
+def test_a_guest_zip_with_its_audio_comes_in_whole(server, wav):
+    """The guest library names its files audio/<digest>.wav. The server looked for
+    <digest>..wav, so every render counted as missing, and the toast then offered to
+    clear the browser's copy: the only one there was."""
+    row, audio = _render_row(server, wav)
+    status, said = _bring_in(server, row, audio, "audio/%s.wav" % row["digest"])
+    assert status == 200, said
+    assert said["missing_audio"] == 0, said
+    assert said["renders"] == 1, said
+    assert blobs.exists(row["digest"])
+
+
+def test_an_older_copy_with_a_doubled_dot_still_comes_in(server, wav):
+    """Copies taken before the fix name their files <digest>..wav. They still open."""
+    row, audio = _render_row(server, wav)
+    status, said = _bring_in(server, row, audio, "audio/%s..wav" % row["digest"])
+    assert status == 200, said
+    assert said["missing_audio"] == 0, said
+    assert blobs.exists(row["digest"])
+
+
+def test_a_render_you_already_have_is_not_added_twice(server, wav):
+    """renders.digest is UNIQUE: importing the same copy twice stopped halfway with a 500."""
+    row, audio = _render_row(server, wav)
+    name = "audio/%s.wav" % row["digest"]
+    status, said = _bring_in(server, row, audio, name)
+    assert status == 200 and said["renders"] == 1, said
+    status, said = _bring_in(server, row, audio, name)
+    assert status == 200, said
+    assert said["renders"] == 0 and said["missing_audio"] == 0, said
+    assert len(db.query("SELECT id FROM renders")) == 1
+
+
+def test_a_copy_with_audio_names_its_files_with_one_dot(server, wav):
+    server.upload("/api/renders", wav(), filename="one.wav")
+    status, raw = server.get("/api/export?audio=1")
+    assert status == 200
+    names = [n for n in zipfile.ZipFile(io.BytesIO(raw)).namelist() if n.startswith("audio/")]
+    assert names, "the copy with audio has no audio"
+    for n in names:
+        assert re.fullmatch(r"audio/[0-9a-f]{64}\.\w+", n), n
 
 
 def test_the_copy_arrives_as_a_named_file_and_leaves_nothing_behind(server, wav):
