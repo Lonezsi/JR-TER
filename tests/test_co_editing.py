@@ -133,3 +133,25 @@ def test_the_corner_counts_changes_to_the_song_itself(library):
     assert status == 200, guests
     person = guests["people"][0]
     assert person["changes"] == 1 and person["made_anything"]
+
+
+def _project(*samples):
+    return json.dumps({"tracks": [], "refs": ["/api/samples/%d/audio" % n for n in samples]})
+
+
+def test_a_guest_cannot_add_a_sample_to_the_daw_project(library):
+    owner, friend, song, _, _, on = _setup(library)
+    daw = "/api/songs/%d/daw" % song
+    assert owner.call("PUT", daw, {"text": _project(1), "base": 0})[0] == 200
+    status, said = friend.call("PUT", on("songs/%d/daw" % song), {"text": _project(1, 2), "base": 1})
+    assert status == 403, said
+    status, now = owner.call("GET", daw)
+    assert now["text"] == _project(1) and now["rev"] == 1
+
+
+def test_a_guest_keeps_the_samples_the_daw_project_has(library):
+    owner, friend, song, _, _, on = _setup(library)
+    daw = "/api/songs/%d/daw" % song
+    assert owner.call("PUT", daw, {"text": _project(1), "base": 0})[0] == 200
+    status, said = friend.call("PUT", on("songs/%d/daw" % song), {"text": _project(1), "base": 1})
+    assert status == 200, said

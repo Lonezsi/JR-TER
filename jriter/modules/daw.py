@@ -9,6 +9,7 @@ Who is in the DAW and where their cursor is lives in memory only. It is gone aft
 restart and after a few seconds of silence, which is exactly how long it is true.
 """
 import json
+import re
 import threading
 import time
 
@@ -35,6 +36,9 @@ GONE_AFTER = 12.0           # seconds without a word from somebody, and they hav
 
 _lock = threading.Lock()
 _here = {}                  # (library account, song id) -> {account id: {...}}
+
+
+_SAMPLE_REF = re.compile(r'"/api/samples/(\d+)/audio"')
 
 
 def _caller():
@@ -109,6 +113,12 @@ def put_project(req):
     except (TypeError, ValueError):
         base = 0
     me = _caller()
+    from . import sharing
+    if sharing.guest_now():
+        # sharing.py serves a guest any sample the project names: they may keep, not add.
+        have = set(_SAMPLE_REF.findall(_project(song["id"])["text"] or ""))
+        if set(_SAMPLE_REF.findall(text)) - have:
+            raise Error("A guest can only use samples the project already has.", 403)
     now = time.time()
     if base == 0:
         # First save of a song: the row may not exist yet. Losing the race is a conflict.
