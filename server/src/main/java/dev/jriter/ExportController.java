@@ -350,6 +350,23 @@ public class ExportController {
         return seen;
     }
 
+    /** Where a file sits in a library zip: audio/&lt;digest&gt;.wav. The ext columns keep their
+     *  dot (".wav"), and joining them with another one wrote &lt;digest&gt;..wav, which the guest
+     *  library (and so the import of one) never matched. */
+    static String inside(String digest, Object ext) {
+        return "audio/" + digest + "." + bare(ext);
+    }
+
+    /** The doubled-dot name copies taken before that fix still carry. */
+    static String insideBefore(String digest, Object ext) {
+        return "audio/" + digest + ".." + bare(ext);
+    }
+
+    private static String bare(Object ext) {
+        String e = truthy(ext) ? String.valueOf(ext).replaceFirst("^\\.+", "") : "";
+        return e.isEmpty() ? "bin" : e;
+    }
+
     // -- routes -----------------------------------------------------------------------
 
     /** The whole library as text, in a zip, written straight to the response. */
@@ -386,7 +403,7 @@ public class ExportController {
                 Path p = blobs.pathFor(acct, digest);
                 if (!Files.isRegularFile(p)) continue;
                 z.setLevel(Deflater.NO_COMPRESSION);   // audio is already compressed: stored
-                z.putNextEntry(new ZipEntry("audio/" + digest + "." + a.getValue()));
+                z.putNextEntry(new ZipEntry(inside(digest, a.getValue())));
                 Files.copy(p, z);
                 z.closeEntry();
                 z.setLevel(Deflater.DEFAULT_COMPRESSION);
@@ -499,15 +516,28 @@ public class ExportController {
         }
         Path settingsFile = config.home(acct).resolve("settings.json");
         if (Files.deleteIfExists(settingsFile)) gone.add(shown(settingsFile, Api.isOwner(req)));
+        // The Google sign-in (client secret and refresh token, the file YouTube.accountFile
+        // names) and YouTube's scratch folder. The reply says Google is disconnected from this
+        // machine, so this is what makes it so.
+        List<String> stuck = new ArrayList<>();
+        for (Path p : List.of(config.home(acct).resolve("youtube.json"), config.home(acct).resolve("youtube"))) {
+            if (!Files.exists(p)) continue;
+            Video.deleteTree(p);
+            (Files.exists(p) ? stuck : gone).add(shown(p, Api.isOwner(req)));
+        }
         config.ensureHome(acct);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("gone", gone);
-        out.put("left", List.of(
+        List<String> notTouched = new ArrayList<>(List.of(
                 "Your password, so the door still works. Change it in Settings.",
                 "Any Google account is disconnected from this machine only. Revoking it is "
                         + "done at Google, on your account's third party access page.",
                 "The desktop agent's own file on whichever machine runs it. Revoke its token "
                         + "in Settings, which is what actually stops it working."));
+        if (!stuck.isEmpty())
+            notTouched.add(String.join(" and ", stuck) + " could not be removed. Disconnect YouTube in Settings, "
+                    + "or delete it by hand.");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("gone", gone);
+        out.put("left", notTouched);
         return out;
     }
 
@@ -571,7 +601,8 @@ public class ExportController {
         if (!truthy(digestO)) return true;
         String digest = String.valueOf(digestO);
         if (digest.length() >= 4 && Files.isRegularFile(blobs.pathFor(acct, digest))) return true;
-        ZipEntry e = z.getEntry("audio/" + digest + "." + (truthy(extO) ? String.valueOf(extO) : "bin"));
+        ZipEntry e = z.getEntry(inside(digest, extO));
+        if (e == null) e = z.getEntry(insideBefore(digest, extO));
         if (e == null) return false;
         try (InputStream in = z.getInputStream(e)) {
             return blobs.putStream(acct, in, e.getSize()).digest().equals(digest);
