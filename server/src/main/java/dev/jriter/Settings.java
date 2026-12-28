@@ -21,6 +21,9 @@ public class Settings {
 
     public Settings(Config config) { this.config = config; }
 
+    /** The folder every library lives under. */
+    Path dataDir() { return config.data; }
+
     /** What a setting is before anybody chooses (config._DEFAULTS), fresh copies each call. */
     public static Map<String, Object> defaults() {
         Map<String, Object> d = new LinkedHashMap<>();

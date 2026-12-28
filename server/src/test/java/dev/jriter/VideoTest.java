@@ -9,6 +9,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
@@ -96,6 +97,100 @@ class VideoTest {
         assertTrue(YouTube.googleSaid(401, "{\"error\":{\"errors\":[{\"reason\":\"youtubeSignupRequired\"}]}}").contains("no YouTube channel"));
         assertEquals("YouTube refused it: bad thing", YouTube.googleSaid(400, "{\"error\":{\"message\":\"bad thing\"}}"));
         assertEquals("YouTube answered 502: <html>", YouTube.googleSaid(502, "<html>"));
+    }
+
+    // -- who may say where ffmpeg is ---------------------------------------------------
+
+    private static org.springframework.mock.web.MockHttpServletRequest asking(long who, String method, String path, String json) {
+        var r = new org.springframework.mock.web.MockHttpServletRequest(method, path);
+        r.setAttribute(Door.WHO, who);
+        if (json != null) {
+            r.setContentType("application/json");
+            r.setContent(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        return r;
+    }
+
+    private static String jsonPath(Path p) {
+        return "{\"ffmpeg_path\":\"" + p.toString().replace("\\", "\\\\") + "\"}";
+    }
+
+    @Test
+    void onlyTheOwnerSetsFfmpegAndNeverInsideTheDataFolder() throws Exception {
+        Path root = Files.createTempDirectory("jriter-ffm");
+        Config config = new Config(root.resolve("data"), root.resolve("web"), root.resolve("glass.css"), "");
+        config.ensureHome(1);
+        config.ensureHome(2);
+        Settings settings = new Settings(config);
+        Video video = new Video(settings);
+        CoreController core = new CoreController(config, settings, null, null, null, null, null, null, null, null, video);
+
+        Path outside = Files.createTempDirectory("jriter-ffm-out").resolve("ffmpeg.exe");
+        // a friend: 403 and nothing saved; clearing the field is still allowed
+        ApiError no = assertThrows(ApiError.class,
+                () -> core.putSettings(asking(2, "PUT", "/api/settings", jsonPath(outside))));
+        assertEquals(403, no.status);
+        assertEquals("", settings.get(2).get("ffmpeg_path"));
+        core.putSettings(asking(2, "PUT", "/api/settings", "{\"ffmpeg_path\":\"\"}"));
+        assertEquals(400, assertThrows(ApiError.class,
+                () -> core.putSettings(asking(1, "PUT", "/api/settings", "{\"ffmpeg_path\":7}"))).status);
+
+        // the owner: not a file in the data folder, existing or not, however it is spelled
+        Path blob = config.home(2).resolve("blobs").resolve("ab").resolve("abcdef");
+        for (Path bad : List.of(blob, config.data.resolve("x"), config.data,
+                Path.of(blob.toString().toUpperCase()), config.home(2).resolve("blobs").resolve("..").resolve("blobs").resolve("q"))) {
+            if (bad.toString().toUpperCase().equals(bad.toString()) && !Video.WINDOWS) continue;
+            assertEquals(400, assertThrows(ApiError.class,
+                    () -> core.putSettings(asking(1, "PUT", "/api/settings", jsonPath(bad)))).status, bad.toString());
+        }
+        assertEquals("", settings.get(1).get("ffmpeg_path"));
+        core.putSettings(asking(1, "PUT", "/api/settings", jsonPath(outside)));
+        assertEquals(outside.toString(), settings.get(1).get("ffmpeg_path"));
+    }
+
+    @Test
+    void aSavedFfmpegPathIsOnlyBelievedForTheOwnerAndOutsideData() throws Exception {
+        Path root = Files.createTempDirectory("jriter-ffm2");
+        Config config = new Config(root.resolve("data"), root.resolve("web"), root.resolve("glass.css"), "");
+        config.ensureHome(1);
+        config.ensureHome(2);
+        Settings settings = new Settings(config);
+        Video video = new Video(settings);
+        String trap = config.home(2).resolve("blobs").resolve("ab").resolve("abcdef").toString();
+        String fine = root.resolve("tools").resolve("ffmpeg.exe").toString();
+        settings.save(2, new java.util.LinkedHashMap<>(Map.of("ffmpeg_path", fine)));
+        assertFalse(video.candidates(2).contains(fine), "a friend's path is not tried");
+        settings.save(1, new java.util.LinkedHashMap<>(Map.of("ffmpeg_path", trap)));
+        assertFalse(video.candidates(1).contains(trap), "a path in the data folder is not tried");
+        settings.save(1, new java.util.LinkedHashMap<>(Map.of("ffmpeg_path", fine)));
+        assertEquals(fine, video.candidates(1).get(0));
+
+        assertTrue(Video.insideData(config.data, trap));
+        assertTrue(Video.insideData(config.data, config.data.toString()));
+        assertFalse(Video.insideData(config.data, fine));
+        assertFalse(Video.insideData(config.data, config.data.toString() + "-other\\ffmpeg.exe"));
+    }
+
+    @Test
+    void erasePlanNamesFilesNotFoldersToAFriend() throws Exception {
+        Path root = Files.createTempDirectory("jriter-ers");
+        Config config = new Config(root.resolve("data"), root.resolve("web"), root.resolve("glass.css"), "");
+        config.ensureHome(1);
+        config.ensureHome(2);
+        Files.writeString(config.home(2).resolve("settings.json"), "{}");
+        Files.writeString(config.home(1).resolve("settings.json"), "{}");
+        Files.createDirectories(config.home(2).resolve("blobs"));
+        ExportController export = new ExportController(new Library(config), new Blobs(config), null, config);
+
+        for (long who : new long[] {1, 2}) {
+            Map<?, ?> plan = (Map<?, ?>) export.whatEraseTakes(asking(who, "GET", "/api/export/erase", null));
+            List<?> goes = (List<?>) plan.get("goes");
+            assertFalse(goes.isEmpty());
+            for (Object g : goes) {
+                String path = (String) ((Map<?, ?>) g).get("path");
+                assertEquals(who == 1, path.contains(config.data.toString()), path);
+            }
+        }
     }
 
     @Test

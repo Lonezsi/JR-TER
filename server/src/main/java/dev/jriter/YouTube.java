@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import org.springframework.stereotype.Component;
 
@@ -422,11 +423,14 @@ public class YouTube {
 
     private Path workDir(long acct) { return config.home(acct).resolve("youtube").resolve("work"); }
 
-    Map<String, Object> newJob(Map<String, Object> song, Object versionId, String digest) {
+    Map<String, Object> newJob(long account, Map<String, Object> song, Object versionId, String digest) {
         synchronized (lock) {
             if (job != null && RUNNING.contains((String) job.get("state")))
-                throw new ApiError("JR!TER is already uploading " + job.get("song_title") + ". One at a time.", 409);
+                throw new ApiError("JR!TER is already uploading "
+                        + (Objects.equals(job.get("account"), account) ? job.get("song_title") : "another song")
+                        + ". One at a time.", 409);
             Map<String, Object> j = new LinkedHashMap<>();
+            j.put("account", account);
             j.put("id", Long.toHexString(System.currentTimeMillis()));
             j.put("song_id", song.get("id"));
             j.put("song_title", song.get("title"));
@@ -484,8 +488,17 @@ public class YouTube {
         }
     }
 
-    public Map<String, Object> cancelJob() {
+    /** The job as its owner sees it; anybody else is told there is none of theirs. */
+    public Map<String, Object> publicJobFor(long who) {
         synchronized (lock) {
+            if (job != null && !Objects.equals(job.get("account"), who)) throw new ApiError("No upload of yours is running.", 404);
+            return publicJob();
+        }
+    }
+
+    public Map<String, Object> cancelJob(long who) {
+        synchronized (lock) {
+            if (job != null && !Objects.equals(job.get("account"), who)) throw new ApiError("No upload of yours is running.", 404);
             if (job == null || !RUNNING.contains((String) job.get("state"))) throw new ApiError("Nothing is running.", 409);
             job.put("cancel", true);
         }

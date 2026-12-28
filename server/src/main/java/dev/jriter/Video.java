@@ -99,10 +99,44 @@ public class Video {
         }
     }
 
+    /** The path with its longest existing part resolved to the real one, so a file that is not
+     *  there yet, a junction or another spelling of the folder still lands where it would. */
+    private static Path real(Path p) {
+        p = p.toAbsolutePath().normalize();
+        Path rest = null, here = p;
+        while (here != null && !Files.exists(here)) {
+            Path name = here.getFileName();
+            if (name != null) rest = rest == null ? name : name.resolve(rest);
+            here = here.getParent();
+        }
+        try {
+            Path base = here == null ? p.getRoot() : here.toRealPath();
+            return rest == null ? base : base.resolve(rest).normalize();
+        } catch (IOException | RuntimeException e) {
+            return p;
+        }
+    }
+
+    /** True when told names the data folder or anything under it, or is not a usable path. */
+    static boolean insideData(Path data, String told) {
+        try {
+            Path d = real(data), p = real(Path.of(told));
+            if (WINDOWS) return p.toString().toLowerCase(Locale.ROOT).startsWith(d.toString().toLowerCase(Locale.ROOT))
+                    && (p.toString().length() == d.toString().length()
+                        || p.toString().charAt(d.toString().length()) == java.io.File.separatorChar);
+            return p.startsWith(d);
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
     List<String> candidates(long acct) {
         List<String> out = new ArrayList<>();
-        Object told = settings.get(acct).get("ffmpeg_path");
-        if (told instanceof String s && !s.strip().isEmpty()) out.add(s.strip());
+        // Only the owner's typed path is believed, and never one inside the data folder (a
+        // friend's upload can be named anything): a value saved before that rule is ignored too.
+        Object told = acct == Accounts.OWNER ? settings.get(acct).get("ffmpeg_path") : null;
+        if (told instanceof String s && !s.strip().isEmpty() && !insideData(settings.dataDir(), s.strip()))
+            out.add(s.strip());
         out.addAll(whichAll());
         out.add(managedPath().toString());
         if (WINDOWS) {

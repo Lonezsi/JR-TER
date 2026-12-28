@@ -407,7 +407,12 @@ public class ExportController {
         z.closeEntry();
     }
 
-    private static Map<String, Object> weigh(Path path, String how) {
+    /** What a path is called to the person asking: the whole path to the owner, its name to anyone else. */
+    private static String shown(Path path, boolean full) {
+        return full ? path.toString() : path.getFileName().toString();
+    }
+
+    private static Map<String, Object> weigh(Path path, String how, boolean full) {
         long total = 0;
         if (Files.isRegularFile(path)) {
             try { total = Files.size(path); } catch (IOException ignored) { /* counts as 0 */ }
@@ -421,7 +426,7 @@ public class ExportController {
             return null;
         }
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("path", path.toString());
+        m.put("path", shown(path, full));
         m.put("bytes", total);
         m.put("how", how);
         return m;
@@ -432,11 +437,12 @@ public class ExportController {
     public Object whatEraseTakes(HttpServletRequest req) {
         long acct = Api.acct(req);
         Path home = config.home(acct);
+        boolean full = Api.isOwner(req);
         List<Map<String, Object>> goes = new ArrayList<>();
         for (Map<String, Object> g : List.of(
-                orEmpty(weigh(home.resolve("jriter.db"), "every row inside it, then the file is compacted to empty")),
-                orEmpty(weigh(home.resolve("blobs"), "every file in it")),
-                orEmpty(weigh(home.resolve("settings.json"), "deleted"))))
+                orEmpty(weigh(home.resolve("jriter.db"), "every row inside it, then the file is compacted to empty", full)),
+                orEmpty(weigh(home.resolve("blobs"), "every file in it", full)),
+                orEmpty(weigh(home.resolve("settings.json"), "deleted", full))))
             if (!g.isEmpty()) goes.add(g);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("library", libraryName(acct));
@@ -489,10 +495,10 @@ public class ExportController {
                     try { Files.delete(f); } catch (IOException ignored) { /* best effort, like Python */ }
                 }
             }
-            gone.add("every file under " + blobDir);
+            gone.add("every file under " + shown(blobDir, Api.isOwner(req)));
         }
         Path settingsFile = config.home(acct).resolve("settings.json");
-        if (Files.deleteIfExists(settingsFile)) gone.add(settingsFile.toString());
+        if (Files.deleteIfExists(settingsFile)) gone.add(shown(settingsFile, Api.isOwner(req)));
         config.ensureHome(acct);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("gone", gone);
