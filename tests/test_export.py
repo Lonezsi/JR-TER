@@ -220,6 +220,18 @@ def test_an_older_copy_with_a_doubled_dot_still_comes_in(server, wav):
     assert blobs.exists(row["digest"])
 
 
+def test_a_render_you_already_have_is_not_added_twice(server, wav):
+    """renders.digest is UNIQUE: importing the same copy twice stopped halfway with a 500."""
+    row, audio = _render_row(server, wav)
+    name = "audio/%s.wav" % row["digest"]
+    status, said = _bring_in(server, row, audio, name)
+    assert status == 200 and said["renders"] == 1, said
+    status, said = _bring_in(server, row, audio, name)
+    assert status == 200, said
+    assert said["renders"] == 0 and said["missing_audio"] == 0, said
+    assert len(db.query("SELECT id FROM renders")) == 1
+
+
 def test_a_copy_with_audio_names_its_files_with_one_dot(server, wav):
     server.upload("/api/renders", wav(), filename="one.wav")
     status, raw = server.get("/api/export?audio=1")

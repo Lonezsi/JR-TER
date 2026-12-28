@@ -523,6 +523,12 @@ def _bring_in_tables(tables, z, names):
                 values[col] = value
             if skip:
                 continue
+            if table == "renders" and values.get("digest"):
+                had = db.one("SELECT id FROM renders WHERE digest = ?", (values["digest"],))
+                if had:                          # the same audio is here already: use it, add nothing
+                    if "id" in row:
+                        new_ids[table][row["id"]] = had["id"]
+                    continue
             new_id = db.insert(table, values)
             if "id" in row:
                 new_ids[table][row["id"]] = new_id

@@ -1,0 +1,8 @@
+{
+ "bump": "patch",
+ "title": "Importing a library twice works",
+ "notes": [
+  "Bringing in a library copy that holds a render you already have stopped halfway with an error.",
+  "Now the render you already have is kept and used, and nothing is added twice."
+ ]
+}

@@ -107,6 +107,18 @@ class ExportImportTest {
     }
 
     @Test
+    void aRenderYouAlreadyHaveIsNotAddedTwice() throws Exception {
+        byte[] audio = wav();
+        Map<String, Object> row = renderRow(audio);
+        String name = "audio/" + row.get("digest") + ".wav";
+        assertEquals(1, bringIn(row, audio, name).get("renders"));
+        Map<String, Object> again = bringIn(row, audio, name);   // threw (UNIQUE digest) before
+        assertEquals(0, again.get("renders"), again.toString());
+        assertEquals(0, again.get("missing_audio"), again.toString());
+        assertEquals(1, lib.of(1).query("SELECT id FROM renders").size());
+    }
+
+    @Test
     void aCopyWithAudioNamesItsFilesWithOneDot() throws Exception {
         MockHttpServletRequest up = asking("POST", wav());
         up.addHeader("X-Filename", "one.wav");

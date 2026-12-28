@@ -664,6 +664,13 @@ public class ExportController {
                     values.put(col, value);
                 }
                 if (skip || values.isEmpty()) continue;
+                if (table.equals("renders") && values.get("digest") != null) {
+                    Map<String, Object> had = db.one("SELECT id FROM renders WHERE digest = ?", values.get("digest"));
+                    if (had != null) {                 // the same audio is here already: use it, add nothing
+                        if (row.get("id") instanceof Number n) newIds.get(table).put(n.longValue(), ((Number) had.get("id")).longValue());
+                        continue;
+                    }
+                }
                 long newId = db.insert(table, values);
                 if (row.containsKey("id") && row.get("id") instanceof Number n) newIds.get(table).put(n.longValue(), newId);
                 for (Object[] m : mine) { m[1] = newId; later.add(m); }
