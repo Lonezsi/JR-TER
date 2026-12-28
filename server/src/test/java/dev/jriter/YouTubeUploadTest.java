@@ -76,7 +76,7 @@ class YouTubeUploadTest {
             YouTube.uploadUrl = "http://127.0.0.1:" + port + "/begin";
             String uri = yt.begin("tok", video.length, Map.of("title", "T"), Map.of("privacyStatus", "private"));
             assertEquals("http://127.0.0.1:" + port + "/session", uri);
-            yt.newJob(Map.of("id", 1L, "title", "S"), null, "d");
+            yt.newJob(1, Map.of("id", 1L, "title", "S"), null, "d");
             Map<String, Object> got = yt.uploadWithRetries(1, uri, mp4, video.length, "j1", 0.0, 1.0);
             assertEquals("vid123", got.get("id"));
         } finally {
@@ -88,5 +88,47 @@ class YouTubeUploadTest {
         assertEquals("put bytes */300000", seen.get(2));
         assertEquals("put bytes 100-299999/300000", seen.get(3));
         assertTrue(seen.size() == 4, seen.toString());
+    }
+
+    private static org.springframework.mock.web.MockHttpServletRequest as(long who) {
+        var r = new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/youtube/job");
+        r.setAttribute(Door.WHO, who);
+        return r;
+    }
+
+    private static int statusOf(Runnable call) {
+        return org.junit.jupiter.api.Assertions.assertThrows(ApiError.class, call::run).status;
+    }
+
+    @Test
+    void theUploadBelongsToWhoStartedIt() throws Exception {
+        Path root = Files.createTempDirectory("jriter-yt-own");
+        Config config = new Config(root.resolve("data"), root.resolve("web"), root.resolve("glass.css"), "");
+        Library library = new Library(config);
+        YouTube yt = new YouTube(config, library, new Blobs(config), new Video(new Settings(config)), new Problems());
+        YouTubeController ctl = new YouTubeController(yt, library, null, null, 0);
+
+        // nothing running: everybody gets the same empty answer
+        assertEquals(null, ((Map<?, ?>) ctl.jobState(as(2))).get("job"));
+
+        yt.newJob(1, Map.of("id", 1L, "title", "Unreleased song"), null, "d");
+        Map<?, ?> mine = (Map<?, ?>) ctl.jobState(as(1));
+        assertEquals("Unreleased song", ((Map<?, ?>) mine.get("job")).get("song_title"));
+        assertTrue(!((Map<?, ?>) mine.get("job")).containsKey("account"), "the account is not shown");
+
+        // a friend can neither read it nor stop it, and the 404 says nothing about the song
+        assertEquals(404, statusOf(() -> ctl.jobState(as(2))));
+        assertEquals(404, statusOf(() -> ctl.cancel(as(2))));
+        ApiError busy = org.junit.jupiter.api.Assertions.assertThrows(ApiError.class,
+                () -> yt.newJob(2, Map.of("id", 2L, "title", "x"), null, "e"));
+        assertEquals(409, busy.status);
+        assertTrue(!busy.getMessage().contains("Unreleased"), busy.getMessage());
+
+        // the friend's cancel did nothing: the owner's job still runs, and the owner can stop it
+        assertEquals("encoding", ((Map<?, ?>) ((Map<?, ?>) ctl.jobState(as(1))).get("job")).get("state"));
+        assertEquals(false, yt.note("step", "still going"));
+        Map<?, ?> stopped = (Map<?, ?>) ctl.cancel(as(1));
+        assertEquals("encoding", ((Map<?, ?>) stopped.get("job")).get("state"));
+        assertEquals(true, yt.note("step", "stopping"));
     }
 }

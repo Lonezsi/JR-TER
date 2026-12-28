@@ -153,15 +153,13 @@ def test_the_page_links_what_the_server_bundles():
     with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
         page = f.read()
     assert '"/jriter.css"' in page and '"/jriter.js"' in page
-    # The stylesheet link itself, not merely a mention. This assertion used to pass on a
-    # comment describing a typeface the page had stopped loading, which is a test that
-    # cannot fail: deleting the link entirely would not have moved it.
-    # The css2 request specifically. A preconnect hint to the same host is not a request
-    # for a typeface, and matching it made this pass while loading nothing.
-    link = re.search(r'<link[^>]+fonts\.googleapis\.com/css2\?[^>]*>', page)
-    assert link, "the typefaces are never fetched"
+    # The stylesheet link itself, not merely a mention of it in a comment, and the file it
+    # names has to declare both typefaces (served by JR!TER, not Google).
+    assert re.search(r'<link[^>]+href="/fonts/fonts\.css"[^>]*>', page), "the typefaces are never fetched"
+    with open(os.path.join(WEB, "fonts", "fonts.css"), encoding="utf-8") as f:
+        faces = f.read()
     for family in ("Orbitron", "Manrope"):
-        assert "family=" + family in link.group(0), "%s is not requested" % family
+        assert "font-family: '%s'" % family in faces, "%s is not declared" % family
 
 
 def test_the_bundles_are_not_empty():
@@ -1211,3 +1209,120 @@ def test_a_request_body_can_be_read_more_than_once(server):
     assert body.reads == 1, (
         "the body was read %d times. Every read after the first gets what is left of a"
         " stream that has already been drained." % body.reads)
+
+
+def test_keep_playing_is_an_account_setting_that_starts_on(server):
+    """The player's "keep playing" switch is saved with the account, so one switch covers
+    every device; it is on until somebody turns it off, and it is a true or a false."""
+    status, before = server.get("/api/settings")
+    assert status == 200 and before["autoplay"] is True
+    status, saved = server.put("/api/settings", {"autoplay": False})
+    assert status == 200 and saved["autoplay"] is False
+    assert server.get("/api/settings")[1]["autoplay"] is False
+    status, said = server.put("/api/settings", {"autoplay": "no"})
+    assert status == 400 and "autoplay" in said["error"]
+    server.put("/api/settings", {"autoplay": True})
+
+
+def test_saved_mixer_channels_are_an_account_setting(server):
+    """The DAW's strip menu saves a channel (volume, pan, width, effects) to the account, so a
+    saved channel is there in every song and on every device; the shape and the size are checked."""
+    assert server.get("/api/settings")[1]["channel_presets"] == []
+    one = {"name": " Vocal bus ", "channel": {"volume": 0.7, "pan": 0, "width": 100, "fx": [{"type": "comp", "id": "a"}]}}
+    status, saved = server.put("/api/settings", {"channel_presets": [one]})
+    assert status == 200 and saved["channel_presets"][0]["name"] == "Vocal bus"
+    assert server.get("/api/settings")[1]["channel_presets"][0]["channel"]["fx"][0]["type"] == "comp"
+    assert server.put("/api/settings", {"channel_presets": {"x": 1}})[0] == 400
+    assert server.put("/api/settings", {"channel_presets": [{"name": "", "channel": {}}]})[0] == 400
+    huge = {"name": "Huge", "channel": {"fx": ["x" * 70000]}}
+    assert server.put("/api/settings", {"channel_presets": [huge]})[0] == 400
+
+
+def _as(account, fn, patch=None):
+    """Call a handler as that account, with a request that carries only a JSON body."""
+    import types
+
+    from jriter import who
+
+    with who.acting_as(account):
+        config.ensure_home()
+        return fn(types.SimpleNamespace(json=lambda: patch))
+
+
+def _friend():
+    from jriter import accounts
+
+    # the owner is account 1, so it has to exist before anybody else does
+    accounts.create("owner", "the owner's password", account_id=accounts.OWNER)
+    return accounts.create("jozsef", "the friend's password", name="Jozsef")["id"]
+
+
+def test_only_the_owner_says_where_ffmpeg_is(tmp_path):
+    """The server runs the file ffmpeg_path names, so a friend must not set it, and not even
+    the owner may point it into the data folder, where a friend's upload can sit under any name."""
+    from jriter import accounts, video
+    from jriter.modules import core
+    from jriter.wire import Error
+
+    friend = _friend()
+    outside = str(tmp_path / "tools" / "ffmpeg.exe")
+    with pytest.raises(Error) as no:
+        _as(friend, core.put_settings, {"ffmpeg_path": outside})
+    assert no.value.status == 403
+    _as(friend, core.put_settings, {"ffmpeg_path": ""})          # clearing is nobody's business
+    with pytest.raises(Error) as odd:
+        _as(accounts.OWNER, core.put_settings, {"ffmpeg_path": 7})
+    assert odd.value.status == 400
+
+    # a blob that is not uploaded yet, the folder itself, and a spelling that climbs out and back in
+    blob = os.path.join(config.home(friend), "blobs", "ab", "abcdef")
+    for bad in (blob, config.DATA, os.path.join(config.home(friend), "blobs", "..", "blobs", "q")):
+        with pytest.raises(Error) as inside:
+            _as(accounts.OWNER, core.put_settings, {"ffmpeg_path": bad})
+        assert inside.value.status == 400, bad
+    assert not video.inside_data(outside)
+    assert not video.inside_data(config.DATA + "-other")
+    assert _as(accounts.OWNER, core.get_settings)["ffmpeg_path"] == ""
+    assert _as(friend, core.get_settings)["ffmpeg_path"] == ""
+
+    _as(accounts.OWNER, core.put_settings, {"ffmpeg_path": outside})
+    assert _as(accounts.OWNER, core.get_settings)["ffmpeg_path"] == outside
+
+
+def test_a_saved_ffmpeg_path_is_only_tried_when_the_owner_made_it_and_it_is_outside_data(tmp_path):
+    """Values saved before the rule are not believed either, whoever is asking."""
+    from jriter import accounts, who
+
+    friend = _friend()
+    trap = os.path.join(config.home(friend), "blobs", "ab", "abcdef")
+    fine = str(tmp_path / "ffmpeg.exe")
+    with who.acting_as(friend):
+        config.save_settings({"ffmpeg_path": fine})
+    assert fine not in list(video_candidates())
+
+    with who.acting_as(accounts.OWNER):
+        config.save_settings({"ffmpeg_path": trap})
+    assert trap not in list(video_candidates())
+    with who.acting_as(accounts.OWNER):
+        config.save_settings({"ffmpeg_path": fine})
+    for asking in (accounts.OWNER, friend):
+        with who.acting_as(asking):
+            assert next(video_candidates()) == fine
+
+
+def video_candidates():
+    from jriter import video
+
+    return video._candidates()
+
+
+def test_the_erase_list_shows_a_friend_names_not_where_the_files_are():
+    from jriter import accounts
+    from jriter.modules import export
+
+    friend = _friend()
+    for account in (accounts.OWNER, friend):
+        with_paths = _as(account, export.what_erase_takes)
+        assert with_paths["goes"], "nothing to list"
+        for item in with_paths["goes"]:
+            assert (config.DATA in item["path"]) == (account == accounts.OWNER), item["path"]
