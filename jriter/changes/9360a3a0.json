@@ -1,8 +1,0 @@
-{
- "bump": "patch",
- "title": "Guests can't reach your other samples",
- "notes": [
-  "A friend editing a shared song can keep the samples its DAW project already uses, but can no longer add one of yours by writing it into the project.",
-  "Before, that was a way to play any sample from your library."
- ]
-}
