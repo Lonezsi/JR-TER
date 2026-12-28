@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.102.27",
+  "date": "2026-12-28",
+  "name": "JR!TER",
+  "title": "Your account line shows in full on a phone",
+  "notes": [
+   "In Settings, Account, the line under your name (handle, owner, since when) now wraps on a narrow screen instead of being cut off."
+  ]
+ }, {
   "version": "4.102.26",
   "date": "2026-12-28",
   "name": "JR!TER",

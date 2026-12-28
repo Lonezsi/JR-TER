@@ -1,7 +1,0 @@
-{
- "bump": "patch",
- "title": "Your account line shows in full on a phone",
- "notes": [
-  "In Settings, Account, the line under your name (handle, owner, since when) now wraps on a narrow screen instead of being cut off."
- ]
-}
