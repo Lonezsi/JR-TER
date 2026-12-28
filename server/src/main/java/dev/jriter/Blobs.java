@@ -40,7 +40,16 @@ public class Blobs {
 
     public Path dir(long account) { return config.ensureHome(account).resolve("blobs"); }
 
+    private static final java.util.regex.Pattern DIGEST = java.util.regex.Pattern.compile("[0-9a-f]{64}");
+
+    /** True only for a SHA-256 as lowercase hex: the one shape of name a blob file has. */
+    public static boolean isDigest(Object digest) {
+        return digest instanceof String s && DIGEST.matcher(s).matches();
+    }
+
+    /** The file for a digest; throws IllegalArgumentException for anything that isn't one (it could name any file). */
     public Path pathFor(long account, String digest) {
+        if (!isDigest(digest)) throw new IllegalArgumentException("not a file digest");
         return dir(account).resolve(digest.substring(0, 2)).resolve(digest.substring(2, 4)).resolve(digest);
     }
 
@@ -88,12 +97,12 @@ public class Blobs {
         long total = folderSize(dir(account));
         if (accounts == null) return total;
         for (Map<String, Object> r : accounts.guestUploadsTo(account)) {
-            if (Files.isRegularFile(pathFor(account, (String) r.get("digest")))) total -= Accounts.num(r.get("size"));
+            if (isDigest(r.get("digest")) && Files.isRegularFile(pathFor(account, (String) r.get("digest")))) total -=Accounts.num(r.get("size"));
             else accounts.forgetGuestUpload(Accounts.num(r.get("id")));
         }
         for (Map<String, Object> r : accounts.guestUploadsBy(account)) {
             long owner = Accounts.num(r.get("owner"));
-            if (Files.isRegularFile(pathFor(owner, (String) r.get("digest")))) total += Accounts.num(r.get("size"));
+            if (isDigest(r.get("digest")) && Files.isRegularFile(pathFor(owner, (String) r.get("digest")))) total +=Accounts.num(r.get("size"));
             else accounts.forgetGuestUpload(Accounts.num(r.get("id")));
         }
         return Math.max(0, total);
@@ -131,6 +140,7 @@ public class Blobs {
 
     /** Only called once nothing references the blob. */
     public boolean delete(long account, String digest) {
+        if (!isDigest(digest)) return false;
         // a deleted thing waiting in the grave still needs its file (modules/grave.py holds)
         if (library != null && Grave.holds(library.of(account), digest)) return false;
         try {

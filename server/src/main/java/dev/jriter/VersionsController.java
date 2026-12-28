@@ -60,6 +60,18 @@ public class VersionsController {
         return out;
     }
 
+    /** shapeOf for a stored row; a row whose digest isn't one (it came in from a library file) is unreadable, not a 500. */
+    static Map<String, Object> shapeOfRow(Blobs blobs, long acct, Map<String, Object> row) {
+        if (!Blobs.isDigest(row.get("digest"))) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("peaks", "");
+            out.put("peak_db", 0);
+            out.put("trouble", "unreadable");
+            return out;
+        }
+        return shapeOf(blobs.pathFor(acct, (String) row.get("digest")), (String) row.get("ext"));
+    }
+
     static final java.util.Set<String> PLUGIN_KINDS = java.util.Set.of("vst2", "vst3", "fl");
     private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER = new com.fasterxml.jackson.databind.ObjectMapper();
 
@@ -345,7 +357,7 @@ public class VersionsController {
         int limit = Math.max(1, Math.min(200, Api.queryInt(req, "limit", 60)));
         int looked = 0, found = 0;
         for (Map<String, Object> row : db.query("SELECT id, digest, ext FROM versions WHERE peaks = '' AND trouble = '' LIMIT ?", limit)) {
-            Map<String, Object> shape = shapeOf(blobs.pathFor(acct, (String) row.get("digest")), (String) row.get("ext"));
+            Map<String, Object> shape = shapeOfRow(blobs, acct, row);
             if (shape.get("peaks").equals("") && shape.get("trouble").equals("")) shape.put("trouble", "not looked at");
             db.update("versions", Accounts.num(row.get("id")), shape);
             looked++;
