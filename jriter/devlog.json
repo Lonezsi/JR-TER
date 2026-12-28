@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.102.30",
+  "date": "2026-12-28",
+  "name": "JR!TER",
+  "title": "Guests see what's new",
+  "notes": [
+   "A guest library now shows What's new after an update, and Settings has an Updates page with the latest release notes.",
+   "Before, a guest never saw either, because the guest copy had no release notes to read."
+  ]
+ }, {
   "version": "4.102.29",
   "date": "2026-12-28",
   "name": "JR!TER",
