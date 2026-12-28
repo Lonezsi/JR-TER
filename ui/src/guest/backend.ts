@@ -2,7 +2,7 @@
  *
  * The routes are the server's, module by module, with the server's reply shapes. What a
  * browser on its own cannot do (YouTube, watched folders, the desktop agent, sharing, the
- * timetable, updates, accounts) is not here at all, and /api/state leaves those modules
+ * timetable, the updater, accounts) is not here at all, and /api/state leaves those modules
  * out, so their screens and buttons hide themselves the way they do when a module is
  * switched off on a server. Anything asked of them anyway gets a plain 404 saying so.
  */
@@ -17,13 +17,14 @@ import * as albums from "./routes/albums";
 import * as sound from "./routes/sound";
 import * as search from "./routes/search";
 import * as grave from "./routes/grave";
+import * as devlog from "./routes/devlog";
 
 declare const __JRITER_VERSION__: string;
 const VERSION = typeof __JRITER_VERSION__ === "string" ? __JRITER_VERSION__ : "";
 
 /** What a guest library has, as module names: the server's names, so has() just works. */
 export const MODULES = ["core", "songs", "versions", "artwork", "lyrics", "albums", "sound", "arrange",
-  "renders", "playlists", "search", "export", "vocals", "grave"];
+  "renders", "playlists", "search", "export", "vocals", "grave", "devlog"];
 
 const STARTED = now();
 
@@ -126,7 +127,7 @@ const core: Routes = {
   },
 };
 
-const route = compile([core, songs.routes, versions.routes, lyrics.routes, albums.routes, sound.routes, search.routes, grave.routes]);
+const route = compile([core, songs.routes, versions.routes, lyrics.routes, albums.routes, sound.routes, search.routes, grave.routes, devlog.routes]);
 
 /** Answer one request. Never a 401: the page treats that as "go to the door". */
 export async function handle(request: Request, clientId: string): Promise<Response> {

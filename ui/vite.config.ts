@@ -15,15 +15,20 @@ const alias = {
 
 // The version a guest library reports. On a server it is the top of the devlog
 // (jriter/devlog.json); a guest has no server to ask, so the build reads the same file.
-function version(): string {
+function devlog(): { version?: string }[] {
   try {
     const text = readFileSync(fileURLToPath(new URL("../jriter/devlog.json", import.meta.url)), "utf-8");
-    return JSON.parse(text)[0]?.version || "";
+    return JSON.parse(text);
   } catch {
-    return "";
+    return [];
   }
 }
-const define = { __JRITER_VERSION__: JSON.stringify(version()) };
+const releases = devlog();
+// A guest has no server to ask for What's new either, so the build carries the newest 10.
+const define = {
+  __JRITER_VERSION__: JSON.stringify(releases[0]?.version || ""),
+  __JRITER_DEVLOG__: JSON.stringify(releases.slice(0, 10)),
+};
 
 // The service worker that answers a guest's /api/* (src/sw.ts). Built on its own, as one
 // classic script at the root of the output, after the app: a worker's scope is the folder
