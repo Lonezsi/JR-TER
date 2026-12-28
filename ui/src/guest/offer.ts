@@ -29,8 +29,10 @@ export async function bring(lib?: Library | null): Promise<boolean> {
     const brought = await bringIn(lib);
     emit("songs:changed"); emit("albums:changed"); emit("playlists:changed"); emit("renders:changed");
     refreshState();
-    const missing = brought.missing_audio ? ` ${brought.missing_audio} file${brought.missing_audio === 1 ? " was" : "s were"} missing.` : "";
-    toast(`Brought in ${summarise(brought)}.${missing}`, "", { label: "Clear browser copy", run: () => { void clear(); } });
+    const lost = brought.missing_audio || 0;
+    // With files missing, the browser may hold the only copy of them: no offer to clear it.
+    if (lost) toast(`Brought in ${summarise(brought)}. ${lost} file${lost === 1 ? " was" : "s were"} missing, so the browser copy stays.`, "bad");
+    else toast(`Brought in ${summarise(brought)}.`, "", { label: "Clear browser copy", run: () => { void clear(); } });
     return true;
   } catch (e) {
     toast((e as Error).message || "That didn't go through.", "bad");
