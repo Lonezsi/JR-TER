@@ -16,6 +16,7 @@ import tempfile
 import shutil
 
 from . import config
+from .wire import Error
 
 CHUNK = 1024 * 1024
 
@@ -99,6 +100,10 @@ def put_stream(stream, length):
             # shadow arrived at from the other direction.
             f.flush()
             os.fsync(f.fileno())
+        # A short read is a dropped connection, not the end of the file. Kept, it would be
+        # a cut-off render stored and made current as if it were whole.
+        if size != length:
+            raise Error("The upload stopped before the whole file arrived. Try again.", 400)
         digest = h.hexdigest()
         dest = path_for(digest)
         if os.path.isfile(dest):

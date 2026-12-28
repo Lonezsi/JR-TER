@@ -5,7 +5,10 @@ one rather than against a mock.
 """
 import os
 
+import pytest
+
 from jriter import blobs, audio_meta
+from jriter.wire import Error
 
 
 def test_the_same_bytes_are_stored_once():
@@ -50,11 +53,31 @@ def test_a_partial_upload_leaves_nothing_behind(wav):
         def read(self, n):
             return b""
 
-    digest, size, was_new = blobs.put_stream(ShortStream(), 1000)
-    assert size == 0
+    with pytest.raises(Error):
+        blobs.put_stream(ShortStream(), 1000)
     leftovers = [n for _, _, files in os.walk(blobs.config.blobs_dir()) for n in files
                  if n.endswith(".part")]
     assert not leftovers, "a partial upload was left in the store"
+
+
+def test_a_short_upload_raises():
+    """A phone that drops off at 9 MB of 40 MB sends a short body. That is not the end of
+    the file: storing it made a cut-off render the current version."""
+    class CutOff:
+        def __init__(self):
+            self.sent = False
+
+        def read(self, n):
+            if self.sent:
+                return b""
+            self.sent = True
+            return b"0123456789"
+
+    with pytest.raises(Error):
+        blobs.put_stream(CutOff(), 1000)
+    stored = [n for _, _, files in os.walk(blobs.config.blobs_dir()) for n in files]
+    assert not stored, "a cut-off upload left a file in the store: %r" % stored
+    assert blobs.usage()["files"] == 0
 
 
 # ── reading durations ────────────────────────────────────────────────────────
