@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.102.31",
+  "date": "2026-12-28",
+  "name": "JR!TER",
+  "title": "Library import stays inside your library",
+  "notes": [
+   "A library file can no longer point JR!TER at files elsewhere on the machine.",
+   "Audio that is named by anything other than JR!TER's own file name is counted as missing audio and left out of the import."
+  ]
+ }, {
   "version": "4.102.30",
   "date": "2026-12-28",
   "name": "JR!TER",
