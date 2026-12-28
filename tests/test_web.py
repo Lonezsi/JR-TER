@@ -1236,3 +1236,93 @@ def test_saved_mixer_channels_are_an_account_setting(server):
     assert server.put("/api/settings", {"channel_presets": [{"name": "", "channel": {}}]})[0] == 400
     huge = {"name": "Huge", "channel": {"fx": ["x" * 70000]}}
     assert server.put("/api/settings", {"channel_presets": [huge]})[0] == 400
+
+
+def _as(account, fn, patch=None):
+    """Call a handler as that account, with a request that carries only a JSON body."""
+    import types
+
+    from jriter import who
+
+    with who.acting_as(account):
+        config.ensure_home()
+        return fn(types.SimpleNamespace(json=lambda: patch))
+
+
+def _friend():
+    from jriter import accounts
+
+    # the owner is account 1, so it has to exist before anybody else does
+    accounts.create("owner", "the owner's password", account_id=accounts.OWNER)
+    return accounts.create("jozsef", "the friend's password", name="Jozsef")["id"]
+
+
+def test_only_the_owner_says_where_ffmpeg_is(tmp_path):
+    """The server runs the file ffmpeg_path names, so a friend must not set it, and not even
+    the owner may point it into the data folder, where a friend's upload can sit under any name."""
+    from jriter import accounts, video
+    from jriter.modules import core
+    from jriter.wire import Error
+
+    friend = _friend()
+    outside = str(tmp_path / "tools" / "ffmpeg.exe")
+    with pytest.raises(Error) as no:
+        _as(friend, core.put_settings, {"ffmpeg_path": outside})
+    assert no.value.status == 403
+    _as(friend, core.put_settings, {"ffmpeg_path": ""})          # clearing is nobody's business
+    with pytest.raises(Error) as odd:
+        _as(accounts.OWNER, core.put_settings, {"ffmpeg_path": 7})
+    assert odd.value.status == 400
+
+    # a blob that is not uploaded yet, the folder itself, and a spelling that climbs out and back in
+    blob = os.path.join(config.home(friend), "blobs", "ab", "abcdef")
+    for bad in (blob, config.DATA, os.path.join(config.home(friend), "blobs", "..", "blobs", "q")):
+        with pytest.raises(Error) as inside:
+            _as(accounts.OWNER, core.put_settings, {"ffmpeg_path": bad})
+        assert inside.value.status == 400, bad
+    assert not video.inside_data(outside)
+    assert not video.inside_data(config.DATA + "-other")
+    assert _as(accounts.OWNER, core.get_settings)["ffmpeg_path"] == ""
+    assert _as(friend, core.get_settings)["ffmpeg_path"] == ""
+
+    _as(accounts.OWNER, core.put_settings, {"ffmpeg_path": outside})
+    assert _as(accounts.OWNER, core.get_settings)["ffmpeg_path"] == outside
+
+
+def test_a_saved_ffmpeg_path_is_only_tried_when_the_owner_made_it_and_it_is_outside_data(tmp_path):
+    """Values saved before the rule are not believed either, whoever is asking."""
+    from jriter import accounts, who
+
+    friend = _friend()
+    trap = os.path.join(config.home(friend), "blobs", "ab", "abcdef")
+    fine = str(tmp_path / "ffmpeg.exe")
+    with who.acting_as(friend):
+        config.save_settings({"ffmpeg_path": fine})
+    assert fine not in list(video_candidates())
+
+    with who.acting_as(accounts.OWNER):
+        config.save_settings({"ffmpeg_path": trap})
+    assert trap not in list(video_candidates())
+    with who.acting_as(accounts.OWNER):
+        config.save_settings({"ffmpeg_path": fine})
+    for asking in (accounts.OWNER, friend):
+        with who.acting_as(asking):
+            assert next(video_candidates()) == fine
+
+
+def video_candidates():
+    from jriter import video
+
+    return video._candidates()
+
+
+def test_the_erase_list_shows_a_friend_names_not_where_the_files_are():
+    from jriter import accounts
+    from jriter.modules import export
+
+    friend = _friend()
+    for account in (accounts.OWNER, friend):
+        with_paths = _as(account, export.what_erase_takes)
+        assert with_paths["goes"], "nothing to list"
+        for item in with_paths["goes"]:
+            assert (config.DATA in item["path"]) == (account == accounts.OWNER), item["path"]

@@ -348,6 +348,35 @@ def test_the_job_the_page_sees_is_a_list_of_what_to_show(server):
         youtube._job = None
 
 
+def test_the_upload_belongs_to_who_started_it():
+    """One job for the whole machine, so its title and private link are the starter's alone:
+    a friend gets a 404 for reading it or stopping it, and stopping it does nothing."""
+    from jriter import accounts, who
+    from jriter.wire import Error
+    import types
+
+    accounts.create("owner", "the owner's password", account_id=accounts.OWNER)
+    friend = accounts.create("jozsef", "the friend's password", name="Jozsef")["id"]
+    youtube._job = None
+    try:
+        youtube._new_job({"id": 1, "title": "Unreleased song"}, None, "d")
+        shown = youtube.job_state(None)["job"]
+        assert shown["song_title"] == "Unreleased song" and "account" not in shown
+        with who.acting_as(friend):
+            for call in (youtube.job_state, youtube.cancel_job):
+                with pytest.raises(Error) as refused:
+                    call(types.SimpleNamespace())
+                assert refused.value.status == 404
+            with pytest.raises(Error) as busy:
+                youtube._new_job({"id": 2, "title": "Mine"}, None, "e")
+            assert busy.value.status == 409 and "Unreleased" not in busy.value.message
+        assert youtube._job["cancel"] is False
+        youtube.cancel_job(None)
+        assert youtube._job["cancel"] is True
+    finally:
+        youtube._job = None
+
+
 def test_the_addresses_are_the_real_ones():
     """The stand in proves the conversation. It cannot prove the address, because the
     fixture moves it, so the address is pinned here instead."""

@@ -275,13 +275,18 @@ def what_erase_takes(req):
     Read rather than assumed, because the honest part of an erase is the list: it says
     what it can reach, and the two things it cannot are on the page beside it.
     """
+    # The whole path only for the owner: to anybody else it says where on the machine their
+    # uploads sit, which is half of what it takes to run one.
+    full = who.must() == accounts.OWNER
+
     def weigh(path, how):
+        shown = path if full else os.path.basename(path)
         # `how` rather than one word for all three, because they do not go the same way
         # and the difference is visible afterwards: jriter.db is still on disk when this
         # has finished, holding nothing. Saying "deleted" beside a file somebody can then
         # see in Explorer is how a page that is telling the truth gets read as lying.
         if os.path.isfile(path):
-            return {"path": path, "bytes": os.path.getsize(path), "how": how}
+            return {"path": shown, "bytes": os.path.getsize(path), "how": how}
         if os.path.isdir(path):
             total = 0
             for here, _, names in os.walk(path):
@@ -290,7 +295,7 @@ def what_erase_takes(req):
                         total += os.path.getsize(os.path.join(here, one))
                     except OSError:
                         pass
-            return {"path": path, "bytes": total, "how": how}
+            return {"path": shown, "bytes": total, "how": how}
         return None
     goes = [weigh(config.db_path(), "every row inside it, then the file is compacted to empty"),
             weigh(config.blobs_dir(), "every file in it"),
@@ -355,10 +360,12 @@ def erase(req):
                     os.remove(os.path.join(here, one))
                 except OSError:
                     pass
-        gone.append("every file under " + config.blobs_dir())
+        gone.append("every file under " + (config.blobs_dir() if who.must() == accounts.OWNER
+                                           else os.path.basename(config.blobs_dir())))
     try:
         os.remove(config.settings_path())
-        gone.append(config.settings_path())
+        gone.append(config.settings_path() if who.must() == accounts.OWNER
+                    else os.path.basename(config.settings_path()))
     except OSError:
         pass
     blobs._forget_usage()

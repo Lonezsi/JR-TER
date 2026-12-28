@@ -736,9 +736,12 @@ def _new_job(song, version_id, digest):
     global _job
     with _lock:
         if _job and _job["state"] in RUNNING:
+            mine = _job.get("account") == who.now()
             raise Error("JR!TER is already uploading %s. One at a time."
-                        % _job["song_title"], 409)
+                        % (_job["song_title"] if mine else "another song"), 409)
         _job = {
+            # Whose upload it is: the page is only told about its own (see _own_job).
+            "account": who.now(),
             "id": "%x" % int(time.time() * 1000),
             "song_id": song["id"], "song_title": song["title"],
             "version_id": version_id, "mix_digest": digest,
@@ -781,13 +784,23 @@ def _public_job():
         return out
 
 
+def _own_job():
+    """Raise a 404 when the job is somebody else's: it is one upload at a time for the whole
+    machine, and its title and private link are not for anyone but who started it."""
+    if _job and _job.get("account") != who.now():
+        raise Error("No upload of yours is running.", 404)
+
+
 def job_state(req):
+    with _lock:
+        _own_job()
     return {"job": _public_job()}
 
 
 def cancel_job(req):
     """Stop. Honest about what stopping means once the bytes are moving."""
     with _lock:
+        _own_job()
         if not _job or _job["state"] not in RUNNING:
             raise Error("Nothing is running.", 409)
         _job["cancel"] = True

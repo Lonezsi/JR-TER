@@ -7,7 +7,7 @@ leaving a button that returns 404.
 import json
 import time
 
-from .. import config, registry, blobs, db, problems
+from .. import accounts, config, registry, blobs, db, problems, who
 from ..wire import Error
 
 NAME = "core"
@@ -62,6 +62,18 @@ def put_settings(req):
         raise Error("not a setting: " + ", ".join(sorted(unknown)))
     if "autoplay" in patch and not isinstance(patch["autoplay"], bool):
         raise Error("autoplay must be true or false")
+    if "ffmpeg_path" in patch:
+        # The server runs this file, so only the owner names it, and never a file in the
+        # data folder (a friend's upload lands there under any name they like).
+        told = patch["ffmpeg_path"]
+        if not isinstance(told, str):
+            raise Error("ffmpeg_path is a path")
+        if told.strip():
+            from .. import video
+            if who.now() != accounts.OWNER:
+                raise Error("Only the library's owner says where ffmpeg is.", 403)
+            if video.inside_data(told.strip()):
+                raise Error("ffmpeg can't be a file inside JR!TER's data folder.")
     if "effect_presets" in patch:
         patch["effect_presets"] = _effect_presets(patch["effect_presets"])
     if "channel_presets" in patch:
