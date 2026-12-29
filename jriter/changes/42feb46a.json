@@ -1,8 +1,0 @@
-{
- "bump": "patch",
- "title": "A bad number can't leave a stray upload behind",
- "notes": [
-  "A recording, sample or mix sent with a duration, offset or gain that isn't a real number (NaN or Infinity) is now refused with a clear message, before anything is stored.",
-  "Before, it failed with a server error and the file still counted against your space."
- ]
-}
