@@ -114,9 +114,9 @@ public class VocalsController {
         }
     }
 
-    private static double seconds(String raw) {
+    private static double seconds(String raw, String field) {
         if (raw.isEmpty()) return 0;
-        return Math.max(0.0, Double.parseDouble(raw));
+        return Math.max(0.0, Api.finite(Double.parseDouble(raw), field));
     }
 
     @PostMapping("/api/songs/{id}/vocals")
@@ -134,8 +134,8 @@ public class VocalsController {
         if (!EXT.contains(ext)) throw new ApiError((ext.isEmpty() ? name : ext) + " is not a recording JR!TER can keep");
         double offset, duration;
         try {
-            offset = seconds(Api.header(req, "X-Offset"));
-            duration = seconds(Api.header(req, "X-Duration"));
+            offset = seconds(Api.header(req, "X-Offset"), "X-Offset");
+            duration = seconds(Api.header(req, "X-Duration"), "X-Duration");
         } catch (NumberFormatException e) {
             throw new ApiError("X-Offset and X-Duration are seconds");
         }
@@ -165,9 +165,9 @@ public class VocalsController {
 
     private static double number(Object v, String field) {
         try {
-            if (v instanceof Number n) return n.doubleValue();
+            if (v instanceof Number n) return Api.finite(n.doubleValue(), field);
             if (v instanceof Boolean b) return b ? 1 : 0;
-            return Double.parseDouble(String.valueOf(v).strip());
+            return Api.finite(Double.parseDouble(String.valueOf(v).strip()), field);
         } catch (NumberFormatException e) {
             throw new ApiError(field + " must be a number");
         }
