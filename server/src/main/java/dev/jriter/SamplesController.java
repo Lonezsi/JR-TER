@@ -99,7 +99,7 @@ public class SamplesController {
         double duration;
         try {
             String d = Api.header(req, "X-Duration");
-            duration = d.isEmpty() ? 0 : Math.max(0.0, Double.parseDouble(d));
+            duration = d.isEmpty() ? 0 : Math.max(0.0, Api.finite(Double.parseDouble(d), "X-Duration"));
         } catch (NumberFormatException e) {
             throw new ApiError("X-Duration is seconds");
         }

@@ -112,6 +112,12 @@ final class Api {
         return name.substring(dot).toLowerCase(Locale.ROOT);
     }
 
+    /** A number field must be a real number: NaN and Infinity parse fine but SQLite stores NaN as NULL. */
+    static double finite(double v, String field) {
+        if (!Double.isFinite(v)) throw new ApiError(field + " must be a finite number");
+        return v;
+    }
+
     /** Header as a trimmed string, "" when absent. */
     static String header(HttpServletRequest req, String name) {
         // The desktop app (Java) cannot put non-ASCII bytes in a header value, so it also sends

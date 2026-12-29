@@ -190,6 +190,17 @@ public class VersionsController {
         if (!Api.AUDIO_EXT.contains(ext))
             throw new ApiError((ext.isEmpty() ? filename : ext) + " is not an audio file JR!TER handles");
 
+        double headerDuration = 0.0;
+        String hd = Api.header(req, "X-Duration");
+        if (!hd.isEmpty()) {
+            try {
+                headerDuration = Double.parseDouble(hd);
+            } catch (NumberFormatException e) {
+                headerDuration = 0.0;
+            }
+            Api.finite(headerDuration, "X-Duration");
+        }
+
         Blobs.Stored stored = blobs.putUpload(req, acct, length);
         Map<String, Object> same = db.one("SELECT * FROM versions WHERE song_id = ? AND digest = ?", songId, stored.digest());
         if (same != null) {
@@ -201,14 +212,7 @@ public class VersionsController {
         }
         AudioMeta.Probe meta = AudioMeta.probe(blobs.pathFor(acct, stored.digest()), ext);
         double duration = meta.duration();
-        String hd = Api.header(req, "X-Duration");
-        if (duration == 0 && !hd.isEmpty()) {
-            try {
-                duration = Double.parseDouble(hd);
-            } catch (NumberFormatException e) {
-                duration = 0.0;
-            }
-        }
+        if (duration == 0) duration = headerDuration;
         Added a = addStored(acct, songId, stored.digest(), ext, stored.size(), duration, meta.bitrate(),
                 Api.header(req, "X-Label"), filename, Api.header(req, "X-Source-Path"), 0.0, 0.0);
         Map<String, Object> out = new LinkedHashMap<>();
@@ -272,7 +276,7 @@ public class VersionsController {
         if (data.containsKey("duration")) {
             try {
                 Object d = data.get("duration");
-                patch.put("duration", Math.max(0.0, d instanceof Number n ? n.doubleValue() : Double.parseDouble(String.valueOf(d))));
+                patch.put("duration", Math.max(0.0, Api.finite(d instanceof Number n ? n.doubleValue() : Double.parseDouble(String.valueOf(d)), "duration")));
             } catch (NumberFormatException e) {
                 throw new ApiError("duration must be a number");
             }
